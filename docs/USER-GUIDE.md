@@ -270,10 +270,13 @@ A card is born from a bullet. There are three main ways:
 You can also use the shortcuts **Alt + R** (create basic card) and
 **Alt + T** (remove markers) with the cursor in a bullet or with
 several bullets selected; when there is a selection, the highest-level bullet is
-marked. Both shortcuts appear in the **Flashcards** group of the shortcuts
-dialog. `#card` is not added to a bullet that already creates a card with `::`,
-`==…==`, `{{…}}` or an occlusion: the notice distinguishes that case from an
-empty bullet.
+marked. Without a selection, the focused bullet (or the last cursor position) is
+used, so the shortcut acts on the bullet you are writing in. `Shift + Tab`
+outdents reliably even when the keyboard reports the combination as
+`ISO_Left_Tab`. Both shortcuts appear in the **Flashcards** group of the
+shortcuts dialog. `#card` is not added to a bullet that already creates a card
+with `::`, `==…==`, `{{…}}` or an occlusion: the notice distinguishes that case
+from an empty bullet.
 
 You can also select several bullets and use **Create basic card** or **Convert to
 flashcard** from the context menu. To remove the markers without deleting the
@@ -338,7 +341,13 @@ without altering the schedule.
 ### Card explorer
 
 The **Card Explorer** tab lists every card with search by question, answer or
-note, sorting by next review, last review or creation date, and pagination.
+note, sorting by next review, last review or creation date, and pagination. Each
+card shows its content in at most two lines (with `…` when truncated), and the
+**↗** button ("Go to the block in the note") opens the note and focuses the
+corresponding bullet. In cloze cards, the revealed part uses the app accent
+color, both here and during review. When a card has a parent bullet, its context
+is shown with the same Markdown rendering (links, bold and code) and the same
+text color as the rest of the card.
 
 ### Statistics and progress
 

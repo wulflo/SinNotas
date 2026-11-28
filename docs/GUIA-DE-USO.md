@@ -273,7 +273,10 @@ Una tarjeta nace de un bullet. Hay tres formas principales:
 También puedes usar los atajos **Alt + R** (crear tarjeta básica) y
 **Alt + T** (quitar marcadores) con el cursor en un bullet o con
 varios bullets seleccionados; si hay selección, se marca el bullet de mayor
-jerarquía. Ambos atajos aparecen en el grupo **Flashcards** del diálogo de
+jerarquía. Si no hay selección, se usa el bullet con el foco (o el último cursor),
+así que el atajo actúa sobre el bullet en el que estás escribiendo. `Shift + Tab`
+desangra de forma fiable aunque el teclado envíe la combinación como
+`ISO_Left_Tab`. Ambos atajos aparecen en el grupo **Flashcards** del diálogo de
 atajos. No se añade `#card` a un bullet que ya genera tarjeta con `::`, `==…==`,
 `{{…}}` o una oclusión: el aviso distingue ese caso de un bullet vacío.
 
@@ -343,7 +346,12 @@ practicar sin alterar la programación.
 
 La pestaña **Explorador de Tarjetas** lista todas las tarjetas con búsqueda por
 pregunta, respuesta o nota, orden por próximo repaso, último repaso o fecha de
-creación, y paginación.
+creación, y paginación. Cada tarjeta muestra el contenido en un máximo de dos
+líneas (con `…` si hay más) y el botón **↗** («Ir al bloque en la nota») abre la
+nota y enfoca el bullet correspondiente. En las cloze, la parte revelada usa el
+color de acento de la app, tanto aquí como durante el repaso. Si la tarjeta tiene
+un bullet padre, su contexto se muestra con el mismo formato Markdown (enlaces,
+negritas y código) y el mismo color que el resto del texto.
 
 ### Estadísticas y progreso
 

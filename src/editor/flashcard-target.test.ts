@@ -46,6 +46,18 @@ describe("resolveCardTargetIds", () => {
     ).toEqual(["b-parent"]);
   });
 
+  it("prefiere el bullet enfocado sobre un cursor guardado obsoleto", () => {
+    // cursorState puede quedar apuntando a otro bullet tras editar y hacer clic
+    // en uno distinto: el foco real es la fuente fiable del objetivo del atajo.
+    expect(
+      [...resolveCardTargetIds(page(), {
+        selectedIds: [],
+        cursorId: "b-child",
+        focusedId: "b-other",
+      })]
+    ).toEqual(["b-other"]);
+  });
+
   it("descarta ids obsoletos de una selección anterior", () => {
     const result = resolveCardTargetIds(page(), {
       selectedIds: ["b-deleted"],

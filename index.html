@@ -958,30 +958,30 @@
         <!-- VIEW 3: FLASHCARDS (TARJETAS DE REPASO FSRS-7 & CLOZE) -->
         <section class="view-panel" id="view-flashcards">
           <div class="flashcards-container">
+            <h2 class="flashcard-title" style="font-size: calc(20px * var(--ls-font-scale, 1)); font-weight: 700; color: var(--ls-text-title);">Flashcards</h2>
             <div class="flashcard-header">
-              <div class="flashcard-heading">
-                <h2 style="font-size: calc(20px * var(--ls-font-scale, 1)); font-weight: 700; color: var(--ls-text-title);">Flashcards</h2>
-                <div class="flashcard-tabs" role="tablist" aria-label="Vistas de Flashcards">
-                  <button class="flashcard-tab active" id="tab-flashcard-review" role="tab" aria-selected="true">Repasar</button>
-                  <button class="flashcard-tab" id="tab-flashcard-explorer" role="tab" aria-selected="false">Explorador de Tarjetas</button>
-                </div>
+              <div class="flashcard-tabs" role="tablist" aria-label="Vistas de Flashcards">
+                <button class="flashcard-tab active" id="tab-flashcard-review" role="tab" aria-selected="true">Repasar</button>
+                <button class="flashcard-tab" id="tab-flashcard-explorer" role="tab" aria-selected="false">Explorador de Tarjetas</button>
               </div>
+              <span class="flashcard-progress" id="card-progress">
+                <svg class="flashcard-progress-ring" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <circle class="progress-value" id="card-progress-ring-value" cx="12" cy="12" r="9"></circle>
+                </svg>
+                <span id="card-progress-label">Tarjeta 0 de 0</span>
+              </span>
               <div class="flashcard-header-actions">
-                <label class="flashcard-deck-switcher" for="flashcard-deck-switcher">
-                  <span>Mazo</span>
-                  <select id="flashcard-deck-switcher" aria-label="Elegir mazo activo"></select>
-                </label>
-                <button class="font-option-btn flashcard-history-button" id="btn-review-undo" type="button" aria-label="Deshacer último repaso" title="Deshacer último repaso (Ctrl+Z)" disabled>↶</button>
-                <button class="font-option-btn flashcard-history-button" id="btn-review-redo" type="button" aria-label="Rehacer repaso" title="Rehacer repaso (Ctrl+Y)" disabled>↷</button>
-                <button class="font-option-btn flashcard-sync-button" id="btn-flashcards-refresh" type="button" title="Sincronizar cambios de la bóveda" aria-label="Sincronizar cambios de la bóveda">↻</button>
-                <button class="font-option-btn flashcard-focus-toggle" id="btn-flashcard-focus" type="button" aria-pressed="false">Focus</button>
-                <span class="flashcard-progress" id="card-progress">
-                  <svg class="flashcard-progress-ring" viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <circle class="progress-value" id="card-progress-ring-value" cx="12" cy="12" r="9"></circle>
-                  </svg>
-                  <span id="card-progress-label">Tarjeta 0 de 0</span>
-                </span>
+                <div class="flashcard-toolbar" role="group" data-i18n="Controles de repaso" aria-label="Controles de repaso">
+                  <label class="flashcard-deck-switcher" for="flashcard-deck-switcher">
+                    <span>Mazo</span>
+                    <select id="flashcard-deck-switcher" aria-label="Elegir mazo activo"></select>
+                  </label>
+                  <button class="font-option-btn flashcard-history-button" id="btn-review-undo" type="button" aria-label="Deshacer último repaso" title="Deshacer último repaso (Ctrl+Z)" disabled>↶</button>
+                  <button class="font-option-btn flashcard-history-button" id="btn-review-redo" type="button" aria-label="Rehacer repaso" title="Rehacer repaso (Ctrl+Y)" disabled>↷</button>
+                  <button class="font-option-btn flashcard-sync-button" id="btn-flashcards-refresh" type="button" title="Sincronizar cambios de la bóveda" aria-label="Sincronizar cambios de la bóveda">↻</button>
+                  <button class="font-option-btn flashcard-focus-toggle" id="btn-flashcard-focus" type="button" aria-pressed="false">Focus</button>
+                </div>
               </div>
             </div>
 

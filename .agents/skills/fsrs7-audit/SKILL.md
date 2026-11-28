@@ -16,7 +16,7 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 | `src/views/flashcards-manager.ts` — `parseBlockFSRS`, `readScheduleSnapshot`, `updateBlockFSRS`, `applyScheduleSnapshot`, `rate`, `readProperty`, `stripScheduledProperties` | Lectura/escritura de programación en Markdown |
 | `src/store/review-progress.ts` — `record`, `commitUndo`, `commitRedo` | Diario y deshacer/rehacer; en Tauri persiste vía `tauri/commands.ts` (`readReviewProgressCmd` / `writeReviewProgressCmd` / `clearReviewProgressCmd`) |
 | `src/desktop.ts` — `applyFSRSRating`, `findReviewCardBlock`; `src/mobile/review-app.ts` — `rate` | Flujo de calificación en escritorio y APK |
-| `src/editor/flashcard-target.ts` — `resolveCardTargetIds`; `src/desktop.ts` — `cardTargetIds`, `createBasicCardFromSelection`, `deleteFlashcardsInSelection` | Atajos `Alt+R`/`Alt+T`: resuelven el bullet objetivo (selección → cursor → foco) y evitan duplicar `#card` en bullets que ya generan tarjeta |
+| `src/editor/flashcard-target.ts` — `resolveCardTargetIds`; `src/desktop.ts` — `cardTargetIds`, `createBasicCardFromSelection`, `deleteFlashcardsInSelection` | Atajos `Alt+R`/`Alt+T`: resuelven el bullet objetivo (selección → foco real → cursor guardado) y evitan duplicar `#card` en bullets que ya generan tarjeta |
 
 ## 2. Invariantes que deben cumplirse
 
@@ -30,7 +30,7 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 8. **Rollback**: si falla `savePage` o `record`, se revierten contenido **en disco**, estadísticas y celebración; si falla `persist` en undo/redo, se restauran el evento y las pilas.
 9. **Teclas de calificación**: cuatro teclas no vacías, únicas y comparables (`normalizeRatingKeys`).
 10. **Identidad**: `card.id = fc-<tipo>-<page.id>-<b-N>`; la huella ignora propiedades FSRS y espacios. No cambiarla sin migrar `.sinnotas/progress/reviews.json`.
-11. **Atajos de creación/borrado**: sin selección de bullets, el objetivo es el bullet con el cursor o el enfocado; con selección gana la raíz de mayor jerarquía. No añadir `#card` si `isFlashcardBlockContent()` ya es `true` (`::`, cloze, oclusión): cambiaría la pregunta y la huella. Quitar marcadores conserva el contenido y la indentación. Los avisos están traducidos a en/zh.
+11. **Atajos de creación/borrado**: sin selección de bullets, el objetivo es el `.block-editor` enfocado (incluso si `cursorState` apunta a otro bullet por un clic previo); solo se usa el cursor guardado cuando no hay foco en un editor. Con selección gana la raíz de mayor jerarquía. No añadir `#card` si `isFlashcardBlockContent()` ya es `true` (`::`, cloze, oclusión): cambiaría la pregunta y la huella. Quitar marcadores conserva el contenido y la indentación. Los avisos están traducidos a en/zh.
 
 ## 3. Verificación automática
 

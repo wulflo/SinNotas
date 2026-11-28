@@ -2092,12 +2092,15 @@ select {
   box-shadow: 0 4px 14px -5px color-mix(in srgb, var(--ls-accent) 60%, transparent);
 }
 
-/* La barra lateral de Aero usaba puntos de colores fijos, borde interior y
- * poco contraste. Se normaliza con tokens para los 3 estilos × 2 modos. */
+/* Navegación vertical de Ajustes: una sola superficie contenedora y una
+ * lista de elementos callados, con el activo marcado solo por el acento.
+ * Inspirado en la navigation rail de Material 3 y el SidebarMenuButton de
+ * shadcn/ui: el indicador envuelve la etiqueta, sin bordes de un solo lado
+ * ni puntos de colores por sección. Válido en los 3 estilos × 2 modos. */
 .settings-dropdown-menu .settings-tabs {
-  background: color-mix(in srgb, var(--ls-bg-secondary) 62%, transparent);
+  background: color-mix(in srgb, var(--ls-bg-secondary) 55%, transparent);
   border: 1px solid var(--ls-border-subtle);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 6px;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -2105,13 +2108,16 @@ select {
 
 .settings-dropdown-menu .settings-tab {
   width: 100%;
-  padding: 9px 12px;
-  border: 1px solid transparent;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--ls-text-muted);
+  font-weight: 500;
   text-align: left;
   box-shadow: none;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .settings-dropdown-menu .settings-tab::before {
@@ -2120,17 +2126,50 @@ select {
 
 .settings-dropdown-menu .settings-tab:hover {
   background: var(--ls-bg-hover);
-  border-color: var(--ls-border-subtle);
   color: var(--ls-text-title);
   box-shadow: none;
 }
 
 .settings-dropdown-menu .settings-tab.active {
   background: var(--ls-accent-subtle);
-  border-color: color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
   color: var(--ls-accent);
   font-weight: 650;
   box-shadow: none;
+}
+
+.settings-dropdown-menu .settings-tab:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+
+/* En Android/móvil las pestañas van en horizontal: mismas reglas que la
+ * navegación vertical, sin el `border-bottom` suelto ni el desborde a los
+ * bordes del diálogo que heredaban de la capa Aero. */
+@media (max-width: 720px) {
+  .settings-overlay .settings-dropdown-menu .settings-tabs {
+    position: sticky;
+    top: 0;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--ls-border-subtle);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ls-bg-secondary) 62%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .settings-overlay .settings-dropdown-menu .settings-tab {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 34px;
+    border: 0;
+  }
+
+  .settings-overlay .settings-dropdown-menu .settings-tab.active {
+    background: var(--ls-accent-subtle);
+    color: var(--ls-accent);
+    box-shadow: none;
+  }
 }
 
 .settings-tab-panel {
@@ -2666,6 +2705,8 @@ input[type="checkbox"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   color: var(--ls-text-muted);
   font-size: calc(12px * var(--ls-font-scale, 1));
 }
@@ -2675,7 +2716,7 @@ input[type="checkbox"] {
   padding: 5px 28px 5px 9px;
   border: 1px solid var(--ls-border-color);
   border-radius: 7px;
-  background-color: var(--ls-bg-secondary);
+  background-color: var(--fc-chip-bg, var(--ls-bg-primary));
   color: var(--ls-text-primary);
   font: inherit;
   cursor: pointer;
@@ -5065,13 +5106,17 @@ body.is-bullet-selecting {
   height: 0;
 }
 
+/* Mismo lenguaje visual que el interruptor del panel de productividad:
+ * pista rectangular de radio pequeño y botón cuadrado redondeado, sin el
+ * halo de color fijo que hacía parecer un estado de error. */
 .snapshot-toggle-slider {
   position: relative;
-  width: 44px;
-  height: 24px;
-  border-radius: 12px;
-  background: var(--ls-text-muted);
-  transition: background 0.2s ease, box-shadow 0.2s ease;
+  width: 38px;
+  height: 22px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: 6px;
+  background: var(--ls-bg-tertiary);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
   flex-shrink: 0;
 }
 
@@ -5080,26 +5125,31 @@ body.is-bullet-selecting {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  transition: transform 0.2s ease;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--ls-text-muted);
+  transition: transform 160ms ease, background 160ms ease;
 }
 
 .snapshot-toggle-switch input[type="checkbox"]:checked + .snapshot-toggle-slider {
-  background: #2e7d32; /* green */
-  box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.3);
+  border-color: var(--ls-accent);
+  background: color-mix(in srgb, var(--ls-accent) 30%, var(--ls-bg-tertiary));
+  box-shadow: none;
 }
 
 .snapshot-toggle-switch input[type="checkbox"]:checked + .snapshot-toggle-slider::before {
-  transform: translateX(20px);
+  transform: translateX(16px);
+  background: var(--ls-accent);
 }
 
 .snapshot-toggle-switch input[type="checkbox"]:not(:checked) + .snapshot-toggle-slider {
-  background: #c62828; /* red */
-  box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.3);
+  background: var(--ls-bg-tertiary);
+  box-shadow: none;
+}
+
+.snapshot-toggle-switch input[type="checkbox"]:focus-visible + .snapshot-toggle-slider {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ls-accent) 30%, transparent);
 }
 
 .snapshot-toggle-switch input[type="checkbox"]:disabled + .snapshot-toggle-slider {
@@ -6780,26 +6830,116 @@ body.is-bullet-selecting {
 }
 
 .flashcards-container {
+  container-type: inline-size;
+  container-name: flashcards;
   max-width: 100%;
   margin: 40px auto;
   padding: 0 40px;
   width: 100%;
 }
 
+/* Toda la cabecera del repaso es una sola superficie: títulos/pestañas,
+ * controles y progreso comparten caja. Los controles interiores usan el fondo
+ * primario para contrastar con ella, en vez de apilar cajas dentro de cajas. */
+/* La barra superior usa exactamente la misma superficie que la tarjeta, para
+ * que no haya un salto de fondo entre ambos bloques en ningún estilo/modo. */
+:root {
+  --fc-bar-bg: var(--ls-card-bg);
+}
+
+/* En Aero la tarjeta usa el vidrio (con opacidad distinta según modo). */
+:root[data-visual="aero"][data-theme="light"] {
+  --fc-bar-bg: var(--ma-glass-strong, var(--ls-card-bg));
+}
+
+:root[data-visual="aero"]:not([data-theme="light"]) {
+  --fc-bar-bg: var(--ma-glass, var(--ls-card-bg));
+}
+
+/* Los controles van un escalón por encima de esa superficie común; los tokens
+ * `--md-*` ya tienen un valor distinto en Aero/Lino/Dracula y claro/oscuro. */
+:root[data-theme="light"] {
+  --fc-chip-bg: var(--md-surface-container-lowest);
+  --fc-chip-border: var(--md-outline-variant);
+}
+
+:root:not([data-theme="light"]) {
+  --fc-chip-bg: var(--md-surface-container-high);
+  --fc-chip-border: var(--md-outline-variant);
+}
+
 .flashcard-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-  gap: 16px;
+  gap: 12px;
+  margin-bottom: 0;
+  padding: 8px 12px 18px;
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 24%, var(--ls-card-border));
+  border-bottom: 1px solid var(--ls-border-subtle);
+  border-radius: 12px 12px 0 0;
+  background: var(--fc-bar-bg);
+  box-shadow: none;
+}
+
+.flashcard-tabs {
+  justify-self: start;
+}
+
+.flashcard-progress {
+  justify-self: center;
+}
+
+.flashcard-header-actions {
+  justify-self: end;
 }
 
 .flashcard-header-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+/* Los controles del repaso son un grupo de layout dentro de la caja única;
+ * no llevan superficie propia para que los botones contrasten con el exterior. */
+.flashcard-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.flashcard-toolbar .flashcard-deck-switcher {
+  padding-left: 6px;
+}
+
+.flashcard-toolbar .flashcard-deck-switcher select {
+  height: 28px;
+  max-width: 150px;
+  padding: 4px 24px 4px 8px;
+  border-radius: 6px;
+}
+
+.flashcard-toolbar .custom-select {
+  flex: 0 1 auto;
+  min-width: 110px;
+  white-space: nowrap;
+  height: 28px;
+  padding: 4px 24px 4px 8px;
+  border-color: var(--fc-chip-border, var(--md-outline-variant, var(--ls-border-color)));
+  border-radius: 6px;
+  background-color: var(--fc-chip-bg, var(--md-surface-container-lowest));
+  color: var(--ls-text-primary);
+}
+
+.flashcard-toolbar .font-option-btn {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
 }
 
 .flashcard-history-button,
@@ -6812,6 +6952,14 @@ body.is-bullet-selecting {
   justify-content: center;
   font-size: calc(18px * var(--ls-font-scale, 1));
   line-height: 1;
+}
+
+.flashcard-toolbar .flashcard-history-button,
+.flashcard-toolbar .flashcard-sync-button {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  font-size: calc(16px * var(--ls-font-scale, 1));
 }
 
 .flashcard-history-button:disabled {
@@ -6889,16 +7037,15 @@ body.is-bullet-selecting {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ls-accent) 30%, transparent);
 }
 
-.flashcard-heading {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+.flashcard-title {
+  margin: 0 0 10px;
+  text-align: center;
 }
 
 .flashcard-tabs {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .flashcard-tab {
@@ -6911,27 +7058,30 @@ body.is-bullet-selecting {
   cursor: pointer;
 }
 
-.flashcard-tab:hover,
-.flashcard-tab.active {
+.flashcard-tab:hover {
   border-color: var(--ls-accent);
   background: var(--ls-accent-subtle);
   color: var(--ls-accent);
 }
 
-/* Controles de Flashcards: en claro se aclaran para separarlos del fondo;
- * en oscuro se refactorizan con superficie de tema y borde de acento tenue. */
-[data-theme="light"] .flashcards-container .font-option-btn,
-[data-theme="light"] .flashcards-container .flashcard-tab {
-  background: color-mix(in srgb, var(--ls-bg-primary) 94%, transparent);
-  border-color: color-mix(in srgb, var(--ls-border-color) 55%, transparent);
-  color: var(--ls-text-primary);
+/* La pestaña activa va rellena de acento para que se distinga de las demás
+ * dentro de la barra, con el texto de primer plano que define cada tema. */
+.flashcard-header .flashcard-tabs .flashcard-tab.active {
+  background: var(--md-primary, var(--ls-accent));
+  border-color: var(--md-primary, var(--ls-accent));
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  font-weight: 650;
+  box-shadow: none;
 }
 
-[data-theme="dark"] .flashcards-container .font-option-btn,
-[data-theme="dark"] .flashcards-container .flashcard-tab {
-  background: color-mix(in srgb, var(--md-surface-container-high, var(--ls-bg-secondary)) 82%, transparent);
-  border-color: color-mix(in srgb, var(--ls-accent) 28%, var(--ls-border-color));
-  color: var(--ls-text-title);
+/* Controles de Flashcards: Surface «lowest» sobre la caja «highest». Cada
+ * estilo (Aero/Lino/Dracula) y modo (claro/oscuro) aporta sus propios valores
+ * a través de los tokens `--md-*`, sin hexádecimos nuevos aquí. */
+.flashcards-container .font-option-btn,
+.flashcards-container .flashcard-tab {
+  background: var(--fc-chip-bg, var(--ls-bg-primary));
+  border-color: var(--fc-chip-border, var(--ls-border-color));
+  color: var(--ls-text-primary);
 }
 
 [data-theme="light"] .flashcards-container .font-option-btn:hover,
@@ -6950,6 +7100,16 @@ body.is-bullet-selecting {
   background: color-mix(in srgb, var(--ls-accent) 20%, var(--md-surface-container-high, var(--ls-bg-secondary)));
   border-color: var(--ls-accent);
   color: var(--ls-text-title);
+}
+
+/* La pestaña activa gana sobre las reglas de hover/active anteriores: va
+ * rellena de acento en claro y oscuro para que se lea de un vistazo. */
+[data-theme] .flashcards-container .flashcard-header .flashcard-tabs .flashcard-tab.active {
+  background: var(--md-primary, var(--ls-accent));
+  border-color: var(--md-primary, var(--ls-accent));
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  font-weight: 650;
+  box-shadow: none;
 }
 
 .flashcard-card-header {
@@ -7030,6 +7190,20 @@ body.is-bullet-selecting {
   max-height: calc(100vh - 190px);
   overflow-y: auto;
   box-shadow: 0 12px 40px color-mix(in srgb, var(--ls-accent) 10%, transparent);
+}
+
+/* Con el explorador abierto, la barra y la lista forman la misma superficie
+ * que en la pestaña Repasar: sin borde entre ambas y con radios continuos. */
+.flashcards-container.is-explorer .flashcard-header {
+  border-radius: 12px 12px 0 0;
+}
+
+.flashcards-container.is-explorer .flashcard-explorer {
+  margin-top: 0;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--fc-bar-bg);
+  box-shadow: none;
 }
 
 .flashcard-explorer[hidden] {
@@ -7151,6 +7325,7 @@ body.is-bullet-selecting {
   border: 1px solid var(--ls-border-subtle);
   border-radius: 8px;
   background: var(--ls-bg-secondary);
+  font-size: calc(12px * var(--ls-font-scale, 1));
 }
 
 .flashcard-explorer-item header {
@@ -7245,10 +7420,43 @@ body.is-bullet-selecting {
   background: rgba(224, 108, 117, 0.15);
 }
 
+.flashcard-explorer-locate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ls-text-muted);
+  font-size: calc(13px * var(--ls-font-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.flashcard-explorer-locate:hover,
+.flashcard-explorer-locate:focus-visible {
+  border-color: var(--ls-accent);
+  color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+}
+
+.flashcard-explorer-question:not(.has-image),
+.flashcard-explorer-answer:not(.has-image) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre-wrap;
+}
+
 .flashcard-explorer-question {
   color: var(--ls-text-title);
   font-weight: 600;
-  white-space: pre-wrap;
 }
 
 .flashcard-explorer-answer {
@@ -7256,7 +7464,15 @@ body.is-bullet-selecting {
   padding-top: 8px;
   border-top: 1px solid var(--ls-border-subtle);
   color: var(--ls-text-primary);
-  white-space: pre-wrap;
+}
+
+/* La parte revelada de una cloze usa el acento tanto en el explorador como en
+ * la tarjeta de repaso, en lugar del verde de las calificaciones. */
+.flashcard-explorer-answer .cloze-revealed,
+#view-flashcards .card-answer .cloze-revealed {
+  background-color: color-mix(in srgb, var(--ls-accent) 18%, transparent);
+  color: var(--ls-accent);
+  border-color: color-mix(in srgb, var(--ls-accent) 45%, transparent);
 }
 
 .flashcard-explorer-empty {
@@ -7285,6 +7501,10 @@ body.is-bullet-selecting {
   color: var(--ls-text-muted);
 }
 
+.flashcard-progress[hidden] {
+  display: none;
+}
+
 .flashcard-progress-ring {
   width: 20px;
   height: 20px;
@@ -7307,6 +7527,53 @@ body.is-bullet-selecting {
   stroke-dasharray: 56.55;
   stroke-dashoffset: var(--progress-offset, 56.55);
   transition: stroke-dashoffset 220ms ease;
+}
+
+/* El ancho que importa es el del contenido, no el de la ventana: con la
+ * sidebar abierta la cabecera puede colapsar aunque el viewport sea ancho. */
+@container flashcards (max-width: 980px) {
+  .flashcard-header {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 10px;
+  }
+
+  .flashcard-header-actions {
+    justify-self: stretch;
+    justify-content: flex-start;
+  }
+
+  .flashcard-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .flashcard-progress {
+    justify-self: center;
+    white-space: nowrap;
+  }
+}
+
+@container flashcards (max-width: 420px) {
+  .flashcard-toolbar {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .flashcard-toolbar .custom-select {
+    min-width: 96px;
+  }
+
+  .flashcard-toolbar .font-option-btn {
+    padding: 4px 8px;
+  }
+
+  .flashcard-deck-switcher {
+    gap: 4px;
+  }
+
+  .flashcard-progress {
+    width: 100%;
+  }
 }
 
 .flashcard-box {
@@ -7364,8 +7631,14 @@ body.is-bullet-selecting {
   gap: 8px;
 }
 
+/* La tarjeta continúa la superficie de la cabecera: mismo fondo, sin borde
+ * superior y con el radio solo en la parte inferior. */
 .flashcard-review-layout > .flashcard-box {
   min-width: 0;
+  margin-top: 0;
+  padding-top: 18px;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
 }
 
 /* Pomodoro, actividad y progreso son tres tarjetas separadas debajo de la
@@ -7456,17 +7729,25 @@ body.mobile-full-editor .flashcard-review-tools {
 
 .focus-panel-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   color: var(--ls-text-muted);
   font-size: calc(11px * var(--ls-font-scale, 1));
 }
 
 .focus-panel-title-group {
   display: inline-flex;
+  flex: 1 1 auto;
   min-width: 0;
   align-items: center;
   gap: 4px;
+}
+
+.focus-panel h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .focus-panel-settings {
@@ -7851,6 +8132,8 @@ body.mobile-full-editor .flashcard-review-tools {
 .focus-panel-heading > #flashcard-points-badge,
 .focus-panel-heading > #flashcard-heatmap-total {
   display: inline-flex;
+  flex: 0 0 auto;
+  max-width: 100%;
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
@@ -8058,10 +8341,10 @@ body.mobile-full-editor .flashcard-review-tools {
 }
 
 #app.flashcard-focus-mode .flashcard-header {
-  justify-content: center;
+  justify-items: center;
 }
 
-#app.flashcard-focus-mode .flashcard-heading {
+#app.flashcard-focus-mode .flashcard-title {
   display: none;
 }
 
@@ -8160,11 +8443,15 @@ body.mobile-full-editor .flashcard-review-tools {
   overflow-wrap: break-word;
 }
 
-/* Contexto de la tarjeta: bullet padre inmediato, fuera de pregunta/respuesta. */
+/* Contexto de la tarjeta: bullet padre inmediato, fuera de pregunta/respuesta.
+ * Notita clara y discreta, sin viñeta ni regla lateral. */
 .flashcard-parent-context {
-  margin: 2% 0 0;
-  padding: 2px 0 2px 10px;
-  border-left: 3px solid color-mix(in srgb, var(--ls-accent) 55%, transparent);
+  max-width: 100%;
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ls-border-subtle);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ls-accent) 4%, var(--ls-card-bg));
   color: var(--ls-text-muted);
   font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1) * 0.82);
   font-weight: 500;
@@ -8172,6 +8459,32 @@ body.mobile-full-editor .flashcard-review-tools {
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* El texto conserva el padding lateral de la caja, como en el resto de
+ * recuadros de la tarjeta. */
+.flashcard-parent-context > span {
+  display: block;
+}
+
+/* El contexto puede traer wikilinks o código: todo debe partir si no cabe. */
+.flashcard-parent-context p {
+  margin: 0;
+}
+
+.flashcard-parent-context a,
+.flashcard-parent-context code {
+  overflow-wrap: anywhere;
+}
+
+/* Los wikilinks siguen renderizándose, pero dentro de Flashcards comparten
+ * el color del texto: no se distinguen del resto de la tarjeta ni del padre. */
+#view-flashcards .card-question .markdown-wikilink,
+#view-flashcards .card-answer .markdown-wikilink,
+#view-flashcards .flashcard-parent-context .markdown-wikilink,
+#view-flashcards .flashcard-parent-context a {
+  color: inherit;
+  text-decoration: none;
 }
 
 .flashcard-parent-context[hidden] {

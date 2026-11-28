@@ -1130,6 +1130,54 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
     expect(child?.parentContent).toBe("Tema principal");
   });
 
+  it("renderiza el Markdown del bullet padre, no el texto tal cual", () => {
+    const page: PageData = {
+      id: "p-parent-md",
+      title: "Contexto MD",
+      path: "notes/Contexto MD.md",
+      frontmatter: [],
+      blocks: [
+        {
+          id: "parent",
+          type: "text",
+          content: "Detalles de [[Rust Core]] y **atomicidad**",
+          children: [{ id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] }],
+        },
+      ],
+    };
+
+    const cards = new FlashcardsManager().scanVault([page], "new-first");
+    const child = cards.find((card) => card.blockId === "child");
+
+    expect(child?.parentContent).toContain("markdown-wikilink");
+    expect(child?.parentContent).toContain("<strong>atomicidad</strong>");
+    expect(child?.parentContent).not.toContain("[[Rust Core]]");
+  });
+
+  it("acota el contexto largo para que no rompa la tarjeta", () => {
+    const long = "Palabra ".repeat(40);
+    const page: PageData = {
+      id: "p-parent-long",
+      title: "Contexto largo",
+      path: "notes/Contexto largo.md",
+      frontmatter: [],
+      blocks: [
+        {
+          id: "parent",
+          type: "text",
+          content: long,
+          children: [{ id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] }],
+        },
+      ],
+    };
+
+    const cards = new FlashcardsManager().scanVault([page], "new-first");
+    const child = cards.find((card) => card.blockId === "child");
+
+    expect(child?.parentContent?.endsWith("…")).toBe(true);
+    expect(child!.parentContent!.length).toBeLessThanOrEqual(190);
+  });
+
   it("omite imágenes y bullets sin texto visible", () => {
     const page: PageData = {
       id: "p-parent-image",

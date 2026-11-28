@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.5.10"><img src="https://img.shields.io/badge/version-0.5.10-4f7cff?style=flat-square" alt="Version 0.5.10"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/version-0.6.0-4f7cff?style=flat-square" alt="Version 0.6.0"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -32,6 +32,8 @@
 </picture>
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
+
+> **New in 0.6.0:** unified Flashcards header and card browser, a **↗** button to jump from any card to its bullet in the note, Markdown-rendered parent context, and reliable `Tab`/`Shift+Tab` and card shortcuts. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.6.0).
 
 ---
 

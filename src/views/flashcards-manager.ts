@@ -1130,10 +1130,11 @@ export class FlashcardsManager {
   }
 
   /**
-   * Texto breve del bullet padre para dar contexto a una tarjeta. Se ignoran
+   * HTML breve del bullet padre para dar contexto a una tarjeta. Se ignoran
    * imágenes (no aportan texto legible), las propiedades del sistema y la
-   * respuesta de una tarjeta padre (`::`). Devuelve undefined si no queda nada
-   * útil, para que la interfaz no muestre una línea vacía.
+   * respuesta de una tarjeta padre (`::`). El Markdown se renderiza con el
+   * mismo saneador que el resto de la app, para que wikilinks, negritas y
+   * código se vean como en la nota. Devuelve undefined si no queda nada útil.
    */
   private describeParentBlock(parent: BlockNode | null): string | undefined {
     if (!parent || parent.type === "image") return undefined;
@@ -1141,15 +1142,9 @@ export class FlashcardsManager {
     if (!raw) return undefined;
     const prompt = stripCardTag(stripTaskStatus(raw)).split("::", 1)[0].trim();
     if (!prompt) return undefined;
-    // Markdown básico a texto plano: la interfaz lo pinta con textContent.
-    const plain = prompt
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-      .replace(/[`*_~>#]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!plain) return undefined;
-    return plain.length > 180 ? `${plain.slice(0, 177).trimEnd()}…` : plain;
+    const bounded = prompt.length > 180 ? `${prompt.slice(0, 177).trimEnd()}…` : prompt;
+    const html = renderMarkdownToHtml(bounded).trim();
+    return html || undefined;
   }
 
   /**

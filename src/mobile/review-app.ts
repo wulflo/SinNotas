@@ -3351,7 +3351,12 @@ class MobileReviewApp {
       ? translate("Aprendizaje · sin guardar")
       : `S ${card.fsrs.stability}d · D ${card.fsrs.difficulty} · ${card.fsrs.reps} reps`;
     const parentContent = card.parentContent?.trim() || "";
-    this.refs.parent.textContent = parentContent;
+    this.refs.parent.replaceChildren();
+    if (parentContent) {
+      const text = document.createElement("span");
+      text.innerHTML = sanitizeHtml(parentContent);
+      this.refs.parent.appendChild(text);
+    }
     this.refs.parent.hidden = parentContent.length === 0;
 
     if (card.cardType === "image-occlusion") {

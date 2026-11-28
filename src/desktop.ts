@@ -7685,20 +7685,28 @@ function selectAllBullets(page: PageData = currentPage): void {
 }
 
 /**
- * Objetivo de los atajos de tarjetas: selección de bullets, cursor guardado o
- * bullet enfocado (en ese orden). Antes solo se miraban los dos primeros, así
- * que pulsar el atajo con el cursor en un bullet no hacía nada sin avisar.
+ * Objetivo de los atajos de tarjetas: selección de bullets, bullet enfocado o
+ * cursor guardado (en ese orden). Antes solo se miraban la selección y el
+ * cursor guardado: al hacer clic en otro bullet sin seleccionarlo, el atajo
+ * seguía actuando sobre el bullet editado anteriormente.
  */
 function cardTargetIds(page: PageData): Set<string> {
   const active = document.activeElement;
-  const focusedId = active instanceof HTMLElement
-    ? active.closest<HTMLElement>(".block-editor[data-id]")?.dataset.id ?? null
+  const focusedEditor = active instanceof HTMLElement
+    ? active.closest<HTMLElement>(".block-editor[data-id]")
     : null;
-  return resolveCardTargetIds(page, {
+  const focusedId = focusedEditor?.dataset.id ?? null;
+  const ids = resolveCardTargetIds(page, {
     selectedIds: selectedBulletIds,
     cursorId: cursorState?.blockId ?? null,
     focusedId,
   });
+  // Si manda el foco real, actualizar también el cursor guardado para que el
+  // render posterior no devuelva el foco al bullet equivocado.
+  if (focusedEditor && focusedId && ids.has(focusedId)) {
+    cursorState = { blockId: focusedId, offset: getCaretOffset(focusedEditor) };
+  }
+  return ids;
 }
 
 /** Elimina las flashcards de los bullets seleccionados sin borrar su contenido. */
@@ -13545,6 +13553,7 @@ function showFlashcardPanel(showExplorer: boolean) {
   flashcardExplorerTab.setAttribute("aria-selected", String(showExplorer));
   flashcardReviewPane.hidden = showExplorer;
   flashcardExplorerPane.hidden = !showExplorer;
+  flashcardExplorerPane.closest(".flashcards-container")?.classList.toggle("is-explorer", showExplorer);
   cardProgressEl.hidden = showExplorer;
   flashcardReviewTools.hidden = showExplorer || !flashcardProductivityVisible;
   flashcardFocusToggle.hidden = showExplorer;
@@ -13808,6 +13817,29 @@ async function deleteFlashcardFromExplorer(card: Flashcard): Promise<void> {
   }
 }
 
+/** Abre la nota de una tarjeta del explorador y enfoca su bullet. */
+async function openFlashcardBlock(card: Flashcard): Promise<void> {
+  const page = vault.getPageByTitle(card.pageTitle);
+  if (!page) {
+    showToast(translate("No se encontró la nota de la tarjeta."));
+    return;
+  }
+  await loadPage(page.title);
+  const location = findNodeLocation(currentPage.blocks, card.blockId);
+  const fallback = location ? null : findReviewCardBlock(card);
+  if (!location && !fallback) {
+    showToast(translate("No se encontró el bullet de la tarjeta."));
+    return;
+  }
+  cursorState = { blockId: location ? card.blockId : fallback!.block.id, offset: 0 };
+  clearBulletSelection();
+  renderBlocksTree();
+  const editor = blocksContainer.querySelector<HTMLElement>(
+    `.block-editor[data-id="${cursorState.blockId}"]`
+  );
+  editor?.scrollIntoView({ block: "center" });
+}
+
 function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
   const item = document.createElement("article");
   item.className = "flashcard-explorer-item";
@@ -13826,6 +13858,18 @@ function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
   source.title = `Abrir la nota ${card.pageTitle}`;
   source.addEventListener("click", () => loadPage(card.pageTitle));
 
+  const locateLabel = translate("Ir al bloque en la nota");
+  const locate = document.createElement("button");
+  locate.className = "flashcard-explorer-locate";
+  locate.type = "button";
+  locate.title = locateLabel;
+  locate.setAttribute("aria-label", locateLabel);
+  locate.textContent = "↗";
+  locate.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void openFlashcardBlock(card);
+  });
+
   const remove = document.createElement("button");
   remove.className = "flashcard-explorer-remove";
   remove.type = "button";
@@ -13837,11 +13881,12 @@ function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
     void deleteFlashcardFromExplorer(card);
   });
 
-  header.append(kind, source, remove);
+  header.append(kind, source, locate, remove);
 
   const question = document.createElement("div");
   question.className = "flashcard-explorer-question markdown-rendered";
   if (card.cardType === "image-occlusion") {
+    question.classList.add("has-image");
     question.appendChild(createImageOcclusionPreview(card, false));
   } else {
     question.innerHTML = sanitizeHtml(card.question);
@@ -13850,6 +13895,7 @@ function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
   const answer = document.createElement("div");
   answer.className = "flashcard-explorer-answer markdown-rendered";
   if (card.cardType === "image-occlusion") {
+    answer.classList.add("has-image");
     answer.appendChild(createImageOcclusionPreview(card, true));
   } else {
     answer.innerHTML = sanitizeHtml(card.answer);
@@ -13970,13 +14016,18 @@ function renderFlashcardExplorer(): void {
 }
 
 /**
- * Muestra el bullet padre como contexto de la tarjeta. Es solo texto: se pinta
- * con `textContent` para no interpretar markdown ajeno a la tarjeta.
+ * Muestra el bullet padre como contexto de la tarjeta, con el mismo render
+ * Markdown saneado que la pregunta y la respuesta.
  */
 function syncCardParentContext(card: Flashcard | null): void {
   if (!cardParentContextEl) return;
   const content = card?.parentContent?.trim() || "";
-  cardParentContextEl.textContent = content;
+  cardParentContextEl.replaceChildren();
+  if (content) {
+    const text = document.createElement("span");
+    text.innerHTML = sanitizeHtml(content);
+    cardParentContextEl.appendChild(text);
+  }
   cardParentContextEl.hidden = content.length === 0;
 }
 

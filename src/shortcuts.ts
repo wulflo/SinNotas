@@ -81,11 +81,44 @@ export type ShortcutValidation =
   | { ok: true }
   | { ok: false; reason: "invalid" | "reserved" | "duplicate"; conflictLabel?: string };
 
+/**
+ * Teclas cuyo `code` no empieza por `Key`/`Digit` y cuya representación
+ * canónica conviene tomar del código físico: WebKitGTK puede no resolver el
+ * `key` de estas teclas (avisa «Couldn't get key from code: …») y entonces un
+ * atajo reasignado deja de funcionar de forma intermitente.
+ */
+const CODE_KEY_VALUES: Readonly<Record<string, string>> = {
+  Backquote: "`",
+  Backslash: "\\",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Comma: ",",
+  Equal: "=",
+  IntlBackslash: "\\",
+  Minus: "-",
+  Period: ".",
+  Quote: "'",
+  Semicolon: ";",
+  Slash: "/",
+  Space: "Space",
+  Tab: "Tab",
+};
+
+/**
+ * En X11/GTK, Shift+Tab puede llegar como `ISO_Left_Tab` (o `BackTab`) con
+ * `shiftKey=false` porque el modificador queda consumido por el keysym. Sin
+ * esta normalización el evento no coincide con ningún atajo y el navegador
+ * ejecuta su navegación por Tab: mueve el foco a otro bullet sin sangrar ni
+ * desangrar.
+ */
+const BACKTAB_KEYS: ReadonlySet<string> = new Set(["ISO_Left_Tab", "BackTab"]);
+
 function keyFromEvent(event: KeyboardEvent): string {
   const code = event.code || "";
   if (code.startsWith("Key") && code.length === 4) return code.slice(3);
   if (code.startsWith("Digit") && code.length === 6) return code.slice(5);
-  if (code === "Space" || code === "Slash") return code === "Space" ? "Space" : "/";
+  const fromCode = CODE_KEY_VALUES[code];
+  if (fromCode) return fromCode;
   const key = event.key;
   if (key === " " || key === "Spacebar") return "Space";
   return key.length === 1 ? key.toUpperCase() : key;
@@ -97,12 +130,13 @@ function keyFromEvent(event: KeyboardEvent): string {
  * sueltas como Enter, Tab o Escape para los atajos del editor.
  */
 export function normalizeShortcutEvent(event: KeyboardEvent, allowBareKey = false): string | null {
-  const key = keyFromEvent(event);
+  const isBackTab = BACKTAB_KEYS.has(event.key);
+  const key = isBackTab ? "Tab" : keyFromEvent(event);
   if (!key || ["Shift", "Control", "Meta", "Alt", "CapsLock"].includes(key)) return null;
   const parts: string[] = [];
   if (event.ctrlKey || event.metaKey) parts.push("Mod");
   if (event.altKey) parts.push("Alt");
-  if (event.shiftKey) parts.push("Shift");
+  if (event.shiftKey || isBackTab || event.getModifierState?.("Shift")) parts.push("Shift");
   if (parts.length === 0 && !allowBareKey) return null;
   parts.push(key);
   return parts.join("+");

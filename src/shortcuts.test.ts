@@ -29,6 +29,20 @@ describe("normalización de atajos", () => {
     expect(normalizeShortcutEvent(key({ key: " ", code: "Space", ctrlKey: true }))).toBe("Mod+Space");
   });
 
+  it("normaliza corchetes desde code aunque WebKitGTK no entregue key", () => {
+    expect(normalizeShortcutEvent(key({ key: "[", code: "BracketLeft", altKey: true }))).toBe("Alt+[");
+    expect(normalizeShortcutEvent(key({ key: "", code: "BracketLeft", altKey: true }))).toBe("Alt+[");
+    expect(normalizeShortcutEvent(key({ key: " ", code: "BracketRight", altKey: true }))).toBe("Alt+]");
+  });
+
+  it("resuelve Tab desde code aunque el WebView no entregue key", () => {
+    // No es exclusivo de Linux: cualquier WebView puede dejar `key` vacío o
+    // como "Unidentified". La combinación debe seguir siendo "Tab".
+    expect(normalizeShortcutEvent(key({ key: "", code: "Tab" }), true)).toBe("Tab");
+    expect(normalizeShortcutEvent(key({ key: "Unidentified", code: "Tab" }), true)).toBe("Tab");
+    expect(matchesShortcut(key({ key: "", code: "Tab" }), "indent")).toBe(true);
+  });
+
   it("rechaza teclas sueltas y modificadores", () => {
     expect(normalizeShortcutEvent(key({ key: "a", code: "KeyA" }))).toBeNull();
     expect(normalizeShortcutEvent(key({ key: "Shift", code: "ShiftLeft", shiftKey: true }))).toBeNull();
@@ -38,6 +52,18 @@ describe("normalización de atajos", () => {
     expect(normalizeShortcutEvent(key({ key: "Enter", code: "Enter" }), true)).toBe("Enter");
     expect(normalizeShortcutEvent(key({ key: "Tab", code: "Tab", shiftKey: true }), true))
       .toBe("Shift+Tab");
+  });
+
+  it("normaliza el Shift+Tab de GTK (ISO_Left_Tab) como desangrar", () => {
+    // En X11/GTK, Shift+Tab puede llegar como ISO_Left_Tab con shiftKey=false
+    // porque el modificador queda consumido por el keysym. Sin esto no había
+    // coincidencia y el navegador movía el foco a otro bullet (Tab normal).
+    const backtab = key({ key: "ISO_Left_Tab", code: "Tab" });
+    expect(normalizeShortcutEvent(backtab, true)).toBe("Shift+Tab");
+    expect(matchesShortcut(backtab, "outdent")).toBe(true);
+    expect(matchesShortcut(backtab, "indent")).toBe(false);
+    expect(matchesShortcut(key({ key: "BackTab", code: "Tab" }), "outdent")).toBe(true);
+    expect(normalizeShortcutEvent(key({ key: "Tab", code: "Tab" }), true)).toBe("Tab");
   });
 
   it("formatea Mod como Ctrl/Cmd y las flechas como símbolos", () => {
@@ -90,5 +116,12 @@ describe("asignación de atajos", () => {
   it("no guarda una combinación en conflicto", () => {
     expect(assignBinding("findInNote", "Mod+K")).toMatchObject({ ok: false, reason: "duplicate" });
     expect(getBinding("findInNote")).toBe("Mod+F");
+  });
+
+  it("aplica un atajo con corchete aunque el evento llegue sin key", () => {
+    expect(assignBinding("createCard", "Alt+[")).toEqual({ ok: true });
+    expect(matchesShortcut(key({ key: "", code: "BracketLeft", altKey: true }), "createCard"))
+      .toBe(true);
+    resetBinding("createCard");
   });
 });

@@ -73,6 +73,8 @@ Informe original: `~/Descargas/evidencia-refactor-contratos/09-seguridad.md`; ci
 
 Notas de riesgo aceptado (sin cambios): CSP con la única excepción de `covers.openlibrary.org`; D4 restringe rutas absolutas a PDFs; `gen/schemas/` es generado y CI valida el manifiesto Android.
 
+La auditoría de cierre de la fase de UI de Flashcards no añadió comandos, capabilities ni cambios de CSP: las únicas rutas nuevas que manejan contenido no confiable son `describeParentBlock()` → `renderMarkdownToHtml()` y su posterior `sanitizeHtml()` antes de `innerHTML` en `desktop.ts syncCardParentContext()` y `mobile/review-app.ts`. PoC con `onerror`/`<script>`/`javascript:` dio 0 atributos, 0 scripts y 0 enlaces ejecutables. `npm audit` y `npm audit --omit=dev`: 0 vulnerabilidades. `cargo audit` **ya está en CI** (`.github/workflows/ci.yml`, job `lint-and-test`): no añadir un segundo paso. El hook anti-CSS tiene tests unitarios en `markdown.test.ts` (`sanitizeStyleAttributeValue` rechaza `url()`, `position:fixed`, `z-index`). Un test estático (`src/security-innerhtml.test.ts`) exige que todo `innerHTML` dinámico use un saneador; no se añadió test de integración con DOMPurify porque happy-dom no reproduce el saneado de WebKit.
+
 ## Checklist antes de responder
 
 - [ ] ¿El cambio toca `tauri.conf.json` o capabilities? → verificar CSP y permiso mínimo.
