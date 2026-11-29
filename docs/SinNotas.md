@@ -12,8 +12,11 @@ escritorio completa y una APK Android centrada en el repaso de flashcards.
   fallar `cargo clippy --locked -- -D warnings`.
 - **Toolchain:** `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala
   Rust 1.100.0, para que un clippy futuro no rompa el pipeline sin cambios en el repo.
+- **Diálogos:** el selector de ámbito del borrado de logs ya no aparece en otras
+  confirmaciones (p. ej. «Abrir Repaso»). El botón del `<select>` migrado replica
+  ahora el atributo `hidden` y CSS impone `[hidden] { display:none }` de forma global.
 - **Mantenimiento:** formato Rust limpio (`cargo fmt --check`) e índice técnico
-  (`Estructure.md`) con las líneas y versiones actualizadas. Sin cambios funcionales.
+  (`Estructure.md`) con las líneas y versiones actualizadas.
 
 ## Cambios en 0.6.1
 

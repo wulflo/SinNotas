@@ -1323,6 +1323,15 @@ if (isTauri()) {
     });
 }
 
+/** El ámbito de borrado solo existe en su diálogo; el resto lo oculta. */
+function setAppDialogScopeVisible(visible: boolean): void {
+  if (appDialogScopeLabel) appDialogScopeLabel.hidden = !visible;
+  if (appDialogScope) {
+    appDialogScope.hidden = !visible;
+    syncCustomSelect(appDialogScope);
+  }
+}
+
 function closeAppDialog(): void {
   unmountOverlay(appDialogOverlay);
   const resolveText = textDialogResolver;
@@ -1332,8 +1341,7 @@ function closeAppDialog(): void {
   textDialogAllowEmpty = false;
   confirmDialogResolver = null;
   logDeleteResolver = null;
-  if (appDialogScopeLabel) appDialogScopeLabel.hidden = true;
-  if (appDialogScope) appDialogScope.hidden = true;
+  setAppDialogScopeVisible(false);
   resolveLogDelete?.(null);
   resetTextDialogValidation();      // ← nueva
   appDialogInput.type = "text";
@@ -1384,6 +1392,7 @@ function showTextDialog(
       appDialogTitle.innerText = title;
       appDialogMessage.innerText = options.message || "";
       appDialogMessage.hidden = !options.message;
+      setAppDialogScopeVisible(false);
       appDialogInputLabel.hidden = false;
       appDialogInputLabel.innerText = label;
       appDialogInput.hidden = false;
@@ -1425,9 +1434,11 @@ function showFallbackConfirm(message: string, acceptLabel: string): Promise<bool
   return new Promise((resolve) => {
     confirmDialogResolver = resolve;
     runModalBoundary("el diálogo de confirmación", closeAppDialog, () => {
-      appDialogTitle.innerText = "Confirmar acción";
+      resetTextDialogValidation();
+      appDialogTitle.innerText = translate("Confirmar acción");
       appDialogMessage.innerText = message;
       appDialogMessage.hidden = false;
+      setAppDialogScopeVisible(false);
       appDialogInputLabel.hidden = true;
       appDialogInput.hidden = true;
       appDialogInput.required = false;
@@ -1446,18 +1457,15 @@ function confirmLogDeletion(
   return new Promise((resolve) => {
     logDeleteResolver = resolve;
     runModalBoundary("el diálogo de confirmación", closeAppDialog, () => {
+      resetTextDialogValidation();
       appDialogTitle.innerText = translate("Confirmar borrado");
       appDialogMessage.innerText = message;
       appDialogMessage.hidden = false;
       appDialogInputLabel.hidden = true;
       appDialogInput.hidden = true;
       appDialogInput.required = false;
-      if (appDialogScopeLabel) appDialogScopeLabel.hidden = false;
-      if (appDialogScope) {
-        appDialogScope.hidden = false;
-        appDialogScope.value = "all";
-        syncCustomSelect(appDialogScope);
-      }
+      if (appDialogScope) appDialogScope.value = "all";
+      setAppDialogScopeVisible(true);
       appDialogAccept.innerText = acceptLabel;
       mountOverlay(appDialogOverlay);
       appDialogScope?.focus();
@@ -1474,6 +1482,7 @@ appDialogForm.addEventListener("submit", (event) => {
     textDialogResolver = null;
     textDialogAllowEmpty = false;
     resetTextDialogValidation();
+    setAppDialogScopeVisible(false);
     unmountOverlay(appDialogOverlay);
     const raw = appDialogInput.value.trim();
     appDialogInput.type = "text";
@@ -1484,6 +1493,7 @@ appDialogForm.addEventListener("submit", (event) => {
     const resolve = logDeleteResolver;
     logDeleteResolver = null;
     const scope = (appDialogScope?.value ?? "all") as LogDeleteScope;
+    setAppDialogScopeVisible(false);
     unmountOverlay(appDialogOverlay);
     resolve(scope);
     return;
@@ -1491,6 +1501,7 @@ appDialogForm.addEventListener("submit", (event) => {
   if (confirmDialogResolver) {
     const resolve = confirmDialogResolver;
     confirmDialogResolver = null;
+    setAppDialogScopeVisible(false);
     unmountOverlay(appDialogOverlay);
     resolve(true);
   }

@@ -33,7 +33,7 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.6.2:** maintenance release — the CI lint error from 0.6.1 is fixed, Rust is pinned to 1.100.0 in CI for reproducible checks, formatting is clean, and the technical index is up to date. No user-visible changes. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.6.2).
+> **New in 0.6.2:** maintenance release — the CI lint error from 0.6.1 is fixed, Rust is pinned to 1.100.0 in CI, formatting is clean, the technical index is up to date, and the log-scope selector no longer leaks into other confirmation dialogs such as «Open Review». See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.6.2).
 
 > **Previous (0.6.1):** monthly shards for review and focus logs, year-by-year statistics with bar charts and year arrows, scope-aware log deletion (all / previous years / current year), an **About** tab, and paginated backlinks and snapshot history for large vaults.
 

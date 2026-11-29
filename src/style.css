@@ -1,3 +1,10 @@
+/* Muchos controles definen `display` por classe (`.custom-select`,
+ * `.font-option-btn`, paneles...), y esa regla de autor gana al `[hidden]` del
+ * navegador. Imponerlo globalmente evita botones y desplegables fantasma. */
+[hidden] {
+  display: none !important;
+}
+
 :root {
   /* Dark Theme (Default) */
   --ls-bg-primary: #0b0c0e;

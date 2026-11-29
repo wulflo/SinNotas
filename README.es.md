@@ -33,7 +33,7 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.6.2:** release de mantenimiento — corregido el error de lint del CI de 0.6.1, Rust fijado a 1.100.0 en CI para chequeos reproducibles, formato limpio e índice técnico actualizado. Sin cambios visibles para el usuario. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.6.2).
+> **Novedades en 0.6.2:** release de mantenimiento — corregido el error de lint del CI de 0.6.1, Rust fijado a 1.100.0 en CI, formato limpio, índice técnico actualizado y el selector de ámbito de logs ya no aparece en otros diálogos de confirmación como «Abrir Repaso». Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.6.2).
 
 > **Anterior (0.6.1):** shards mensuales para repasos y minutos de enfoque, estadísticas por año con gráficas de barras y flechas, borrado de logs por ámbito (todos / años anteriores / año actual), pestaña **Acerca de** y paginación de retroenlaces e historial de snapshots en bóvedas grandes.
 

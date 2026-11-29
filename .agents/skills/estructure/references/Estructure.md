@@ -132,7 +132,7 @@
 5. Si no: `mountMobileReviewApp()` (`src/mobile/review-app.ts`).
 6. Si falla cualquier cosa: `src/main.ts:42-50` reemplaza el body por un mensaje de error y llama a `hideAppSplash()`.
 7. Las decisiones puras de este flujo viven en `src/boot-invariants.ts`: `shouldRenderEditorOnBoot()` y `needsEditorHydration()` deciden si el editor se pinta y si la nota metadata-only se hidrata **antes** del primer render (bug histórico «nota vacía hasta pulsar +»). Tests: `boot-invariants.test.ts`.
-8. Entrar en Repaso desde escritorio (`#btn-enter-review-mode`) pasa por `desktop.ts confirmAction()` antes de `requestReviewMode()`; cancelar deja `sinnotas-review-mode` intacto. El botón móvil «Volver al repaso» no pide confirmación.
+8. Entrar en Repaso desde escritorio (`#btn-enter-review-mode`) pasa por `desktop.ts confirmAction()` antes de `requestReviewMode()`; cancelar deja `sinnotas-review-mode` intacto. El botón móvil «Volver al repaso» no pide confirmación. Los diálogos comparten `#app-dialog`: `setAppDialogScopeVisible()` oculta `#app-dialog-scope` salvo en el borrado de logs por ámbito, para que no aparezca en otras confirmaciones.
 
 ### 1.4 Modos de app y cómo se eligen
 
@@ -823,7 +823,7 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 | :--- | ---: | :--- |
 | `all-pages.ts` | 182 | `filterAllPages()` (80): tokens plegados sobre `título \0 path`; `sortAllPages()` (145): fijadas arriba, `Intl.Collator` numérico, fechas desconocidas al final, desempate estable. `pageUpdatedMs()` (107) y `pageCreatedMs()` (118) prefieren las marcas ms de Rust. |
 | `kanban-view.ts` | 302 | `KanbanManager` (6): `scanTasks()` (44) con epochs, `scanTasksForPage()` (152) extrae TODO/LATER→todo, DOING/NOW→doing, DONE→done y los metadatos `task-due::`, `doing-started-at::`, `done-at::`, `doing-duration-seconds::`; `formatBlockWithStatus()` (248) reescribe el prefijo conservando metadatos ajenos. El render del tablero está en `desktop.ts:10962`. |
-| `custom-select.ts` | 252 | `CustomSelect` (25), `migrateSelect()` (236), `syncCustomSelect()` (249). El `<select>` original sigue siendo la fuente de verdad; el menú se inserta en `document.body`, con navegación por teclado y `change` sintético. |
+| `custom-select.ts` | 252 | `CustomSelect` (25), `migrateSelect()` (247), `syncCustomSelect()` (265). El `<select>` original sigue siendo la fuente de verdad; `sync()` replica `select.hidden` en el botón, así que ocultar el `<select>` oculta también el botón. El menú se inserta en `document.body`, con navegación por teclado y `change` sintético. |
 | `virtual-list.ts` | 353 | `VirtualList<T>` (92), `computeVisibleRange()` (55), `findIndexAtOffset()` (32), `renderWindow()` (237). Altura variable con caché por clave, `overscan=300`, `anchorIndex` para evitar saltos, `ResizeObserver`. Con 15.000 filas solo monta <25. |
 
 ---
@@ -941,7 +941,7 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 
 | Archivo | Líneas | Banners / secciones (línea aprox.) |
 | :--- | ---: | :--- |
-| `style.css` | 11.465 | `:root` con tema oscuro, tokens `--ls-*` y escalas de controles; `[data-theme=light]`; acentos; tipografía; sidebar; omnibar; workspace y headbar; ajustes y CustomSelect; mazos; outliner; tablas y código; Kanban; historial; snapshots; mapa conceptual; toast; IMAGE OCCLUSION; vault manager; atajos; oclusiones/zoom; FLASHCARDS y productividad; APK editor completo; grafo; todas las páginas y diarios; transiciones; actualizaciones; sidebar en mosaico. Buscar por selector: los números de línea cambian con cada fase. |
+| `style.css` | 11.629 | `[hidden] { display:none !important }` global (los controles con `display` propio lo ignoraban); `:root` con tema oscuro, tokens `--ls-*` y escalas de controles; `[data-theme=light]`; acentos; tipografía; sidebar; omnibar; workspace y headbar; ajustes y CustomSelect; mazos; outliner; tablas y código; Kanban; historial; snapshots; mapa conceptual; toast; IMAGE OCCLUSION; vault manager; atajos; oclusiones/zoom; FLASHCARDS y productividad; APK editor completo; grafo; todas las páginas y diarios; transiciones; actualizaciones; sidebar en mosaico. Buscar por selector: los números de línea cambian con cada fase. |
 | Cabecera de Flashcards | `--fc-surface-padding: 3%` (en `:root`) iguala el padding lateral de `.flashcard-header` y `.flashcard-box`, de modo que pestañas y Focus quedan alineados con el contenido de la tarjeta. `.flashcard-parent-context` / `.mobile-parent-context` usan `width: fit-content`. |
 | Altura de controles | `--ls-control-height-sm/md/lg` (32/40/46 px en `:root`): `sm` para iconos/pestañas/select/toolbars, `md` para botones de acción, `lg` para diálogos y editor de tarjeta. Los usa `.btn-icon`, `.font-option-btn`, `.btn-primary`, `.flashcard-tab`, `.card-editor-*` y `.table-toolbar-button`. |
 | Tipografía de controles | `--ls-font-size-control` (`calc(13px * var(--ls-font-scale, 1))`) y regla base `button { font: inherit; font-size: var(--ls-font-size-control) }` en `style.css` para que ningún botón caiga en Arial del UA. |

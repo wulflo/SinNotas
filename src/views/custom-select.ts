@@ -76,6 +76,9 @@ export class CustomSelect {
     const selected = Array.from(this.select.options).find((option) => option.value === value);
     this.root.textContent = selected ? selected.textContent || selected.value : "";
     this.root.setAttribute("aria-expanded", String(this.isOpen));
+    // El `<select>` sigue siendo la fuente de verdad: si se oculta (por ejemplo
+    // al reutilizar un diálogo), el botón personalizado debe ocultarse también.
+    this.root.hidden = this.select.hidden;
   }
 
   public setDisabled(disabled: boolean): void {

@@ -137,4 +137,19 @@ describe("migrateSelect", () => {
     expect(custom.root.textContent).toBe("Opción B");
     expect(custom.value).toBe("b");
   });
+
+  it("el botón personalizado respeta el atributo hidden del select", () => {
+    const select = makeSelect([{ value: "a", label: "Opción A" }], "a");
+    select.hidden = true;
+    const custom = migrateSelect(select)!;
+    expect(custom.root.hidden).toBe(true);
+
+    select.hidden = false;
+    syncCustomSelect(select);
+    expect(custom.root.hidden).toBe(false);
+
+    select.hidden = true;
+    syncCustomSelect(select);
+    expect(custom.root.hidden).toBe(true);
+  });
 });
