@@ -27,6 +27,7 @@ use walkdir::WalkDir;
 
 pub mod bibliography_lookup;
 pub mod content_search;
+pub mod remote_image;
 #[cfg(test)]
 use content_search::{count_folded_occurrences, folded_bytes_to_utf16_index};
 use content_search::{
@@ -5200,6 +5201,7 @@ pub fn run() {
             search_content,
             graph_links,
             bibliography_lookup::bibliography_lookup,
+            remote_image::fetch_remote_image,
             pick_vault_root,
             list_system_fonts,
             resolve_image_path,

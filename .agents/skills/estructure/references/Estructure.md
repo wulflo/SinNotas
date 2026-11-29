@@ -1330,3 +1330,14 @@ Este índice es un mapa, no una guía de cambio: para entender **por qué** se t
 | Deshacer/rehacer | `MAX_HISTORY_STACK = 100` también en sesión | Antes solo se acotaba al reconstruir desde disco |
 | Árbol de mazos | `getCardStatsByPage()` una pasada | Antes O(notas × tarjetas) |
 | Shards | `merge_index_months` conserva años; `recent_months` acota el arranque | `read_review_progress_year` para paginar |
+
+## Imágenes y flashcards (2026-11-29)
+
+| Símbolo / archivo | Responsabilidad |
+| :--- | :--- |
+| `src-tauri/src/remote_image.rs` — `fetch_remote_image` | Descarga en Rust con revalidación y `resolve_to_addrs` (IP fijada); sin proxy ni redirects, tope 10 MB. |
+| `src/editor/url-safety.ts` — `sanitizeRemoteImageUrl` | Devuelve la URL canónica solo si pasa el predicado de host público (NAT64, multicast incluidos). |
+| `src/views/flashcards-manager.ts` — `formatChildAnswerList` | Convierte hijos (texto, imagen, cloze) a HTML; la imagen lleva `data-image-source` y su texto va debajo. |
+| `src/desktop.ts` — `parseImageAttachment`, `hydrateCardImages`, `renderBlocksTree` | Edición del attachment en el bullet, resolución de imágenes en tarjetas y restauración de scroll con imágenes. |
+| `src/views/flashcard-test-matrix.ts` / `flashcard-image-layout.test.ts` | Matriz automática 4 tipos de tarjeta × desktop/review para regresiones visuales. |
+| `docs/BENCHMARK-FLASHCARDS-2026-11-29.md` | Medición en vivo con 5.000 notas / 10.000 tarjetas y análisis de carga. |

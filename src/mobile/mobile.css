@@ -725,7 +725,18 @@ body.mobile-review-body {
 .mobile-question img,
 .mobile-answer img {
   max-width: 100%;
+  max-height: min(52vh, 520px);
+  object-fit: contain;
+  vertical-align: middle;
   border-radius: 10px;
+}
+
+/* El texto que acompaña a una imagen va debajo, no a su derecha. */
+.mobile-question .flashcard-child-image,
+.mobile-answer .flashcard-child-image {
+  display: block;
+  margin: 0 0 6px;
+  vertical-align: baseline;
 }
 
 .cloze-children-notes {

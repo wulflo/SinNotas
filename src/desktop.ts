@@ -196,7 +196,11 @@ import {
   defaultHeatmapStart,
 } from "./views/review-heatmap";
 import { getVisibleBlockContent, runQuery, splitTaskPrefix, type QueryResult } from "./views/query-results";
-import { findBacklinksPageCmd, type BacklinkPage } from "./tauri/commands";
+import {
+  fetchRemoteImageCmd,
+  findBacklinksPageCmd,
+  type BacklinkPage,
+} from "./tauri/commands";
 import {
   isFlashcardBlockContent,
   removeFlashcardMarkers,
@@ -228,10 +232,21 @@ import {
   isAllowedRemoteImageUrl,
   isRemoteImageSource,
   resolveAllowedRemoteImageUrl,
+  sanitizeRemoteImageUrl,
 } from "./editor/url-safety";
+import {
+  buildAttachmentMarkdown,
+  parseImageAttachment,
+  resolveEditedAttachment,
+} from "./editor/image-attachment";
 import { sanitizePastedHtmlToMarkdown } from "./editor/paste-sanitizer";
 import { insertPlainTextAtSelection } from "./editor/plain-text-paste";
 import { normalizeRasterImageFile } from "./editor/image-bytes";
+import {
+  getWebAttachmentUrl,
+  isWebAttachmentSource,
+  saveWebAttachment,
+} from "./services/web-attachments";
 import { findMatchesInBlocks, type NoteMatch } from "./editor/note-search";
 import {
   installNoteScrollNav,
@@ -2481,10 +2496,9 @@ function activeFlashcardDeck(): FlashcardDeck | null {
 }
 
 function flashcardDeckPages(deck: FlashcardDeck): string[] {
-  const available = flashcardsManager.getPagesWithCards();
-  return available.length > 0
-    ? resolveFlashcardDeckPageTitles(deck, available)
-    : deck.pageTitles;
+  // No recortar contra `getPagesWithCards()`: con un escaneo parcial eso
+  // encogía el filtro en cada arranque y dejaba fuera notas del mazo.
+  return resolveFlashcardDeckPageTitles(deck);
 }
 
 function flashcardDeckStats(
@@ -3038,7 +3052,8 @@ function renderFlashcardPagesFilter(_scanVault = true): void {
   // necesita la lista real de notas con tarjetas para que una tarjeta recién
   // creada aparezca sin reiniciar la aplicación (solo se reescanearán las
   // notas modificadas).
-  if (!flashcardLoader.isFresh(vaultPages, version)) {
+  const scanPages = flashcardScanPages(vaultPages);
+  if (!flashcardLoader.isFresh(scanPages, version, flashcardPageFilter)) {
     // Sin caché hay que escanear; `scanVault=false` solo evita reescanear
     // cuando ya hay datos, no deja la lista atascada en "Escaneando".
     // El estado de carga se pinta antes de arrancar: con un vault vacío el
@@ -3049,12 +3064,13 @@ function renderFlashcardPagesFilter(_scanVault = true): void {
     // "Escaneando" cuando la caché está desactualizada.
     ensureFlashcardScan({
       order: flashcardReviewOrder,
+      allowedTitles: flashcardPageFilter ?? undefined,
       onDone: () => renderFlashcardPagesFilter(false),
     });
     return;
   }
 
-  const cached = flashcardLoader.getCachedCards(vaultPages, version);
+  const cached = flashcardLoader.getCachedCards(scanPages, version, flashcardPageFilter);
   if (!cached) return;
 
   // Si la caché es válida pero el manager aún no la tiene (por ejemplo, tras
@@ -4231,9 +4247,18 @@ function createFlashcardScopePicker(options: FlashcardScopePickerOptions): Flash
       // Con la caché fresca y vacía, `load()` llama a `onDone` de forma
       // síncrona: volver a escanear aquí produciría una recursión infinita.
       // Solo se escanea si la caché no es fresca y no hay una tarea en curso.
-      const fresh = flashcardLoader.isFresh(vault.getPages(), vault.getVersionView());
+      const fresh = flashcardLoader.isFresh(
+        flashcardScanPages(vault.getPages()),
+        vault.getVersionView(),
+        flashcardPageFilter
+      );
       const needsScan = !fresh && !flashcardLoader.isLoading();
-      if (needsScan) ensureFlashcardScan({ onDone: () => render() });
+      if (needsScan) {
+        ensureFlashcardScan({
+          allowedTitles: flashcardPageFilter ?? undefined,
+          onDone: () => render(),
+        });
+      }
       const waiting = document.createElement("div");
       waiting.className = "settings-help";
       waiting.innerText = needsScan
@@ -5581,7 +5606,13 @@ function ImageBlock(source: string, alt: string, blockId: string): HTMLImageElem
   image.style.cursor = "pointer";
   image.title = alt || "Clic para editar oclusiones";
   image.addEventListener("pointerdown", (event) => event.preventDefault());
-  image.addEventListener("click", () => openImageOcclusionEditor(blockId, source));
+  // Comportamiento de siempre: clic sobre la imagen abre el editor de
+  // oclusiones. El texto se edita haciendo clic FUERA de la imagen, en el
+  // mismo bullet (ver `onEditAttachment` en `renderBlockNode`).
+  image.addEventListener("click", (event) => {
+    event.stopPropagation(); // no revelar el Markdown: la imagen abre oclusiones
+    openImageOcclusionEditor(blockId, source);
+  });
   let fallbackStarted = false;
   let fallbackUrl: string | null = null;
   const showLoadError = (url: string, error?: unknown) => {
@@ -6633,6 +6664,7 @@ function imageAbsolutePath(source: string): string | null {
 }
 
 function imageSourceUrl(source: string): string | null {
+  if (isWebAttachmentSource(source)) return null; // requiere resolución async
   const remote = resolveAllowedRemoteImageUrl(source, window.location.href);
   if (remote) return remote;
   if (isRemoteImageSource(source)) return null;
@@ -6645,6 +6677,7 @@ function imageSourceUrl(source: string): string | null {
 }
 
 async function resolveImageUrl(source: string): Promise<string | null> {
+  if (isWebAttachmentSource(source)) return getWebAttachmentUrl(source);
   const remote = resolveAllowedRemoteImageUrl(source, window.location.href);
   if (remote) return remote;
   if (isRemoteImageSource(source)) return null;
@@ -6722,6 +6755,24 @@ async function resolveDisplayImageUrl(source: string): Promise<string> {
   throw assetError instanceof Error
     ? assetError
     : new Error(`No se pudo resolver la imagen: ${source}`);
+}
+
+/**
+ * Resuelve las imágenes de los bullets hijos de una flashcard. El HTML del
+ * manager solo puede llevar la ruta del vault en `data-image-source`: el
+ * WebView no la entendería como `src`, así que se usa el mismo resolvedor que
+ * ya emplean el editor y las tarjetas de oclusión.
+ */
+function hydrateCardImages(container: HTMLElement | null): void {
+  if (!container) return;
+  for (const image of Array.from(container.querySelectorAll<HTMLImageElement>("img[data-image-source]"))) {
+    const source = image.dataset.imageSource;
+    if (!source) continue;
+    void resolveDisplayImageUrl(source).then(
+      (url) => { if (url) image.src = url; },
+      (error) => console.debug("No se pudo cargar una imagen de la tarjeta:", source, error)
+    );
+  }
 }
 
 function clearResolvedImages(): void {
@@ -6833,13 +6884,30 @@ async function imageSourceToFile(source: string): Promise<File | null> {
   const trimmed = source.trim();
   if (!trimmed) return null;
   if (/^data:image\//i.test(trimmed)) return dataUrlToImageFile(trimmed);
-  if (!isAllowedRemoteImageUrl(trimmed, window.location.href)) {
+  // Se descarga la URL canónica devuelta por el saneador, la misma que se ha
+  // validado, no la cadena original del portapapeles.
+  const safeUrl = sanitizeRemoteImageUrl(trimmed, window.location.href);
+  if (!safeUrl) {
     throw new Error("URL no permitida por motivos de seguridad.");
   }
 
-  const response = await fetch(trimmed, {
-    // Sin redirecciones: la validación de host se hizo sobre la URL inicial y
-    // un 3xx podría llevarla a localhost o a una IP privada.
+  if (isTauri()) {
+    // El WebView no puede elegir la IP de la conexión: Rust revalida la URL y
+    // usa `resolve_to_addrs` con las IPs ya comprobadas (sin TOCTOU ni
+    // DNS rebinding), manteniendo Host/SNI/certificado del hostname original.
+    const payload = await fetchRemoteImageCmd(safeUrl);
+    const bytes = new Uint8Array(payload.bytes);
+    const extension = IMAGE_MIME_EXTENSIONS[payload.contentType]
+      || imageExtension(new URL(safeUrl).pathname)
+      || "png";
+    return new File([bytes.buffer as ArrayBuffer], timestampImageFileName(extension), {
+      type: payload.contentType,
+    });
+  }
+
+  // Modo web puro: no hay backend que fije la IP; se conserva el saneado de
+  // frontend, sin redirecciones y con cota de bytes.
+  const response = await fetch(safeUrl, {
     redirect: "error",
     credentials: "omit",
     referrerPolicy: "no-referrer",
@@ -6855,7 +6923,7 @@ async function imageSourceToFile(source: string): Promise<File | null> {
     throw new Error(`El contenido descargado no es una imagen (${blob.type || "sin tipo"}).`);
   }
   const extension = IMAGE_MIME_EXTENSIONS[blob.type]
-    || imageExtension(new URL(trimmed, window.location.href).pathname)
+    || imageExtension(new URL(safeUrl).pathname)
     || "png";
   return new File([blob], timestampImageFileName(extension), { type: blob.type });
 }
@@ -6998,7 +7066,9 @@ async function insertImageFile(file: File, blockId: string, openOcclusionAfterIn
       source = savedImage.relativePath;
       resolvedImagePaths.set(source, savedImage.absolutePath);
     } else {
-      source = await fileToDataUrl(uploadFile);
+      // Modo web: guardar como attachment con ruta virtual, nunca base64 en
+      // el contenido del bloque (Logseq/Obsidian).
+      source = await saveWebAttachment(uploadFile, extension);
     }
 
     const insertedBlockId = await insertImageBlock(source, uploadFile.name, blockId, targetPage);
@@ -7619,11 +7689,17 @@ function getSelectedContextText(): string | null {
 function serializeBlockSubtree(block: BlockNode, depth = 0): string {
   const { text: rawText, properties } = splitBlockProperties(block.content);
   const visibleContent = rawText;
-  const bulletText = block.type === "image"
-    ? `![${block.imageAlt || "imagen"}](${visibleContent.split(/\r?\n/, 1)[0]})`
-    : visibleContent;
   const indentation = "  ".repeat(depth);
-  const lines = [`${indentation}- ${bulletText}`];
+  let lines: string[];
+  if (block.type === "image") {
+    const [imageSource, ...extraLines] = visibleContent.split(/\r?\n/);
+    lines = [`${indentation}- ![${block.imageAlt || "imagen"}](${imageSource})`];
+    // El texto que acompaña a la imagen va en líneas continuadas del mismo
+    // bullet, con sangría suficiente para que el parser lo reasocie a él.
+    extraLines.forEach((line) => lines.push(`${indentation}  ${line}`));
+  } else {
+    lines = [`${indentation}- ${visibleContent}`];
+  }
   properties.forEach((property) => lines.push(`${indentation}${property}`));
   block.children.forEach((child) => {
     lines.push(serializeBlockSubtree(child, depth + 1));
@@ -8198,8 +8274,21 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
   row.appendChild(handle);
 
   if (node.type === "image") {
-    const source = splitBlockProperties(node.content).text.trim().split(/\r?\n/, 1)[0];
-    const image = ImageBlock(source, node.imageAlt || "Imagen", node.id);
+    row.classList.add("has-image");
+    const visible = splitBlockProperties(node.content).text;
+    const visibleLines = visible.split(/\r?\n/);
+    let source = (visibleLines[0] || "").trim();
+    let alt = node.imageAlt || "Imagen";
+    let text = visibleLines.slice(1).join("\n").trim();
+
+    // Vista previa: imagen y, solo si hay texto, una línea debajo. Sin texto
+    // no se reserva ningún hueco.
+    const preview = document.createElement("div");
+    preview.className = "block-image-preview";
+    const imageLine = document.createElement("div");
+    imageLine.className = "block-image-line";
+    imageLine.appendChild(handle);
+    const image = ImageBlock(source, alt, node.id);
     image.classList.add("block-image-node");
     image.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -8210,7 +8299,92 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       contextSelectionRange = { start: 0, end: 0 };
       showBlockContextMenu(event.clientX, event.clientY);
     });
-    row.appendChild(image);
+    imageLine.appendChild(image);
+    preview.appendChild(imageLine);
+    const previewText = document.createElement("div");
+    previewText.className = "block-image-preview-text";
+    previewText.hidden = !text;
+    renderMarkdownText(previewText, text);
+    preview.appendChild(previewText);
+
+    // Un único editor, como en Logseq/Obsidian: al editar el bloque se ve todo
+    // su Markdown (ruta incluida); al salir vuelve la vista previa.
+    const editor = document.createElement("div");
+    editor.className = "block-editor block-image-editor";
+    editor.contentEditable = "true";
+    editor.spellcheck = false;
+    editor.dataset.id = node.id;
+    editor.textContent = buildAttachmentMarkdown({ source, alt, text });
+
+    const startEditing = (): void => {
+      editingImageBlocks.add(node.id);
+      preview.hidden = true;
+      editor.hidden = false;
+      editor.textContent = buildAttachmentMarkdown({ source, alt, text });
+      editor.focus();
+      setCaretOffset(editor, editor.textContent?.length ?? 0);
+    };
+    const stopEditing = (): void => {
+      editingImageBlocks.delete(node.id);
+      preview.hidden = false;
+      editor.hidden = true;
+    };
+    editor.hidden = !editingImageBlocks.has(node.id);
+    preview.hidden = editingImageBlocks.has(node.id);
+
+    // El tirador tiene su propio pointerdown: listener directo y en captura.
+    handle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      startEditing();
+    }, true);
+    preview.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("img.block-image-node")) return; // clic = oclusiones
+      startEditing();
+    });
+
+    editor.addEventListener("input", () => {
+      const loc = findNodeLocation(page.blocks, node.id);
+      if (!loc) return;
+      const raw = (editor.innerText || editor.textContent || "").replace(/\r\n?/g, "\n");
+      const parsed = parseImageAttachment(raw);
+      if (!parsed) return;
+      ({ source, alt, text } = parsed);
+      const currentNode = loc.parentList[loc.index];
+      currentNode.imageAlt = alt;
+      setVisibleBlockContent(currentNode, `${source}${text ? `\n${text}` : ""}`);
+      vault.scheduleSavePage(page);
+    });
+    editor.addEventListener("keydown", (event: KeyboardEvent) => {
+      handleEditorKeyDown(event, node.id, page, editor);
+    });
+    editor.addEventListener("blur", () => {
+      void vault.flushPendingSaves();
+      const raw = (editor.innerText || editor.textContent || "").replace(/\r\n?/g, "\n");
+      const edited = resolveEditedAttachment(raw);
+      const loc = findNodeLocation(page.blocks, node.id);
+      if (!loc) return;
+      const currentNode = loc.parentList[loc.index];
+      if (edited.kind === "image") {
+        ({ source, alt, text } = edited.attachment);
+        currentNode.imageAlt = alt;
+        setVisibleBlockContent(currentNode, `${source}${text ? `\n${text}` : ""}`);
+        image.alt = alt;
+        image.title = alt || "Clic para editar oclusiones";
+        void resolveImageUrl(source).then((url) => { if (url) image.src = url; });
+        renderMarkdownText(previewText, text);
+        previewText.hidden = !text;
+        stopEditing();
+        vault.scheduleSavePage(page);
+      } else {
+        currentNode.type = "text";
+        delete currentNode.imageAlt;
+        setVisibleBlockContent(currentNode, edited.text);
+        stopEditing();
+        void vault.savePage(page).then(() => renderBlocksTree());
+      }
+    });
+    row.append(preview, editor);
   } else {
     const editorWrap = document.createElement("div");
     editorWrap.className = "block-editor-wrap";
@@ -8523,17 +8697,40 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
   parent.appendChild(item);
 }
 
+let scrollRestoreToken = 0;
+/** Bloques imagen que deben abrirse en modo edición tras un re-render. */
+const editingImageBlocks = new Set<string>();
+
 function renderBlocksTree() {
   // Vaciar el árbol colapsa el contenido y reinicia el scroll del contenedor.
   // Guardamos y restauramos la posición para que acciones como crear una
   // flashcard no lleven al usuario al inicio de la página.
   const scrollRoot = blocksContainer.closest<HTMLElement>(".content-scroll");
   const previousScrollTop = scrollRoot?.scrollTop ?? 0;
+  // Las imágenes nuevas no tienen dimensiones hasta que cargan: sin reservar
+  // su tamaño, el layout cambia después de restaurar el scroll y la vista da
+  // un salto (visible al indentar bullets con imágenes).
+  const imageSizes = new Map<string, { width: number; height: number }>();
+  blocksContainer.querySelectorAll<HTMLImageElement>("img[data-image-source]").forEach((image) => {
+    if (image.naturalWidth && image.naturalHeight) {
+      imageSizes.set(image.dataset.imageSource || "", {
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      });
+    }
+  });
 
   blocksContainer.innerHTML = "";
   for (const block of currentPage.blocks) {
     renderBlockNode(block, blocksContainer, currentPage);
   }
+  blocksContainer.querySelectorAll<HTMLImageElement>("img[data-image-source]").forEach((image) => {
+    const size = imageSizes.get(image.dataset.imageSource || "");
+    if (size) {
+      image.width = size.width;
+      image.height = size.height;
+    }
+  });
   refreshBulletSelection();
 
   if (cursorState) {
@@ -8546,7 +8743,20 @@ function renderBlocksTree() {
     }
   }
 
-  if (scrollRoot) scrollRoot.scrollTop = previousScrollTop;
+  if (scrollRoot) {
+    const token = ++scrollRestoreToken;
+    const restore = (): void => {
+      if (token === scrollRestoreToken && scrollRoot.isConnected) {
+        scrollRoot.scrollTop = previousScrollTop;
+      }
+    };
+    restore();
+    // El foco con caret y la carga de imágenes pueden mover el scroll justo
+    // después de este restore; repetir en los dos siguientes frames evita el
+    // salto al principio de la nota al indentar con imágenes.
+    requestAnimationFrame(() => requestAnimationFrame(restore));
+    setTimeout(restore, 250);
+  }
 
   // Cuando la vista de Diarios está activa, los bloques visibles se muestran
   // en #journals-container (el editor principal queda oculto). Así que hay que
@@ -8930,10 +9140,12 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
     return;
   }
 
-  // Selección múltiple: indentar/desindentar/borrar con foco fuera del editor.
+  // Indentar/desindentar/borrar con foco fuera del editor. Antes solo se hacía
+  // con más de un bullet seleccionado, así que un único bullet imagen (que no
+  // tiene `.block-editor`) no respondía a Tab/Shift+Tab.
   // El arrastre de ratón puede dejar una selección de texto nativa residual,
   // así que estas operaciones no dependen de hasTextSelection.
-  if (selectedBulletIds.length > 1) {
+  if (selectedBulletIds.length >= 1) {
     if (matchesShortcut(event, "indent")) {
       event.preventDefault();
       indentSelectedBullets();
@@ -13780,6 +13992,8 @@ function scheduleFlashcardExplorerProgressRender(): void {
 
 interface EnsureFlashcardScanOptions {
   order?: FlashcardReviewOrder;
+  /** Títulos del mazo activo; `undefined` = toda la bóveda. */
+  allowedTitles?: readonly string[];
   preserve?: { cardId: string; revealed: boolean };
   onProgress?: (progress: FlashcardLoadProgress) => void;
   onDone?: (cards: readonly Flashcard[]) => void;
@@ -13789,11 +14003,17 @@ interface EnsureFlashcardScanOptions {
  * Punto único de entrada al escaneo de flashcards. Reutiliza la caché o la
  * carga en curso y reparte el trabajo en lotes para no bloquear la interfaz.
  */
+/** Páginas que aportan tarjetas al mazo activo. */
+function flashcardScanPages(pages: PageData[]): PageData[] {
+  const filter = flashcardPageFilter;
+  return filter ? pages.filter((page) => filter.includes(page.title)) : pages;
+}
+
 function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
   if (!desktopReady) return;
-  const pages = vault.getPages();
+  const pages = flashcardScanPages(vault.getPages());
   const version = vault.getVersionView();
-  const cached = flashcardLoader.getCachedCards(pages, version);
+  const cached = flashcardLoader.getCachedCards(pages, version, flashcardPageFilter);
   // Si ya hay una sesión visible (aunque sea la pantalla de completado) no se
   // pinta "Escaneando": al volver de otra ventana la tarjeta debe quedarse
   // quieta hasta que el nuevo escaneo termine (T18).
@@ -13802,6 +14022,7 @@ function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
 
   flashcardLoader.load(pages, version, {
     order: options.order ?? flashcardReviewOrder,
+    allowedTitles: options.allowedTitles,
     preserve: options.preserve,
     onProgress: (progress) => {
       flashcardLoading = !progress.done;
@@ -13886,9 +14107,9 @@ function renderFlashcardSessionResult(): void {
 function startFlashcardsSession(preserve?: { cardId: string; revealed: boolean }) {
   loadFlashcardProgressStats();
   renderPomodoro();
-  const pages = vault.getPages();
+  const pages = flashcardScanPages(vault.getPages());
   const version = vault.getVersionView();
-  const cached = flashcardLoader.getCachedCards(pages, version);
+  const cached = flashcardLoader.getCachedCards(pages, version, flashcardPageFilter);
   if (!cached && flashcardsManager.getCardsCount() === 0) {
     updateFlashcardLoadingState(
       flashcardLoader.isLoading()
@@ -13905,6 +14126,7 @@ function startFlashcardsSession(preserve?: { cardId: string; revealed: boolean }
 
   ensureFlashcardScan({
     order: flashcardReviewOrder,
+    allowedTitles: flashcardPageFilter ?? undefined,
     preserve,
     onDone: () => {
       renderFlashcardPagesFilter(false);
@@ -14262,6 +14484,7 @@ function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
     question.appendChild(createImageOcclusionPreview(card, false));
   } else {
     question.innerHTML = sanitizeHtml(card.question);
+    hydrateCardImages(question);
   }
 
   const answer = document.createElement("div");
@@ -14271,6 +14494,7 @@ function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
     answer.appendChild(createImageOcclusionPreview(card, true));
   } else {
     answer.innerHTML = sanitizeHtml(card.answer);
+    hydrateCardImages(answer);
   }
 
   const dates = document.createElement("dl");
@@ -14310,12 +14534,12 @@ function flashcardSearchHaystack(card: Flashcard): string {
 function renderFlashcardExplorer(): void {
   if (!flashcardExplorerActive) return;
 
-  const pages = vault.getPages();
+  const pages = flashcardScanPages(vault.getPages());
   const version = vault.getVersionView();
   // getCachedCards() devuelve las cartas también en estado "partial": usarlas
   // aquí sin comprobar isFresh() mostraba datos viejos tras calificar/deshacer.
-  const fresh = flashcardLoader.isFresh(pages, version);
-  const cached = fresh ? flashcardLoader.getCachedCards(pages, version) : null;
+  const fresh = flashcardLoader.isFresh(pages, version, flashcardPageFilter);
+  const cached = fresh ? flashcardLoader.getCachedCards(pages, version, flashcardPageFilter) : null;
   const loading = flashcardLoader.isLoading();
   const willStartScan = desktopReady && !cached && !loading && !fresh;
   const sourceCards = cached ?? (loading ? flashcardLoader.getCardsForDisplay() : []);
@@ -14380,6 +14604,7 @@ function renderFlashcardExplorer(): void {
   if (willStartScan) {
     ensureFlashcardScan({
       order: flashcardReviewOrder,
+      allowedTitles: flashcardPageFilter ?? undefined,
       onDone: () => {
         if (flashcardExplorerActive) renderFlashcardExplorer();
       },
@@ -14497,6 +14722,8 @@ function updateFlashcardUI() {
   } else {
     cardQuestionEl.innerHTML = sanitizeHtml(card.question);
     cardAnswerEl.innerHTML = sanitizeHtml(card.answer);
+    hydrateCardImages(cardQuestionEl);
+    hydrateCardImages(cardAnswerEl);
   }
   cardAnswerEl.classList.remove("visible");
 
@@ -17395,6 +17622,40 @@ function migrateDesktopSelects(): void {
   if (appDialogScope) migrateSelect(appDialogScope);
 }
 
+/** Migra imágenes antiguas guardadas como data: en modo web a attachments. */
+async function migrateWebDataUrlAttachments(): Promise<void> {
+  if (isTauri()) return;
+  const flag = "sinnotas-web-attachments-migrated-v1";
+  if (localStorage.getItem(flag)) return;
+  const jobs: Array<Promise<void>> = [];
+  for (const page of vault.getPages()) {
+    const walk = (blocks: BlockNode[]): void => {
+      for (const block of blocks) {
+        const firstLine = block.content.split(/\r?\n/, 1)[0].trim();
+        if (block.type === "image" && /^data:image\//i.test(firstLine)) {
+          const file = dataUrlToImageFile(firstLine);
+          if (file) {
+            const extension = (file.type.split("/")[1] || "png").replace("+xml", "");
+            jobs.push(saveWebAttachment(file, extension).then((path) => {
+              const [, ...rest] = block.content.split(/\r?\n/);
+              block.content = [path, ...rest].join("\n");
+              return vault.savePage(page);
+            }));
+          }
+        }
+        walk(block.children || []);
+      }
+    };
+    walk(page.blocks || []);
+  }
+  try {
+    await Promise.all(jobs);
+  } finally {
+    localStorage.setItem(flag, "1");
+  }
+  if (jobs.length > 0) renderBlocksTree();
+}
+
 async function initializeDesktopApp(): Promise<void> {
   migrateDesktopSelects();
   initThemeAndTypography();
@@ -17407,6 +17668,7 @@ async function initializeDesktopApp(): Promise<void> {
   initSidebarState();
   await installVaultCacheDeltaListener();
   await initializeNativeVault();
+  await migrateWebDataUrlAttachments();
   // La bóveda (web o nativa) ya está activa: cargar el registro de recientes
   // de este vault antes del primer renderSidebar().
   loadRecentPages();
@@ -17487,11 +17749,12 @@ async function initializeDesktopApp(): Promise<void> {
     // se convierte en un no-op.
     window.setTimeout(() => {
       if (!desktopReady) return;
-      const pages = vault.getPages();
+      const pages = flashcardScanPages(vault.getPages());
       const version = vault.getVersionView();
-      if (flashcardLoader.isFresh(pages, version) || flashcardLoader.isLoading()) return;
+      if (flashcardLoader.isFresh(pages, version, flashcardPageFilter) || flashcardLoader.isLoading()) return;
       ensureFlashcardScan({
         order: flashcardReviewOrder,
+        allowedTitles: flashcardPageFilter ?? undefined,
         onDone: () => {
           renderFlashcardPagesFilter(false);
           if (flashcardExplorerActive) renderFlashcardExplorer();

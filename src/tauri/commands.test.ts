@@ -6,6 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import {
   deletePageCmd,
+  fetchRemoteImageCmd,
   findBacklinksCmd,
   findBacklinksPageCmd,
   readFlashcardDecksCmd,
@@ -28,6 +29,15 @@ describe("adaptador tipado de comandos Tauri", () => {
   beforeEach(() => {
     invokeMock.mockReset();
     invokeMock.mockResolvedValue([]);
+  });
+
+  it("fetchRemoteImageCmd envía source y normaliza el payload", async () => {
+    invokeMock.mockResolvedValueOnce({ bytes: [1, 2, 3], content_type: "image/png" });
+    const result = await fetchRemoteImageCmd("https://example.com/a.png");
+    expect(invokeMock).toHaveBeenCalledWith("fetch_remote_image", {
+      source: "https://example.com/a.png",
+    });
+    expect(result).toEqual({ bytes: [1, 2, 3], contentType: "image/png" });
   });
 
   it("savePageCmd envía filePath, blocks y frontmatter", async () => {

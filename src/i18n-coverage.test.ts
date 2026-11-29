@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -7,11 +8,13 @@ import { describe, expect, it } from "vitest";
  * aria-label) debe tener entrada en los diccionarios inglés y chino.
  * Se excluyen únicamente valores técnicos (combinaciones de teclas, números,
  * unidades y marcadores de Markdown), que no son texto traducible.
+ *
+ * El HTML se recorre con un parser real: así se ignoran `<style>` y `<script>`
+ * sin usar regex de "saneado" sobre un archivo local de confianza (CodeQL
+ * interpretaba esos `replace` como saneado HTML incompleto).
  */
 const root = fileURLToPath(new URL("..", import.meta.url));
-const html = readFileSync(`${root}index.html`, "utf8")
-  .replace(/<style[\s\S]*?<\/style>/g, "")
-  .replace(/<script[\s\S]*?<\/script>/g, "");
+const html = readFileSync(`${root}index.html`, "utf8");
 const source = readFileSync(`${root}src/i18n.ts`, "utf8");
 
 function keys(section: string): Set<string> {
@@ -35,16 +38,33 @@ const technical = (text: string): boolean =>
    "&lt;&gt;", "Esc", "Space", "B", "I", "U", "H1", "H2", "H3", "H4", "H5", "H6", "1m 10m",
   ].includes(text);
 
+const VISIBLE_ATTRIBUTES = [
+  "title",
+  "aria-label",
+  "placeholder",
+  "aria-description",
+  "data-tooltip",
+];
+
 function visibleStrings(): string[] {
   const found: string[] = [];
-  for (const match of html.matchAll(/>([^<>]+)</g)) {
-    const text = match[1].replace(/\s+/g, " ").trim();
-    if (text) found.push(text);
-  }
-  for (const attribute of ["title", "aria-label", "placeholder", "aria-description", "data-tooltip"]) {
-    for (const match of html.matchAll(new RegExp(`${attribute}="([^"]+)"`, "g"))) {
-      found.push(match[1].replace(/\s+/g, " ").trim());
+  const window = new Window({ url: "http://localhost/" });
+  try {
+    window.document.write(html);
+    for (const element of window.document.documentElement.querySelectorAll("*")) {
+      if (element.tagName === "STYLE" || element.tagName === "SCRIPT") continue;
+      for (const node of Array.from(element.childNodes)) {
+        if (node.nodeType !== 3) continue; // solo nodos de texto
+        const text = (node.textContent || "").replace(/\s+/g, " ").trim();
+        if (text) found.push(text);
+      }
+      for (const attribute of VISIBLE_ATTRIBUTES) {
+        const value = element.getAttribute(attribute);
+        if (value) found.push(value.replace(/\s+/g, " ").trim());
+      }
     }
+  } finally {
+    window.close();
   }
   return [...new Set(found)].filter(
     (text) => !technical(text) && /[\p{L}]/u.test(text)

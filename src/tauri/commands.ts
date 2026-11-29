@@ -24,6 +24,27 @@ function assertRequired(args: Record<string, unknown>, fields: readonly string[]
   }
 }
 
+export interface RemoteImagePayload {
+  bytes: number[];
+  contentType: string;
+}
+
+interface RemoteImageWire {
+  bytes?: number[];
+  contentType?: string;
+  content_type?: string;
+}
+
+/** Descarga por Rust con la IP validada fijada (sin TOCTOU/DNS rebinding). */
+export async function fetchRemoteImageCmd(source: string): Promise<RemoteImagePayload> {
+  assertRequired({ source }, ["source"]);
+  const wire = await invoke<RemoteImageWire>("fetch_remote_image", { source });
+  return {
+    bytes: wire.bytes ?? [],
+    contentType: wire.contentType ?? wire.content_type ?? "",
+  };
+}
+
 export interface SavePageArgs {
   filePath: string;
   blocks: BlockNode[];

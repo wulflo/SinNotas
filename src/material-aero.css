@@ -1041,7 +1041,7 @@ input[type="checkbox"] {
   color: var(--md-on-primary);
 }
 
-.block-row > .block-image-node {
+.block-row .block-image-node {
   border-radius: var(--ma-radius-xl);
   box-shadow: var(--md-elevation-1);
 }

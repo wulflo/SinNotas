@@ -3391,6 +3391,48 @@ body.no-active-page #btn-delete-page {
   transition: background-color 0.1s ease;
 }
 
+/* Bullet con imagen: marcador e imagen comparten renglón (bullet centrado) y
+ * el texto va debajo, con separación. La imagen conserva su tamaño. */
+.block-row.has-image {
+  display: block;
+  overflow: hidden;
+}
+
+.block-image-line {
+  display: flex;
+  align-items: center;
+}
+
+.block-image-content {
+  min-width: 0;
+}
+
+.block-row.has-image .block-image-node {
+  margin: 0 12px 0 0;
+  max-width: min(100%, 520px);
+}
+
+.block-row.has-image .block-image-node[hidden] {
+  display: none;
+}
+
+/* Solo se muestra texto debajo de la imagen cuando existe: sin hueco vacío. */
+.block-image-preview-text {
+  margin-top: 8px;
+  margin-left: 42px;
+}
+
+.block-image-preview[hidden],
+.block-image-editor[hidden] {
+  display: none;
+}
+
+.block-image-editor {
+  width: 100%;
+  min-height: 24px;
+  text-align: left;
+}
+
 .block-row:hover {
   background-color: rgba(125, 125, 125, 0.05);
 }
@@ -3531,7 +3573,7 @@ body.is-bullet-selecting {
   min-width: 0;
 }
 
-.block-row > .block-image-node {
+.block-row .block-image-node {
   display: block;
   flex: 0 1 auto;
   min-width: 0;
@@ -8871,8 +8913,10 @@ body.mobile-full-editor .flashcard-review-tools {
  * con su propia sangría dentro de la tarjeta. */
 .card-question .markdown-table,
 .card-answer .markdown-table {
-  margin-left: auto;
-  margin-right: auto;
+  /* Alineada con el bullet, no centrada: en una tarjeta el margen izquierdo
+   * del texto es la referencia visual. */
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .card-question ul,
@@ -8963,6 +9007,22 @@ body.mobile-full-editor .flashcard-review-tools {
 .cloze-children-notes li,
 .flashcard-explorer-answer li {
   margin: 0.2em 0;
+}
+
+/* Imagen pegada como bullet hijo: sin tope crece a su tamaño natural y se
+ * sale de la tarjeta (medido: 1600x1200 dentro de una caja de 732 px).
+ * `vertical-align: middle` centra el marcador de la lista respecto a ella. */
+.flashcard-child-image {
+  /* Bloque: el texto que acompaña a la imagen baja a la línea siguiente en
+   * vez de quedar pegado a su derecha, tanto en Repasar como en el explorador. */
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(52vh, 520px);
+  object-fit: contain;
+  margin: 0 0 6px;
+  border-radius: 10px;
 }
 
 .cloze-children-notes :is(ul, ol) :is(ul, ol),

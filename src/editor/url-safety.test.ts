@@ -39,6 +39,11 @@ describe("isPrivateOrLocalHostname", () => {
       "172.31.255.255",
       "192.168.0.1",
       "192.168.255.255",
+      "192.0.0.1",
+      "198.18.0.1",
+      "224.0.0.1",
+      "239.255.255.255",
+      "255.255.255.255",
     ]) {
       expect(isPrivateOrLocalHostname(host), host).toBe(true);
     }
@@ -72,6 +77,11 @@ describe("isPrivateOrLocalHostname", () => {
       "::ffff:127.0.0.1",
       "::ffff:8.8.8.8",
       "[::ffff:7f00:1]",
+      "ff02::1",
+      "[ff02::1]",
+      "64:ff9b::a9fe:a9fe",
+      "[64:ff9b::a9fe:a9fe]",
+      "64:ff9b:1::cb00:7100",
     ]) {
       expect(isPrivateOrLocalHostname(host), host).toBe(true);
     }
@@ -128,6 +138,9 @@ describe("isAllowedRemoteImageUrl", () => {
       "https://[fc00::1]/image.png",
       "https://[::ffff:127.0.0.1]/image.png",
       "https://example.com@127.0.0.1/image.png",
+      "https://[64:ff9b::a9fe:a9fe]/latest/meta-data/",
+      "https://224.0.0.1/image.png",
+      "https://[ff02::1]/image.png",
     ]) {
       expect(isAllowedRemoteImageUrl(url, base), url).toBe(false);
     }

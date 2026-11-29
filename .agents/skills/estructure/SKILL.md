@@ -33,5 +33,8 @@ El índice completo vive en `references/Estructure.md` (dentro de esta skill). E
 | --- | --- |
 | Índice completo | `references/Estructure.md` |
 | Mapa de vistas y ajustes | `index.html`, `src/desktop.ts` |
-| Backend y comandos | `src-tauri/src/lib.rs`, `src-tauri/src/metadata_cache.rs` |
+| Backend y comandos | `src-tauri/src/lib.rs`, `src-tauri/src/metadata_cache.rs`, `src-tauri/src/remote_image.rs` (`fetch_remote_image`, IP fijada) |
+| Imagen remota segura | `src/editor/url-safety.ts` (`sanitizeRemoteImageUrl`, predicado NAT64/multicast), `src/tauri/commands.ts` (`fetchRemoteImageCmd`) |
+| Matriz de tests de flashcards | `src/views/flashcard-test-matrix.ts` + `src/views/flashcard-image-layout.test.ts` (4 tipos × desktop/review) |
+| Benchmark en vivo | `docs/BENCHMARK-FLASHCARDS-2026-11-29.md` |
 | Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md` y `~/Descargas/Checklist-0.5.6RC-SN.md` |

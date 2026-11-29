@@ -15,6 +15,7 @@ import {
   stripTaskStatus,
 } from "../editor/markdown";
 import { parseImageOcclusions } from "../editor/image-occlusion";
+import { escapeHtml } from "../editor/html";
 
 export type FlashcardReviewOrder = "new-first" | "reviews-first" | "mixed";
 
@@ -174,6 +175,8 @@ export class FlashcardsManager {
   private isAnswerRevealed = false;
   private fsrs: FSRSEngine;
   private allowedPages: Set<string> | null = null;
+  /** Conteo barato por nota, incluso para las notas que no se escanean. */
+  private cardCountsByPage = new Map<string, FlashcardPageStats>();
   /**
    * Cuando está activo, la cola incluye también las tarjetas que todavía no
    * vencen. Lo usa el modo Aprendizaje para poder repasar toda la bóveda sin
@@ -209,6 +212,15 @@ export class FlashcardsManager {
     return this.allowedPages ? Array.from(this.allowedPages).sort() : null;
   }
 
+  /** Conteos por nota del último escaneo (incluye notas fuera del mazo activo). */
+  public setCardCounts(counts: ReadonlyMap<string, FlashcardPageStats>): void {
+    this.cardCountsByPage = new Map(counts);
+  }
+
+  public getCardCounts(): ReadonlyMap<string, FlashcardPageStats> {
+    return this.cardCountsByPage;
+  }
+
   /**
    * Incluye en la cola todas las tarjetas del filtro actual, aunque no estén
    * vencidas. Es la base del modo Aprendizaje y también permite repasar de
@@ -234,12 +246,15 @@ export class FlashcardsManager {
   /** Devuelve los títulos de las notas que contienen al menos una flashcard
    * (ignora el filtro de revisión para que el selector nunca se encoge). */
   public getPagesWithCards(): string[] {
-    return Array.from(new Set(this.allCards.map((card) => card.pageTitle))).sort();
+    return Array.from(
+      new Set([...this.cardCountsByPage.keys(), ...this.allCards.map((card) => card.pageTitle)])
+    ).sort();
   }
 
   /** Devuelve la cantidad de flashcards detectadas en una nota dada (sin filtrar). */
   public getCardCountForPage(pageTitle: string): number {
-    return this.allCards.filter((card) => card.pageTitle === pageTitle).length;
+    return this.cardCountsByPage.get(pageTitle)?.total
+      ?? this.allCards.filter((card) => card.pageTitle === pageTitle).length;
   }
 
   /**
@@ -250,6 +265,7 @@ export class FlashcardsManager {
    * número de mazos; este mapa se calcula una vez por render.
    */
   public getCardStatsByPage(now = new Date()): Map<string, FlashcardPageStats> {
+    if (this.cardCountsByPage.size > 0) return new Map(this.cardCountsByPage);
     const stats = new Map<string, FlashcardPageStats>();
     for (const card of this.allCards) {
       let entry = stats.get(card.pageTitle);
@@ -660,8 +676,23 @@ export class FlashcardsManager {
   private formatChildAnswerList(blocks: BlockNode[]): string {
     const items: string[] = [];
     for (const block of blocks) {
-      const text = this.getCardText(block);
-      const content = text ? renderMarkdownToHtml(text) : "";
+      let content: string;
+      if (block.type === "image") {
+        // El bloque imagen guarda la ruta cruda en la primera línea y puede
+        // llevar texto en las siguientes (Logseq/Obsidian). `renderInline` no
+        // genera `<img>`, así que se construye aquí y el texto restante se
+        // renderiza con el mismo saneador que cualquier otro bullet.
+        const lines = this.getCardText(block).split(/\r?\n/);
+        const source = (lines[0] || "").trim();
+        const text = lines.slice(1).join("\n").trim();
+        const imageHtml = source
+          ? `<img class="flashcard-child-image" data-image-source="${escapeHtml(source)}" alt="${escapeHtml(block.imageAlt || source)}">`
+          : "";
+        content = `${imageHtml}${text ? ` ${renderMarkdownToHtml(text)}` : ""}`;
+      } else {
+        const text = this.getCardText(block);
+        content = text ? renderMarkdownToHtml(text) : "";
+      }
       const children = this.formatChildAnswerList(block.children || []);
       if (!content && !children) continue;
       items.push(`<li>${content}${children}</li>`);
@@ -971,10 +1002,37 @@ export class FlashcardsManager {
    * manager. Es la pieza que usa `FlashcardLoader` para escanear por lotes y
    * para cachear el resultado por versión del vault.
    */
-  public scanPages(pages: PageData[]): Flashcard[] {
+  /** Conteo sin renderizar: para notas fuera del mazo activo solo importa la cifra. */
+  private countCardsCheap(page: PageData): FlashcardPageStats {
+    let total = 0;
+    const walk = (nodes: BlockNode[]): void => {
+      for (const block of nodes) {
+        const raw = stripSystemProperties(block.content).trim();
+        if (
+          this.parseImageOcclusions(block.content).length > 0 ||
+          /#card\b/i.test(raw) ||
+          raw.includes("::") ||
+          /\{\{(?:c\d+::|cloze\s+)?[^}\n]{1,500}\}\}/i.test(raw) ||
+          /==[^=\n]{1,500}==/.test(raw)
+        ) {
+          total += 1;
+        }
+        walk(block.children || []);
+      }
+    };
+    walk(page.blocks || []);
+    return { total, due: 0, new: total };
+  }
+
+  public scanPages(pages: PageData[], countOnly?: ReadonlySet<string>): Flashcard[] {
     const detected: Flashcard[] = [];
 
     pages.forEach((page) => {
+      if (countOnly && !countOnly.has(page.title)) {
+        this.cardCountsByPage.set(page.title, this.countCardsCheap(page));
+        return;
+      }
+      const startIndex = detected.length;
       // Se recorre el árbol con el padre inmediato a mano para poder mostrar
       // el bullet que da contexto a la tarjeta (T16). `getAllBlocksFlat` no
       // conserva esa relación y por eso no sirve aquí.
@@ -1000,6 +1058,7 @@ export class FlashcardsManager {
         const createdAt = this.parseCreatedAt(block.content);
         const parentContent = this.describeParentBlock(parent);
 
+        const occlusionChildren = this.formatChildAnswerList(block.children || []);
         imageOcclusions.forEach((region, index) => {
           detected.push({
             id: `fc-image-${page.id}-${block.id}-${index + 1}`,
@@ -1008,7 +1067,7 @@ export class FlashcardsManager {
             cardType: "image-occlusion",
             fingerprint: FlashcardsManager.cardFingerprint(block.content, "image-occlusion"),
             question: "",
-            answer: "",
+            answer: occlusionChildren,
             fsrs: this.parseBlockFSRS(block.content),
             lastIntervalDays: this.parseIntervalDays(block.content),
             easeFactor: this.parseEaseFactor(block.content),
@@ -1075,6 +1134,8 @@ export class FlashcardsManager {
             const parts = cardContent.split("::");
             question = parts[0].trim();
             answer = renderMarkdownToHtml(parts.slice(1).join("::").trim());
+            const childAnswers = this.formatChildAnswerList(block.children || []);
+            if (childAnswers) answer += childAnswers;
           }
 
           if (question) {
@@ -1095,6 +1156,12 @@ export class FlashcardsManager {
             });
           }
         }
+      });
+      const pageCards = detected.slice(startIndex);
+      this.cardCountsByPage.set(page.title, {
+        total: pageCards.length,
+        due: pageCards.filter((card) => this.isDue(card, new Date())).length,
+        new: pageCards.filter((card) => !card.fsrs.lastReviewDate).length,
       });
     });
 

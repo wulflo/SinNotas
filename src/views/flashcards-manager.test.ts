@@ -1023,6 +1023,70 @@ describe("FlashcardsManager - respuestas con jerarquía", () => {
         "</div>"
     );
   });
+
+  it("renderiza un bullet hijo de imagen como <img> con la ruta del vault", () => {
+    const page: PageData = {
+      id: "p-child-image",
+      title: "Con imagen",
+      path: "notes/Con imagen.md",
+      blocks: [
+        {
+          id: "root",
+          type: "text",
+          content: "Pregunta :: Respuesta #card",
+          children: [
+            {
+              id: "img",
+              type: "image",
+              content: "assets/foto.png\ntexto debajo de la imagen",
+              imageAlt: "foto",
+              children: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    const manager = new FlashcardsManager();
+    const [card] = manager.scanVault([page], "new-first");
+
+    expect(card.answer).toContain(
+      '<img class="flashcard-child-image" data-image-source="assets/foto.png" alt="foto">'
+    );
+    expect(card.answer).toContain("texto debajo de la imagen");
+    expect(card.answer).not.toContain("<li>assets/foto.png</li>");
+  });
+
+  it("renderiza imágenes hijas también en las tarjetas cloze", () => {
+    const page: PageData = {
+      id: "p-cloze-image",
+      title: "Cloze con imagen",
+      path: "notes/Cloze con imagen.md",
+      blocks: [
+        {
+          id: "root",
+          type: "text",
+          content: "La ==estabilidad== importa #card",
+          children: [
+            {
+              id: "img",
+              type: "image",
+              content: "assets/foto.png\ntexto de la cloze",
+              children: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    const manager = new FlashcardsManager();
+    const [card] = manager.scanVault([page], "new-first");
+
+    expect(card.cardType).toBe("cloze");
+    expect(card.answer).toContain('<div class="cloze-children-notes">');
+    expect(card.answer).toContain('data-image-source="assets/foto.png"');
+    expect(card.answer).toContain("texto de la cloze");
+  });
 });
 
 describe("FlashcardsManager - persistencia del estado FSRS", () => {

@@ -1,5 +1,9 @@
 import type { Flashcard, PageData } from "../types";
-import type { FlashcardsManager, FlashcardReviewOrder } from "./flashcards-manager";
+import type {
+  FlashcardPageStats,
+  FlashcardsManager,
+  FlashcardReviewOrder,
+} from "./flashcards-manager";
 import type { VaultVersionView } from "../store/vault";
 
 export interface FlashcardLoadProgress {
@@ -12,6 +16,8 @@ export interface FlashcardLoadProgress {
 
 export interface FlashcardLoadOptions {
   order: FlashcardReviewOrder;
+  /** Títulos del mazo activo; `undefined` = repasar toda la bóveda. */
+  allowedTitles?: readonly string[];
   preserve?: { cardId: string; revealed: boolean };
   onProgress?: (progress: FlashcardLoadProgress) => void;
   onDone?: (cards: readonly Flashcard[]) => void;
@@ -40,9 +46,11 @@ interface LoadTask {
   scanEpochs: Map<string, number>;
   /** Notas que seguían sin bloques tras la hidratación: no se marca caché fresca. */
   hasSkippedPages: boolean;
-  /** Firma de la evaluación con la que se creó: evita engancharse a datos viejos. */
-  evaluationSignature: string;
+  /** Mazo con el que se creó: solo un cambio de mazo cancela el task. */
+  allowedKey: string;
   version: FlashcardVersion;
+  /** Mazo activo; las notas fuera de él solo aportan un conteo barato. */
+  allowedTitles: ReadonlySet<string> | null;
   /** Tarjetas acumuladas (semilla + escaneo) para progreso y vista parcial. */
   cards: Flashcard[];
   nextPage: number;
@@ -68,6 +76,10 @@ interface ScanCache {
   epochs: Map<string, number>;
   /** Ruta de nota -> tarjetas de esa nota. */
   cardsByPage: Map<string, Flashcard[]>;
+  /** Conteos por nota, incluidas las que no se han renderizado. */
+  cardCounts: Map<string, FlashcardPageStats>;
+  /** Firma del mazo activo con el que se construyó la caché. */
+  allowedKey: string;
   cards: Flashcard[];
 }
 
@@ -78,6 +90,11 @@ const TARGET_CHUNK_MS = 14;
 
 function isVersionView(version: FlashcardVersion): version is VaultVersionView {
   return typeof version === "object" && version !== null;
+}
+
+/** Firma estable del mazo activo para detectar cambios de selección. */
+function allowedKeyFor(titles?: readonly string[] | null): string {
+  return titles && titles.length > 0 ? [...titles].sort().join("\u0000") : "*";
 }
 
 /**
@@ -107,9 +124,11 @@ export class FlashcardLoader {
    * - `partial` (solo modo view): devuelve las notas que deben reescanearse.
    * - `full`: hay que escanear todas las páginas.
    */
-  private evaluateCache(pages: PageData[], version: FlashcardVersion) {
+  private evaluateCache(pages: PageData[], version: FlashcardVersion, allowedKey: string) {
     const cache = this.cache;
-    if (!cache) return { state: "full" as const, changed: [] as PageData[], cards: null };
+    if (!cache || cache.allowedKey !== allowedKey) {
+      return { state: "full" as const, changed: [] as PageData[], cards: null };
+    }
 
     if (!isVersionView(version)) {
       if (cache.version === version && cache.view === null) {
@@ -134,13 +153,21 @@ export class FlashcardLoader {
     return { state: "partial" as const, changed, cards: cache.cards };
   }
 
-  /** Tarjetas completas si la caché corresponde a estas páginas y versión. */
-  public getCachedCards(pages: PageData[], version: FlashcardVersion): Flashcard[] | null {
-    return this.evaluateCache(pages, version).cards;
+  /** Tarjetas completas si la caché corresponde a estas páginas, versión y mazo. */
+  public getCachedCards(
+    pages: PageData[],
+    version: FlashcardVersion,
+    allowedTitles?: readonly string[] | null,
+  ): Flashcard[] | null {
+    return this.evaluateCache(pages, version, allowedKeyFor(allowedTitles)).cards;
   }
 
-  public isFresh(pages: PageData[], version: FlashcardVersion): boolean {
-    return this.evaluateCache(pages, version).state === "fresh";
+  public isFresh(
+    pages: PageData[],
+    version: FlashcardVersion,
+    allowedTitles?: readonly string[] | null,
+  ): boolean {
+    return this.evaluateCache(pages, version, allowedKeyFor(allowedTitles)).state === "fresh";
   }
 
   public isLoading(): boolean {
@@ -195,8 +222,13 @@ export class FlashcardLoader {
    * cambiaron algunas notas se reescanean únicamente esas (rescate parcial).
    */
   public load(pages: PageData[], version: FlashcardVersion, options: FlashcardLoadOptions): void {
-    const evaluation = this.evaluateCache(pages, version);
+    // `pages` ya llega filtrado desde desktop; el set solo firma la caché para
+    // detectar cambios de mazo y no reutilizar tarjetas del mazo anterior.
+    const allowedTitles = options.allowedTitles ? new Set(options.allowedTitles) : null;
+    const allowedKey = allowedKeyFor(options.allowedTitles);
+    const evaluation = this.evaluateCache(pages, version, allowedKey);
     if (evaluation.state === "fresh" && evaluation.cards) {
+      this.manager.setCardCounts(this.cache?.cardCounts ?? new Map());
       this.manager.setDetectedCards(evaluation.cards, options.order, options.preserve);
       const progress = this.getProgress();
       options.onProgress?.(progress);
@@ -204,23 +236,22 @@ export class FlashcardLoader {
       return;
     }
 
-    const evaluationSignature = `${evaluation.state}:${evaluation.changed.map((page) => page.path).join(",")}`;
     const current = this.task;
-    if (current && current.requestPages === pages && current.version === version) {
-      // Si la caché cambió mientras corría el escaneo (p. ej. el usuario editó
-      // una nota ya escaneada), enganchar aquí entregaría un `onDone` viejo.
-      if (current.evaluationSignature !== evaluationSignature) {
-        this.cancel();
-      } else {
-        current.order = options.order;
-        if (options.preserve) current.preserve = options.preserve;
-        if (options.onProgress) {
-          current.progressListeners.add(options.onProgress);
-          options.onProgress(this.getProgress());
-        }
-        if (options.onDone) current.doneListeners.add(options.onDone);
-        return;
+    // Varias vistas piden el mismo escaneo con arrays distintos (el filtro de
+    // mazo crea una copia). Comparar por referencia cancelaba el task a mitad;
+    // se compara por rutas, versión y mazo.
+    const samePages = current &&
+      current.requestPages.length === pages.length &&
+      current.requestPages.every((page, index) => page.path === pages[index].path);
+    if (current && samePages && current.version === version && current.allowedKey === allowedKey) {
+      current.order = options.order;
+      if (options.preserve) current.preserve = options.preserve;
+      if (options.onProgress) {
+        current.progressListeners.add(options.onProgress);
+        options.onProgress(this.getProgress());
       }
+      if (options.onDone) current.doneListeners.add(options.onDone);
+      return;
     }
 
     this.cancel();
@@ -228,6 +259,7 @@ export class FlashcardLoader {
     this.generation = generation;
 
     const fullScan = evaluation.state !== "partial";
+    if (fullScan) this.manager.setCardCounts(new Map());
 
     const cache = this.cache;
     // Buckets previos que se conservan: en escaneo completo ninguno; en
@@ -265,10 +297,11 @@ export class FlashcardLoader {
       baseBuckets: fullScan ? null : baseBuckets,
       scannedBuckets: new Map(),
       version,
+      allowedTitles,
       cards,
       scanEpochs: new Map(),
       hasSkippedPages: false,
-      evaluationSignature,
+      allowedKey,
       nextPage: 0,
       order: options.order,
       preserve: options.preserve,
@@ -332,6 +365,8 @@ export class FlashcardLoader {
         // vacía y registrar su epoch la dejaría "fresca" con 0 tarjetas para
         // siempre. Al no registrar el epoch, el próximo load la rescata.
         if (page.blocksLoaded === false) {
+          // Sigue sin bloques: no se marca como fresca para que el próximo
+          // load la rescate.
           task.hasSkippedPages = true;
           continue;
         }
@@ -395,6 +430,8 @@ export class FlashcardLoader {
         structural: view ? view.getStructural() : 0,
         epochs,
         cardsByPage: buckets,
+        cardCounts: new Map(this.manager.getCardCounts()),
+        allowedKey: allowedKeyFor(task.allowedTitles ? [...task.allowedTitles] : null),
         cards,
       };
     } else {

@@ -4,8 +4,11 @@ import {
   enterAtEnd,
   getFlatVisibleBlocks,
   getHighestSelectedRoot,
+  indentBlock,
+  indentBlocks,
   insertImageBlockAfter,
   moveBlocksTo,
+  outdentBlock,
   removeBlock,
   removeBlocks,
   splitBlock,
@@ -14,6 +17,47 @@ import {
 function block(id: string, content: string, children: BlockNode[] = []): BlockNode {
   return { id, type: "text", content, children, collapsed: false };
 }
+
+function imageBlock(id: string, children: BlockNode[] = []): BlockNode {
+  return {
+    id,
+    type: "image",
+    content: "assets/foto.png\ntexto debajo",
+    imageAlt: "foto",
+    children,
+    collapsed: false,
+  };
+}
+
+describe("indent/outdent con imágenes", () => {
+  it("indenta un bloque imagen como hijo del hermano anterior", () => {
+    const tree = [block("a", "A"), imageBlock("img")];
+
+    const result = indentBlock(tree, "img");
+
+    expect(result?.[0].children.map((child) => child.id)).toEqual(["img"]);
+    expect(result?.[0].children[0].content).toBe("assets/foto.png\ntexto debajo");
+    expect(tree[1].id).toBe("img"); // no muta el original
+  });
+
+  it("desindenta un bloque imagen y conserva su texto", () => {
+    const tree = [block("a", "A", [imageBlock("img")])];
+
+    const result = outdentBlock(tree, "img");
+
+    expect(result?.map((node) => node.id)).toEqual(["a", "img"]);
+    expect(result?.[1].type).toBe("image");
+    expect(result?.[1].content).toBe("assets/foto.png\ntexto debajo");
+  });
+
+  it("indenta una selección que mezcla texto e imagen", () => {
+    const tree = [block("a", "A"), imageBlock("img"), block("b", "B")];
+
+    const result = indentBlocks(tree, new Set(["img", "b"]));
+
+    expect(result?.[0].children.map((node) => node.id)).toEqual(["img", "b"]);
+  });
+});
 
 describe("removeBlocks", () => {
   it("removes every selected root even when they are siblings", () => {

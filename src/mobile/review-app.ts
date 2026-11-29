@@ -3355,6 +3355,7 @@ class MobileReviewApp {
     if (parentContent) {
       const text = document.createElement("span");
       text.innerHTML = sanitizeHtml(parentContent);
+      this.hydrateCardImages(text);
       this.refs.parent.appendChild(text);
     }
     this.refs.parent.hidden = parentContent.length === 0;
@@ -3366,11 +3367,14 @@ class MobileReviewApp {
       // resueltos; mostrar también la pregunta duplicaría la tarjeta.
       this.refs.question.hidden = true;
       this.refs.answer.innerHTML = sanitizeHtml(card.answer);
+      this.hydrateCardImages(this.refs.answer);
       this.refs.answer.hidden = false;
     } else {
       this.refs.question.innerHTML = sanitizeHtml(card.question);
+      this.hydrateCardImages(this.refs.question);
       if (revealed) {
         this.refs.answer.innerHTML = sanitizeHtml(card.answer);
+        this.hydrateCardImages(this.refs.answer);
         this.refs.answer.hidden = false;
       }
     }
@@ -3557,6 +3561,19 @@ class MobileReviewApp {
       });
 
     return viewport;
+  }
+
+  /** Resuelve las imágenes de los bullets hijos de una flashcard. */
+  private hydrateCardImages(container: HTMLElement | null): void {
+    if (!container) return;
+    for (const image of Array.from(container.querySelectorAll<HTMLImageElement>("img[data-image-source]"))) {
+      const source = image.dataset.imageSource;
+      if (!source) continue;
+      void this.resolveImageUrl(source).then(
+        (url) => { if (url) image.src = url; },
+        (error: unknown) => console.debug("No se pudo cargar una imagen de la tarjeta:", source, error)
+      );
+    }
   }
 
   /**

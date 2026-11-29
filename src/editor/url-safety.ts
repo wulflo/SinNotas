@@ -18,15 +18,19 @@ function parseIpv4(host: string): number[] | null {
 }
 
 function isPrivateIpv4(parts: number[]): boolean {
-  const [a, b] = parts;
+  const [a, b, c, d] = parts;
   return (
     a === 0 || // 0.0.0.0/8
     a === 10 || // 10.0.0.0/8
     (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10
     a === 127 || // 127.0.0.0/8
-    (a === 169 && b === 254) || // 169.254.0.0/16
+    (a === 169 && b === 254) || // 169.254.0.0/16 (IMDS incluido)
     (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
-    (a === 192 && b === 168) // 192.168.0.0/16
+    (a === 192 && b === 168) || // 192.168.0.0/16
+    (a === 192 && b === 0 && c === 0 && d <= 7) || // 192.0.0.0/29
+    (a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 (benchmarking)
+    (a >= 224 && a <= 239) || // 224.0.0.0/4 (multicast)
+    (a === 255 && b === 255 && c === 255 && d === 255) // broadcast
   );
 }
 
@@ -109,6 +113,10 @@ export function isPrivateOrLocalHostname(hostname: string): boolean {
   }
   if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10
   if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7
+  if ((first & 0xff00) === 0xff00) return true; // ff00::/8 (multicast)
+  // NAT64: un nombre público puede resolverse a una dirección privada
+  // traducida (por ejemplo 64:ff9b::a9fe:a9fe -> 169.254.169.254).
+  if (first === 0x0064 && second === 0xff9b && (third === 0 || third === 1)) return true;
   if (
     first === 0 &&
     second === 0 &&
@@ -136,6 +144,23 @@ export function isAllowedRemoteImageUrl(
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
   return !isPrivateOrLocalHostname(parsed.hostname);
+}
+
+/**
+ * Devuelve la URL canónica solo si pasa la validación; `null` en caso contrario.
+ * Centraliza «validar» y «la URL que se va a usar» para que no se pueda
+ * descargar una cadena distinta de la comprobada.
+ */
+export function sanitizeRemoteImageUrl(
+  source: string,
+  baseHref = "https://sinnotas.invalid/",
+): string | null {
+  if (!isAllowedRemoteImageUrl(source, baseHref)) return null;
+  try {
+    return new URL(source, baseHref).href;
+  } catch {
+    return null;
+  }
 }
 
 /** Distingue una URL remota (absoluta o protocol-relative) de una ruta local. */

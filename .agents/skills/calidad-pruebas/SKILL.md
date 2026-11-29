@@ -34,6 +34,8 @@ Nota: `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala Rust
 - Invariantes de arranque: si el estado persistido puede estar vacío, probar el constructor con `localStorage.setItem(..., "[]")` además del dato corrupto (caso real: `VaultStore` + `currentPage.title` en `desktop.ts`). El test debe fallar antes del arreglo y verificar la invariante, no solo que no lance.
 - La misma invariante aplica **después** de cargar: `replaceVault([])` seguido de `ensureNonEmpty()` debe dejar una nota, y una bóveda no vacía no debe provocar escrituras. Probar ambos lados.
 - Si el cambio es en i18n, comprobar las tres claves (es/en/zh) con `translate()` tras `setLanguagePreference()`.
+- **Tarjetas y modos:** todo cambio en flashcards, imágenes en bullets, tablas o CSS de repaso se prueba con la matriz `src/views/flashcard-test-matrix.ts` desde `src/views/flashcard-image-layout.test.ts`: 4 tipos (`basic #card`, `basic ::`, `cloze`, `oclusión`) y 2 superficies (desktop `style.css`, review `mobile.css`). Añadir la nueva aserción a esa matriz, no un test suelto de un solo caso. Los cambios de comportamiento visual sin motor de layout se cubren comprobando la regla CSS con regex sobre el archivo, como ya hace `security-innerhtml.test.ts`.
+- **No inducir el bug con el propio test:** para medir scroll/foco usar `focus({preventScroll:true})`; un `focus()` normal mueve el scroll y hace creer que hay una regresión.
 
 ## 3. Rust (`src-tauri`)
 
