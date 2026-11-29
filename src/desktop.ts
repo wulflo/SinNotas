@@ -75,7 +75,11 @@ import {
   type DeckNode,
   type DeckTree,
 } from "./views/flashcard-decks";
-import { ReviewProgressStore, type ReviewProgressEvent } from "./store/review-progress";
+import {
+  ReviewProgressStore,
+  readReviewYearEntries,
+  type ReviewProgressEvent,
+} from "./store/review-progress";
 import {
   FLASHCARD_DECK_NAME_MAX_LENGTH,
   addFlashcardDeck,
@@ -191,6 +195,8 @@ import {
   buildReviewHeatmapYear,
   defaultHeatmapStart,
 } from "./views/review-heatmap";
+import { getVisibleBlockContent, runQuery, splitTaskPrefix, type QueryResult } from "./views/query-results";
+import { findBacklinksPageCmd, type BacklinkPage } from "./tauri/commands";
 import {
   isFlashcardBlockContent,
   removeFlashcardMarkers,
@@ -243,10 +249,23 @@ import {
   appendOcclusionMasks,
   clampImageOcclusionRegion,
   normalizeImageOcclusionRegion,
+  occlusionFitScale,
   occlusionRegionsMatch,
   parseImageOcclusions,
 } from "./editor/image-occlusion";
 import { renderMathToHtml } from "./editor/math";
+import { buildReviewAnalytics } from "./views/review-analytics";
+import { buildFocusAnalytics } from "./views/focus-analytics";
+import {
+  getFocusEntries,
+  loadFocusLog,
+  readFocusYearEntries,
+  recordFocusSession,
+  type FocusLogEvent,
+} from "./store/focus-log";
+import { clearFocusLogScope } from "./store/focus-log";
+import type { LogDeleteScope } from "./store/log-scope";
+import packageInfo from "../package.json";
 import { currentLanguage, initializeLocalization, onLanguageChange, translate } from "./i18n";
 import { getBinding, matchesShortcut } from "./shortcuts";
 import {
@@ -394,67 +413,8 @@ let tableContextMenuState: {
 let draggedRow: HTMLTableRowElement | null = null;
 let draggedColIndex: number | null = null;
 
-interface QueryResult {
-  title: string;
-  snippet?: string;
-}
-
 function executeQuery(queryText: string): QueryResult[] {
-  const lowerQuery = queryText.toLowerCase();
-  const results: QueryResult[] = [];
-  
-  const allBlocks = vault.getPages().flatMap(page => 
-    getAllBlocksFlat(page.blocks).map(block => ({
-      page,
-      block
-    }))
-  );
-  
-  const searchTerm = lowerQuery.replace(/^query\s*/i, "").replace(/^search\s*/i, "").trim();
-  
-  if (searchTerm.startsWith("tag:")) {
-    const tag = searchTerm.slice(4).trim();
-    allBlocks.forEach(({ page, block }) => {
-      const content = getVisibleBlockContent(block.content).toLowerCase();
-      if (content.includes(`#${tag}`) || content.includes(`tag:${tag}`)) {
-        const existing = results.find(r => r.title === page.title);
-        if (!existing) {
-          results.push({
-            title: page.title,
-            snippet: getVisibleBlockContent(block.content).slice(0, 100)
-          });
-        }
-      }
-    });
-  } else if (searchTerm.startsWith("link:")) {
-    const linkTitle = searchTerm.slice(5).trim().toLowerCase();
-    vault.getPages().forEach(page => {
-      const hasLink = getAllBlocksFlat(page.blocks).some(block =>
-        getVisibleBlockContent(block.content).toLowerCase().includes(`[[${linkTitle}`)
-      );
-      if (hasLink) {
-        results.push({ title: page.title });
-      }
-    });
-  } else {
-    vault.getPages().forEach(page => {
-      if (page.title.toLowerCase().includes(searchTerm)) {
-        results.push({ title: page.title });
-      }
-    });
-    
-    allBlocks.forEach(({ page, block }) => {
-      const content = getVisibleBlockContent(block.content).toLowerCase();
-      if (content.includes(searchTerm) && !results.find(r => r.title === page.title)) {
-        results.push({
-          title: page.title,
-          snippet: getVisibleBlockContent(block.content).slice(0, 100)
-        });
-      }
-    });
-  }
-  
-  return results.slice(0, 10);
+  return runQuery(vault.getPages(), queryText);
 }
 
 const flashcardsManager = new FlashcardsManager(loadFSRSParameters(localStorage));
@@ -693,11 +653,14 @@ let pomodoroBreakMinutes = 5;
 let pomodoroLongBreakMinutes = 15;
 let pomodoroSessionsBeforeLongBreak = 4;
 let pomodoroCompletedFocusSessions = 0;
+let pomodoroTotalSessions = 0;
+let pomodoroSessionFocusSeconds = 0;
 let pomodoroIsLongBreak = false;
 // Distingue una pausa real del estado inicial/detenido para pintar la píldora.
 let pomodoroPaused = false;
 let pomodoroHeadbarVisible = true;
 let pomodoroSoundEnabled = true;
+let pomodoroGlowEnabled = true;
 // Contador progresivo: en lugar de mostrar el tiempo restante, muestra el
 // tiempo transcurrido del bloque actual (00:00 → duración configurada).
 let pomodoroCountUp = false;
@@ -707,6 +670,7 @@ interface FlashcardProgressStats {
   reviewsToday: number;
   totalReviews: number;
   focusSeconds: number;
+  totalFocusSeconds: number;
   points: number;
 }
 const flashcardProgressStorageKey = "sinnotas-flashcard-progress";
@@ -739,6 +703,7 @@ let flashcardProgressStats: FlashcardProgressStats = {
   reviewsToday: 0,
   totalReviews: 0,
   focusSeconds: 0,
+  totalFocusSeconds: 0,
   points: 0,
 };
 let imageOcclusionPointerAction: {
@@ -763,6 +728,7 @@ let textDialogResolver: ((value: string | null) => void) | null = null;
 let textDialogAllowEmpty = false;
 let textDialogValidator: ((value: string) => string | null) | null = null;
 let confirmDialogResolver: ((value: boolean) => void) | null = null;
+let logDeleteResolver: ((scope: LogDeleteScope | null) => void) | null = null;
 
 // Sidebar Context Menu State
 let sidebarContextPageId: string | null = null;
@@ -846,6 +812,8 @@ const appDialogInput = document.getElementById("app-dialog-input") as HTMLInputE
 const appDialogCancel = document.getElementById("app-dialog-cancel") as HTMLButtonElement;
 const appDialogAccept = document.getElementById("app-dialog-accept") as HTMLButtonElement;
 const appDialogError = document.getElementById("app-dialog-error") as HTMLParagraphElement;
+const appDialogScopeLabel = document.getElementById("app-dialog-scope-label") as HTMLElement | null;
+const appDialogScope = document.getElementById("app-dialog-scope") as HTMLSelectElement | null;
 const imageOcclusionOverlay = document.getElementById("image-occlusion-overlay") as HTMLDivElement;
 const imageOcclusionImage = document.getElementById("image-occlusion-source") as HTMLImageElement;
 const imageOcclusionLayer = document.getElementById("image-occlusion-layer") as HTMLDivElement;
@@ -886,6 +854,7 @@ const pomodoroToggle = document.getElementById("btn-pomodoro-toggle") as HTMLBut
 const pomodoroReset = document.getElementById("btn-pomodoro-reset") as HTMLButtonElement;
 const pomodoroShortBreak = document.getElementById("btn-pomodoro-short-break") as HTMLButtonElement | null;
 const pomodoroLongBreak = document.getElementById("btn-pomodoro-long-break") as HTMLButtonElement | null;
+const pomodoroGlowInput = document.getElementById("pomodoro-glow") as HTMLInputElement | null;
 const pomodoroFocusDurationInput = document.getElementById("pomodoro-focus-duration") as HTMLSelectElement;
 const pomodoroBreakDurationInput = document.getElementById("pomodoro-break-duration") as HTMLSelectElement;
 const pomodoroLongBreakDurationInput = document.getElementById("pomodoro-long-break-duration") as HTMLSelectElement;
@@ -897,6 +866,31 @@ const pomodoroClockValue = document.getElementById("pomodoro-clock-value") as HT
 const headbarPomodoro = document.getElementById("headbar-pomodoro") as HTMLDivElement;
 // El propio reloj es el botón de iniciar/pausar.
 const headbarPomodoroClock = document.getElementById("headbar-pomodoro-clock") as HTMLButtonElement;
+const headbarEl = document.getElementById("headbar") as HTMLElement | null;
+const headbarPomodoroGlow = document.getElementById("headbar-pomodoro-glow") as HTMLElement | null;
+let headbarGlowTimer: number | null = null;
+
+// Estadísticas: se alimenta de los diarios del año visible en el paginador.
+const focusTotalMinutesEl = document.getElementById("focus-total-minutes") as HTMLElement | null;
+const statsYearLabel = document.getElementById("stats-year-label") as HTMLElement | null;
+const statsYearPrev = document.getElementById("stats-year-prev") as HTMLButtonElement | null;
+const statsYearNext = document.getElementById("stats-year-next") as HTMLButtonElement | null;
+const statReviewsTotal = document.getElementById("stat-reviews-total") as HTMLElement | null;
+const statStreakCurrent = document.getElementById("stat-streak-current") as HTMLElement | null;
+const statStreakLongest = document.getElementById("stat-streak-longest") as HTMLElement | null;
+const statActiveDays = document.getElementById("stat-active-days") as HTMLElement | null;
+const statFocusTotal = document.getElementById("stat-focus-total") as HTMLElement | null;
+const statFocusMonth = document.getElementById("stat-focus-month") as HTMLElement | null;
+const statFocusWeek = document.getElementById("stat-focus-week") as HTMLElement | null;
+const statFocusSessions = document.getElementById("stat-focus-sessions") as HTMLElement | null;
+const chartReviewWeekdays = document.getElementById("chart-review-weekdays") as HTMLElement | null;
+const chartReviewMonths = document.getElementById("chart-review-months") as HTMLElement | null;
+const chartReviewHours = document.getElementById("chart-review-hours") as HTMLElement | null;
+const chartFocusMonths = document.getElementById("chart-focus-months") as HTMLElement | null;
+const chartFocusHours = document.getElementById("chart-focus-hours") as HTMLElement | null;
+let statsYear = new Date().getFullYear();
+let statsReviewEntries: readonly ReviewProgressEvent[] = [];
+let statsFocusEntries: readonly FocusLogEvent[] = [];
 const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTMLInputElement;
 const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLInputElement;
 const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLInputElement;
@@ -934,6 +928,7 @@ const unusedAttachmentsStatus = document.getElementById("unused-attachments-stat
 const btnClearCache = document.getElementById("btn-clear-cache") as HTMLButtonElement;
 const btnClearFlashcardStats = document.getElementById("btn-clear-flashcard-stats") as HTMLButtonElement;
 const btnClearReviewLog = document.getElementById("btn-clear-review-log") as HTMLButtonElement;
+const btnClearFocusLog = document.getElementById("btn-clear-focus-log") as HTMLButtonElement;
 const flashcardClearTargetSelect = document.getElementById("flashcard-clear-target") as HTMLSelectElement;
 const flashcardClearPickerRow = document.getElementById("flashcard-clear-picker-row") as HTMLElement;
 const fsrsClearTargetSelect = document.getElementById("fsrs-clear-target") as HTMLSelectElement;
@@ -1332,9 +1327,14 @@ function closeAppDialog(): void {
   unmountOverlay(appDialogOverlay);
   const resolveText = textDialogResolver;
   const resolveConfirm = confirmDialogResolver;
+  const resolveLogDelete = logDeleteResolver;
   textDialogResolver = null;
   textDialogAllowEmpty = false;
   confirmDialogResolver = null;
+  logDeleteResolver = null;
+  if (appDialogScopeLabel) appDialogScopeLabel.hidden = true;
+  if (appDialogScope) appDialogScope.hidden = true;
+  resolveLogDelete?.(null);
   resetTextDialogValidation();      // ← nueva
   appDialogInput.type = "text";
   resolveText?.(null);
@@ -1438,6 +1438,33 @@ function showFallbackConfirm(message: string, acceptLabel: string): Promise<bool
   });
 }
 
+/** Confirmación de borrado de logs con ámbito por años. */
+function confirmLogDeletion(
+  message: string,
+  acceptLabel: string
+): Promise<LogDeleteScope | null> {
+  return new Promise((resolve) => {
+    logDeleteResolver = resolve;
+    runModalBoundary("el diálogo de confirmación", closeAppDialog, () => {
+      appDialogTitle.innerText = translate("Confirmar borrado");
+      appDialogMessage.innerText = message;
+      appDialogMessage.hidden = false;
+      appDialogInputLabel.hidden = true;
+      appDialogInput.hidden = true;
+      appDialogInput.required = false;
+      if (appDialogScopeLabel) appDialogScopeLabel.hidden = false;
+      if (appDialogScope) {
+        appDialogScope.hidden = false;
+        appDialogScope.value = "all";
+        syncCustomSelect(appDialogScope);
+      }
+      appDialogAccept.innerText = acceptLabel;
+      mountOverlay(appDialogOverlay);
+      appDialogScope?.focus();
+    });
+  });
+}
+
 appDialogForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (textDialogResolver) {
@@ -1451,6 +1478,14 @@ appDialogForm.addEventListener("submit", (event) => {
     const raw = appDialogInput.value.trim();
     appDialogInput.type = "text";
     resolve(allowEmpty ? raw : raw || null);
+    return;
+  }
+  if (logDeleteResolver) {
+    const resolve = logDeleteResolver;
+    logDeleteResolver = null;
+    const scope = (appDialogScope?.value ?? "all") as LogDeleteScope;
+    unmountOverlay(appDialogOverlay);
+    resolve(scope);
     return;
   }
   if (confirmDialogResolver) {
@@ -1889,7 +1924,9 @@ function initTypographySettings(): void {
 
 
 type FlashcardSettingsSection = "general" | "review" | "pomodoro";
+type FocusSettingsSection = "pomodoro" | "statistics";
 const FLASHCARD_SETTINGS_SECTION_KEY = "sinnotas-flashcard-settings-section";
+const FOCUS_SETTINGS_SECTION_KEY = "sinnotas-focus-settings-section";
 
 function isFlashcardSettingsSection(value: unknown): value is FlashcardSettingsSection {
   return value === "general" || value === "review" || value === "pomodoro";
@@ -1932,11 +1969,156 @@ settingsDropdownMenu
 
 switchFlashcardSettingsSection(readFlashcardSettingsSection(), false);
 
+function readFocusSettingsSection(): FocusSettingsSection {
+  const stored = localStorage.getItem(FOCUS_SETTINGS_SECTION_KEY);
+  return stored === "statistics" ? "statistics" : "pomodoro";
+}
+
+function switchFocusSettingsSection(
+  section: FocusSettingsSection,
+  persist = true
+): void {
+  settingsDropdownMenu
+    .querySelectorAll<HTMLButtonElement>("[data-focus-settings-section]")
+    .forEach((tab) => {
+      const selected = tab.dataset.focusSettingsSection === section;
+      tab.classList.toggle("active", selected);
+      tab.setAttribute("aria-selected", String(selected));
+    });
+  settingsDropdownMenu
+    .querySelectorAll<HTMLElement>("[data-focus-settings-content]")
+    .forEach((panel) => {
+      const selected = panel.dataset.focusSettingsContent === section;
+      panel.hidden = !selected;
+      panel.classList.toggle("active", selected);
+    });
+  if (persist) localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, section);
+  if (section === "statistics") {
+    void loadStatsYear(statsYear);
+  }
+}
+
+settingsDropdownMenu
+  .querySelectorAll<HTMLButtonElement>("[data-focus-settings-section]")
+  .forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const section = tab.dataset.focusSettingsSection;
+      if (section === "pomodoro" || section === "statistics") {
+        switchFocusSettingsSection(section);
+      }
+    });
+  });
+
+switchFocusSettingsSection(readFocusSettingsSection(), false);
+
 /** Abre Ajustes directamente en la subsección de Flashcards indicada. */
 function openFlashcardSettings(section: FlashcardSettingsSection = "general"): void {
   switchSettingsTab("flashcards");
   switchFlashcardSettingsSection(section);
   openSettingsOverlay();
+}
+
+/** Abre Ajustes directamente en la sección Enfoque (Pomodoro o Estadísticas). */
+function openFocusSettings(section: FocusSettingsSection = "pomodoro"): void {
+  switchSettingsTab("focus");
+  switchFocusSettingsSection(section);
+  openSettingsOverlay();
+}
+
+/** Carga los diarios del año visible sin reemplazar el diario en memoria. */
+async function loadStatsYear(year: number): Promise<void> {
+  if (year === new Date().getFullYear()) {
+    statsReviewEntries = reviewProgress.getEntries();
+    statsFocusEntries = getFocusEntries();
+  } else {
+    try {
+      const [reviews, focus] = await Promise.all([
+        readReviewYearEntries(year),
+        readFocusYearEntries(year),
+      ]);
+      statsReviewEntries = reviews;
+      statsFocusEntries = focus;
+    } catch (error) {
+      console.warn("No se pudieron leer los registros del año:", error);
+      statsReviewEntries = [];
+      statsFocusEntries = [];
+    }
+  }
+  renderFocusStatistics();
+}
+
+statsYearPrev?.addEventListener("click", () => {
+  statsYear = Math.max(2000, statsYear - 1);
+  void loadStatsYear(statsYear);
+});
+statsYearNext?.addEventListener("click", () => {
+  statsYear = Math.min(new Date().getFullYear(), statsYear + 1);
+  void loadStatsYear(statsYear);
+});
+
+function renderStatsChart(
+  host: HTMLElement | null,
+  values: number[],
+  labels: string[],
+  formatValue: (value: number) => string
+): void {
+  if (!host) return;
+  const max = Math.max(1, ...values);
+  host.replaceChildren();
+  values.forEach((value, index) => {
+    const row = document.createElement("div");
+    row.className = "stats-bar-row";
+    const label = document.createElement("span");
+    label.className = "stats-bar-label";
+    label.textContent = labels[index] ?? String(index);
+    const track = document.createElement("span");
+    track.className = "stats-bar-track";
+    const fill = document.createElement("span");
+    fill.className = "stats-bar-fill";
+    fill.style.width = `${(value / max) * 100}%`;
+    track.appendChild(fill);
+    const amount = document.createElement("span");
+    amount.className = "stats-bar-value";
+    amount.textContent = formatValue(value);
+    row.title = `${label.textContent}: ${amount.textContent}`;
+    row.append(label, track, amount);
+    host.appendChild(row);
+  });
+}
+
+function renderFocusStatistics(): void {
+  const review = buildReviewAnalytics(statsReviewEntries);
+  const focus = buildFocusAnalytics(statsFocusEntries);
+  if (statsYearLabel) statsYearLabel.textContent = String(statsYear);
+  if (statReviewsTotal) statReviewsTotal.textContent = String(review.totalReviews);
+  if (statStreakCurrent) statStreakCurrent.textContent = String(review.currentStreak);
+  if (statStreakLongest) statStreakLongest.textContent = String(review.longestStreak);
+  if (statActiveDays) statActiveDays.textContent = String(review.activeDays30);
+  if (statFocusTotal) statFocusTotal.textContent = String(Math.floor(focus.totalSeconds / 60));
+  if (statFocusMonth) statFocusMonth.textContent = String(focus.minutesThisMonth);
+  if (statFocusWeek) statFocusWeek.textContent = String(focus.minutesThisWeek);
+  if (statFocusSessions) statFocusSessions.textContent = String(focus.sessions);
+  if (focusTotalMinutesEl) {
+    focusTotalMinutesEl.textContent = String(Math.floor(focus.totalSeconds / 60));
+  }
+
+  const weekdays = ["D", "L", "M", "X", "J", "V", "S"];
+  const monthLabels = Array.from({ length: 12 }, (_value, index) =>
+    new Intl.DateTimeFormat(currentLanguage(), { month: "short" }).format(new Date(statsYear, index, 1))
+  );
+  const bucketHours = (values: number[]) =>
+    Array.from({ length: 6 }, (_value, index) =>
+      values.slice(index * 4, index * 4 + 4).reduce((sum, value) => sum + value, 0)
+    );
+  const hourLabels = Array.from(
+    { length: 6 },
+    (_value, index) => `${String(index * 4).padStart(2, "0")}–${String(index * 4 + 3).padStart(2, "0")}`
+  );
+  renderStatsChart(chartReviewWeekdays, review.weekdayCounts, weekdays, (value) => String(value));
+  renderStatsChart(chartReviewMonths, review.monthCounts, monthLabels, (value) => String(value));
+  renderStatsChart(chartReviewHours, bucketHours(review.hourCounts), hourLabels, (value) => String(value));
+  renderStatsChart(chartFocusMonths, focus.monthMinutes, monthLabels, (value) => `${Math.round(value)}m`);
+  renderStatsChart(chartFocusHours, bucketHours(focus.hourMinutes), hourLabels, (value) => `${Math.round(value)}m`);
 }
 
 function switchSettingsTab(tabName: string): void {
@@ -1956,6 +2138,14 @@ function switchSettingsTab(tabName: string): void {
     // que las notas borradas desaparezcan y las nuevas aparezcan.
     renderFlashcardPagesFilter(true);
   }
+  if (tabName === "focus") {
+    renderFocusStatistics();
+  }
+  if (tabName === "about") {
+    // El overlay se desmonta al arrancar: hay que resolver el nodo al abrirlo.
+    const versionEl = document.getElementById("about-version");
+    if (versionEl) versionEl.textContent = packageInfo.version;
+  }
   if (tabName === "saved") {
     void refreshActiveSnapshotNotesList();
   }
@@ -1973,17 +2163,26 @@ settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-settings-tab]").
   });
 });
 
-const settingsTabNames = ["appearance", "flashcards", "saved", "shortcuts", "advanced"];
-// Las pestañas "Repaso" y "Pomodoro" ahora viven dentro de Flashcards, y
-// "Grafo" se movió a la propia vista de grafo. Si el usuario tenía una de
-// ellas seleccionada, se abre Flashcards en la subsección correspondiente.
+const settingsTabNames = ["appearance", "flashcards", "focus", "saved", "shortcuts", "advanced", "about"];
+// "Pomodoro" pasó de Flashcards a su propia pestaña Enfoque; "Repaso" sigue
+// en Flashcards y "Grafo" vive en su vista. Migrar las preferencias antiguas.
 const storedSettingsTab = localStorage.getItem("sinnotas-settings-tab");
 if (storedSettingsTab === "graph") {
   localStorage.setItem("sinnotas-settings-tab", "appearance");
-} else if (storedSettingsTab === "review" || storedSettingsTab === "pomodoro") {
+} else if (storedSettingsTab === "pomodoro") {
+  localStorage.setItem("sinnotas-settings-tab", "focus");
+  localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, "pomodoro");
+  switchFocusSettingsSection("pomodoro", false);
+} else if (storedSettingsTab === "review") {
   localStorage.setItem("sinnotas-settings-tab", "flashcards");
-  localStorage.setItem(FLASHCARD_SETTINGS_SECTION_KEY, storedSettingsTab);
-  switchFlashcardSettingsSection(storedSettingsTab, false);
+  localStorage.setItem(FLASHCARD_SETTINGS_SECTION_KEY, "review");
+  switchFlashcardSettingsSection("review", false);
+}
+if (localStorage.getItem(FLASHCARD_SETTINGS_SECTION_KEY) === "pomodoro") {
+  localStorage.setItem(FLASHCARD_SETTINGS_SECTION_KEY, "general");
+  localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, "pomodoro");
+  switchFlashcardSettingsSection("general", false);
+  switchFocusSettingsSection("pomodoro", false);
 }
 const initialSettingsTab = localStorage.getItem("sinnotas-settings-tab");
 switchSettingsTab(
@@ -2048,7 +2247,7 @@ cardFontIncreaseButton?.addEventListener("click", () => nudgeFlashcardTextSize(0
 
 btnOpenFlashcardSettings?.addEventListener("click", () => openFlashcardSettings("general"));
 btnOpenReviewSettings?.addEventListener("click", () => openFlashcardSettings("review"));
-btnOpenPomodoroSettings?.addEventListener("click", () => openFlashcardSettings("pomodoro"));
+btnOpenPomodoroSettings?.addEventListener("click", () => openFocusSettings("pomodoro"));
 btnOpenFlashcardHeatmapSettings?.addEventListener("click", () => {
   openFlashcardSettings("general");
   requestAnimationFrame(() => {
@@ -2948,8 +3147,11 @@ function renderFlashcardPagesFilter(_scanVault = true): void {
     });
   }
 
+  // Una sola pasada por las tarjetas: getCardCountForPage filtraba allCards
+  // por cada nota (O(notas × tarjetas)) en cada render del selector.
+  const cardStats = flashcardsManager.getCardStatsByPage();
   const tree = buildDeckTree(pages, {
-    cardCount: (title) => flashcardsManager.getCardCountForPage(title),
+    cardCount: (title) => cardStats.get(title)?.total ?? 0,
   });
   sortDeckTree(tree, createFlashcardDeckComparator(tree));
   const search = searchDeckTree(tree, flashcardPagesSearchText);
@@ -3695,6 +3897,10 @@ pomodoroShowHeadbarInput.addEventListener("change", () => {
 pomodoroSoundInput.addEventListener("change", () => {
   pomodoroSoundEnabled = pomodoroSoundInput.checked;
   localStorage.setItem("sinnotas-pomodoro-sound", String(pomodoroSoundEnabled));
+  if (pomodoroGlowInput) {
+    pomodoroGlowEnabled = pomodoroGlowInput.checked;
+    localStorage.setItem("sinnotas-pomodoro-glow", String(pomodoroGlowEnabled));
+  }
   // Crear/reanudar el contexto dentro del gesto del usuario evita que el
   // primer aviso quede bloqueado por la política de autoplay del WebView.
   if (pomodoroSoundEnabled) void pomodoroAudio();
@@ -3883,7 +4089,7 @@ btnAddBullet.addEventListener("click", () => {
 
 btnClearFlashcardStats.addEventListener("click", async () => {
   const confirmed = await confirmAction(
-    "Se borrarán las estadísticas de repaso: repasos de hoy, repasos totales, minutos de enfoque y los puntos del átomo de progreso. La programación FSRS de las tarjetas no se modificará. ¿Continuar?",
+    "Se borrarán las estadísticas de repaso: repasos de hoy, repasos totales, minutos de enfoque, sesiones completadas y los puntos del átomo de progreso. La programación FSRS de las tarjetas no se modificará. ¿Continuar?",
     "Borrar estadísticas"
   );
   if (!confirmed) return;
@@ -3893,36 +4099,63 @@ btnClearFlashcardStats.addEventListener("click", async () => {
     reviewsToday: 0,
     totalReviews: 0,
     focusSeconds: 0,
+    totalFocusSeconds: 0,
     points: 0,
   };
+  pomodoroTotalSessions = 0;
+  pomodoroSessionFocusSeconds = 0;
+  localStorage.setItem("sinnotas-pomodoro-total-sessions", "0");
   saveFlashcardProgressStats();
   updateFlashcardProgressPanel();
+  renderFocusStatistics();
   showToast(translate("Estadísticas de repaso borradas."));
 });
 
 btnClearReviewLog.addEventListener("click", async () => {
-  const confirmed = await confirmAction(
-    "Se borrará TODO el historial de repasos (.sinnotas/progress/reviews.json), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican.",
-    "Borrar historial de repasos"
+  const scope = await confirmLogDeletion(
+    translate("Se borrará el historial de repasos (.sinnotas/progress/reviews/), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican."),
+    translate("Borrar historial de repasos")
   );
-  if (!confirmed) return;
+  if (!scope) return;
   try {
-    await reviewProgress.clear();
+    await reviewProgress.clearScope(scope, new Date().getFullYear());
     flashcardProgressStats = {
       date: currentLocalDate(),
       reviewsToday: 0,
       totalReviews: 0,
       focusSeconds: 0,
+      totalFocusSeconds: 0,
       points: 0,
     };
+    pomodoroTotalSessions = 0;
+    pomodoroSessionFocusSeconds = 0;
+    localStorage.setItem("sinnotas-pomodoro-total-sessions", "0");
     saveFlashcardProgressStats();
     updateFlashcardProgressPanel();
+    renderFocusStatistics();
     updateReviewHistoryButtons();
     renderFlashcardHeatmap();
     showToast("Historial de repasos borrado.");
   } catch (error) {
     console.error("No se pudo borrar el historial de repasos:", error);
     showToast("No se pudo borrar el historial de repasos.");
+  }
+});
+
+btnClearFocusLog.addEventListener("click", async () => {
+  const scope = await confirmLogDeletion(
+    translate("Se borrarán los logs de minutos de enfoque (.sinnotas/progress/focus/) del ámbito elegido. No se puede deshacer. Los contadores de enfoque y la programación FSRS no se modifican."),
+    translate("Borrar logs de enfoque")
+  );
+  if (!scope) return;
+  try {
+    await clearFocusLogScope(scope, new Date().getFullYear());
+    statsFocusEntries = scope === "all" ? [] : await readFocusYearEntries(statsYear);
+    renderFocusStatistics();
+    showToast(translate("Logs de enfoque borrados."));
+  } catch (error) {
+    console.error("No se pudieron borrar los logs de enfoque:", error);
+    showToast(translate("No se pudieron borrar los logs de enfoque."));
   }
 });
 
@@ -4429,6 +4662,7 @@ function openSettingsOverlay(): void {
   }
   // El overlay se desmonta del DOM al cerrarse: hay que repoblar la lista al
   // volver a abrirlo, aunque la pestaña ya estuviera seleccionada.
+  if (activeTab === "focus") renderFocusStatistics();
   if (activeTab === "shortcuts") renderShortcutSettings();
   if (activeTab === "appearance") ensureSystemFontsLoaded();
   if (activeTab === "graph") syncGraphSettingsUi();
@@ -6310,17 +6544,6 @@ function setCaretOffset(element: HTMLElement, offset: number) {
 
   sel.removeAllRanges();
   sel.addRange(range);
-}
-
-function splitTaskPrefix(content: string): { prefix: string; text: string } {
-  const match = content.match(/^(TODO|LATER|DOING|NOW|DONE)\s+/i);
-  return match
-    ? { prefix: match[0], text: content.slice(match[0].length) }
-    : { prefix: "", text: content };
-}
-
-function getVisibleBlockContent(content: string): string {
-  return splitTaskPrefix(splitBlockProperties(content).text).text;
 }
 
 function setVisibleBlockContent(node: BlockNode, text: string): void {
@@ -9518,58 +9741,100 @@ function renderBacklinks() {
   if (outgoingLinksContainer) outgoingLinksContainer.innerHTML = "";
   paintOutgoingLinks(outgoing);
 
-  const applyBacklinks = (backlinks: Backlink[]) => {
-    if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
-    refCountBadge.innerText = backlinks.length.toString();
-    backlinksContainer.innerHTML = "";
-    if (backlinks.length === 0) {
+  const BACKLINK_PAGE_SIZE = 50;
+  let loaded: Backlink[] = [];
+  let total = 0;
+  let visible = BACKLINK_PAGE_SIZE;
+  let webBacklinks: Backlink[] = [];
+
+  const makeCard = (ref: Backlink): HTMLElement => {
+    const card = document.createElement("div");
+    card.className = "backlink-card";
+    const source = document.createElement("div");
+    source.className = "backlink-source";
+    source.append(
+      createPageIcon(Boolean(vault.getPageByTitle(ref.source_page)?.isJournal)),
+      ` ${ref.source_page} `
+    );
+    const lineInfo = document.createElement("span");
+    lineInfo.style.color = "var(--ls-text-muted)";
+    lineInfo.style.fontSize = scaledFontSize(11);
+    lineInfo.textContent = `(línea ${ref.line_number})`;
+    source.append(lineInfo);
+    source.addEventListener("click", () => loadPage(ref.source_page));
+
+    const snippet = document.createElement("div");
+    snippet.className = "backlink-snippet";
+    // Mismo render que el editor: LaTeX, markdown inline y wikilinks sin
+    // corchetes (con alias si lo tienen), pero con destino navegable.
+    snippet.innerHTML = renderBacklinkSnippetHtml(ref.snippet);
+    wireBacklinkWikilinks(snippet, (title) => loadPage(title));
+    card.append(source, snippet);
+    return card;
+  };
+
+  const paint = (): void => {
+    backlinksContainer.replaceChildren();
+    if (loaded.length === 0) {
       backlinksContainer.innerHTML =
         '<div class="empty-backlinks">No hay retroenlaces vinculados a esta página.</div>';
-    } else {
-      for (const ref of backlinks) {
-        const card = document.createElement("div");
-        card.className = "backlink-card";
-
-        const source = document.createElement("div");
-        source.className = "backlink-source";
-        source.append(
-          createPageIcon(Boolean(vault.getPageByTitle(ref.source_page)?.isJournal)),
-          ` ${ref.source_page} `
-        );
-        const lineInfo = document.createElement("span");
-        lineInfo.style.color = "var(--ls-text-muted)";
-        lineInfo.style.fontSize = scaledFontSize(11);
-        lineInfo.textContent = `(línea ${ref.line_number})`;
-        source.append(lineInfo);
-        source.addEventListener("click", () => {
-          loadPage(ref.source_page);
-        });
-
-        const snippet = document.createElement("div");
-        snippet.className = "backlink-snippet";
-
-        // Mismo render que el editor: LaTeX, markdown inline y wikilinks sin
-        // corchetes (con alias si lo tienen), pero con destino navegable.
-        snippet.innerHTML = renderBacklinkSnippetHtml(ref.snippet);
-        wireBacklinkWikilinks(snippet, (title) => loadPage(title));
-
-        card.appendChild(source);
-        card.appendChild(snippet);
-        backlinksContainer.appendChild(card);
-      }
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    for (const ref of loaded.slice(0, visible)) fragment.appendChild(makeCard(ref));
+    backlinksContainer.appendChild(fragment);
+    if (loaded.length < total) {
+      const more = document.createElement("button");
+      more.className = "font-option-btn";
+      more.type = "button";
+      more.textContent = translate("Mostrar más retroenlaces");
+      more.addEventListener("click", () => {
+        if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
+        const nextVisible = visible + BACKLINK_PAGE_SIZE;
+        if (nextVisible <= loaded.length || !isTauri()) {
+          visible = nextVisible;
+          if (!isTauri()) {
+            loaded = webBacklinks.slice(0, visible);
+          }
+          paint();
+          return;
+        }
+        void findBacklinksPageCmd(currentPage.title, loaded.length, BACKLINK_PAGE_SIZE)
+          .then((page) => {
+            if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
+            loaded = [...loaded, ...page.items];
+            total = page.total;
+            visible = nextVisible;
+            paint();
+          })
+          .catch((error: unknown) => {
+            console.error("No se pudieron cargar más retroenlaces:", error);
+          });
+      });
+      backlinksContainer.appendChild(more);
     }
   };
 
+  const applyBacklinks = (window: BacklinkPage): void => {
+    if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
+    loaded = window.items;
+    total = window.total;
+    visible = BACKLINK_PAGE_SIZE;
+    refCountBadge.innerText = window.total.toString();
+    paint();
+  };
+
   if (isTauri()) {
-    invoke<Backlink[]>("find_backlinks", { pageTitle: currentPage.title })
+    findBacklinksPageCmd(currentPage.title, 0, BACKLINK_PAGE_SIZE)
       .then(applyBacklinks)
       .catch((error: unknown) => {
         console.error("No se pudo consultar retroenlaces del backend:", error);
-        applyBacklinks([]);
+        applyBacklinks({ items: [], total: 0 });
       });
     return;
   }
-  applyBacklinks(legacyScanBacklinks(currentPage.title));
+  webBacklinks = legacyScanBacklinks(currentPage.title);
+  applyBacklinks({ items: webBacklinks.slice(0, BACKLINK_PAGE_SIZE), total: webBacklinks.length });
 }
 
 /** Escaneo retroenlaces en memoria: modo web/fallback sin backend. */
@@ -10116,31 +10381,53 @@ function renderRevisionsList(revisions: PageRevision[]) {
     return;
   }
 
-  revisions.forEach((rev, idx) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = `revision-item ${idx === 0 ? "active" : ""}`;
+  // El backend puede devolver hasta 2.000 revisiones; pintarlas todas crea
+  // un botón por snapshot. Se muestra una ventana y se amplía a petición.
+  const REVISION_PAGE_SIZE = 50;
+  let visibleCount = REVISION_PAGE_SIZE;
+  let selectedId = revisions.some((rev) => rev.id === selectedRevisionId)
+    ? selectedRevisionId!
+    : revisions[0].id;
 
-    const timestamp = document.createElement("div");
-    timestamp.style.fontWeight = "600";
-    timestamp.textContent = rev.timestamp;
+  const paintRevisions = (): void => {
+    historyRevisionsList.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const rev of revisions.slice(0, visibleCount)) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = `revision-item ${rev.id === selectedId ? "active" : ""}`;
+      const timestamp = document.createElement("div");
+      timestamp.style.fontWeight = "600";
+      timestamp.textContent = rev.timestamp;
+      const summary = document.createElement("div");
+      summary.style.color = "var(--ls-text-muted)";
+      summary.style.fontSize = scaledFontSize(11);
+      summary.textContent = translate(rev.summary || "Snapshot");
+      item.append(timestamp, summary);
+      item.addEventListener("click", () => {
+        selectedId = rev.id;
+        historyRevisionsList.querySelectorAll(".revision-item").forEach((el) => el.classList.remove("active"));
+        item.classList.add("active");
+        showRevisionPreview(rev.id, revisions);
+      });
+      fragment.appendChild(item);
+    }
+    historyRevisionsList.appendChild(fragment);
+    if (revisions.length > visibleCount) {
+      const more = document.createElement("button");
+      more.className = "font-option-btn";
+      more.type = "button";
+      more.textContent = translate("Mostrar más snapshots");
+      more.addEventListener("click", () => {
+        visibleCount += REVISION_PAGE_SIZE;
+        paintRevisions();
+      });
+      historyRevisionsList.appendChild(more);
+    }
+  };
 
-    const summary = document.createElement("div");
-    summary.style.color = "var(--ls-text-muted)";
-    summary.style.fontSize = scaledFontSize(11);
-    summary.textContent = translate(rev.summary || "Snapshot");
-
-    item.append(timestamp, summary);
-    item.addEventListener("click", () => {
-      historyRevisionsList.querySelectorAll(".revision-item").forEach((el) => el.classList.remove("active"));
-      item.classList.add("active");
-      showRevisionPreview(rev.id, revisions);
-    });
-
-    historyRevisionsList.appendChild(item);
-  });
-
-  showRevisionPreview(revisions[0].id, revisions);
+  paintRevisions();
+  showRevisionPreview(selectedId, revisions);
 }
 
 function showRevisionPreview(revId: string, revisions: PageRevision[]) {
@@ -11791,6 +12078,30 @@ document.getElementById("ctx-delete")?.addEventListener("click", () => {
   hideAllContextMenus();
 });
 
+/** Ajusta la imagen al viewport sin agrandarla: el stage mide lo que mide la
+ * imagen y las máscaras porcentuales siguen coincidiendo con lo dibujado. */
+function fitOcclusionImageToViewport(): void {
+  const viewport = document.getElementById("image-occlusion-viewport");
+  if (!viewport || !imageOcclusionImage.naturalWidth || !imageOcclusionImage.naturalHeight) return;
+  const vpStyle = getComputedStyle(viewport);
+  const width = Math.max(0, viewport.clientWidth
+    - parseFloat(vpStyle.paddingLeft) - parseFloat(vpStyle.paddingRight));
+  const height = Math.max(0, viewport.clientHeight
+    - parseFloat(vpStyle.paddingTop) - parseFloat(vpStyle.paddingBottom));
+  const scale = occlusionFitScale(
+    imageOcclusionImage.naturalWidth,
+    imageOcclusionImage.naturalHeight,
+    width,
+    height
+  );
+  imageOcclusionImage.style.width = `${Math.round(imageOcclusionImage.naturalWidth * scale)}px`;
+  imageOcclusionImage.style.height = `${Math.round(imageOcclusionImage.naturalHeight * scale)}px`;
+}
+
+window.addEventListener("resize", () => {
+  if (!imageOcclusionOverlay.hidden) fitOcclusionImageToViewport();
+});
+
 function renderImageOcclusionEditor(): void {
   imageOcclusionLayer.replaceChildren();
   // Misma caja de referencia que imagePoint(): el rect de la imagen. Antes se
@@ -11914,18 +12225,14 @@ function openImageOcclusionEditor(blockId: string, source: string): void {
     imageOcclusionHintInput.value = "";
     imageOcclusionImage.removeAttribute("src");
     imageOcclusionOverlay.classList.add("image-block-loading");
-    const fromReview = imageOcclusionFromReview !== null;
-    imageOcclusionOverlay.classList.toggle("is-review-occlusion", fromReview);
-    const saveOcclusionButton = document.getElementById("btn-save-image-occlusion") as HTMLButtonElement | null;
-    if (saveOcclusionButton) {
-      saveOcclusionButton.innerText = fromReview
-        ? translate("Guardar y volver al repaso")
-        : "Guardar oclusiones";
-    }
+    /* El editor abierto desde Repasar es el mismo editor nativo de escritorio
+     * que el de hacer clic en una imagen: solo cambia qué se refrescaba al
+     * guardar, no la superficie ni sus controles. */
     mountOverlay(imageOcclusionOverlay);
     imageOcclusionImage.onload = () => {
       if (imageOcclusionTarget?.blockId === blockId && imageOcclusionTarget.source === source) {
         imageOcclusionOverlay.classList.remove("image-block-loading", "image-block-load-error");
+        fitOcclusionImageToViewport();
         renderImageOcclusionEditor();
       }
     };
@@ -11984,7 +12291,7 @@ async function saveImageOcclusionEditor(): Promise<void> {
     showToast("No se pudieron guardar las oclusiones. Revisa los permisos de escritura del vault e inténtalo de nuevo.");
   } finally {
     saveButton.disabled = false;
-    saveButton.innerText = wasFromReview ? "Guardar oclusiones" : originalLabel;
+    saveButton.innerText = originalLabel;
   }
 }
 
@@ -12561,6 +12868,7 @@ const cardFsrsBadge = document.getElementById("card-fsrs-badge") as HTMLSpanElem
 const cardQuestionEl = document.getElementById("card-question") as HTMLDivElement;
 const cardAnswerEl = document.getElementById("card-answer") as HTMLDivElement;
 const cardParentContextEl = document.getElementById("card-parent-context") as HTMLDivElement | null;
+const cardParentArrowEl = document.getElementById("card-parent-arrow") as HTMLSpanElement | null;
 const btnShowAnswer = document.getElementById("btn-show-answer") as HTMLButtonElement;
 const btnEditFlashcard = document.getElementById("btn-edit-flashcard") as HTMLButtonElement | null;
 
@@ -12719,6 +13027,9 @@ function loadFlashcardProgressStats(): void {
           points,
           focusSeconds: Number.isSafeInteger(candidate.focusSeconds) && candidate.focusSeconds! >= 0
             ? candidate.focusSeconds!
+            : 0,
+          totalFocusSeconds: Number.isSafeInteger(candidate.totalFocusSeconds) && candidate.totalFocusSeconds! >= 0
+            ? candidate.totalFocusSeconds!
             : 0,
         };
       }
@@ -13250,13 +13561,15 @@ function renderPomodoro(): void {
   pomodoroModeLabel.textContent = pomodoroMode === "focus"
     ? translate("Enfoque")
     : translate(pomodoroIsLongBreak ? "Descanso largo" : "Descanso corto");
-  pomodoroToggle.textContent = translate(
-    pomodoroInterval !== null
-      ? "Pausar"
-      : pomodoroPaused
-        ? "Continuar"
-        : "Iniciar"
+  // El botón es de icono: no reasignar textContent (borraría los SVG).
+  const isRunning = pomodoroInterval !== null;
+  const toggleLabel = translate(
+    isRunning ? "Pausar" : pomodoroPaused ? "Continuar" : "Iniciar"
   );
+  pomodoroToggle.title = toggleLabel;
+  pomodoroToggle.setAttribute("aria-label", toggleLabel);
+  pomodoroToggle.querySelector<SVGElement>(".pomodoro-icon-play")?.toggleAttribute("hidden", isRunning);
+  pomodoroToggle.querySelector<SVGElement>(".pomodoro-icon-pause")?.toggleAttribute("hidden", !isRunning);
 
   const isShortBreak = pomodoroMode === "break" && !pomodoroIsLongBreak;
   const isLongBreak = pomodoroMode === "break" && pomodoroIsLongBreak;
@@ -13268,7 +13581,6 @@ function renderPomodoro(): void {
   headbarPomodoroClock.textContent = timeString;
   headbarPomodoro.hidden = !pomodoroHeadbarVisible;
 
-  const isRunning = pomodoroInterval !== null;
   const actionLabel = isRunning ? "Pausar Pomodoro" : "Iniciar Pomodoro";
   headbarPomodoroClock.title = actionLabel;
   headbarPomodoroClock.setAttribute("aria-label", `${timeString} · ${actionLabel}`);
@@ -13297,9 +13609,39 @@ function stopPomodoro(): void {
     window.clearInterval(pomodoroInterval);
     pomodoroInterval = null;
     saveFlashcardProgressStats();
+    if (pomodoroMode === "focus" && pomodoroSessionFocusSeconds > 0) {
+      void recordFocusSession(pomodoroSessionFocusSeconds);
+      pomodoroSessionFocusSeconds = 0;
+    }
   }
   pomodoroPaused = true;
   renderPomodoro();
+}
+
+/** Ilumina la topbar al cerrar un ciclo, con el color del aro correspondiente. */
+function flashHeadbarPomodoroCycle(kind: "focus" | "short-break" | "long-break"): void {
+  if (!pomodoroGlowEnabled) return;
+  const variable = kind === "focus"
+    ? "--pomodoro-focus-color"
+    : kind === "long-break"
+      ? "--pomodoro-green-color"
+      : "--pomodoro-break-color";
+  const color = getComputedStyle(pomodoroClock).getPropertyValue(variable).trim()
+    || getComputedStyle(document.documentElement).getPropertyValue("--ls-accent").trim();
+  headbarEl?.style.setProperty("--pomodoro-glow-color", color);
+  headbarPomodoroGlow?.style.setProperty("--pomodoro-glow-color", color);
+  headbarEl?.classList.remove("pomodoro-cycle");
+  headbarPomodoroGlow?.classList.remove("is-active");
+  // Forzar reflow para reiniciar la animación si dos ciclos caen seguidos.
+  void headbarPomodoroGlow?.offsetWidth;
+  headbarEl?.classList.add("pomodoro-cycle");
+  headbarPomodoroGlow?.classList.add("is-active");
+  if (headbarGlowTimer !== null) window.clearTimeout(headbarGlowTimer);
+  headbarGlowTimer = window.setTimeout(() => {
+    headbarEl?.classList.remove("pomodoro-cycle");
+    headbarPomodoroGlow?.classList.remove("is-active");
+    headbarGlowTimer = null;
+  }, 1500);
 }
 
 function startPomodoro(): void {
@@ -13312,16 +13654,32 @@ function startPomodoro(): void {
     if (pomodoroMode === "focus") {
       resetFlashcardDailyProgress();
       flashcardProgressStats.focusSeconds += 1;
+      flashcardProgressStats.totalFocusSeconds += 1;
+      pomodoroSessionFocusSeconds += 1;
       updateFlashcardProgressPanel();
+      // No recalcular aquí las analíticas del diario: esto corre cada segundo
+      // y recorrer hasta 50.000 eventos sería costoso. Solo se refresca el
+      // número de minutos; el resto se calcula al abrir Estadísticas.
+      if (focusTotalMinutesEl) {
+        focusTotalMinutesEl.textContent = String(Math.floor(flashcardProgressStats.totalFocusSeconds / 60));
+      }
       if (flashcardProgressStats.focusSeconds % 15 === 0) saveFlashcardProgressStats();
     }
     pomodoroRemainingSeconds -= 1;
     if (pomodoroRemainingSeconds <= 0) {
       if (pomodoroMode === "focus") {
         pomodoroCompletedFocusSessions += 1;
+        pomodoroTotalSessions += 1;
+        localStorage.setItem("sinnotas-pomodoro-total-sessions", String(pomodoroTotalSessions));
+        if (pomodoroSessionFocusSeconds > 0) {
+          void recordFocusSession(pomodoroSessionFocusSeconds);
+          pomodoroSessionFocusSeconds = 0;
+        }
+        renderFocusStatistics();
         pomodoroIsLongBreak = pomodoroCompletedFocusSessions % pomodoroSessionsBeforeLongBreak === 0;
         pomodoroMode = "break";
         pomodoroRemainingSeconds = (pomodoroIsLongBreak ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
+        flashHeadbarPomodoroCycle("focus");
         playPomodoroChime("focus-end");
         showToast(
           pomodoroIsLongBreak
@@ -13329,9 +13687,11 @@ function startPomodoro(): void {
             : "Pomodoro completado. Tómate un descanso corto."
         );
       } else {
+        const finishedKind = pomodoroIsLongBreak ? "long-break" : "short-break";
         pomodoroMode = "focus";
         pomodoroIsLongBreak = false;
         pomodoroRemainingSeconds = pomodoroFocusMinutes * 60;
+        flashHeadbarPomodoroCycle(finishedKind);
         playPomodoroChime("break-end");
         showToast("Descanso completado. ¡A seguir repasando!");
       }
@@ -13353,6 +13713,7 @@ headbarPomodoroClock.addEventListener("click", () => {
 });
 pomodoroReset.addEventListener("click", () => {
   stopPomodoro();
+  pomodoroSessionFocusSeconds = 0;
   pomodoroMode = "focus";
   pomodoroIsLongBreak = false;
   pomodoroCompletedFocusSessions = 0;
@@ -13369,7 +13730,7 @@ function setFlashcardFocusMode(enabled: boolean): void {
   document.getElementById("app")?.classList.toggle("flashcard-focus-mode", enabled);
   flashcardFocusToggle.setAttribute("aria-pressed", String(enabled));
   flashcardFocusToggle.classList.toggle("active", enabled);
-  flashcardFocusToggle.textContent = translate("Focus");
+  // El botón es un icono: su título y aria-label ya se traducen con data-i18n.
   repaintMainSurface();
 }
 
@@ -14029,6 +14390,7 @@ function syncCardParentContext(card: Flashcard | null): void {
     cardParentContextEl.appendChild(text);
   }
   cardParentContextEl.hidden = content.length === 0;
+  if (cardParentArrowEl) cardParentArrowEl.hidden = content.length === 0;
 }
 
 /** Cancela el rechequeo periódico de tarjetas vencidas. */
@@ -14045,22 +14407,21 @@ function clearFlashcardDueRecheck(): void {
  */
 function refreshDueFlashcardQueue(): boolean {
   if (flashcardsManager.getAllCardsCount() === 0) return false;
-  if (flashcardsManager.countDueCards() === 0) return false;
-  flashcardsManager.refreshDueQueue(flashcardReviewOrder);
+  if (flashcardsManager.appendDueCards() === 0) return false;
   updateFlashcardUI();
   return true;
 }
 
 /**
- * En la pantalla de completado se revisa cada 30 s si apareció alguna tarjeta
- * vencida. Así no hace falta reiniciar la sesión a mano (T23).
+ * Revisa periódicamente si alguna tarjeta venció (incluidos los pasos cortos
+ * de 1–10 min de "Otra vez"). Antes solo se miraba en la pantalla de
+ * completado, así que una tarjeta vencida no reaparecía hasta reiniciar.
  */
 function scheduleFlashcardDueRecheck(): void {
   if (flashcardDueRecheckTimer !== null) return;
   flashcardDueRecheckTimer = window.setTimeout(() => {
     flashcardDueRecheckTimer = null;
     if (currentView !== "flashcards" || flashcardLoading || flashcardExplorerActive) return;
-    if (flashcardsManager.getCurrentCard()) return;
     if (refreshDueFlashcardQueue()) return;
     scheduleFlashcardDueRecheck();
   }, FLASHCARD_DUE_RECHECK_MS);
@@ -14070,6 +14431,7 @@ function updateFlashcardUI() {
   updateReviewHistoryButtons();
   if (btnEditFlashcard) btnEditFlashcard.hidden = true;
   if (flashcardLoading) return;
+  if (currentView === "flashcards" && !flashcardExplorerActive) scheduleFlashcardDueRecheck();
   const total = flashcardsManager.getCardsCount();
   const current = flashcardsManager.getCurrentIndex();
   const card = flashcardsManager.getCurrentCard();
@@ -14098,14 +14460,13 @@ function updateFlashcardUI() {
     return;
   }
 
-  clearFlashcardDueRecheck();
-  renderCardProgress(`Tarjeta ${current + 1} de ${total}`, current + 1, total);
+  renderCardProgress(`${current + 1} de ${total}`, current + 1, total);
   cardTypePill.innerText = card.cardType === "image-occlusion"
     ? "IMAGEN"
     : card.cardType === "cloze"
       ? "CLOZE"
       : "BÁSICA";
-  cardSourceEl.innerText = `Origen: ${card.pageTitle}`;
+  cardSourceEl.textContent = card.pageTitle;
   cardFsrsBadge.innerText = `S: ${card.fsrs.stability}d • D: ${card.fsrs.difficulty} • Reps: ${card.fsrs.reps}`;
   if (btnEditFlashcard) {
     const label = card.cardType === "image-occlusion" ? "Editar oclusión" : "Editar tarjeta";
@@ -14381,6 +14742,11 @@ function applyFSRSRating(
   }
 
   updateFlashcardUI();
+  if (settingsOverlay.isConnected
+    && document.querySelector<HTMLButtonElement>("[data-settings-tab].active")?.dataset.settingsTab === "focus"
+    && !document.querySelector<HTMLElement>('[data-focus-settings-content="statistics"]')?.hidden) {
+    renderFocusStatistics();
+  }
 }
 
 /**
@@ -16753,6 +17119,10 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
     // cambió. No se pisa un editor con cambios sin guardar.
     await refreshFlashcardDecksFromVault(false);
     await reviewProgress.load(true);
+    if (settingsOverlay.isConnected
+      && document.querySelector<HTMLButtonElement>("[data-settings-tab].active")?.dataset.settingsTab === "focus") {
+      renderFocusStatistics();
+    }
     updateReviewHistoryButtons();
     renderFlashcardHeatmap();
     const nextPage =
@@ -17011,6 +17381,7 @@ function migrateDesktopSelects(): void {
   migrateSelect(pomodoroBreakDurationInput);
   migrateSelect(pomodoroLongBreakDurationInput);
   migrateSelect(pomodoroSessionsBeforeLongBreakInput);
+  if (appDialogScope) migrateSelect(appDialogScope);
 }
 
 async function initializeDesktopApp(): Promise<void> {
@@ -17036,6 +17407,7 @@ async function initializeDesktopApp(): Promise<void> {
 
   // No bloquear el primer pintado esperando el diario de repasos. Los botones
   // de deshacer/rehacer se habilitan solos cuando termina la lectura.
+  void loadFocusLog();
   const reviewProgressReady = reviewProgress
     .load(true)
     .then(() => {

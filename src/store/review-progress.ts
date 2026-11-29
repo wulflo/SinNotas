@@ -1,9 +1,12 @@
 import { isTauri } from "@tauri-apps/api/core";
 import {
   clearReviewProgressCmd,
+  clearReviewProgressScopeCmd,
   readReviewProgressCmd,
+  readReviewProgressYearCmd,
   writeReviewProgressCmd,
 } from "../tauri/commands";
+import { entriesOutsideLogScope, type LogDeleteScope } from "./log-scope";
 import type { FSRSRating } from "../editor/fsrs";
 import type { FlashcardType } from "../types";
 import type { CardScheduleSnapshot } from "../views/flashcards-manager";
@@ -65,12 +68,16 @@ interface ReviewProgressInput {
 
 const PROGRESS_STORAGE_KEY = "sinnotas-review-progress-v1";
 const DEVICE_ID_STORAGE_KEY = "sinnotas-review-device-id";
-const MAX_ENTRIES = 4000;
-/** Deja margen frente al límite de 5 MB del backend. */
-const MAX_FILE_BYTES = 4_500_000;
+/** El diario se guarda por shards mensuales en Tauri; el límite es por mes,
+ * pero en memoria se pueden mantener hasta 50.000 repasos del último año. */
+const MAX_ENTRIES = 50_000;
+/** Tope del JSON agregado en memoria (los shards individuales siguen en 5 MB). */
+const MAX_FILE_BYTES = 40_000_000;
+/** La demo web comparte los ~5 MB de localStorage con el resto de la app. */
+const WEB_MAX_FILE_BYTES = 4_000_000;
 /** El diario compartido no conserva repasos de hace más de un año. */
 const MAX_AGE_DAYS = 365;
-const MAX_AGE_MS = MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+const MAX_HISTORY_STACK = 100;
 const MAX_TEXT_LENGTH = 4096;
 
 function emptyFile(): ReviewProgressFile {
@@ -87,9 +94,10 @@ function utf8Size(value: string): number {
 /** Descarta repasos que ya no aportan al historial de deshacer/rehacer. */
 function pruneExpiredEntries(
   entries: ReviewProgressEvent[],
-  now = Date.now()
+  now = Date.now(),
+  maxAgeDays: number = MAX_AGE_DAYS
 ): ReviewProgressEvent[] {
-  const cutoff = now - MAX_AGE_MS;
+  const cutoff = Number.isFinite(maxAgeDays) ? now - maxAgeDays * 86_400_000 : Number.NEGATIVE_INFINITY;
   return entries.filter((entry) => {
     const at = Date.parse(entry.at);
     return Number.isFinite(at) && at >= cutoff;
@@ -103,17 +111,19 @@ function pruneExpiredEntries(
  */
 function limitProgressFile(
   entries: ReviewProgressEvent[],
-  now = Date.now()
+  now = Date.now(),
+  maxAgeDays: number = MAX_AGE_DAYS,
+  maxBytes: number = MAX_FILE_BYTES
 ): ReviewProgressFile {
-  let limited = pruneExpiredEntries(entries, now)
+  let limited = pruneExpiredEntries(entries, now, maxAgeDays)
     .sort((left, right) => left.at.localeCompare(right.at))
     .slice(-MAX_ENTRIES);
   let serialized = JSON.stringify({ version: 1, entries: limited });
-  while (limited.length > 1 && utf8Size(serialized) > MAX_FILE_BYTES) {
+  while (limited.length > 1 && utf8Size(serialized) > maxBytes) {
     limited = limited.slice(Math.max(1, Math.ceil(limited.length * 0.05)));
     serialized = JSON.stringify({ version: 1, entries: limited });
   }
-  if (utf8Size(serialized) > MAX_FILE_BYTES) return emptyFile();
+  if (utf8Size(serialized) > maxBytes) return emptyFile();
   return { version: 1, entries: limited };
 }
 
@@ -252,7 +262,11 @@ function sanitizeEvent(value: unknown): ReviewProgressEvent | null {
  * Lee y valida el archivo. Un JSON corrupto o manipulad se trata como vacío;
  * nunca se lanza una excepción durante el arranque.
  */
-export function parseReviewProgress(raw: string | null | undefined): ReviewProgressFile {
+export function parseReviewProgress(
+  raw: string | null | undefined,
+  now: number = Date.now(),
+  maxAgeDays: number = MAX_AGE_DAYS
+): ReviewProgressFile {
   if (!raw) return emptyFile();
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -266,7 +280,7 @@ export function parseReviewProgress(raw: string | null | undefined): ReviewProgr
       const existing = byId.get(event.id);
       if (!existing || event.updatedAt > existing.updatedAt) byId.set(event.id, event);
     });
-    return limitProgressFile([...byId.values()]);
+    return limitProgressFile([...byId.values()], now, maxAgeDays);
   } catch {
     return emptyFile();
   }
@@ -279,14 +293,15 @@ export function parseReviewProgress(raw: string | null | undefined): ReviewProgr
  */
 export function mergeReviewProgress(
   current: ReviewProgressFile,
-  incoming: ReviewProgressFile
+  incoming: ReviewProgressFile,
+  maxBytes: number = MAX_FILE_BYTES
 ): ReviewProgressFile {
   const byId = new Map<string, ReviewProgressEvent>();
   for (const event of [...current.entries, ...incoming.entries]) {
     const existing = byId.get(event.id);
     if (!existing || event.updatedAt >= existing.updatedAt) byId.set(event.id, event);
   }
-  return limitProgressFile([...byId.values()]);
+  return limitProgressFile([...byId.values()], Date.now(), MAX_AGE_DAYS, maxBytes);
 }
 
 function randomId(): string {
@@ -313,6 +328,8 @@ export class ReviewProgressStore {
   private loaded = false;
   private loadPromise: Promise<void> | null = null;
   private undoStack: ReviewProgressEvent[] = [];
+  /** Cambios aún no escritos. El backend fusiona por id, así que basta el delta. */
+  private pendingChanges = new Map<string, ReviewProgressEvent>();
   private redoStack: ReviewProgressEvent[] = [];
   private readonly deviceId = readDeviceId();
 
@@ -346,6 +363,7 @@ export class ReviewProgressStore {
         }
       }
       this.rebuildStacks();
+      this.pendingChanges.clear();
       this.loaded = true;
     })();
 
@@ -366,7 +384,7 @@ export class ReviewProgressStore {
     const mine = this.file.entries
       .filter((event) => event.deviceId === this.deviceId)
       .sort((left, right) => left.at.localeCompare(right.at));
-    this.undoStack = mine.filter((event) => event.state === "applied").slice(-100);
+    this.undoStack = mine.filter((event) => event.state === "applied").slice(-MAX_HISTORY_STACK);
     const latestAppliedAt = this.undoStack.length > 0
       ? this.undoStack[this.undoStack.length - 1].at
       : "";
@@ -380,6 +398,29 @@ export class ReviewProgressStore {
    * Borra todo el diario de repasos, incluidas las copias de otros dispositivos.
    * Es una acción destructiva explícita: no se puede deshacer.
    */
+  /** Borra el diario solo del ámbito pedido y recarga la memoria. */
+  public async clearScope(scope: LogDeleteScope, year: number): Promise<void> {
+    if (scope === "all") {
+      await this.clear();
+      return;
+    }
+    if (isTauri()) {
+      await clearReviewProgressScopeCmd(scope, year);
+    } else {
+      const entries = entriesOutsideLogScope(
+        parseReviewProgress(
+          localStorage.getItem(PROGRESS_STORAGE_KEY),
+          Date.now(),
+          Number.POSITIVE_INFINITY
+        ).entries,
+        scope,
+        year
+      );
+      localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({ version: 1, entries }));
+    }
+    await this.load(true);
+  }
+
   public async clear(): Promise<void> {
     if (isTauri()) {
       await clearReviewProgressCmd();
@@ -416,7 +457,13 @@ export class ReviewProgressStore {
       after: copySnapshot(input.after),
     };
     this.file = mergeReviewProgress(this.file, { version: 1, entries: [event] });
+    const previousUndoStack = [...this.undoStack];
+    const previousPending = this.pendingChanges.get(event.id);
+    this.pendingChanges.set(event.id, event);
     this.undoStack.push(event);
+    // La pila también se acota durante la sesión: rebuildStacks soloLimitaba
+    // la reconstrucción desde disco, así que una sesión larga crecía sin tope.
+    this.undoStack = this.undoStack.slice(-MAX_HISTORY_STACK);
     this.redoStack = [];
     try {
       await this.persist();
@@ -425,7 +472,9 @@ export class ReviewProgressStore {
       // evento en memoria: los llamadores de desktop/review ya revierten la
       // tarjeta al recibir el error y no debe quedar un repaso "fantasma".
       this.file = { ...this.file, entries: this.file.entries.filter((item) => item.id !== event.id) };
-      this.undoStack = this.undoStack.filter((item) => item.id !== event.id);
+      this.undoStack = previousUndoStack;
+      if (previousPending) this.pendingChanges.set(event.id, previousPending);
+      else this.pendingChanges.delete(event.id);
       throw error;
     }
     return event;
@@ -451,22 +500,28 @@ export class ReviewProgressStore {
 
   public restoreUndo(event: ReviewProgressEvent): void {
     this.undoStack.push(event);
+    this.undoStack = this.undoStack.slice(-MAX_HISTORY_STACK);
   }
 
   public async commitUndo(event: ReviewProgressEvent): Promise<void> {
     const current = this.currentEvent(event.id) ?? event;
     const previousState = current.state;
     const previousUpdatedAt = current.updatedAt;
-    const previousRedoLength = this.redoStack.length;
+    const previousRedoStack = [...this.redoStack];
+    const previousPending = this.pendingChanges.get(current.id);
+    this.pendingChanges.set(current.id, current);
     current.state = "undone";
     current.updatedAt = new Date().toISOString();
     this.redoStack.push(current);
+    this.redoStack = this.redoStack.slice(-MAX_HISTORY_STACK);
     try {
       await this.persist();
     } catch (error) {
       current.state = previousState;
       current.updatedAt = previousUpdatedAt;
-      this.redoStack.length = previousRedoLength;
+      this.redoStack = previousRedoStack;
+      if (previousPending) this.pendingChanges.set(current.id, previousPending);
+      else this.pendingChanges.delete(current.id);
       throw error;
     }
   }
@@ -488,22 +543,28 @@ export class ReviewProgressStore {
 
   public restoreRedo(event: ReviewProgressEvent): void {
     this.redoStack.push(event);
+    this.redoStack = this.redoStack.slice(-MAX_HISTORY_STACK);
   }
 
   public async commitRedo(event: ReviewProgressEvent): Promise<void> {
     const current = this.currentEvent(event.id) ?? event;
     const previousState = current.state;
     const previousUpdatedAt = current.updatedAt;
-    const previousUndoLength = this.undoStack.length;
+    const previousUndoStack = [...this.undoStack];
+    const previousPending = this.pendingChanges.get(current.id);
+    this.pendingChanges.set(current.id, current);
     current.state = "applied";
     current.updatedAt = new Date().toISOString();
     this.undoStack.push(current);
+    this.undoStack = this.undoStack.slice(-MAX_HISTORY_STACK);
     try {
       await this.persist();
     } catch (error) {
       current.state = previousState;
       current.updatedAt = previousUpdatedAt;
-      this.undoStack.length = previousUndoLength;
+      this.undoStack = previousUndoStack;
+      if (previousPending) this.pendingChanges.set(current.id, previousPending);
+      else this.pendingChanges.delete(current.id);
       throw error;
     }
   }
@@ -537,18 +598,28 @@ export class ReviewProgressStore {
   }
 
   private async persist(): Promise<void> {
-    const payload = limitProgressFile(this.file.entries);
-    this.file = payload;
-
+    const entries = [...this.pendingChanges.values()];
+    if (entries.length === 0) return;
+    // Solo el delta: el backend ya fusiona por id/updatedAt y escribe el shard
+    // del mes. Antes se re-serializaban hasta 50.000 eventos en cada valoración.
+    const payload = JSON.stringify({ version: 1, entries });
     try {
       if (isTauri()) {
-        const merged = await writeReviewProgressCmd(JSON.stringify(payload));
-        this.file = mergeReviewProgress(this.file, parseReviewProgress(merged));
+        await writeReviewProgressCmd(payload);
       } else {
-        const existing = parseReviewProgress(localStorage.getItem(PROGRESS_STORAGE_KEY));
-        this.file = mergeReviewProgress(existing, payload);
-        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(this.file));
+        const existing = parseReviewProgress(
+          localStorage.getItem(PROGRESS_STORAGE_KEY),
+          Date.now(),
+          Number.POSITIVE_INFINITY
+        );
+        const merged = mergeReviewProgress(
+          existing,
+          { version: 1, entries },
+          WEB_MAX_FILE_BYTES
+        );
+        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(merged));
       }
+      this.pendingChanges.clear();
     } catch (error) {
       console.error("No se pudo guardar el diario de repasos en .sinnotas/progress/reviews.json:", error);
       // Propagar: los catch() de desktop.ts y review-app.ts revierten la
@@ -557,4 +628,15 @@ export class ReviewProgressStore {
       throw error;
     }
   }
+}
+
+/** Lee solo los repasos de un año sin tocar el diario en memoria. */
+export async function readReviewYearEntries(
+  year: number
+): Promise<readonly ReviewProgressEvent[]> {
+  const raw = isTauri()
+    ? await readReviewProgressYearCmd(year)
+    : localStorage.getItem(PROGRESS_STORAGE_KEY);
+  const parsed = parseReviewProgress(raw, Date.now(), Number.POSITIVE_INFINITY);
+  return parsed.entries.filter((entry) => entry.at.startsWith(String(year)));
 }

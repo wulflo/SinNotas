@@ -310,9 +310,11 @@
               <div class="settings-tabs" role="tablist" aria-label="Secciones de ajustes">
                 <button class="settings-tab active" type="button" role="tab" aria-selected="true" data-settings-tab="appearance">Apariencia</button>
                 <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="flashcards">Flashcards</button>
+                <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="focus">Enfoque</button>
                 <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="saved">Guardado</button>
                 <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="shortcuts">Atajos</button>
                 <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="advanced">Avanzado</button>
+                <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="about">Acerca de</button>
               </div>
 
               <section class="settings-tab-panel active" role="tabpanel" data-settings-panel="appearance">
@@ -393,7 +395,6 @@
                 <div class="settings-subtabs" role="tablist" aria-label="Subsecciones de Flashcards">
                   <button class="settings-subtab active" type="button" role="tab" aria-selected="true" data-flashcard-settings-section="general">General</button>
                   <button class="settings-subtab" type="button" role="tab" aria-selected="false" data-flashcard-settings-section="review">Repaso</button>
-                  <button class="settings-subtab" type="button" role="tab" aria-selected="false" data-flashcard-settings-section="pomodoro">Pomodoro</button>
                 </div>
 
                 <div class="settings-subpanel active" data-flashcard-settings-content="general">
@@ -638,7 +639,14 @@
                   </div>
                 </div>
 
-                <div class="settings-subpanel" data-flashcard-settings-content="pomodoro" hidden>
+              </section>
+
+              <section class="settings-tab-panel" role="tabpanel" data-settings-panel="focus" hidden>
+                <div class="settings-subtabs" role="tablist" aria-label="Subsecciones de Enfoque">
+                  <button class="settings-subtab active" type="button" role="tab" aria-selected="true" data-focus-settings-section="pomodoro">Pomodoro</button>
+                  <button class="settings-subtab" type="button" role="tab" aria-selected="false" data-focus-settings-section="statistics">Estadísticas</button>
+                </div>
+                <div class="settings-subpanel active" data-focus-settings-content="pomodoro">
                   <div class="settings-section-title">Pomodoro</div>
                   <p class="settings-help">Configura los tiempos de enfoque y descanso, cuántas sesiones completar antes de un descanso largo y si el contador avanza o retrocede.</p>
                   <div class="sync-box">
@@ -670,6 +678,58 @@
                       <label for="pomodoro-sound">Sonido al terminar cada bloque</label>
                       <input type="checkbox" id="pomodoro-sound" checked />
                     </div>
+                    <div class="settings-row">
+                      <label for="pomodoro-glow" data-i18n="Iluminación al terminar cada bloque">Iluminación al terminar cada bloque</label>
+                      <input type="checkbox" id="pomodoro-glow" checked />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="settings-subpanel" data-focus-settings-content="statistics" hidden>
+                  <div class="stats-toolbar">
+                    <button class="font-option-btn" id="stats-year-prev" type="button" aria-label="Año anterior" title="Año anterior" data-i18n="Año anterior">‹</button>
+                    <strong id="stats-year-label" aria-live="polite">—</strong>
+                    <button class="font-option-btn" id="stats-year-next" type="button" aria-label="Año siguiente" title="Año siguiente" data-i18n="Año siguiente">›</button>
+                  </div>
+                  <div class="stats-grid">
+                    <section class="stats-card">
+                      <h4 data-i18n="Repasos">Repasos</h4>
+                      <div class="stats-kpis">
+                        <div class="stats-kpi"><span data-i18n="Totales">Totales</span><strong id="stat-reviews-total">0</strong></div>
+                        <div class="stats-kpi"><span data-i18n="Racha actual">Racha actual</span><strong id="stat-streak-current">0</strong></div>
+                        <div class="stats-kpi"><span data-i18n="Racha más larga">Racha más larga</span><strong id="stat-streak-longest">0</strong></div>
+                        <div class="stats-kpi"><span data-i18n="Días activos">Días activos</span><strong id="stat-active-days">0</strong></div>
+                      </div>
+                    </section>
+                    <section class="stats-card">
+                      <h4 data-i18n="Repasos por día">Repasos por día</h4>
+                      <div class="stats-chart" id="chart-review-weekdays"></div>
+                    </section>
+                    <section class="stats-card">
+                      <h4 data-i18n="Repasos por mes">Repasos por mes</h4>
+                      <div class="stats-chart" id="chart-review-months"></div>
+                    </section>
+                    <section class="stats-card">
+                      <h4 data-i18n="Repasos por hora">Repasos por hora</h4>
+                      <div class="stats-chart" id="chart-review-hours"></div>
+                    </section>
+                    <section class="stats-card">
+                      <h4 data-i18n="Enfoque">Enfoque</h4>
+                      <div class="stats-kpis">
+                        <div class="stats-kpi"><span data-i18n="Minutos totales">Minutos totales</span><strong id="stat-focus-total">0</strong></div>
+                        <div class="stats-kpi"><span data-i18n="Este mes">Este mes</span><strong id="stat-focus-month">0</strong></div>
+                        <div class="stats-kpi"><span data-i18n="Esta semana">Esta semana</span><strong id="stat-focus-week">0</strong></div>
+                        <div class="stats-kpi"><span data-i18n="Sesiones">Sesiones</span><strong id="stat-focus-sessions">0</strong></div>
+                      </div>
+                    </section>
+                    <section class="stats-card">
+                      <h4 data-i18n="Enfoque por mes">Enfoque por mes</h4>
+                      <div class="stats-chart" id="chart-focus-months"></div>
+                    </section>
+                    <section class="stats-card">
+                      <h4 data-i18n="Enfoque por hora">Enfoque por hora</h4>
+                      <div class="stats-chart" id="chart-focus-hours"></div>
+                    </section>
                   </div>
                 </div>
               </section>
@@ -734,10 +794,14 @@
                 <div class="settings-section-title">Repaso</div>
                 <p class="settings-help">Estadísticas, programación FSRS y tarjetas del repaso.</p>
 
-                <div class="settings-section-title">Estadísticas de repaso</div>
-                <p class="settings-help">Reinicia los contadores de repasos de hoy, totales, minutos de enfoque y puntos. No modifica la programación FSRS de las tarjetas.</p>
+                <div class="settings-section-title">Datos de repaso</div>
+                <p class="settings-help"><strong>Borrar estadísticas de repaso</strong> reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.</p>
+                <p class="settings-help"><strong>Borrar historial de repasos</strong> elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.</p>
+                <p class="settings-help"><strong>Borrar logs de minutos de enfoque</strong> elimina los shards de `.sinnotas/progress/focus/` con las sesiones registradas. No cambia los contadores ni la programación FSRS.</p>
                 <div class="advanced-actions">
-                  <button class="font-option-btn" id="btn-clear-flashcard-stats" type="button">Borrar estadísticas de repaso</button>
+                  <button class="font-option-btn" id="btn-clear-flashcard-stats" type="button" data-i18n="Borrar estadísticas de repaso">Borrar estadísticas de repaso</button>
+                  <button class="font-option-btn snapshot-danger" id="btn-clear-review-log" type="button" data-i18n="Borrar historial de repasos (logs)">Borrar historial de repasos (logs)</button>
+                  <button class="font-option-btn snapshot-danger" id="btn-clear-focus-log" type="button" data-i18n="Borrar logs de minutos de enfoque">Borrar logs de minutos de enfoque</button>
                 </div>
 
                 <div class="settings-section-title">Propiedades FSRS de las tarjetas</div>
@@ -799,11 +863,6 @@
                   </div>
                 </div>
                 <p class="settings-help" id="clear-all-flashcards-status" role="status" aria-live="polite"></p>
-                <div class="settings-section-title">Historial de repasos</div>
-                <div class="advanced-actions">
-                  <button class="font-option-btn snapshot-danger" id="btn-clear-review-log" type="button">Borrar historial de repasos (logs)</button>
-                </div>
-
                 <div class="settings-section-title">Mantenimiento</div>
                 <p class="settings-help">Estas acciones no eliminan tus notas. La limpieza de adjuntos solo borra imágenes de <code>assets</code> que no estén referenciadas en ninguna nota.</p>
                 <div class="advanced-actions">
@@ -821,10 +880,21 @@
                 <p class="settings-help">Cambia los atajos principales desde aquí. Las teclas de calificación se configuran en Ajustes → Flashcards.</p>
                 <div id="shortcuts-settings-list"></div>
               </section>
+
+              <section class="settings-tab-panel" role="tabpanel" data-settings-panel="about" hidden>
+                <div class="settings-section-title" data-i18n="Acerca de SinNotas">Acerca de SinNotas</div>
+                <div class="sync-box">
+                  <div class="settings-row"><label data-i18n="Versión">Versión</label><strong id="about-version">—</strong></div>
+                  <div class="settings-row"><label data-i18n="Creador">Creador</label><strong>Wulflo (Alonso)</strong></div>
+                  <div class="settings-row"><label data-i18n="Licencia">Licencia</label><strong>MIT</strong></div>
+                </div>
+                <p class="settings-help" data-i18n="SinNotas es un editor de notas jerárquico con repaso espaciado FSRS-7, flashcards, tablero de tareas y bóveda local para escritorio y Android.">SinNotas es un editor de notas jerárquico con repaso espaciado FSRS-7, flashcards, tablero de tareas y bóveda local para escritorio y Android.</p>
+              </section>
             </div>
             </div>
           </div>
           <div class="headbar-completion-progress" id="completion-progress" aria-hidden="true"></div>
+          <div class="headbar-pomodoro-glow" id="headbar-pomodoro-glow" aria-hidden="true"></div>
         </header>
 
         <!-- VIEW 1: OUTLINER CANVAS (EDITOR) -->
@@ -962,14 +1032,14 @@
             <div class="flashcard-header">
               <div class="flashcard-tabs" role="tablist" aria-label="Vistas de Flashcards">
                 <button class="flashcard-tab active" id="tab-flashcard-review" role="tab" aria-selected="true">Repasar</button>
-                <button class="flashcard-tab" id="tab-flashcard-explorer" role="tab" aria-selected="false">Explorador de Tarjetas</button>
+                <button class="flashcard-tab" id="tab-flashcard-explorer" role="tab" aria-selected="false" data-i18n="Explorador">Explorador</button>
               </div>
               <span class="flashcard-progress" id="card-progress">
                 <svg class="flashcard-progress-ring" viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="12" cy="12" r="9"></circle>
                   <circle class="progress-value" id="card-progress-ring-value" cx="12" cy="12" r="9"></circle>
                 </svg>
-                <span id="card-progress-label">Tarjeta 0 de 0</span>
+                <span id="card-progress-label">0 de 0</span>
               </span>
               <div class="flashcard-header-actions">
                 <div class="flashcard-toolbar" role="group" data-i18n="Controles de repaso" aria-label="Controles de repaso">
@@ -977,10 +1047,18 @@
                     <span>Mazo</span>
                     <select id="flashcard-deck-switcher" aria-label="Elegir mazo activo"></select>
                   </label>
-                  <button class="font-option-btn flashcard-history-button" id="btn-review-undo" type="button" aria-label="Deshacer último repaso" title="Deshacer último repaso (Ctrl+Z)" disabled>↶</button>
-                  <button class="font-option-btn flashcard-history-button" id="btn-review-redo" type="button" aria-label="Rehacer repaso" title="Rehacer repaso (Ctrl+Y)" disabled>↷</button>
-                  <button class="font-option-btn flashcard-sync-button" id="btn-flashcards-refresh" type="button" title="Sincronizar cambios de la bóveda" aria-label="Sincronizar cambios de la bóveda">↻</button>
-                  <button class="font-option-btn flashcard-focus-toggle" id="btn-flashcard-focus" type="button" aria-pressed="false">Focus</button>
+                  <div class="flashcard-history-group" role="group">
+                    <button class="font-option-btn flashcard-history-button" id="btn-review-undo" type="button" aria-label="Deshacer último repaso" title="Deshacer último repaso (Ctrl+Z)" disabled>↶</button>
+                    <button class="font-option-btn flashcard-history-button" id="btn-review-redo" type="button" aria-label="Rehacer repaso" title="Rehacer repaso (Ctrl+Y)" disabled>↷</button>
+                    <button class="font-option-btn flashcard-sync-button" id="btn-flashcards-refresh" type="button" title="Sincronizar cambios de la bóveda" aria-label="Sincronizar cambios de la bóveda">↻</button>
+                    <button class="font-option-btn flashcard-focus-toggle" id="btn-flashcard-focus" type="button" aria-pressed="false" aria-label="Focus" title="Focus" data-i18n="Focus">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="7"></circle>
+                        <circle cx="12" cy="12" r="2"></circle>
+                        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -989,7 +1067,8 @@
               <div class="flashcard-box" id="flashcard-review-pane">
                 <div class="flashcard-card-header">
                   <span class="flashcard-type-pill" id="card-type-pill">BÁSICA</span>
-                  <div class="flashcard-card-tools">
+                  <div class="flashcard-card-header-meta">
+                    <div class="flashcard-card-tools">
                     <div class="flashcard-size-controls" role="group" aria-label="Tamaño del texto de la tarjeta">
                       <button class="btn-icon flashcard-size-button" id="btn-card-font-decrease" type="button" aria-label="Reducir texto de la tarjeta" title="Reducir texto de la tarjeta">−</button>
                       <output class="flashcard-size-value" id="card-font-size-value" aria-live="polite">1 em</output>
@@ -1017,14 +1096,18 @@
                         </svg>
                       </button>
                     </div>
+                    </div>
+                  <span class="fsrs-stats-badge" id="card-fsrs-badge">S: 0.4d • D: 5.0</span>
                   </div>
                 </div>
-                <div class="card-source-tag">
-                  <span id="card-source">Origen: General</span>
-                  <span class="fsrs-stats-badge" id="card-fsrs-badge">S: 0.4d • D: 5.0</span>
+                <div class="flashcard-card-context">
+                  <div class="card-source-tag">
+                    <span id="card-source">General</span>
+                  </div>
+                  <span class="flashcard-card-context-arrow" id="card-parent-arrow" aria-hidden="true" hidden>→</span>
+                  <div class="flashcard-parent-context" id="card-parent-context" hidden></div>
                 </div>
                 <div class="flashcard-content">
-                  <div class="flashcard-parent-context" id="card-parent-context" hidden></div>
                   <div class="card-question markdown-rendered" id="card-question">Cargando preguntas de tus notas...</div>
 
                   <div class="card-answer markdown-rendered" id="card-answer">
@@ -1082,13 +1165,20 @@
                       <span class="pomodoro-clock-value" id="pomodoro-clock-value">25:00</span>
                     </div>
                   </div>
-                  <div class="pomodoro-actions">
-                    <button class="btn-primary" id="btn-pomodoro-toggle" type="button">Iniciar</button>
-                    <button class="font-option-btn" id="btn-pomodoro-reset" type="button">Reiniciar</button>
-                  </div>
-                  <div class="pomodoro-mode-actions" role="group" aria-label="Cambiar el modo del Pomodoro">
-                    <button class="font-option-btn" id="btn-pomodoro-short-break" type="button">Descanso corto</button>
-                    <button class="font-option-btn" id="btn-pomodoro-long-break" type="button">Descanso largo</button>
+                  <div class="pomodoro-actions" role="group" aria-label="Cambiar el modo del Pomodoro" data-i18n="Cambiar el modo del Pomodoro">
+                    <button class="btn-primary" id="btn-pomodoro-toggle" type="button" aria-label="Iniciar" title="Iniciar" data-i18n="Iniciar">
+                      <svg class="pomodoro-icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"></path></svg>
+                      <svg class="pomodoro-icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"></path></svg>
+                    </button>
+                    <button class="font-option-btn" id="btn-pomodoro-reset" type="button" aria-label="Reiniciar" title="Reiniciar" data-i18n="Reiniciar">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+                    </button>
+                    <button class="font-option-btn" id="btn-pomodoro-short-break" type="button" aria-label="Descanso corto" title="Descanso corto" data-i18n="Descanso corto" aria-pressed="false">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"></path><path d="M17 9h2a2 2 0 0 1 0 4h-2"></path><path d="M8 3v2M12 3v2"></path></svg>
+                    </button>
+                    <button class="font-option-btn" id="btn-pomodoro-long-break" type="button" aria-label="Descanso largo" title="Descanso largo" data-i18n="Descanso largo" aria-pressed="false">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+                    </button>
                   </div>
                 </section>
                 <section class="focus-panel focus-heatmap-panel">
@@ -1772,6 +1862,7 @@
             <span class="card-editor-section-title" id="card-editor-children-title" data-i18n="Bullets hijos">Bullets hijos</span>
             <div class="card-editor-rows" id="card-editor-rows"></div>
           </div>
+          <p class="card-editor-hint" data-i18n="Solo se modifica este bloque. Se conservan las propiedades FSRS, la etiqueta #card y el resto de la nota.">Solo se modifica este bloque. Se conservan las propiedades FSRS, la etiqueta #card y el resto de la nota.</p>
         </div>
         <div class="settings-dialog-actions">
           <button class="btn-secondary" id="btn-cancel-card-editor" type="button" data-i18n="Cancelar">Cancelar</button>
@@ -1960,6 +2051,12 @@
         <label id="app-dialog-input-label" for="app-dialog-input">Nombre de la nota</label>
         <input id="app-dialog-input" type="text" maxlength="120" autocomplete="off" required />
         <p id="app-dialog-error" class="app-dialog-error" role="alert" hidden></p>
+        <label id="app-dialog-scope-label" for="app-dialog-scope" hidden data-i18n="Ámbito">Ámbito</label>
+        <select id="app-dialog-scope" hidden>
+          <option value="all" data-i18n="Todos los años">Todos los años</option>
+          <option value="previous" data-i18n="Solo años anteriores">Solo años anteriores</option>
+          <option value="current" data-i18n="Solo el año actual">Solo el año actual</option>
+        </select>
         <div class="app-dialog-actions">
           <button class="font-option-btn" id="app-dialog-cancel" type="button">Cancelar</button>
           <button class="btn-primary" id="app-dialog-accept" type="submit">Renombrar</button>

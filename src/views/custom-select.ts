@@ -90,9 +90,13 @@ export class CustomSelect {
     const menu = document.createElement("div");
     menu.className = "custom-select-menu";
     menu.setAttribute("role", "listbox");
-    // El menú vive en <body>, fuera del modal de bibliografía (z-index 3200/3300).
-    // Sin este ajuste la lista se dibuja debajo del velo y parece que no abre.
-    if (this.select.closest(".bib-modal-backdrop")) menu.style.zIndex = "3400";
+    // El menú vive en <body>, fuera de los overlays modales (z-index 2500 y
+    // 3200/3300). Sin este ajuste la lista se dibuja debajo del velo y parece
+    // que no abre: pasó en el modal de bibliografía y en el diálogo de borrado
+    // de logs, donde las opciones salían debajo del mensaje emergente.
+    if (this.select.closest(".bib-modal-backdrop, .m3-scrim")) {
+      menu.style.zIndex = "3400";
+    }
     menu.style.visibility = "hidden";
     const items = Array.from(this.select.options).map((option) => this.buildItem(option));
     if (items.length > 0) menu.append(...items);
@@ -103,8 +107,12 @@ export class CustomSelect {
     const height = menu.offsetHeight;
     const width = menu.offsetWidth;
     const spaceBelow = window.innerHeight - rootRect.bottom;
+    const canOpenAbove = rootRect.top >= height + gap;
+    // Dentro de un diálogo se prefiere abrir hacia arriba: si no, la lista
+    // sobresale por debajo de la tarjeta y tapa los botones de acción.
+    const inDialog = Boolean(this.select.closest(".m3-scrim"));
     let top = rootRect.bottom + gap;
-    if (spaceBelow < height + gap && rootRect.top >= height + gap) {
+    if ((inDialog || spaceBelow < height + gap) && canOpenAbove) {
       top = rootRect.top - height - gap;
     }
     let left = rootRect.left;

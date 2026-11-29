@@ -1,6 +1,6 @@
 # Checklist Consolidado — SinNotas
 
-**Estado global:** documento único de seguimiento · **Última actualización:** 2026-11-26
+**Estado global:** documento único de seguimiento · **Última actualización:** 2026-11-28
 **Ámbito:** escritorio Tauri, APK Android de repaso, backend Rust y documentación.
 **Origen:** fusión de los 11 archivos `CHECKLIST-*.md` que existían en `docs/` (2026-11-23). Los originales se eliminaron; este archivo es la **única fuente de verdad**.
 **Uso:** ↑ [Parte I — Resumen](#1-parte-i--resumen-ejecutivo) · [Parte II — Detalle](#2-parte-ii--detalle-por-área) · [Reglas de edición](#0-reglas-de-edición-lectura-obligatoria-antes-de-tocar-este-archivo)
@@ -63,6 +63,7 @@
 | 2026-11-26 | — | Seguimiento externo acordado para las fases de UI móvil, oclusión y editor de tarjetas: `~/Descargas/Checklist-Fases-UI-SinNotas-2026-11-26.md` (diffs en `~/Descargas/diffs/`). Motivo: el usuario quiere retomar desde Descargas sin depender de este documento; responsable: Alonso. Este consolidado conserva solo el puntero, no el detalle. | Creación del archivo externo y de la carpeta de diffs; `git diff --check` | (este commit) |
 | 2026-11-27 | — | Seguimiento externo de la remodelación del cuadro de búsqueda (omnibar): `~/Descargas/Checklist-Remodelacion-Buscador-SinNotas-2026-11-27.md` (diffs y capturas en `~/Descargas/diffs-buscador/`). Motivo: el usuario quiere fases y diffs retomables desde Descargas; responsable: Alonso. Este consolidado conserva solo el puntero. | Creación del archivo externo y verificación `npx tsc --noEmit` + `npm test` (594 tests) | (sin commit) |
 | 2026-11-27 | — | Seguimiento externo del cambio de sidebar (sin «Ver todas las notas», recientes a 20, menú sin iconos y copiar enlace): `~/Descargas/Checklist-Sidebar-Recientes-2026-11-27.md` (diffs y capturas en `~/Descargas/diffs-sidebar-recientes/`). Motivo: el usuario quiere fases retomables desde Descargas; responsable: Alonso. Este consolidado conserva solo el puntero. | Creación del archivo externo; `tsc`, `npm test`, `npm run build` y `cargo check` en verde | (sin commit) |
+| 2026-11-28 | — | Seguimiento externo del pulido de Flashcards: padding de la cabecera, contexto del bullet padre a 10 palabras y diálogo «Editar tarjeta» al nivel del editor review: `~/Descargas/Checklist-Editor-Tarjeta-Repaso-2026-11-28.md` (diffs y capturas en `~/Descargas/diffs-editor-tarjeta/`). Motivo: el usuario quiere fases retomables desde Descargas; responsable: Alonso. Este consolidado conserva solo el puntero. | `npx tsc --noEmit`, `npm test` (657 pruebas), `npm run build`, `git diff --check` y matriz de 6 temas en navegador | (sin commit) |
 
 > Al añadir filas, mantener el orden cronológico (más reciente abajo). No resumir dos cambios distintos en una sola fila.
 

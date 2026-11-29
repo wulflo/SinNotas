@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   appendOcclusionMasks,
   clampImageOcclusionRegion,
+  occlusionFitScale,
   occlusionRegionsMatch,
   parseImageOcclusions,
   updateImageOcclusionInContent,
@@ -26,6 +27,17 @@ const second: ImageOcclusionRegion = {
   height: 0.25,
   shape: "ellipse",
 };
+
+describe("occlusionFitScale", () => {
+  it("no agranda imágenes pequeñas aunque over haya espacio de sobra", () => {
+    expect(occlusionFitScale(40, 30, 1000, 800)).toBe(1);
+  });
+
+  it("reduce por el lado que se ajuste y conserva la proporción", () => {
+    expect(occlusionFitScale(1000, 500, 400, 800)).toBe(0.4);
+    expect(occlusionFitScale(500, 1000, 800, 400)).toBe(0.4);
+  });
+});
 
 describe("occlusionRegionsMatch", () => {
   it("distingue regiones con la misma geometría pero distinta pista o puntos", () => {

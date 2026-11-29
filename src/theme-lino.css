@@ -55,6 +55,11 @@
   --ls-card-bg: var(--md-surface-container);
   --ls-card-border: var(--md-outline-variant);
   --ls-kanban-card-bg: var(--md-surface-container-high);
+  /* Lino (estilo simple) no debe heredar los tintes vivos de Aero: 4 % sobre
+   * la superficie del tema deja el tablero sobrio también en modo oscuro. */
+  --ls-todo-bg: color-mix(in srgb, #d97706 4%, var(--md-surface-container));
+  --ls-doing-bg: color-mix(in srgb, #0284c7 4%, var(--md-surface-container));
+  --ls-done-bg: color-mix(in srgb, #16a34a 4%, var(--md-surface-container));
   --ls-accent-foreground: var(--md-on-primary);
   --ls-accent-bold: color-mix(in srgb, var(--md-primary) 72%, var(--md-on-surface));
   --ls-accent-highlight: color-mix(in srgb, var(--md-primary) 24%, transparent);
@@ -116,11 +121,11 @@
   --ls-card-bg: var(--md-surface-bright);
   --ls-card-border: var(--md-outline-variant);
   --ls-kanban-card-bg: var(--md-surface-bright);
-  --ls-todo-bg: color-mix(in srgb, #d97706 10%, var(--md-surface-container));
+  --ls-todo-bg: color-mix(in srgb, #d97706 5%, var(--md-surface-container));
   --ls-todo-color: color-mix(in srgb, #b45309 74%, var(--md-on-surface));
-  --ls-doing-bg: color-mix(in srgb, #0284c7 10%, var(--md-surface-container));
+  --ls-doing-bg: color-mix(in srgb, #0284c7 5%, var(--md-surface-container));
   --ls-doing-color: color-mix(in srgb, #0369a1 74%, var(--md-on-surface));
-  --ls-done-bg: color-mix(in srgb, #16a34a 10%, var(--md-surface-container));
+  --ls-done-bg: color-mix(in srgb, #16a34a 5%, var(--md-surface-container));
   --ls-done-color: color-mix(in srgb, #15803d 74%, var(--md-on-surface));
   --ls-cloze-revealed-bg: color-mix(in srgb, #16a34a 15%, transparent);
   --ls-cloze-revealed-color: color-mix(in srgb, #15803d 82%, var(--md-on-surface));

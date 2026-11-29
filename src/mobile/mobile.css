@@ -2625,14 +2625,19 @@ body.mobile-full-editor .workspace {
 /* T16: bullet padre como contexto, separado de pregunta y respuesta. Misma
  * notita clara que en escritorio, con los tokens del modo review. */
 .mobile-parent-context {
+  /* Igual que en escritorio: texto plano con la tipografía de la nota
+   * contenedora, sin caja ni énfasis propio. */
+  width: fit-content;
   max-width: 100%;
   margin: 0 0 10px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--mobile-accent) 18%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--mobile-accent) 4%, var(--mobile-bg-elevated));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--mobile-muted);
-  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1) * 0.82);
+  font-family: inherit;
+  font-size: calc(12px * var(--mobile-font-scale, 1));
+  font-weight: inherit;
   line-height: 1.45;
   text-align: left;
   white-space: pre-wrap;

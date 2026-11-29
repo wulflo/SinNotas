@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FlashcardLoader, type FlashcardLoadProgress } from "./flashcard-loader";
+import { FlashcardLoader, type FlashcardLoadProgress, type FlashcardVersion } from "./flashcard-loader";
 import { FlashcardsManager } from "./flashcards-manager";
 import { BlockNode, PageData } from "../types";
 
@@ -21,7 +21,7 @@ function makeDryPage(id: string, title: string): PageData {
 function load(
   loader: FlashcardLoader,
   pages: PageData[],
-  version: number,
+  version: FlashcardVersion,
   onProgress?: (progress: FlashcardLoadProgress) => void
 ): Promise<void> {
   return new Promise((resolve) => {
@@ -225,5 +225,42 @@ describe("FlashcardLoader", () => {
 
     expect(manager.getAllCardsCount()).toBe(0);
     expect(loader.isFresh(pages, 1)).toBe(false);
+  });
+
+  it("el rescate incremental coincide con un escaneo completo tras editar notas", async () => {
+    const pages = makePages(6);
+    const epochs = new Map(pages.map((page) => [page.path, 1]));
+    const version = {
+      getStructural: () => 1,
+      getPageVersion: (page: PageData) => epochs.get(page.path) ?? 0,
+    };
+    const manager = new FlashcardsManager();
+    const loader = new FlashcardLoader(manager);
+
+    await load(loader, pages, version);
+    const baseline = manager.getAllCards().map((card) => card.id).sort();
+    expect(baseline).toHaveLength(6);
+
+    // Editar dos notas y quitar la tarjeta de una tercera: solo esas tres se
+    // reescanean, pero el resultado debe ser idéntico al de un scan completo.
+    pages[1].blocks[0].content = "Pregunta 1 editada :: Respuesta";
+    pages[2].blocks[0].content = "Solo texto, ya no es tarjeta";
+    pages[4].blocks[0].content = "Pregunta 4 editada :: Respuesta";
+    epochs.set(pages[1].path, 2);
+    epochs.set(pages[2].path, 2);
+    epochs.set(pages[4].path, 2);
+
+    const scanSpy = vi.spyOn(manager, "scanPages");
+    await load(loader, pages, version);
+    expect(scanSpy).toHaveBeenCalledTimes(3);
+    const incremental = manager.getAllCards().map((card) => card.id).sort();
+
+    const freshManager = new FlashcardsManager();
+    await load(new FlashcardLoader(freshManager), pages, 99);
+    const full = freshManager.getAllCards().map((card) => card.id).sort();
+
+    expect(incremental).toEqual(full);
+    expect(incremental).toHaveLength(5);
+    expect(manager.getAllCardsCount()).toBe(full.length);
   });
 });

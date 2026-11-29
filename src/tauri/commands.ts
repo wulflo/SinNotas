@@ -75,6 +75,34 @@ interface BacklinkWire {
   lineNumber?: number;
 }
 
+export interface BacklinkPage {
+  items: Backlink[];
+  total: number;
+}
+
+interface BacklinkPageWire {
+  items?: BacklinkWire[];
+  total?: number;
+}
+
+export async function findBacklinksPageCmd(
+  pageTitle: string,
+  offset: number,
+  limit: number
+): Promise<BacklinkPage> {
+  assertRequired({ pageTitle, offset, limit }, ["pageTitle", "offset", "limit"]);
+  const raw = await invoke<BacklinkPageWire>("find_backlinks_page", { pageTitle, offset, limit });
+  return {
+    items: (raw.items ?? []).map((item) => ({
+      source_page: item.source_page ?? item.sourcePage ?? "",
+      source_path: item.source_path ?? item.sourcePath ?? "",
+      line_number: item.line_number ?? item.lineNumber ?? 0,
+      snippet: item.snippet ?? "",
+    })),
+    total: raw.total ?? 0,
+  };
+}
+
 export async function findBacklinksCmd(pageTitle: string): Promise<Backlink[]> {
   assertRequired({ pageTitle }, ["pageTitle"]);
   const raw = await invoke<BacklinkWire[]>("find_backlinks", { pageTitle });
@@ -92,7 +120,7 @@ export function restoreSnapshotCmd(filePath: string, snapshotId: string): Promis
 }
 
 export function readReviewProgressCmd(): Promise<string | null> {
-  return invoke<string | null>("read_review_progress");
+  return invoke<string | null>("read_review_progress_all");
 }
 
 export function writeReviewProgressCmd(contents: string): Promise<string> {
@@ -102,6 +130,35 @@ export function writeReviewProgressCmd(contents: string): Promise<string> {
 
 export function clearReviewProgressCmd(): Promise<void> {
   return invoke("clear_review_progress");
+}
+
+export function readReviewProgressYearCmd(year: number): Promise<string | null> {
+  return invoke<string | null>("read_review_progress_year", { year });
+}
+
+export function clearReviewProgressScopeCmd(scope: string, year: number): Promise<void> {
+  return invoke("clear_review_progress_scope", { scope, year });
+}
+
+export function readFocusLogYearCmd(year: number): Promise<string | null> {
+  return invoke<string | null>("read_focus_log_year", { year });
+}
+
+export function clearFocusLogScopeCmd(scope: string, year: number): Promise<void> {
+  return invoke("clear_focus_log_scope", { scope, year });
+}
+
+export function readFocusLogCmd(): Promise<string | null> {
+  return invoke<string | null>("read_focus_log_all");
+}
+
+export function writeFocusLogCmd(contents: string): Promise<string> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<string>("write_focus_log", { contents });
+}
+
+export function clearFocusLogCmd(): Promise<void> {
+  return invoke("clear_focus_log");
 }
 
 export function readFlashcardDecksCmd(): Promise<string | null> {

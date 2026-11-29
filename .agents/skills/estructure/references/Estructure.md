@@ -2,7 +2,7 @@
 
 > **Índice técnico extremadamente detallado de Sin Notas.**
 >
-> Versión del código indexada: **0.6.0** (`package.json`), 2026-11-28.
+> Versión del código indexada: **0.6.1** (`package.json`), 2026-11-29.
 > Fecha del índice: **2026-11-27**, actualizado **2026-11-28** (de `f230f45` a la fase 12, centrado del grafo). Los números de línea son de la versión 0.5.6; buscar siempre por símbolo.
 >
 > Este documento **no modifica ni describe cambios en el código**: es solo un mapa de referencia.
@@ -49,6 +49,7 @@
 | `docs/GUIA-DE-USO.md` / `docs/USER-GUIDE.md` | Guía de usuario (es / en), pantalla por pantalla. | Cómo se usa, no dónde está. |
 | `docs/CHECKLIST-CONSOLIDADO.md` | 6.559 líneas con el detalle de ejecución de cada fase (A1, A2, B1… D2). | Trazabilidad de por qué se hizo algo. |
 | `docs/RELEASE.md` | Procedimiento de publicación. | Publicar versión. |
+| Fuentes de versión del release | `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (entrada `sin-notas`), `snapcraft.yaml`. El workflow valida que todas coincidan con el tag `vX.Y.Z`. | B bump de versión |
 | `docs/KEYSTORES.md` | Claves de firma y backups. | Firmar APK/binarios. |
 | `docs/BENCHMARK-2026-10-29.md` | Medidas de rendimiento y caché. | Rendimiento. |
 | `PRIVACY_POLICY.md` / `THIRD_PARTY_LICENSES.md` | Privacidad y licencias. | Cumplimiento. |
@@ -61,7 +62,7 @@
 
 ```
                        ┌──────────────────────────────────────┐
-                       │  index.html (1.962 líneas)           │
+                       │  index.html (2.077 líneas)           │
                        │  DOM maestro: 8 vistas + modales     │
                        └───────────────┬──────────────────────┘
                                        │ <script type="module" src="/src/main.ts">
@@ -108,7 +109,7 @@
 
 | Archivo | Líneas | Rol |
 | :--- | ---: | :--- |
-| `index.html` | 1.962 | Documento único. Contiene **toda** la estructura estática: barra lateral, headbar, panel de ajustes con 4 pestañas, las 8 vistas, 4 menús contextuales, 5 modales y el splash. |
+| `index.html` | 2.077 | Documento único. Contiene **toda** la estructura estática: barra lateral, headbar, panel de ajustes con 4 pestañas, las 8 vistas, 4 menús contextuales, 5 modales y el splash. |
 | `src/main.ts` | 62 | Bootstrap. Fija `document.documentElement.dataset.appMode`, decide superficie y carga dinámicamente `desktop` o `mobile/review-app`. |
 | `src/splash.ts` | 25 | `hideAppSplash()`: oculta `#app-splash` con duración mínima de 900 ms y fade de 450 ms para evitar parpadeo. |
 | `src/app-mode.ts` | 141 | Resuelve el modo: `resolveAppMode()`, `resolveSurfaceMode()`, `shouldUseMobileFullEditor()`, `readSurfaceRequest()` y las claves `sinnotas-review-mode` / `sinnotas-mobile-full-mode`. |
@@ -146,10 +147,13 @@
 | ---: | :--- | :--- |
 | 96–220 | Barra lateral izquierda | `.sidebar-left`, navegación, `.pages-list` (cabeceras dinámicas `Fijadas` / `Recientes` + `.sidebar-empty-hint`; ya no hay encabezado estático ni `#sidebar-show-all-container`), búsqueda omnibar |
 | 221–317 | Headbar (barra superior) | título, navegación atrás/adelante, controles de ventana, Pomodoro compacto |
-| 318–392 | Ajustes → Apariencia | `data-settings-panel="appearance"` |
-| 393–676 | Ajustes → Flashcards | `data-settings-panel="flashcards"` (FSRS, mazos, atajos, orden de repaso) |
-| 677–690 | Ajustes → Guardado | `data-settings-panel="saved"` |
-| 691–796 | Ajustes → Avanzado | `data-settings-panel="advanced"` (actualizaciones, mantenimiento, propiedades FSRS con selector paginado de notas/mazos, grafo) |
+| ~320 | Ajustes → Apariencia | `data-settings-panel="appearance"` |
+| ~394 | Ajustes → Flashcards | `data-settings-panel="flashcards"` (FSRS, mazos, atajos, orden de repaso; botones de estadísticas e historial juntos) |
+| ~644 | Ajustes → Enfoque | `data-settings-panel="focus"` (Pomodoro y Estadísticas) |
+| ~708 | Ajustes → Guardado | `data-settings-panel="saved"` |
+| ~722 | Ajustes → Avanzado | `data-settings-panel="advanced"` (actualizaciones, mantenimiento, propiedades FSRS) |
+| ~847 | Ajustes → Atajos | `data-settings-panel="shortcuts"` |
+| ~853 | Ajustes → Acerca de | `data-settings-panel="about"` (versión desde `package.json`, Wulflo/Alonso, MIT) |
 | 785–896 | **Vista 1: editor/outliner** | `#view-editor`, `#references-section` |
 | 897–905 | **Vista 2: diarios** | `#view-journals` |
 | 906–1111 | **Vista 3: flashcards** | `#view-flashcards`, `.focus-panel`, `.focus-heatmap-panel`, `.focus-tree-panel` |
@@ -181,7 +185,8 @@ El frontend llama al backend con `invoke("nombre", args)` desde `@tauri-apps/api
 | `read_pages_cached` | `lib.rs:1139` | Bóveda / caché | `store/vault.ts` |
 | `search_content` | `content_search.rs` | Búsqueda | `desktop.ts` → `store/content-search.ts` |
 | `graph_links` | `lib.rs:1173` | Grafo | `desktop.ts` |
-| `find_backlinks` | `lib.rs:5261` | Backlinks | `desktop.ts` |
+| `find_backlinks` | `lib.rs` | Todos los retroenlaces (reescritura al renombrar) | `store/vault.ts` |
+| `find_backlinks_page` | `lib.rs` | Ventana `offset`/`limit` con `total` para el panel | `tauri/commands.ts findBacklinksPageCmd` → `desktop.ts renderBacklinks` |
 | `bibliography_lookup` | `bibliography_lookup.rs:156` | Bibliografía | `views/bibliography-lookup.ts` |
 | `pick_vault_root` | `lib.rs:3655` | Bóveda / diálogo | `desktop.ts`, `mobile/review-app.ts` |
 | `list_system_fonts` | `lib.rs:5496` | Tipografía | `desktop.ts` |
@@ -194,7 +199,10 @@ El frontend llama al backend con `invoke("nombre", args)` desde `@tauri-apps/api
 | `rename_page` | `lib.rs:5417` | Bóveda | `store/vault.ts`, `desktop.ts` |
 | `open_note_with_default_app` | `lib.rs:5395` (desktop) / `5412` (móvil, stub) | Bóveda | `desktop.ts` |
 | `export_page_text` | `lib.rs:4692` | Exportación | `desktop.ts` |
-| `read_review_progress` | `lib.rs:4466` | Progreso | `store/review-progress.ts` |
+| `read_review_progress_all` | `lib.rs` | Progreso (lee todos los shards mensuales) | `store/review-progress.ts` |
+| `read_focus_log_all` / `write_focus_log` / `clear_focus_log` | `lib.rs` | Registro de enfoques mensual | `store/focus-log.ts` |
+| `read_review_progress_year` / `read_focus_log_year` | `lib.rs` | Lee solo los shards de un año (paginación de Estadísticas) | `store/review-progress.ts`, `store/focus-log.ts` |
+| `clear_review_progress_scope` / `clear_focus_log_scope` | `lib.rs` | Borra logs por ámbito (`all`/`previous`/`current`) | `store/log-scope.ts` |
 | `write_review_progress` | `lib.rs:4475` | Progreso | `store/review-progress.ts` |
 | `clear_review_progress` | `lib.rs:4454` | Progreso | `desktop.ts` |
 | `read_flashcard_decks` | `lib.rs:4496` | Mazos | `store/flashcard-deck-storage.ts` |
@@ -250,7 +258,7 @@ Usuario escribe en un .block-content (contentEditable)
 Tecla 1/2/3/4 o botón → src/desktop.ts:13508 applyFSRSRating()
   → src/editor/fsrs.ts:110 FSRSEngine.previewRatings() (FSRS-7, 34 pesos, doble traza)
   → src/store/review-progress.ts (evento de repaso, persistencia)
-  → invoke("write_review_progress") → lib.rs:4475 → .sinnotas/progress/reviews.json
+  → invoke("write_review_progress") → lib.rs → .sinnotas/progress/reviews/YYYY-MM.json
   → src/desktop.ts:13744 refreshFlashcardsAfterReviewChange()
   → views/review-heatmap.ts + desktop.ts:12342 updateFlashcardProgressTree()
 ```
@@ -269,7 +277,9 @@ Tecla 1/2/3/4 o botón → src/desktop.ts:13508 applyFSRSRating()
 | `tauri/commands.ts` | — | Adaptador tipado de `invoke`: argumentos y normalización de payloads (`Backlink`). Tests: `tauri/commands.test.ts`. |
 | `splash.ts` | 25 | Ocultar splash con duración mínima. |
 | `types.ts` | 233 | **Todos** los tipos compartidos del dominio. |
-| `desktop.ts` | 16.873 | App de escritorio: editor, 8 vistas, ajustes, repaso, vault, snapshots, i18n, gamepad. |
+| `desktop.ts` | ~17.4k | App de escritorio: editor, 8 vistas, ajustes, repaso, vault, snapshots, i18n, gamepad. `executeQuery` delega en `views/query-results.ts`. |
+| `views/query-results.ts` | — | `runQuery(pages, text, limit=10)`: búsqueda `{{query}}` con límite, `Set` de vistos y corte temprano; exporta `splitTaskPrefix`/`getVisibleBlockContent`. Test: `query-results.test.ts`. |
+| `store/log-scope.ts` | — | `entriesOutsideLogScope(entries, scope, year)`: filtro de borrado por año. Test: `log-scope.test.ts`. |
 | `views/journals-view.ts` | 383 | Diarios: calendario, lista, paginación y estado. |
 | `views/all-pages-view.ts` | 511 | «Todas las páginas»: orden, anchos de columna y paginación. |
 | `views/graph-settings-ui.ts` | 341 | Panel de ajustes del grafo (solo UI; la lógica sigue en `views/graph-settings.ts`). |
@@ -277,7 +287,7 @@ Tecla 1/2/3/4 o botón → src/desktop.ts:13508 applyFSRSRating()
 | `ui/navigation-history.ts` | 126 | Historial atrás/adelante y última vista/página. |
 | `settings/shortcuts-ui.ts` | 107 | UI de atajos editables (registro puro en `shortcuts.ts`). |
 | `shortcuts.ts` | — | Registro de atajos: `keyFromEvent()` deriva la tecla desde `event.code` (`Key*`, `Digit*` y `CODE_KEY_VALUES` para puntuación/Tab), `normalizeShortcutEvent()` normaliza `ISO_Left_Tab`/`BackTab` como `Shift+Tab` y usa `getModifierState("Shift")` como señal adicional; `matchesShortcut()` compara contra `getBinding()`. Test: `shortcuts.test.ts`. |
-| `review/card-editor.ts` | 263 | Editor de tarjeta del repaso con dependencias inyectadas. |
+| `review/card-editor.ts` | 263 | Editor de tarjeta del repaso con dependencias inyectadas; su diálogo es `#card-editor-overlay` (`.card-editor-*`, pie con `.btn-secondary`). `openCardEditor()` oculta campos según el tipo de tarjeta (`question`/`answer`/`text`/children) y delega las oclusiones al editor nativo de escritorio vía `host.openImageOcclusionEditor()`; las reglas `[hidden]` de `.card-editor-field`/`.card-editor-children` son obligatorias o aparecen campos fantasma. |
 | `i18n.ts` | 2.339 | Diccionarios español→inglés y español→chino + `translate()`. |
 | `i18n-coverage.test.ts` | — | Exige que los textos visibles del HTML y los avisos dinámicos documentados tengan clave en es/en/zh. |
 | `gamepad.ts` | 248 | Mapeo y sondeo del gamepad. |
@@ -285,12 +295,12 @@ Tecla 1/2/3/4 o botón → src/desktop.ts:13508 applyFSRSRating()
 | `typography.ts` | 399 | Escalas tipográficas por área y fuentes del sistema. |
 | `deck-title.ts` | 55 | Utilidades de títulos de mazo. |
 | `tauri-config.test.ts` | 47 | Comprueba coherencia de `tauri.conf.json`. |
-| `material-aero.css` | 1.388 | Tema visual "Aero" (Material 3). |
-| `style.css` | 9.787 | Hoja base: variables, temas, acentos, todos los componentes. |
+| `material-aero.css` | 1.386 | Tema visual "Aero" (Material 3). |
+| `style.css` | 11.465 | Hoja base: variables, temas, acentos, todos los componentes. |
 | `bibliography.css` | 1.160 | Estilos de bibliografía. |
 | `pdf.css` | 675 | Estilos del lector PDF. |
-| `theme-dracula.css` | 238 | Tema visual Dracula. |
-| `theme-lino.css` | 288 | Tema visual Lino. |
+| `theme-dracula.css` | 245 | Tema visual Dracula. |
+| `theme-lino.css` | 329 | Tema visual Lino. |
 | `vite-env.d.ts` | 15 | Declaraciones de Vite/imports raw. |
 | `dev/graph-harness.ts` | 206 | Banco de pruebas en vivo del grafo. |
 | `dev/occlusion-zoom-harness.ts` | 155 | Banco de pruebas de zoom de oclusiones. |
@@ -344,12 +354,16 @@ Tecla 1/2/3/4 o botón → src/desktop.ts:13508 applyFSRSRating()
 | `bibliography.ts` | 395 | Modelo y propiedades `bib-*`. |
 | `bibliography-view.ts` | 1.168 | UI de bibliografía. |
 | `card-mini-editor.ts` | 111 | Subtree de la tarjeta en filas editables (básica/cloze) y su indentación. |
+| `focus-log.ts` | — | `parseFocusLog()`, `loadFocusLog()`, `recordFocusSession()` y `clearFocusLog()`: diario de enfoques con dedupe por id/updatedAt y tope de 50.000/365 días. |
+| `focus-analytics.ts` | — | `buildFocusAnalytics()` deriva minutos por día/semana/mes/año, hora punta, día punta, racha y arrays para gráficas. Test: `focus-analytics.test.ts`. |
+| `log-scope.ts` | — | `entriesOutsideLogScope(entries, scope, year)`: entries que sobreviven a un borrado `all`/`previous`/`current`. Test: `log-scope.test.ts`. |
+| `review-analytics.ts` | — | `buildReviewAnalytics()` deriva rachas actual/más larga/más corta, día y mes con más repasos, hora punta y días activos de `ReviewProgressEvent`; `formatWeekday()`/`formatHour()` para la UI. Test: `review-analytics.test.ts`. |
 | `concept-map-view.ts` | 716 | Mapa conceptual de bullets en canvas. |
 | `custom-select.ts` | 252 | `<select>` personalizado acorde al tema. |
 | `flashcard-decks.ts` | 281 | UI del selector de mazos. |
 | `flashcard-loader.ts` | 403 | Escaneo progresivo de tarjetas en la bóveda. |
 | `flashcard-maintenance.ts` | 253 | Reparación/mantenimiento de tarjetas. |
-| `flashcards-manager.ts` | 1.317 | Gestión y render de tarjetas. |
+| `flashcards-manager.ts` | 1.331 | Gestión y render de tarjetas. |
 | `graph-labels.ts` | 19 | Etiquetas del grafo. |
 | `graph-neighborhood.ts` | 66 | Vecindad de un nodo del grafo. |
 | `graph-physics.ts` | 539 | Motor de física force-directed. |
@@ -498,7 +512,8 @@ Los tipos FSRS (`FSRSItem`, `FSRSParameters`, `FSRSRating`, `CardState`) viven e
 | :--- | :--- | :--- |
 | `*.md` | `lib.rs:4329 save_page` | Notas con frontmatter `clave:: valor` y bullets. Las fijadas guardan `pinned:: true` y `pinned-at:: <ISO>` en el frontmatter (`store/pinned-frontmatter.ts`); sin esas claves se conserva el estado previo en memoria/localStorage. |
 | `.sinnotas/chronos/` | `snapshots.rs` | Snapshots automáticos de notas activas (máx. 30 días). |
-| `.sinnotas/progress/reviews.json` | `lib.rs:4475` | Diario de repasos (≤4.000 entradas, 5 MB, 365 días). |
+| `.sinnotas/progress/reviews/YYYY-MM.json` + `index.json` | `lib.rs` | Diario fragmentado por mes: ≤50.000 entradas en memoria, ≤5 MB por shard, 365 días. El índice conserva meses antiguos (`merge_index_months`), pero el arranque solo lee la ventana reciente (`recent_months`); los años viejos se leen con `read_review_progress_year`. |
+| `.sinnotas/progress/focus/YYYY-MM.json` + `index.json` | `lib.rs` | Registro de enfoques por mes con `seconds` por tramo; mismos topes y retención de índice que el diario de repasos. |
 | `.sinnotas/documents/links.json` | `pdf/storage.rs` | Registro de PDFs enlazados y su caducidad. |
 | `.sinnotas_cache.bin` | `metadata_cache.rs` | Caché binaria de metadatos para arranque rápido. |
 | `assets/` | `lib.rs:5073 save_image` | Imágenes insertadas. |
@@ -627,7 +642,7 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 | Archivo | Símbolos clave (línea) | Detalle |
 | :--- | :--- | :--- |
 | `url-safety.ts` (170) | `isPrivateOrLocalHostname()` (84), `isAllowedRemoteImageUrl()` (126), `isRemoteImageSource()` (142), `resolveAllowedRemoteImageUrl()` (151) | Anti-SSRF: solo `http(s)` a hosts públicos; bloquea `localhost`, `*.local`, `*.internal`, IPv4 privadas (0/8, 10/8, 100.64/10, 127/8, 169.254/16, 172.16/12, 192.168/16), IPv6 link-local/Única-local/mapeada y formas numéricas de IPv4. `data:image`/`blob:` pasan sin petición. Test: `url-safety.test.ts` (198). |
-| `image-occlusion.ts` (287) | `normalizeImageOcclusionRegion()` (17), `parseImageOcclusions()` (66), `clampImageOcclusionRegion()` (100), `updateImageOcclusionInContent()` (129), `occlusionRegionsMatch()` (177), `appendOcclusionMasks()` (205) | Lee regiones **solo** de `image-occlusions::`; colores `#rrggbb`; `hint` ≤200 chars; SVG generado con `createElementNS` + `setAttribute` desde números validados; `fill=true` añade `width/height=100%` para que siga a la imagen al hacer zoom. Test: `image-occlusion.test.ts` (93). |
+| `image-occlusion.ts` (314) | `normalizeImageOcclusionRegion()` (17), `parseImageOcclusions()` (66), `occlusionFitScale()` (83), `clampImageOcclusionRegion()` (100), `updateImageOcclusionInContent()` (129), `occlusionRegionsMatch()` (177), `appendOcclusionMasks()` (205) | Lee regiones **solo** de `image-occlusions::`; colores `#rrggbb`; `hint` ≤200 chars; SVG generado con `createElementNS` + `setAttribute` desde números validados; `fill=true` añade `width/height=100%` para que siga a la imagen al hacer zoom. `occlusionFitScale()` devuelve `min(1, anchoDisponible/anchoNatural, altoDisponible/altoNatural)` para que el editor no agrande imágenes pequeñas. Test: `image-occlusion.test.ts` (158). |
 | `image-bytes.ts` (49) | `detectRasterImageMime()` (15), `normalizeRasterImageFile()` (36) | Magic bytes PNG/JPEG/GIF/WebP/BMP; **rechaza SVG** (no hay saneador en modo web). Test: `image-bytes.test.ts` (47). |
 | `flashcard-markers.ts` (70) | `splitBlockProperties()` (10), `isFlashcardBlockContent()` (24), `removeFlashcardMarkers()` (36) | Primilla pura compartida por todas las rutas de borrado de flashcards: quita `#card`, cloze, `==…==`, `::` y propiedades FSRS **conservando la indentación de cada línea** (el `trim()` global anterior desplazaba los bullets anidados). Test: `flashcard-markers.test.ts`. |
 | `flashcard-target.ts` | `resolveCardTargetIds()` | Objetivo de los atajos crear/quitar tarjetas: prioridad **selección de bullets → `.block-editor` enfocado → `cursorState` guardado** (el foco real gana porque `cursorState` no se actualiza al hacer clic en otro bullet); descarta ids obsoletos tras un render. Lo usa `desktop.ts cardTargetIds()`, que también sincroniza `cursorState` con el bullet enfocado. Test: `flashcard-target.test.ts`. |
@@ -720,9 +735,10 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 
 ### 5.4 `review-progress.ts` (524 líneas) — diario de repasos
 
-- Vive en `.sinnotas/progress/reviews.json` (nunca en localStorage salvo demo web). No contiene texto de tarjetas, solo identidad estable + valoración + snapshots FSRS antes/después.
+- Vive en shards mensuales `.sinnotas/progress/reviews/YYYY-MM.json` con índice `index.json` (nunca en localStorage salvo demo web). No contiene texto de tarjetas, solo identidad estable + valoración + snapshots FSRS antes/después.
 - `ReviewProgressEvent` (L18): `id`, `at`, `date` (`YYYY-MM-DD`), `deviceId`, `updatedAt`, `state: applied|undone`, `pagePath`, `pageTitle`, `blockId`, `cardId`, `cardType`, `cardFingerprint?`, `rating: 1..4`, `before`, `after`.
-- Límites: `MAX_ENTRIES = 4000` (L63), `MAX_FILE_BYTES = 4.5 MB` (L65), `MAX_AGE_DAYS = 365` (L67).
+- Límites: `MAX_ENTRIES = 50000`, `MAX_FILE_BYTES = 40 MB` agregado, `MAX_AGE_DAYS = 365`; cada shard en Rust ≤5 MB y ≤50.000 entradas.
+- `write_review_progress` agrupa las entradas por `date[..7]`, fusiona cada mes por `id`/`updatedAt` y escribe `reviews/YYYY-MM.json` atómicamente; `index.json` guarda los meses. `read_review_progress_all` lee el índice y une los shards con dedupe. Tests Rust: validación de rutas de shard, agrupación por mes y tope de 50.000.
 - `parseReviewProgress()` (L250, nunca lanza; dedupe por id quedándose con mayor `updatedAt`), `mergeReviewProgress()` (L275).
 - `ReviewProgressStore` (L306): `load()` (L314, single-flight), `clear()` (L378), `record()` (L390), `takeUndo()`/`commitUndo()`/`restoreUndo()` (L422/438/442), `takeRedo()`/`commitRedo()`/`restoreRedo()` (L450/465/469), `canUndo()`/`canRedo()` (L477/481), `getStats(today)` (L490), `getEntries()` (L501).
 - `rebuildStacks()` (L360): solo repasos **de este dispositivo**; undo = últimos 100 `applied`, redo = `undone` posteriores al último applied. `sanitizeSnapshot()` (L130) conserva `stabilityFast` aunque sea negativo (FSRS-7 válido).
@@ -775,7 +791,7 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 
 | Módulo | Líneas | Símbolos clave (línea) | Qué hace |
 | :--- | ---: | :--- | :--- |
-| `flashcards-manager.ts` | 1.317 | `FlashcardsManager` (166), `scanPages()` (973), `rate()` (1269), `getRatingPreviews()` (1248), `getCardStatsByPage()` (251), `sumCardStats()` (267), `recalculateDueDate()` (383), `rescheduleFSRS()` (403), `migrateLegacyFSRS()` (473), `clearFSRSProgress()` (577), `readScheduleSnapshot()` (640), `applyScheduleSnapshot()` (688), `cardFingerprint()` (744), `updateBlockFSRS()` (791), `readEditableFields()` (830), `applyCardEdit()` (857), `refreshCard()` (886), `updateCardInSession()` (945), `setDetectedCards()` (1113), `refreshDueQueue()` (1158), `describeParentBlock()` (1138), `restart()` (1313) | **Motor central**. Detecta los 3 tipos de tarjeta: oclusión (`fc-image-…`, una por región), cloze (`{{c1::…}}` / `==…==`) y básica (`::` o `#card`). Construye la cola con `new-first`/`reviews-first`/`mixed` (Fisher-Yates), filtra por notas y por `isDue`, calcula los 4 intervalos FSRS y serializa el estado en propiedades Markdown (`card-s`, `card-d`, `card-s-fast`, `card-reps`, `card-lapses`, `last-reviewed`, `interval-days`, `ease-factor`, `due-date`, `card-state`, `card-learn-step`). Los hijos del bullet se convierten en `<ul class="flashcard-answer-list">` (HTML real para conservar jerarquía). `cardFingerprint()` es FNV-1a de 32 bits sobre `cardType\|texto plegado`, estable aunque cambie el `b-N`. Modo Aprendizaje: `rate(..., persist=false)`. `describeParentBlock()` devuelve el bullet padre como HTML Markdown saneado (máx. 180 chars) para `Flashcard.parentContent`. |
+| `flashcards-manager.ts` | 1.331 | `FlashcardsManager` (166), `scanPages()` (973), `rate()` (1269), `getRatingPreviews()` (1248), `getCardStatsByPage()` (251), `sumCardStats()` (267), `recalculateDueDate()` (383), `rescheduleFSRS()` (403), `migrateLegacyFSRS()` (473), `clearFSRSProgress()` (577), `readScheduleSnapshot()` (640), `applyScheduleSnapshot()` (688), `cardFingerprint()` (744), `updateBlockFSRS()` (791), `readEditableFields()` (830), `applyCardEdit()` (857), `refreshCard()` (886), `updateCardInSession()` (945), `setDetectedCards()` (1113), `refreshDueQueue()` (1158), `appendDueCards()` (1178), `describeParentBlock()` (1138), `restart()` (1313) | **Motor central**. Detecta los 3 tipos de tarjeta: oclusión (`fc-image-…`, una por región), cloze (`{{c1::…}}` / `==…==`) y básica (`::` o `#card`). Construye la cola con `new-first`/`reviews-first`/`mixed` (Fisher-Yates), filtra por notas y por `isDue`, calcula los 4 intervalos FSRS y serializa el estado en propiedades Markdown (`card-s`, `card-d`, `card-s-fast`, `card-reps`, `card-lapses`, `last-reviewed`, `interval-days`, `ease-factor`, `due-date`, `card-state`, `card-learn-step`). Los hijos del bullet se convierten en `<ul class="flashcard-answer-list">` (HTML real para conservar jerarquía). `cardFingerprint()` es FNV-1a de 32 bits sobre `cardType\|texto plegado`, estable aunque cambie el `b-N`. Modo Aprendizaje: `rate(..., persist=false)`. `appendDueCards()` añade al final de la cola las tarjetas vencidas que no estén pendientes, sin reordenar ni reiniciar el índice (reaparecen los pasos cortos sin reiniciar la sesión). `describeParentBlock()` devuelve el bullet padre como HTML Markdown saneado (máx. 10 palabras) para `Flashcard.parentContent`; la nota usa `width: fit-content` en escritorio (`.flashcard-parent-context`) y en review/móvil (`.mobile-parent-context`). |
 | `flashcard-loader.ts` | 403 | `FlashcardLoader` (88), `load()` (193), `processChunk()` (284), `finish()` (344), `evaluateCache()` (106) | Escaneo **streaming** por lotes adaptativos (16→64, objetivo 14 ms, mitad si >28 ms) con caché incremental por `VaultVersionView`. Hidrata notas metadata-only antes de escanear. `setDetectedCards` se llama **una sola vez** al terminar para que `mixed` no se rebaraje a mitad. |
 | `flashcard-maintenance.ts` | 253 | `runFlashcardMaintenance()` (176), `groupCardsByBlock()` (100), `applyAction()` (144), `DEFAULT_BATCH_SIZE = 40` (65) | 4 acciones (`due-dates`, `reschedule`, `convert` FSRS-4.5→7, `reset`). Agrupa por `page.id\0block.id` para escribir una sola vez cada bloque aunque produzca varias tarjetas; comprueba `signal.aborted` antes y dentro de cada lote; cede el hilo con rAF. |
 | `flashcard-decks.ts` | 281 | `buildDeckTree()` (75), `searchDeckTree()` (203), `flattenDeckRows()` (262), `getDeckSelectionState()` (168), `collectDeckPageTitles()` (156), `sortDeckTree()` (144) | **Árbol de mazos jerárquico** derivado de los títulos (`Salud mental → Ansiedad → Tema 1`), con selección tri-state y paginación por raíces visibles. Ojo: es distinto de `store/flashcard-decks.ts` (el modelo `decks.json`). |
@@ -925,14 +941,19 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 
 | Archivo | Líneas | Banners / secciones (línea aprox.) |
 | :--- | ---: | :--- |
-| `style.css` | 9.787 | `:root` (1, tema oscuro y tokens `--ls-*`), `[data-theme=light]` (77), 12 acentos (128–261), TYPOGRAPHY MODES (263), COLLAPSIBLE SIDEBAR (319), Integrated Search & Omnibar (816), BÚSQUEDA DE CONTENIDO (923), MAIN WORKSPACE (1187), Top Headbar (1277), SETTINGS DROPDOWN (1661), CustomSelect (1702), selector de mazos (2395), mosaico de mazos (2415), árbol `--deck-depth` (2610), VIEWS CONTAINER (2773), CANVAS & OUTLINER (2786), OUTLINER BLOCKS (2951), MATH & CODE (3463), Tasks (3632), BACKLINKS (3757), CONTEXT MENUS (3837), KANBAN (4138), PAGE HISTORY (4538), Snapshots (4580/4637), CONCEPT MAP (4838), TOAST (4999), IMAGE OCCLUSION (5023), VAULT MANAGER (5076), SHORTCUTS (5856), oclusiones/zoom (6028), FLASHCARDS (6079), productividad (6671), APK editor completo (6695), GRAPH VIEW (7561), ajustes grafo (7589), ALL PAGES & JOURNALS (7881), GRAPH SETTINGS (8762), transiciones (8864), MÓVIL editor completo (8981), ACTUALIZACIONES (9058), sidebar en mosaico (9595). ~602 clases. |
+| `style.css` | 11.465 | `:root` con tema oscuro, tokens `--ls-*` y escalas de controles; `[data-theme=light]`; acentos; tipografía; sidebar; omnibar; workspace y headbar; ajustes y CustomSelect; mazos; outliner; tablas y código; Kanban; historial; snapshots; mapa conceptual; toast; IMAGE OCCLUSION; vault manager; atajos; oclusiones/zoom; FLASHCARDS y productividad; APK editor completo; grafo; todas las páginas y diarios; transiciones; actualizaciones; sidebar en mosaico. Buscar por selector: los números de línea cambian con cada fase. |
+| Cabecera de Flashcards | `--fc-surface-padding: 3%` (en `:root`) iguala el padding lateral de `.flashcard-header` y `.flashcard-box`, de modo que pestañas y Focus quedan alineados con el contenido de la tarjeta. `.flashcard-parent-context` / `.mobile-parent-context` usan `width: fit-content`. |
+| Altura de controles | `--ls-control-height-sm/md/lg` (32/40/46 px en `:root`): `sm` para iconos/pestañas/select/toolbars, `md` para botones de acción, `lg` para diálogos y editor de tarjeta. Los usa `.btn-icon`, `.font-option-btn`, `.btn-primary`, `.flashcard-tab`, `.card-editor-*` y `.table-toolbar-button`. |
+| Tipografía de controles | `--ls-font-size-control` (`calc(13px * var(--ls-font-scale, 1))`) y regla base `button { font: inherit; font-size: var(--ls-font-size-control) }` en `style.css` para que ningún botón caiga en Arial del UA. |
+| Editor de tarjeta | `#card-editor-overlay` (`.card-editor-*`) y `.mobile-editor-scrim[data-editor]` comparten el patrón de cabecera/pie fijos con cuerpo desplazable; `.card-editor-field[hidden]` y `.card-editor-children[hidden]` deben poner `display:none` porque la clase lleva `display:flex`. Botones del pie con `--ls-control-height-lg`. |
+| Scroll único y canvas | `.flashcard-box { max-height:none }` + `.flashcard-content { overflow:visible }` dejan una sola barra en `#view-flashcards`; `.pomodoro-clock` usa `--pomodoro-clock-width: 220px` con `margin-inline:auto`; los fondos de las columnas Kanban leen `--ls-todo-bg`/`--ls-doing-bg`/`--ls-done-bg` calibrados por estilo × modo. |
 | Omnibar CSS (0.5.9) | `.search-results-dropdown` usa `max-height: min(70vh, 520px)` y, en `@media (min-width:900px) and (orientation:landscape)`, `width: clamp(320px, 30vw, 440px)` superpuesto al workspace. `.search-dropdown-snippet` envuelve a 4 líneas (`--ls-search-snippet-max-height: 5.8em`) sin ellipsis; `.is-expanded` lo abre. El título se selecciona con `.search-dropdown-content > strong` (nunca el descendiente, que convertiría en block las negritas del Markdown del snippet). Botones `.search-dropdown-expand`, `.search-dropdown-more`, `.search-dropdown-more-titles`. |
-| `material-aero.css` | 1.388 | Capa Material 3 sobre `style.css`: roles tonales (14), mapa `--md-*`→`--ls-*` (43), radio/desenfoco aero (87), BASE AERO (188), SUPERFICIES (245), NAVEGACIÓN M3 (395), BOTONES/CHIPS/INPUTS (548), FLOTANTES (667), TABLAS/DIARIOS (842), EDITOR (1010), FLASHCARDS/KANBAN/GRAFO (1068), MENÚS/MODALES (1122), MOVIMIENTO (1276), RESPONSIVE (1317), radios duros (1340), scrollbars (1382). |
-| `theme-lino.css` | 288 | Tema "Simple" (nombre interno `lino`): tapiz plano, `color-mix` desde `--ls-accent`, sin gradientes/glow. `:root[data-visual="lino"]` (26), neutralizar aero (142/156), tapiz (164), tablas (258), tarjetas (267). |
-| `theme-dracula.css` | 238 | `:root[data-visual="dracula"]` (14), paleta violeta/rosa/verde/cian/ámbar, variante diurna (85), neutralizar aero (143). |
+| `material-aero.css` | 1.386 | Capa Material 3 sobre `style.css`: roles tonales (14), mapa `--md-*`→`--ls-*` (43), radio/desenfoco aero (87), BASE AERO (188), SUPERFICIES (245), NAVEGACIÓN M3 (395), BOTONES/CHIPS/INPUTS (548), FLOTANTES (667), TABLAS/DIARIOS (842), EDITOR (1010), FLASHCARDS/KANBAN/GRAFO (1068), MENÚS/MODALES (1122), MOVIMIENTO (1276), RESPONSIVE (1317), radios duros (1340), scrollbars (1382). |
+| `theme-lino.css` | 329 | Tema "Simple" (nombre interno `lino`): tapiz plano, `color-mix` desde `--ls-accent`, sin gradientes/glow. `:root[data-visual="lino"]` (26), neutralizar aero (142/156), tapiz (164), tablas (258), tarjetas (267). |
+| `theme-dracula.css` | 245 | `:root[data-visual="dracula"]` (14), paleta violeta/rosa/verde/cian/ámbar, variante diurna (85), neutralizar aero (143). |
 | `bibliography.css` | 1.160 | `#view-bibliography` (2), tarjetas `.bib-card` (227), estados `--pending/--reading/--paused/--completed` (346–368), Modales (561), Formularios (892), Búsqueda de metadatos (964). |
 | `pdf.css` | 675 | LECTOR PDF (1), `.pdf-library` (16), `.pdf-reader-toolbar` (236), `.pdf-stage` (317), `.pdf-text-layer span` (390), `.pdf-capture-layer` (406), PDF + EDITOR EN PARALELO (526). |
-| `mobile/mobile.css` | 2.620 | Ver §14.3. |
+| `mobile/mobile.css` | 2.748 | Ver §14.3. |
 
 **Orden de carga:** `style.css` → `material-aero.css` → `theme-lino.css` → `theme-dracula.css` → `pdf.css` → `bibliography.css` (`desktop.ts:18-24,149`). `mobile.css` solo en la APK.
 
@@ -991,7 +1012,7 @@ Registro exacto: `lib.rs:6040-6092` (`generate_handler!`). El único evento Rust
 | Bóveda / notas | `load_vault` (3755), `pick_vault_root` (3655), `vault_sync_state` (1103), `read_pages_cached` (1139), `read_page` (4101), `read_note_created_times` (4153), `save_page` (4329), `delete_page` (5328), `rename_page` (5417), `find_backlinks` (5261), `open_note_with_default_app` (5395 / stub móvil 5412), `export_page_text` (4692) |
 | Búsqueda / grafo | `search_content` (`content_search.rs`), `graph_links` (`lib.rs`) |
 | Bibliografía | `bibliography_lookup` (`bibliography_lookup.rs:156`) |
-| Progreso / mazos / revisiones | `read_review_progress` (4466), `write_review_progress` (`lib.rs`), `clear_review_progress` (4454), `read_flashcard_decks` (4496), `write_flashcard_decks` (4508), `read_page_revisions` (4523), `write_page_revisions` (4535), `migrate_legacy_snapshots` (`snapshots.rs`) |
+| Progreso / mazos / revisiones | `read_review_progress_all` (`lib.rs`), `write_review_progress` (`lib.rs`), `clear_review_progress` (4454), `read_flashcard_decks` (4496), `write_flashcard_decks` (4508), `read_page_revisions` (4523), `write_page_revisions` (4535), `migrate_legacy_snapshots` (`snapshots.rs`) |
 | Snapshots / Chronos | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `delete_note_snapshots`, `delete_all_snapshots`, `tick_snapshots`, `read_note_snapshots`, `restore_snapshot` (`snapshots.rs`) |
 | Imágenes | `resolve_image_path` (4035), `read_image_data` (4070), `save_image` (5073), `save_dropped_image` (5082), `delete_unused_attachments` (5253) |
 | PDF | `pdf_list` (4964), `pdf_open` (4972), `pdf_render_page` (4982), `pdf_import` (4995), `pdf_unlink` (5064), `pdf_page_text` (5024), `pdf_set_expiry` (5035), `pdf_delete` (5045), `pdf_save_capture` (5054) |
@@ -1037,7 +1058,7 @@ Registro exacto: `lib.rs:6040-6092` (`generate_handler!`). El único evento Rust
 | Oclusión | `openOcclusionEditor` 2922, `renderOcclusionEditor` 2999, `startOcclusionDrag` 3030, `onOcclusionPointerMove` 3057, `onOcclusionPointerUp` 3099, `nudgeOcclusionFromKeyboard` 3106, `saveOcclusionEditor` 3132, `closeOcclusionEditor` 3185, `createImagePreview` 3326, `resolveImageUrl` 3492 |
 | Actualizador | `initUpdateSettings` 3567, `renderUpdateState` 3592 |
 
-### 14.3 CSS móvil (`mobile.css`, 2.620 líneas)
+### 14.3 CSS móvil (`mobile.css`, 2.748 líneas)
 
 - `:root` (9): tokens `--mobile-*`, `--mobile-font-scale: 1.1538…`, `--mobile-safe-area-*` = `max(env(...), var(--sinnotas-safe-area-*))` (42–45).
 - `:root[data-font=…]` (49–63), 11 acentos oscuros (67–111), tema claro (113–130) + 11 acentos claros (132–176).
@@ -1058,7 +1079,7 @@ Registro exacto: `lib.rs:6040-6092` (`generate_handler!`). El único evento Rust
 
 | Comando | Qué ejecuta |
 | :--- | :--- |
-| `npm test` | `vitest run` — 648 pruebas en 70 archivos (verificación 2026-11-28, fase 12). Entorno `happy-dom` donde hace falta DOM. |
+| `npm test` | `vitest run` — 667 pruebas en 72 archivos (verificación 2026-11-28). Entorno `happy-dom` donde hace falta DOM. |
 | `npx tsc --noEmit` | Gate de tipos estricto (`noUnusedLocals`/`noUnusedParameters`). |
 | `npm run build` | `tsc && vite build` → `dist/`. |
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked` | 110 tests Rust (109 pasan, 1 smoke de red ignorado; verificación 2026-11-28, fase 10). |
@@ -1202,14 +1223,27 @@ Todas las acciones de terceros están pineadas a SHA; `npm ci --ignore-scripts`;
 | Recálculo masivo (40 por lote) | `[V] flashcard-maintenance.ts:176` |
 | Borrado selectivo de propiedades FSRS y de marcadores | `[D] desktop.ts createFlashcardScopePicker` (selector paginado compartido, `#fsrs-clear-*` y `#flashcard-clear-*` en Avanzado) → `[E] flashcard-markers.ts removeFlashcardMarkers` |
 | Atajos crear/quitar tarjetas (`Alt+R` / `Alt+T`, definidos en `shortcuts.ts`) | `[D] desktop.ts cardTargetIds → createBasicCardFromSelection / deleteFlashcardsInSelection` + `[E] flashcard-target.ts resolveCardTargetIds`; visibles en el grupo «Flashcards» de `index.html #shortcuts-modal-overlay`. `Tab`/`Shift+Tab` se normalizan en `shortcuts.ts` (incluido `ISO_Left_Tab`). |
-| Contexto del bullet padre | `[V] flashcards-manager.ts describeParentBlock()` devuelve HTML Markdown saneado (máx. 180 chars) en `Flashcard.parentContent`; `[D] desktop.ts syncCardParentContext()` y `[M] review-app.ts` lo pintan en `.flashcard-parent-context` / `.mobile-parent-context` con `sanitizeHtml()`. |
+| Contexto del bullet padre | `[V] flashcards-manager.ts describeParentBlock()` devuelve HTML Markdown saneado (máx. 10 palabras + ellipsis) en `Flashcard.parentContent`; `[D] desktop.ts syncCardParentContext()` y `[M] review-app.ts` lo pintan en `.flashcard-parent-context` / `.mobile-parent-context` con `sanitizeHtml()`. En escritorio se agrupa con el nombre de la nota contenedora (sin prefijo «Origen:») en `.flashcard-card-context`, centrado, con tipografía común `--ls-card-context-font-size` y unido por `#card-parent-arrow`. |
 | Explorador y filtros | `[D] desktop.ts createFlashcardExplorerItem / renderFlashcardExplorer / showFlashcardPanel / openFlashcardBlock` + `[V] virtual-list.ts`; cada fila limita el contenido a 2 líneas y el botón ↗ enfoca el bullet en el editor (`.flashcards-container.is-explorer` une la cabecera con la lista). |
+| Editor de tarjeta y diálogo | `[V] review/card-editor.ts openCardEditor()` + `index.html #card-editor-overlay` + `style.css .card-editor-*`; pie con `.btn-secondary`, campos ocultos con `[hidden]`; estilos calcados de `.mobile-editor-scrim[data-editor]` del review |
+| Oclusión desde Repasar | `[V] card-editor.ts openReviewOcclusionEditor()` → `[D] desktop.ts openImageOcclusionEditor()` (mismo diálogo nativo que al hacer clic en una imagen, sin `.is-review-occlusion`); `[E] image-occlusion.ts occlusionFitScale()` evita agrandar imágenes pequeñas |
+| Scroll de la vista Flashcards | `style.css`: `.flashcard-box { max-height:none }`, `.flashcard-content { overflow:visible }`, `.flashcard-image-scroller { overflow:visible }` salvo `.is-zoomed`; en focus `#view-flashcards { overflow:auto }` — una sola barra |
+| Fondos de canvas (Kanban) | tokens `--ls-todo-bg` / `--ls-doing-bg` / `--ls-done-bg` en `style.css`, `material-aero.css`, `theme-lino.css`, `theme-dracula.css` (3 estilos × 2 modos) |
 | Modo Aprendizaje (sin persistir FSRS) | `[D] desktop.ts`, `[M] review-app.ts:2590` |
 | Undo/redo de repasos | `[S] review-progress.ts:422-475` + `[D] desktop.ts:13777` |
+| Ajustes > Enfoque | `[D] desktop.ts` pestaña `focus` con subsecciones Pomodoro y Estadísticas (`switchFocusSettingsSection`); el icono de ajustes del panel Pomodoro abre `openFocusSettings("pomodoro")` |
+| Registro y analítica de enfoque | `[S] store/focus-log.ts` + `[V] views/focus-analytics.ts`; se registra al terminar cada tramo de foco y se agrega al abrir Estadísticas |
+| Estadísticas de repaso y enfoque | `[D] desktop.ts renderFocusStatistics()` pinta tarjetas KPI y gráficas de barras (día, mes, franjas de 4 h) desde los diarios del año en `statsYear`. Las flechas `#stats-year-prev/next` cambian de año y usan `readReviewYearEntries()`/`readFocusYearEntries()` sin reemplazar el diario en memoria. |
+| Borrado de logs por ámbito | Los botones de Flashcards › Datos de repaso abren `#app-dialog-scope` (select migrado con `migrateSelect`); `store/log-scope.ts` filtra en web y los comandos `*_scope` vacían los shards en Tauri. |
 | Pomodoro y productividad | `[D] desktop.ts:12460-12633` |
 | Heatmap / quipu y árbol periódico | `[V] review-heatmap.ts buildReviewHeatmapQuipu` + `[D] desktop.ts renderFlashcardHeatmap` (nudos `<rect>`, cordel segmentado), `[E/D] periodic-elements.ts` |
 | Entrar en Repaso desde escritorio | `[D] desktop.ts #btn-enter-review-mode → confirmAction() → requestReviewMode()`; el móvil «Volver al repaso» no confirma |
-| Píldora del Pomodoro | `[D] desktop.ts renderPomodoro` + `style.css .pomodoro-clock` (fondo transparente, aro de bolitas) |
+| Píldora del Pomodoro | `[D] desktop.ts renderPomodoro` + `style.css .pomodoro-clock` (fondo transparente, aro de bolitas, `--pomodoro-clock-width:220px` centrado) y `.focus-panel-heading > span` con `border:1px` |
+| Editor de tarjeta desde Repasar | `[V] review/card-editor.ts` + `[D] desktop.ts configureCardEditor` → `#card-editor-overlay`; los campos se ocultan por tipo de tarjeta y las oclusiones delegadas al editor nativo |
+| Fondos de sección Kanban | `style.css` `.kanban-column[data-kanban-status]` lee `--ls-todo-bg`/`--ls-doing-bg`/`--ls-done-bg`; Aero usa `--ma-glass` y `backdrop-filter` |
+| Scroll de Flashcards | `style.css` `.flashcard-box{max-height:none}`, `.flashcard-content{overflow:visible}`, `.flashcard-image-scroller{overflow:visible}` salvo `.is-zoomed`; focus usa `#view-flashcards{overflow:auto}` |
+| Reapercición de vencidas | `[V] flashcards-manager.ts appendDueCards()` + `[D] desktop.ts scheduleFlashcardDueRecheck()` (cada 30 s, también con sesión activa) → `refreshDueFlashcardQueue()` |
+| Carga progresiva y consistencia | `[V] flashcard-loader.ts` con epochs y `setDetectedCards()` una sola vez; tests en `flashcard-loader.test.ts` comparan el rescate incremental con un escaneo completo |
 | Gamepad | `[SVC] gamepad.ts` + `[D] desktop.ts:3379-3560` |
 
 ### 18.4 Grafos, documentos y tareas
@@ -1281,3 +1315,17 @@ Todas las acciones de terceros están pineadas a SHA; `npm ci --ignore-scripts`;
 
 Este índice es un mapa, no una guía de cambio: para entender **por qué** se tomó una decisión (FSRS-7, FASE 4, A1–D2), consulta `docs/CHECKLIST-CONSOLIDADO.md`; para entender **cómo se usa** la app, `docs/GUIA-DE-USO.md`; y para el estado técnico y de releases, `docs/SinNotas.md`.
 
+
+
+## Escalabilidad (auditoría 2026-11-29)
+
+| Sección | Patrón | Evidencia |
+| :--- | :--- | :--- |
+| `{{query}}` | `views/query-results.ts runQuery()` con `limit=10`, `Set` y corte temprano | Antes `flatMap` de todos los bloques + `results.find` por coincidencia |
+| Retroenlaces | `find_backlinks_page` (offset/limit/total) y 50 tarjetas + «Mostrar más» | `find_backlinks` sigue para renombrar |
+| Snapshots | 50 revisiones + «Mostrar más snapshots» | El backend puede devolver hasta 2.000 |
+| Diario de repasos | `persist()` envía solo `pendingChanges`; backend fusiona por id/mes | Antes re-serializaba 50.000 eventos por valoración |
+| Demo web | `WEB_MAX_FILE_BYTES = 4 MB` | localStorage ~5 MB compartido |
+| Deshacer/rehacer | `MAX_HISTORY_STACK = 100` también en sesión | Antes solo se acotaba al reconstruir desde disco |
+| Árbol de mazos | `getCardStatsByPage()` una pasada | Antes O(notas × tarjetas) |
+| Shards | `merge_index_months` conserva años; `recent_months` acota el arranque | `read_review_progress_year` para paginar |

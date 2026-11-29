@@ -13,9 +13,10 @@ Los idiomas soportados son `es`, `en` y `zh` (además de `auto`), gestionados en
 1. **Texto estático en `index.html`**
    - Todo texto visible lleva `data-i18n="Español exacto"` (el español del HTML es la clave).
    - Añadir la misma clave a los diccionarios `en` y `zh` de `src/i18n.ts`.
+   - Revisar también las secciones nuevas `data-settings-panel="focus"` (Pomodoro/Estadísticas) y `data-settings-panel="about"` (versión, creador, licencia), además de `advanced`.
    - Revisar especialmente `data-settings-panel="advanced"` (Ajustes > Avanzado): cada fila,
      etiqueta, botón, `placeholder`, `title` y `aria-label` debe tener su entrada.
-   - Los `aria-label` y `title` también se traducen; no basta con el texto visible.
+   - Los `aria-label` y `title` también se traducen; no basta con el texto visible. Si un botón pasa de texto a icono (p. ej. `#btn-flashcard-focus`), conserva `title`/`aria-label` con `data-i18n` y **no** reasignes `textContent` desde el JS: borraría el SVG. Caso real: `setFlashcardFocusMode()` dejó de escribir `textContent = translate("Focus")`.
 
 2. **Texto generado en TypeScript**
    - Usar `translate("Texto en español")` en lugar de literales (`desktop.ts`, `views/*.ts`,

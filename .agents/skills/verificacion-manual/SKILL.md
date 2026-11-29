@@ -58,12 +58,25 @@ return { errors: errors.messages, page: page.content };
 | F15 — Árbol de progreso | Web: inyectar `sinnotas-flashcard-progress` con 0, 8, 60 y 150 puntos y recargar | Protón solitario, elemento ligero, elemento pesado y molécula; SVG de 210 px de alto, etiqueta legible y fondo de átomos difusos sin más acento |
 | F16 — Entrar en Repaso | Web o Tauri: `#btn-enter-review-mode` → cancelar y luego confirmar | Al cancelar no se activa `sinnotas-review-mode`; al confirmar se recarga en repaso. «Volver al repaso» móvil no pide confirmación |
 | F17 — Quipu | Web: Flashcards → cinta anual; medir un nudo y el cordel | `<rect>` de 15 × 9,6 con `rx=2`, 12 hilos de x 20 a 240, trazo suave y cordel que no atraviesa los nudos |
-| F18 — Píldora Pomodoro | Web o Tauri: panel de productividad, iniciar/pausar | `.pomodoro-clock` con fondo transparente; solo se ve el aro de bolitas y la cifra sigue legible |
+| F18 — Píldora Pomodoro | Web o Tauri: panel de productividad, iniciar/pausar | `.pomodoro-clock` con fondo transparente, `width:min(220px,100%)` y `margin-inline:auto`; el aro de bolitas del `::before` mantiene el mismo ancho y los laterales de la píldora helper no desaparecen al estrechar el panel |
 | F19 — Copiar texto del PDF | Web o Tauri: seleccionar texto en el lector y pulsar «Copiar selección» | Se copia por `writeClipboardText` (en Tauri, plugin nativo); el aviso no dice «No se pudo copiar». En Android, además, «Buscar actualizaciones» debe seguir el redirect de GitHub sin salir del scope |
 | F20 — Grafo centrado | Web o Tauri: abrir Grafo (también como vista de arranque) con bóveda pequeña | Los nodos se pintan en el centro del canvas (bbox y≈315–536 px de 803 con DPR 1,25), no pegados al borde inferior; al hacer rueda y redimensionar no se recoloca la vista del usuario |
+| F21 — Un solo scroll en Flashcards | Web o Tauri: tarjeta con imagen 16:9 o texto largo, dentro y fuera del modo Focus | Solo aparece la barra de `#view-flashcards`; la tarjeta crece (`max-height:none`, `overflow:visible`) y no hay barra en `.flashcard-content` ni en `.flashcard-image-scroller` salvo con zoom |
+| F22 — Editor de oclusión desde Repasar | Web o Tauri: tarjeta IMAGEN → **Editar tarjeta** | Se abre el mismo diálogo nativo que al hacer clic en la imagen (sin `.is-review-occlusion`), con «Guardar oclusiones»; la imagen pequeña no se agranda y el stage coincide con lo pintado |
+| F23 — Editor de tarjeta sin campos fantasma | Web o Tauri: editar una básica con hijos y una cloze | Básica: solo Pregunta + Bullets hijos; Cloze: solo el minieditor con la raíz; no aparecen Respuesta/Texto duplicados |
+| F24 — Fondos de canvas por tema | Web: Tablero de tareas en las 6 combinaciones de tema × estilo | Las columnas leen `--ls-todo-bg`/`--ls-doing-bg`/`--ls-done-bg`: Simple claro/oscuro sobrios (5 %/4 %), Dracula 6 % claro, Aero vidrio con tinte 4 %/6 % y blur |
+| F26 — Ajustes › Enfoque › Estadísticas | Web: abrir el icono de ajustes del Pomodoro y cambiar a Estadísticas | El panel abre la pestaña Enfoque en Pomodoro; Estadísticas muestra racha actual/larga/corta, día y mes con más repasos, franja horaria y días activos, derivados del diario; se refresca al abrir y tras repasar/sincronizar |
+| F25 — Repaso vencido en sesión activa | Web/Tauri: calificar **Otra vez** (1 min) y esperar sin reiniciar | En ≤30 s la tarjeta vuelve al final de la cola (`appendDueCards()`), el contador aumenta en uno, la tarjeta actual y el orden de las pendientes no cambian; sin duplicados al repetir la comprobación |
 
 **Matriz de temas (6 combinaciones):** para verificar aero/lino/dracula × claro/oscuro, fija `localStorage["sinnotas-theme"]` (`dark` / `light`) y `localStorage["sinnotas-visual"]` (`aero` / `lino` / `dracula`), **recarga** y toma captura. Cambiar solo `data-theme`/`data-visual` en caliente dio resultados engañosos. Restaura las preferencias originales al terminar; la evidencia de la matriz está en `~/Descargas/evidencia-refactor-contratos/06-matriz-temas.md`.
 
 ## 4. Formato del informe
 
 Para cada comprobación: `ítem`, `entorno` (web/Tauri/Android), `pasos`, `evidencia` (snapshot o ruta de captura), `resultado` (✅ / ❌ / ⏳ pendiente de usuario) y `errores de consola/red`. Agrupar al final los pendientes de usuario con el motivo de la limitación.
+
+
+## Paginaciones verificadas en navegador (2026-11-29)
+
+- Con 120 notas que enlazan a una nota hub: el panel de retroenlaces pinta 50 tarjetas y «Mostrar más retroenlaces»; al pulsarlo pasa a 100 (badge = 120).
+- Con 60 snapshots: el historial pinta 50 revisiones y «Mostrar más snapshots»; al pulsarlo llega a 60.
+- Comprobar siempre el número de nodos DOM antes y después (`querySelectorAll(...).length`), no solo que el botón exista.

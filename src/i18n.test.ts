@@ -54,4 +54,13 @@ describe("traducciones de Ajustes > Avanzado", () => {
       expect(translate(fragment), fragment).toBe(fragment);
     }
   });
+
+  it("el contador de repaso no reintroduce la palabra Tarjeta", () => {
+    setLanguagePreference("es");
+    expect(translate("1 de 1")).toBe("1 de 1");
+    setLanguagePreference("en");
+    expect(translate("1 de 1")).toBe("1 of 1");
+    setLanguagePreference("zh");
+    expect(translate("1 de 1")).toBe("1 / 1");
+  });
 });

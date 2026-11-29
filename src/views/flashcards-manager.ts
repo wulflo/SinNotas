@@ -1134,7 +1134,9 @@ export class FlashcardsManager {
    * imágenes (no aportan texto legible), las propiedades del sistema y la
    * respuesta de una tarjeta padre (`::`). El Markdown se renderiza con el
    * mismo saneador que el resto de la app, para que wikilinks, negritas y
-   * código se vean como en la nota. Devuelve undefined si no queda nada útil.
+   * código se vean como en la nota. Se corta a 10 palabras para que la nota
+   * no se convierta en un párrafo dentro de la tarjeta. Devuelve undefined si
+   * no queda nada útil.
    */
   private describeParentBlock(parent: BlockNode | null): string | undefined {
     if (!parent || parent.type === "image") return undefined;
@@ -1142,7 +1144,8 @@ export class FlashcardsManager {
     if (!raw) return undefined;
     const prompt = stripCardTag(stripTaskStatus(raw)).split("::", 1)[0].trim();
     if (!prompt) return undefined;
-    const bounded = prompt.length > 180 ? `${prompt.slice(0, 177).trimEnd()}…` : prompt;
+    const words = prompt.split(/\s+/).filter(Boolean);
+    const bounded = words.length > 10 ? `${words.slice(0, 10).join(" ")}…` : prompt;
     const html = renderMarkdownToHtml(bounded).trim();
     return html || undefined;
   }
@@ -1158,15 +1161,35 @@ export class FlashcardsManager {
     return this.reviewCards.length;
   }
 
-  /** Número de tarjetas que entrarían en la cola si se reconstruyera ahora. */
-  public countDueCards(): number {
+  /** Tarjetas del filtro de notas que cumplen la fecha de vencimiento ahora. */
+  private dueCandidates(now: Date): Flashcard[] {
     const filtered = this.allowedPages
       ? this.allCards.filter((card) => this.allowedPages!.has(card.pageTitle))
       : this.allCards;
-    const sessionCards = this.includeAllCards
+    return this.includeAllCards
       ? filtered
-      : filtered.filter((card) => this.isDue(card, new Date()));
-    return sessionCards.length;
+      : filtered.filter((card) => this.isDue(card, now));
+  }
+
+  /** Número de tarjetas que entrarían en la cola si se reconstruyera ahora. */
+  public countDueCards(): number {
+    return this.dueCandidates(new Date()).length;
+  }
+
+  /**
+   * Añade al final de la cola las tarjetas que han vencido y aún no están
+   * pendientes. No reordena ni reinicia el índice: es el mecanismo para que
+   * un "Otra vez" con paso de 1 min vuelva a aparecer sin reiniciar la sesión
+   * ni alterar el contador "Tarjeta X de N" de las tarjetas restantes.
+   * Las tarjetas ya mostradas (índice < currentIndex) pueden volver a entrar;
+   * las que siguen pendientes no se duplican aunque estén vencidas.
+   */
+  public appendDueCards(now: Date = new Date()): number {
+    const pending = new Set(this.reviewCards.slice(this.currentIndex).map((card) => card.id));
+    const added = this.dueCandidates(now).filter((card) => !pending.has(card.id));
+    if (added.length === 0) return 0;
+    this.reviewCards.push(...added);
+    return added.length;
   }
 
   public scanVault(

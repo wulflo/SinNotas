@@ -14,7 +14,7 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 | `src/editor/fsrs.ts` — `FSRSEngine`, `nextInterval`, `computeDueDate`, `formatInterval`, `previewRatings` | Motor FSRS-7 y vectores dorados |
 | `src/editor/fsrs-settings.ts` — `normalizeFSRSParameters`, `parseLearningSteps` | 34 pesos, retención, pasos y validación |
 | `src/views/flashcards-manager.ts` — `parseBlockFSRS`, `readScheduleSnapshot`, `updateBlockFSRS`, `applyScheduleSnapshot`, `rate`, `readProperty`, `stripScheduledProperties` | Lectura/escritura de programación en Markdown |
-| `src/store/review-progress.ts` — `record`, `commitUndo`, `commitRedo` | Diario y deshacer/rehacer; en Tauri persiste vía `tauri/commands.ts` (`readReviewProgressCmd` / `writeReviewProgressCmd` / `clearReviewProgressCmd`) |
+| `src/store/review-progress.ts` — `record`, `commitUndo`, `commitRedo` | Diario y deshacer/rehacer; en Tauri persiste vía `tauri/commands.ts` (`readReviewProgressCmd` → `read_review_progress_all`, `writeReviewProgressCmd`, `clearReviewProgressCmd`) |
 | `src/desktop.ts` — `applyFSRSRating`, `findReviewCardBlock`; `src/mobile/review-app.ts` — `rate` | Flujo de calificación en escritorio y APK |
 | `src/editor/flashcard-target.ts` — `resolveCardTargetIds`; `src/desktop.ts` — `cardTargetIds`, `createBasicCardFromSelection`, `deleteFlashcardsInSelection` | Atajos `Alt+R`/`Alt+T`: resuelven el bullet objetivo (selección → foco real → cursor guardado) y evitan duplicar `#card` en bullets que ya generan tarjeta |
 
@@ -29,7 +29,7 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 7. **Una programación por bloque**: las tarjetas de oclusión del mismo bloque comparten estado; al calificar se sincronizan todas en memoria y se registra un solo evento.
 8. **Rollback**: si falla `savePage` o `record`, se revierten contenido **en disco**, estadísticas y celebración; si falla `persist` en undo/redo, se restauran el evento y las pilas.
 9. **Teclas de calificación**: cuatro teclas no vacías, únicas y comparables (`normalizeRatingKeys`).
-10. **Identidad**: `card.id = fc-<tipo>-<page.id>-<b-N>`; la huella ignora propiedades FSRS y espacios. No cambiarla sin migrar `.sinnotas/progress/reviews.json`.
+10. **Identidad**: `card.id = fc-<tipo>-<page.id>-<b-N>`; la huella ignora propiedades FSRS y espacios. No cambiarla sin migrar shards `.sinnotas/progress/reviews/YYYY-MM.json`.
 11. **Atajos de creación/borrado**: sin selección de bullets, el objetivo es el `.block-editor` enfocado (incluso si `cursorState` apunta a otro bullet por un clic previo); solo se usa el cursor guardado cuando no hay foco en un editor. Con selección gana la raíz de mayor jerarquía. No añadir `#card` si `isFlashcardBlockContent()` ya es `true` (`::`, cloze, oclusión): cambiaría la pregunta y la huella. Quitar marcadores conserva el contenido y la indentación. Los avisos están traducidos a en/zh.
 
 ## 3. Verificación automática
@@ -57,7 +57,7 @@ Si se tocó Rust: `cargo test --manifest-path src-tauri/Cargo.toml --lib`.
 5. Calificar y cambiar de bóveda inmediatamente: el evento debe quedar en la bóveda original.
 6. Dos notas con el mismo título: comprobar en cuál se escribe el repaso (desktop usa `page.id`; móvil debe hacer lo mismo).
 7. Editar a mano un `hint` con `card-s:: 99` y calificar: el JSON de oclusiones debe seguir siendo válido.
-8. Esperar a que venza un paso corto con la pantalla de completado abierta: la tarjeta debe reaparecer sola.
+8. Esperar a que venza un paso corto (1–10 min) **con la sesión aún activa**: `desktop.ts scheduleFlashcardDueRecheck()` revisa cada 30 s y `flashcards-manager.ts appendDueCards()` la añade al final sin reordenar la cola; antes solo se rechequeaba en la pantalla de completado y hacía falta reiniciar.
 
 ## 5. NO tocar sin decisión o migración
 

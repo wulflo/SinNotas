@@ -161,7 +161,23 @@ const englishBySpanish: Record<string, string> = {
   "Borrar estadísticas de repaso": "Clear review statistics",
   "Borrar estadísticas": "Clear statistics",
   "Se borrarán las estadísticas de repaso: repasos de hoy, repasos totales, minutos de enfoque y los puntos del átomo de progreso. La programación FSRS de las tarjetas no se modificará. ¿Continuar?": "Review statistics will be cleared: today's reviews, total reviews, focus minutes and progress atom points. Card FSRS scheduling will not be changed. Continue?",
+  "Se borrarán las estadísticas de repaso: repasos de hoy, repasos totales, minutos de enfoque, sesiones completadas y los puntos del átomo de progreso. La programación FSRS de las tarjetas no se modificará. ¿Continuar?": "Review statistics will be cleared: today's reviews, total reviews, focus minutes, completed sessions and progress atom points. Card FSRS scheduling will not be changed. Continue?",
   "Estadísticas de repaso borradas.": "Review statistics cleared.",
+  "SinNotas es un editor de notas jerárquico con repaso espaciado FSRS-7, flashcards, tablero de tareas y bóveda local para escritorio y Android.": "SinNotas is an outliner with FSRS-7 spaced repetition, flashcards, a task board and a local vault for desktop and Android.",
+  "Licencia": "License",
+  "Creador": "Creator",
+  "Versión": "Version",
+  "Acerca de SinNotas": "About SinNotas",
+  "Wulflo (Alonso)": "Wulflo (Alonso)",
+  "MIT": "MIT",
+  "Acerca de": "About",
+  "elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "deletes the monthly shards in `.sinnotas/progress/reviews/`, including all streaks, weekdays and peak hours, and also resets the counters. It cannot be undone and does not change FSRS scheduling.",
+  "Borrar historial de repasos": "Clear review history",
+  "reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.": "resets today's and total counters, focus minutes, completed sessions and points. It does not erase the history or FSRS scheduling.",
+  "Datos de repaso": "Review data",
+  "Borrar historial de repasos elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "Clear review history deletes the monthly shards in `.sinnotas/progress/reviews/`, including all streaks, weekdays and peak hours, and also resets the counters. It cannot be undone and does not change FSRS scheduling.",
+  "Borrar estadísticas de repaso reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.": "Clear review statistics resets today's and total counters, focus minutes, completed sessions and points. It does not erase the history or FSRS scheduling.",
+  "Reinicia los contadores de repasos de hoy, totales, minutos de enfoque, sesiones completadas y puntos. Las rachas, días y franjas horarias se derivan del historial: para borrarlas usa «Borrar historial de repasos». No modifica la programación FSRS de las tarjetas.": "Resets today's reviews, total reviews, focus minutes, completed sessions and points. Streaks, weekdays and peak hours come from the journal: use \"Clear review history\" to erase them. Card FSRS scheduling is not changed.",
   "Recargar aplicación": "Reload application",
   // Ajustes > Avanzado: repaso, FSRS y borrado centralizado (textos que faltaban).
   "Estadísticas, programación FSRS y tarjetas del repaso.": "Statistics, FSRS scheduling and review cards.",
@@ -265,6 +281,7 @@ const englishBySpanish: Record<string, string> = {
   "Flashcards": "Flashcards",
   "Repasar": "Review",
   "Explorador de Tarjetas": "Card browser",
+  "Explorador": "Explorer",
   "Explorador de tarjetas": "Card browser",
   "Ir al bloque en la nota": "Go to the block in the note",
   "Controles de repaso": "Review controls",
@@ -472,6 +489,7 @@ const englishBySpanish: Record<string, string> = {
   "Cargando preguntas de tus notas...": "Loading questions from your notes...",
   "Respuesta revelada aquí.": "Revealed answer goes here.",
   "Tarjeta 0 de 0": "Card 0 of 0",
+  "0 de 0": "0 of 0",
   "0 tarjetas": "0 cards",
   "0 tareas activas": "0 active tasks",
   "0 páginas": "0 pages",
@@ -1113,6 +1131,55 @@ const englishBySpanish: Record<string, string> = {
   "Sin Notas": "SinNotas",
   "Sincronizar cambios de la bóveda": "Sync vault changes",
   "Sonido al terminar cada bloque": "Sound at the end of each block",
+  "Iluminación al terminar cada bloque": "Glow at the end of each block",
+  "Estadísticas": "Statistics",
+  "Subsecciones de Enfoque": "Focus subsections",
+  "Todos los minutos de enfoque que estudies se acumulan aquí, aunque cambies de día.": "All the focus minutes you study are accumulated here, even across days.",
+  "Minutos de enfoque totales": "Total focus minutes",
+  "Sesiones completadas": "Completed sessions",
+  "Repasos de hoy": "Reviews today",
+  "Repasos totales": "Total reviews",
+  "Racha actual (días)": "Current streak (days)",
+  "Racha más larga (días)": "Longest streak (days)",
+  "Racha más corta (días)": "Shortest streak (days)",
+  "Día con más repasos": "Busiest weekday",
+  "Día con menos repasos": "Quietest weekday",
+  "Mes con más repasos": "Busiest month",
+  "Franja horaria con más repasos": "Peak review hour",
+  "Días activos (30 días)": "Active days (30 days)",
+  "Mostrar más snapshots": "Show more snapshots",
+  "Mostrar más retroenlaces": "Show more backlinks",
+  "Se borrarán los logs de minutos de enfoque (.sinnotas/progress/focus/) del ámbito elegido. No se puede deshacer. Los contadores de enfoque y la programación FSRS no se modifican.": "Focus minute logs (.sinnotas/progress/focus/) for the selected scope will be deleted. This cannot be undone. Focus counters and FSRS scheduling are unchanged.",
+  "Se borrará el historial de repasos (.sinnotas/progress/reviews/), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican.": "The review history (.sinnotas/progress/reviews/) will be deleted, including records from other devices. This cannot be undone. FSRS scheduling on notes is unchanged.",
+  "Borrar logs de enfoque": "Delete focus logs",
+  "Confirmar borrado": "Confirm deletion",
+  "elimina los shards de `.sinnotas/progress/focus/` con las sesiones registradas. No cambia los contadores ni la programación FSRS.": "deletes the `.sinnotas/progress/focus/` shards with the recorded sessions. Counters and FSRS scheduling are unchanged.",
+  "Borrar logs de minutos de enfoque": "Delete focus minute logs",
+  "Solo el año actual": "Current year only",
+  "Solo años anteriores": "Previous years only",
+  "Todos los años": "All years",
+  "Ámbito": "Scope",
+  "Repasos": "Reviews",
+  "Enfoque por hora": "Focus by hour",
+  "Enfoque por mes": "Focus by month",
+  "Sesiones": "Sessions",
+  "Esta semana": "This week",
+  "Este mes": "This month",
+  "Minutos totales": "Total minutes",
+  "Repasos por hora": "Reviews by hour",
+  "Repasos por mes": "Reviews by month",
+  "Repasos por día": "Reviews by weekday",
+  "Días activos": "Active days",
+  "Racha más larga": "Longest streak",
+  "Racha actual": "Current streak",
+  "Totales": "Total",
+  "Año siguiente": "Next year",
+  "Año anterior": "Previous year",
+  "Sesiones de enfoque registradas": "Recorded focus sessions",
+  "Hora de enfoque más activa": "Peak focus hour",
+  "Minutos de enfoque este año": "Focus minutes this year",
+  "Minutos de enfoque esta semana": "Focus minutes this week",
+  "Minutos de enfoque este mes": "Focus minutes this month",
   "Tamaño del texto de la tarjeta": "Card text size",
   "Todas las notas (mazo Todos)": "All notes (All deck)",
   "Ver referencias": "View references",
@@ -1361,7 +1428,23 @@ const chineseBySpanish: Record<string, string> = {
   "Borrar estadísticas de repaso": "清除复习统计",
   "Borrar estadísticas": "清除统计",
   "Se borrarán las estadísticas de repaso: repasos de hoy, repasos totales, minutos de enfoque y los puntos del átomo de progreso. La programación FSRS de las tarjetas no se modificará. ¿Continuar?": "复习统计将被清除：今日复习、总复习、专注分钟和进度原子点数。卡片的 FSRS 调度不会改变。是否继续？",
+  "Se borrarán las estadísticas de repaso: repasos de hoy, repasos totales, minutos de enfoque, sesiones completadas y los puntos del átomo de progreso. La programación FSRS de las tarjetas no se modificará. ¿Continuar?": "复习统计将被清除：今日复习、总复习、专注分钟、已完成会话和进度原子点数。卡片的 FSRS 调度不会改变。是否继续？",
   "Estadísticas de repaso borradas.": "复习统计已清除。",
+  "SinNotas es un editor de notas jerárquico con repaso espaciado FSRS-7, flashcards, tablero de tareas y bóveda local para escritorio y Android.": "SinNotas 是一款大纲笔记应用，集成 FSRS-7 间隔重复、抽认卡、任务看板和本地仓库，支持桌面与 Android。",
+  "Licencia": "许可证",
+  "Creador": "创建者",
+  "Versión": "版本",
+  "Acerca de SinNotas": "关于 SinNotas",
+  "Wulflo (Alonso)": "Wulflo (Alonso)",
+  "MIT": "MIT",
+  "Acerca de": "关于",
+  "elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "删除 `.sinnotas/progress/reviews/` 中的月度分片，包括所有连续天数、星期和时间段，并重置计数器。此操作不可撤销，也不会更改 FSRS 调度。",
+  "Borrar historial de repasos": "清除复习历史",
+  "reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.": "重置今日/总复习数、专注分钟、已完成会话和点数。不会删除历史记录或 FSRS 调度。",
+  "Datos de repaso": "复习数据",
+  "Borrar historial de repasos elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "清除复习历史会删除 `.sinnotas/progress/reviews/` 中的月度分片，包括所有连续天数、星期和时间段，并重置计数器。此操作不可撤销，也不会更改 FSRS 调度。",
+  "Borrar estadísticas de repaso reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.": "清除复习统计会重置今日/总复习数、专注分钟、已完成会话和点数。不会删除历史记录或 FSRS 调度。",
+  "Reinicia los contadores de repasos de hoy, totales, minutos de enfoque, sesiones completadas y puntos. Las rachas, días y franjas horarias se derivan del historial: para borrarlas usa «Borrar historial de repasos». No modifica la programación FSRS de las tarjetas.": "重置今日复习、总复习、专注分钟、已完成会话和点数。连续天数、星期和时间段来自复习日志：要清除它们请用“清除复习历史”。不会修改卡片的 FSRS 调度。",
   "Recargar aplicación": "重新加载应用",
   "Eliminar imágenes no usadas de assets": "删除未使用的资源图片",
   "Borrar todos los snapshots": "删除所有快照",
@@ -1436,6 +1519,7 @@ const chineseBySpanish: Record<string, string> = {
   "Flashcards": "闪卡",
   "Repasar": "复习",
   "Explorador de Tarjetas": "卡片浏览器",
+  "Explorador": "浏览",
   "Explorador de tarjetas": "卡片浏览器",
   "Ir al bloque en la nota": "跳转到笔记中的块",
   "Controles de repaso": "复习控制",
@@ -1643,6 +1727,7 @@ const chineseBySpanish: Record<string, string> = {
   "Cargando preguntas de tus notas...": "正在从笔记加载问题…",
   "Respuesta revelada aquí.": "答案将在此显示。",
   "Tarjeta 0 de 0": "第 0 张，共 0 张",
+  "0 de 0": "0 / 0",
   "0 tarjetas": "0 张卡片",
   "0 tareas activas": "0 个活动任务",
   "0 páginas": "0 个页面",
@@ -2274,6 +2359,55 @@ const chineseBySpanish: Record<string, string> = {
   "Sin Notas": "SinNotas",
   "Sincronizar cambios de la bóveda": "同步保险库更改",
   "Sonido al terminar cada bloque": "每个块结束时播放声音",
+  "Iluminación al terminar cada bloque": "每个块结束时发光提示",
+  "Estadísticas": "统计",
+  "Subsecciones de Enfoque": "专注子分区",
+  "Todos los minutos de enfoque que estudies se acumulan aquí, aunque cambies de día.": "你学习的所有专注分钟都会累计在这里，即使跨天也一样。",
+  "Minutos de enfoque totales": "累计专注分钟",
+  "Sesiones completadas": "已完成的会话",
+  "Repasos de hoy": "今日复习",
+  "Repasos totales": "总复习数",
+  "Racha actual (días)": "当前连续天数",
+  "Racha más larga (días)": "最长连续天数",
+  "Racha más corta (días)": "最短连续天数",
+  "Día con más repasos": "复习最多的一天",
+  "Día con menos repasos": "复习最少的一天",
+  "Mes con más repasos": "复习最多的月份",
+  "Franja horaria con más repasos": "复习最多的时间段",
+  "Días activos (30 días)": "活跃天数（30 天）",
+  "Mostrar más snapshots": "显示更多快照",
+  "Mostrar más retroenlaces": "显示更多反向链接",
+  "Se borrarán los logs de minutos de enfoque (.sinnotas/progress/focus/) del ámbito elegido. No se puede deshacer. Los contadores de enfoque y la programación FSRS no se modifican.": "所选范围内的专注分钟日志（.sinnotas/progress/focus/）将被删除。此操作无法撤销，专注计数器和 FSRS 排期不会改变。",
+  "Se borrará el historial de repasos (.sinnotas/progress/reviews/), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican.": "复习记录（.sinnotas/progress/reviews/）将被删除，包括其他设备上的记录。此操作无法撤销，笔记的 FSRS 排期不会改变。",
+  "Borrar logs de enfoque": "删除专注日志",
+  "Confirmar borrado": "确认删除",
+  "elimina los shards de `.sinnotas/progress/focus/` con las sesiones registradas. No cambia los contadores ni la programación FSRS.": "删除 `.sinnotas/progress/focus/` 的月度分片及已记录的会话。不会改变计数器或 FSRS 排期。",
+  "Borrar logs de minutos de enfoque": "删除专注分钟日志",
+  "Solo el año actual": "仅今年",
+  "Solo años anteriores": "仅往年",
+  "Todos los años": "所有年份",
+  "Ámbito": "范围",
+  "Repasos": "复习",
+  "Enfoque por hora": "按时段统计的专注",
+  "Enfoque por mes": "按月统计的专注",
+  "Sesiones": "会话",
+  "Esta semana": "本周",
+  "Este mes": "本月",
+  "Minutos totales": "总分钟",
+  "Repasos por hora": "按时段统计的复习",
+  "Repasos por mes": "按月份统计的复习",
+  "Repasos por día": "按星期统计的复习",
+  "Días activos": "活跃天数",
+  "Racha más larga": "最长连续",
+  "Racha actual": "当前连续",
+  "Totales": "总计",
+  "Año siguiente": "下一年",
+  "Año anterior": "上一年",
+  "Sesiones de enfoque registradas": "已记录的专注会话",
+  "Hora de enfoque más activa": "最活跃的专注时段",
+  "Minutos de enfoque este año": "本年专注分钟",
+  "Minutos de enfoque esta semana": "本周专注分钟",
+  "Minutos de enfoque este mes": "本月专注分钟",
   "Tamaño del texto de la tarjeta": "卡片文字大小",
   "Todas las notas (mazo Todos)": "所有笔记（全部牌组）",
   "Ver referencias": "查看引用",
@@ -2382,8 +2516,16 @@ function canonicalSpanish(value: string): string {
   const trimmed = value.trim();
   const reversed = reverseDictionary.get(trimmed);
   if (reversed) return reversed;
+  // El contador se muestra sin la palabra «Tarjeta». No mapear `N de M` a
+  // `Tarjeta N de M` aquí: el observador de i18n la volvería a escribir.
   const cardMatch = trimmed.match(/^Card (\d+) of (\d+)$/);
-  if (cardMatch) return `Tarjeta ${cardMatch[1]} de ${cardMatch[2]}`;
+  if (cardMatch) return `${cardMatch[1]} de ${cardMatch[2]}`;
+  const cardShortMatch = trimmed.match(/^第 (\d+) 张，共 (\d+) 张$|^(\d+) \/ (\d+)$/);
+  if (cardShortMatch) {
+    return `${cardShortMatch[1] ?? cardShortMatch[3]} de ${cardShortMatch[2] ?? cardShortMatch[4]}`;
+  }
+  const cardEnShortMatch = trimmed.match(/^(\d+) of (\d+)$/);
+  if (cardEnShortMatch) return `${cardEnShortMatch[1]} de ${cardEnShortMatch[2]}`;
   const vaultMatch = trimmed.match(/^Active vault: (.+)$/);
   if (vaultMatch) return `Vault activo: ${vaultMatch[1]}`;
   const createdMatch = trimmed.match(/^Nota "(.+)" creada$/);
@@ -2435,7 +2577,9 @@ function localizedText(value: string): string {
     const direct = englishBySpanish[canonical];
     if (direct) return direct;
     const cardMatch = canonical.match(/^Tarjeta (\d+) de (\d+)$/);
-    if (cardMatch) return `Card ${cardMatch[1]} of ${cardMatch[2]}`;
+    if (cardMatch) return `${cardMatch[1]} of ${cardMatch[2]}`;
+    const shortCardMatch = canonical.match(/^(\d+) de (\d+)$/);
+    if (shortCardMatch) return `${shortCardMatch[1]} of ${shortCardMatch[2]}`;
     const pageInfoMatch = canonical.match(/^Página (\d+) de (\d+)$/);
     if (pageInfoMatch) return `Page ${pageInfoMatch[1]} of ${pageInfoMatch[2]}`;
     const pageCardCountMatch = canonical.match(/^(.+) \((\d+) tarjetas?\)$/);
@@ -2534,7 +2678,9 @@ function localizedText(value: string): string {
     const direct = chineseBySpanish[canonical];
     if (direct) return direct;
     const cardMatch = canonical.match(/^Tarjeta (\d+) de (\d+)$/);
-    if (cardMatch) return `第 ${cardMatch[1]} 张，共 ${cardMatch[2]} 张`;
+    if (cardMatch) return `${cardMatch[1]} / ${cardMatch[2]}`;
+    const shortCardMatch = canonical.match(/^(\d+) de (\d+)$/);
+    if (shortCardMatch) return `${shortCardMatch[1]} / ${shortCardMatch[2]}`;
     const pageInfoMatch = canonical.match(/^Página (\d+) de (\d+)$/);
     if (pageInfoMatch) return `第 ${pageInfoMatch[1]} 页，共 ${pageInfoMatch[2]} 页`;
     const pageCardCountMatch = canonical.match(/^(.+) \((\d+) tarjetas?\)$/);

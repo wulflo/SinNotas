@@ -67,6 +67,12 @@
   --ls-sidebar-radius: 10px;
   --ls-sidebar-tile-height: 52px;
   --ls-headbar-radius: 8px;
+  /* Escala única de altura de controles. Antes cada conjunto usaba un px
+   * suelto (26/28/32/34/40/46) y los iconos de la tarjeta quedaban en 26 px.
+   * sm = iconos, pestañas y toolbars; md = botones de acción; lg = diálogos. */
+  --ls-control-height-sm: 32px;
+  --ls-control-height-md: 40px;
+  --ls-control-height-lg: 46px;
   /* Diarios: superficies derivadas de los roles del tema (Aero/Simple/Drácula
      los redefinen en claro y oscuro), para que la vista no se confunda con el
      editor ni dependa de un degradado fijo. */
@@ -77,6 +83,7 @@
   --md-journals-item-border: var(--md-outline-variant);
   --ls-headbar-height: 48px;
   --ls-font-size-ui: 15px;
+  --ls-font-size-control: calc(13px * var(--ls-font-scale, 1));
   --ls-font-size-editor: 15px;
   --ls-font-size-page-title: 32px;
   --ls-font-size-h1: 28px;
@@ -95,6 +102,15 @@
   --ls-glow-intensity: 1;
   /* El modo oscuro conserva la mitad del glow para no resultar agresivo. */
   --ls-glow-theme-scale: 0.5;
+}
+
+/* Los <button> no heredan tipografía del elemento padre: sin esta base,
+ * cualquier botón sin regla propia cae en Arial 13,33 px del navegador
+ * mientras sus vecinos usan 15–18 px. Las reglas específicas siguen ganando. */
+button {
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  line-height: 1.25;
 }
 
 [data-theme="light"] {
@@ -1498,6 +1514,57 @@ body.sidebar-resizing * {
   animation: completion-progress-fill 1s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
 
+/* Iluminación al terminar un ciclo del Pomodoro: usa los mismos colores de
+ * los aros (foco, descanso corto, descanso largo) y no interfiere con la
+ * barra de progreso de tareas. */
+.headbar-pomodoro-glow {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 100%;
+  height: 3px;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--pomodoro-glow-color, var(--ls-accent));
+  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--pomodoro-glow-color, var(--ls-accent)) 80%, transparent);
+}
+
+.headbar.pomodoro-cycle {
+  --glow-color: var(--pomodoro-glow-color, var(--ls-accent));
+}
+
+.headbar.pomodoro-cycle::before {
+  background:
+    radial-gradient(
+      420px var(--ls-headbar-height) at 14% 0%,
+      color-mix(in srgb, var(--glow-color) 34%, transparent),
+      transparent 78%
+    ),
+    radial-gradient(
+      340px var(--ls-headbar-height) at 86% 0%,
+      color-mix(in srgb, var(--glow-color) 26%, transparent),
+      transparent 80%
+    );
+  opacity: 1;
+  animation: pomodoro-headbar-glow 1.4s ease-out forwards;
+}
+
+.headbar-pomodoro-glow.is-active {
+  animation: pomodoro-headbar-line 1.4s ease-out forwards;
+}
+
+@keyframes pomodoro-headbar-glow {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes pomodoro-headbar-line {
+  0% { opacity: 0; transform: scaleX(0.2); }
+  18% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
 @keyframes completion-progress-fill {
   0% {
     transform: scaleX(0);
@@ -1678,9 +1745,14 @@ body.sidebar-resizing * {
   background: none;
   border: 1px solid transparent;
   color: var(--ls-text-muted);
-  width: 32px;
-  height: 32px;
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
   border-radius: 6px;
+  /* Los <button> no heredan fuente: sin esto los glifos (↳, ↰, ×, ↶…)
+   * se dibujan con Arial 13,33 px del UA dentro de un botón de 32 px. */
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2517,18 +2589,22 @@ input[type="checkbox"] {
 }
 
 .font-option-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 7px 12px;
   border: 1px solid var(--ls-border-color);
   border-radius: 8px;
   background: var(--ls-bg-secondary);
   color: var(--ls-text-primary);
-  font-size: var(--ls-font-size-ui);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
   line-height: 1.25;
   overflow-wrap: anywhere;
   cursor: pointer;
   text-align: center;
   transition: all 0.12s;
-  min-height: 34px;
+  min-height: var(--ls-control-height-md);
 }
 
 #system-font-select {
@@ -2701,6 +2777,11 @@ input[type="checkbox"] {
 }
 
 /* Selector rápido de mazo activo en la cabecera de Flashcards. */
+/* El contador va pegado a las pestañas; el mazo empuja el resto al derecho. */
+.flashcard-header .flashcard-deck-switcher {
+  margin-left: auto;
+}
+
 .flashcard-deck-switcher {
   display: inline-flex;
   align-items: center;
@@ -3697,8 +3778,8 @@ body.is-bullet-selecting {
 .table-toolbar-button {
   flex: 0 0 auto;
   white-space: nowrap;
-  min-height: 28px;
-  min-width: 28px;
+  min-height: var(--ls-control-height-sm);
+  min-width: var(--ls-control-height-sm);
   padding: 5px 8px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -4616,27 +4697,29 @@ body.is-bullet-selecting {
   overflow: hidden;
   border: 0;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--kanban-accent) 9%, var(--ls-bg-primary));
+  /* Superficie de sección: cada estilo × modo calibró sus propios tokens
+   * `--ls-*-bg`. Antes se mezclaba el color de acento al 13 % aquí, lo que
+   * saturaba demasiado las columnas en Simple claro. */
+  background: var(--ls-todo-bg);
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--kanban-accent) 26%, transparent),
     var(--ls-kanban-column-shadow);
   transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-[data-theme="light"] .kanban-column {
-  background: color-mix(in srgb, var(--kanban-accent) 13%, var(--ls-bg-primary));
-}
-
 .kanban-column[data-kanban-status="todo"] {
   --kanban-accent: var(--ls-todo-color);
+  background: var(--ls-todo-bg);
 }
 
 .kanban-column[data-kanban-status="doing"] {
   --kanban-accent: var(--ls-doing-color);
+  background: var(--ls-doing-bg);
 }
 
 .kanban-column[data-kanban-status="done"] {
   --kanban-accent: var(--ls-done-color);
+  background: var(--ls-done-bg);
 }
 
 .kanban-column.drop-target {
@@ -5560,6 +5643,8 @@ body.is-bullet-selecting {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Margen interior para que la imagen nunca toque el borde del diálogo. */
+  padding: 16px;
   overflow: auto;
   border-radius: 12px;
   background: var(--ls-bg-secondary);
@@ -5899,6 +5984,8 @@ body.is-bullet-selecting {
   flex: 0 0 auto;
   width: max-content;
   height: max-content;
+  /* El stage mide exactamente la imagen pintada: `fitOcclusionImageToViewport`
+   * le da el tamaño sin estirar las imágenes pequeñas. */
   max-width: none;
   max-height: none;
   margin: auto;
@@ -5912,9 +5999,9 @@ body.is-bullet-selecting {
 
 .image-occlusion-stage img {
   display: block;
-  /* Aprovecha el ancho disponible sin estirar: `height:auto` conserva la
-     proporción y el stage sigue midiendo exactamente la imagen pintada. */
-  width: min(1000px, calc(100vw - 360px));
+  /* Tamaño real de la imagen: el JS reduce (nunca amplía) para caber en el
+     viewport. `width: min(1000px, …)` agrandaba las imágenes pequeñas. */
+  width: auto;
   height: auto;
   max-width: none;
   max-height: none;
@@ -5923,7 +6010,10 @@ body.is-bullet-selecting {
 }
 
 .image-occlusion-overlay.is-review-occlusion .image-occlusion-stage img {
-  width: min(900px, calc(100vw - 40px));
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
 }
 
 .image-occlusion-overlay.image-block-loading .image-occlusion-stage,
@@ -6320,16 +6410,16 @@ body.is-bullet-selecting {
 }
 
 .app-dialog-actions .font-option-btn {
-  min-height: 40px;
+  min-height: var(--ls-control-height-md);
   padding: 8px 16px;
   border-radius: 999px;
   background: var(--ls-bg-secondary);
   color: var(--ls-text-title);
-  font-size: calc(14px * var(--ls-font-scale, 1));
+  font-size: var(--ls-font-size-control);
 }
 
 .app-dialog-actions .btn-primary {
-  min-height: 40px;
+  min-height: var(--ls-control-height-md);
   padding: 8px 18px;
   border-radius: 999px;
 }
@@ -6381,8 +6471,8 @@ body.is-bullet-selecting {
 
 .settings-overlay .settings-dialog-header .btn-icon {
   flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
   font-size: calc(24px * var(--ls-font-scale, 1));
   line-height: 1;
 }
@@ -6396,11 +6486,15 @@ body.is-bullet-selecting {
   z-index: 2300;
 }
 
+/* Mismo patrón que `.mobile-editor-scrim[data-editor] .mobile-editor` en el
+ * modo review: cabecera y pie fijos, solo el cuerpo desplaza, y el carril de
+ * scroll reserva su sitio para no pegarse a los campos. */
 .card-editor-dialog {
   width: min(900px, calc(100vw - 32px));
   height: min(92dvh, 900px);
   max-height: none;
-  padding: 20px 24px;
+  padding: 16px;
+  border-radius: 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -6410,52 +6504,106 @@ body.is-bullet-selecting {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-height: 0;
   overflow-y: auto;
+  /* El scroll del cuerpo no debe arrastrar la vista de flashcards detrás. */
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 20px;
+}
+
+/* El carril del diálogo es más fino que el global y deja aire a cada lado,
+ * como el editor de tarjeta del modo review. */
+.card-editor-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.card-editor-body::-webkit-scrollbar-track {
+  margin: 8px 2px;
+}
+
+.card-editor-body::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 .card-editor-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--ls-font-size-ui);
   color: var(--ls-text-secondary);
+}
+
+/* `display:flex` gana al [hidden] del UA: sin esto los campos que el editor
+ * oculta para cada tipo de tarjeta siguen visibles (campos fantasma). */
+.card-editor-field[hidden],
+.card-editor-children[hidden] {
+  display: none;
+}
+
+/* Etiquetas con la misma jerarquía que el editor de tarjeta del modo review. */
+.card-editor-field > span {
+  color: var(--ls-text-muted);
+  font-size: calc(12px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .card-editor-field textarea,
 .card-editor-row textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 64px;
-  padding: 8px 10px;
-  border: 1px solid var(--ls-border);
-  border-radius: 8px;
-  background: var(--ls-bg-primary);
+  /* Igual que `.mobile-editor-field textarea`: superficie propia y borde
+   * visible. `--ls-border` no existe en este repo; el token correcto es
+   * `--ls-border-color` (antes el borde quedaba en 0 px). */
+  border: 1px solid var(--ls-border-color);
+  border-radius: 12px;
+  background: var(--ls-bg-secondary);
   color: var(--ls-text-primary);
   font: inherit;
+  /* Sin tamaño explícito aquí, las filas heredaban los 18,46 px del diálogo. */
+  font-size: calc(15px * var(--ls-font-scale, 1));
+  line-height: 1.45;
+  outline: none;
   resize: vertical;
+}
+
+.card-editor-field textarea {
+  min-height: 86px;
+  padding: 12px 13px;
 }
 
 .card-editor-field textarea:focus-visible,
 .card-editor-row textarea:focus-visible {
-  outline: 2px solid var(--ls-accent);
-  outline-offset: 1px;
+  border-color: var(--ls-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ls-accent) 22%, transparent);
+}
+
+/* La aclaración del editor review también vive aquí: evita dudar de qué se
+ * guarda al editar una tarjeta desde el repaso. */
+.card-editor-hint {
+  margin: 0;
+  color: var(--ls-text-muted);
+  font-size: calc(12px * var(--ls-font-scale, 1));
+  line-height: 1.5;
 }
 
 .card-editor-children {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   border-top: 1px solid var(--ls-border-subtle);
-  padding-top: 6px;
+  padding-top: 12px;
 }
 
 .card-editor-section-title {
   color: var(--ls-text-muted);
-  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-size: calc(12px * var(--ls-font-scale, 1));
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -6482,6 +6630,7 @@ body.is-bullet-selecting {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
+  padding: 8px 10px;
   /* La altura exacta la calcula resizeCardMiniEditorTextarea() tras insertar. */
   height: auto;
   box-sizing: border-box;
@@ -6498,13 +6647,56 @@ body.is-bullet-selecting {
 }
 
 .card-editor-row-actions .btn-icon {
-  width: 28px;
-  height: 28px;
+  min-width: var(--ls-control-height-sm);
+  min-height: var(--ls-control-height-sm);
+  padding: 4px;
 }
 
 .card-editor-row textarea[readonly] {
   opacity: 0.7;
   resize: none;
+}
+
+/* Pie calcado de `.mobile-editor-actions`: separador, gap de 9 px y botones
+ * de 46 px. Antes «Cancelar» era un botón nativo sin estilo y pegado al
+ * primario. */
+#card-editor-overlay .settings-dialog-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ls-border-subtle);
+}
+
+#card-editor-overlay .btn-primary,
+#card-editor-overlay .btn-secondary {
+  min-height: var(--ls-control-height-lg);
+  padding: 10px 18px;
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  font-weight: 600;
+}
+
+#card-editor-overlay .btn-secondary {
+  border: 1px solid var(--ls-border-color);
+  /* Mismo radio que el botón primario en cada estilo visual. */
+  border-radius: var(--ma-radius-lg, 10px);
+  background: var(--ls-bg-secondary);
+  color: var(--ls-text-title);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#card-editor-overlay .btn-secondary:hover {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+}
+
+#card-editor-overlay .btn-secondary:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
 }
 
 /* El editor de oclusión del repaso usa el mismo diálogo, pero como hoja
@@ -6745,9 +6937,9 @@ body.is-bullet-selecting {
 }
 
 .flashcard-image-scroller {
-  overflow: auto;
-  /* Sin `overscroll-behavior: contain`: sin zoom no hay desbordamiento y la
-   * rueda debe seguir moviendo la tarjeta o la vista, no quedarse atrapada. */
+  /* Sin zoom la imagen estira la tarjeta; solo con zoom se habilita el
+   * desplazamiento interno para hacer pan. */
+  overflow: visible;
   border-radius: 12px;
 }
 
@@ -6757,10 +6949,10 @@ body.is-bullet-selecting {
 .flashcard-image-viewport.is-zoomed .flashcard-image-scroller {
   max-height: 62vh;
   cursor: grab;
-  /* Con zoom sobran dos barras (horizontal y vertical) dentro del box, además
-     de la general de la app. La horizontal se oculta pero se sigue pudiendo
-     desplazar arrastrando (el pan del preview) con scrollLeft. */
+  /* Con zoom sí hace falta scroll interno para hacer pan; la horizontal se
+     oculta pero se sigue desplazando arrastrando con scrollLeft. */
   overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .flashcard-image-viewport.is-panning .flashcard-image-scroller {
@@ -6856,6 +7048,13 @@ body.is-bullet-selecting {
   --fc-bar-bg: var(--ma-glass, var(--ls-card-bg));
 }
 
+/* La cabecera y la tarjeta comparten superficie: el mismo padding lateral
+ * mantiene las pestañas y el botón Focus alineados con el contenido de la
+ * tarjeta en cualquier ancho (3 % de la caja, igual que `.flashcard-box`). */
+:root {
+  --fc-surface-padding: 3%;
+}
+
 /* Los controles van un escalón por encima de esa superficie común; los tokens
  * `--md-*` ya tienen un valor distinto en Aero/Lino/Dracula y claro/oscuro. */
 :root[data-theme="light"] {
@@ -6869,12 +7068,16 @@ body.is-bullet-selecting {
 }
 
 .flashcard-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* Flex con space-between: cada bloque ocupa su ancho real y el hueco sobrante
+   * se reparte entre ellos. El grid 1fr/auto/1fr centraba el contador de forma
+   * falsa cualquier anchura que tuvieran pestañas y herramientas. */
+  display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 12px;
   margin-bottom: 0;
-  padding: 8px 12px 18px;
+  /* Misma respiración arriba y abajo que la tarjeta (18 px), no 8 px. */
+  padding: 18px var(--fc-surface-padding);
   border: 1px solid color-mix(in srgb, var(--ls-accent) 24%, var(--ls-card-border));
   border-bottom: 1px solid var(--ls-border-subtle);
   border-radius: 12px 12px 0 0;
@@ -6882,33 +7085,25 @@ body.is-bullet-selecting {
   box-shadow: none;
 }
 
-.flashcard-tabs {
-  justify-self: start;
-}
-
-.flashcard-progress {
-  justify-self: center;
-}
-
+.flashcard-tabs,
+.flashcard-progress,
 .flashcard-header-actions {
-  justify-self: end;
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
+/* El bloque de herramientas se fragmenta en piezas (mazo, histórico) que
+ * compiten directamente por el espacio de la cabecera. Así, al estrecharse,
+ * se reparten entre líneas en vez de formar una fila larga que obligaba a
+ * tres renglones. */
 .flashcard-header-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
+  display: contents;
 }
 
-/* Los controles del repaso son un grupo de layout dentro de la caja única;
- * no llevan superficie propia para que los botones contrasten con el exterior. */
+/* Los controles del repaso no llevan superficie propia: el mazo y el grupo
+ * de historial/Focus son flex-items directos de `.flashcard-header`. */
 .flashcard-toolbar {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
+  display: contents;
 }
 
 .flashcard-toolbar .flashcard-deck-switcher {
@@ -6916,7 +7111,7 @@ body.is-bullet-selecting {
 }
 
 .flashcard-toolbar .flashcard-deck-switcher select {
-  height: 28px;
+  height: var(--ls-control-height-sm);
   max-width: 150px;
   padding: 4px 24px 4px 8px;
   border-radius: 6px;
@@ -6926,7 +7121,7 @@ body.is-bullet-selecting {
   flex: 0 1 auto;
   min-width: 110px;
   white-space: nowrap;
-  height: 28px;
+  height: var(--ls-control-height-sm);
   padding: 4px 24px 4px 8px;
   border-color: var(--fc-chip-border, var(--md-outline-variant, var(--ls-border-color)));
   border-radius: 6px;
@@ -6936,30 +7131,48 @@ body.is-bullet-selecting {
 
 .flashcard-toolbar .font-option-btn {
   flex: 0 0 auto;
-  min-height: 28px;
-  padding: 4px 10px;
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 11px;
   border-radius: 6px;
   white-space: nowrap;
 }
 
+/* Deshacer, rehacer, sincronizar y Focus viajan juntos en el toolbar, pero
+ * cada botón conserva su separación y su propio border-radius. */
+.flashcard-history-group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.flashcard-toolbar .flashcard-focus-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ls-control-height-sm);
+  padding: 0;
+}
+
 .flashcard-history-button,
 .flashcard-sync-button {
-  width: 36px;
-  height: 36px;
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(18px * var(--ls-font-scale, 1));
+  font-size: var(--ls-font-size-control);
   line-height: 1;
 }
 
 .flashcard-toolbar .flashcard-history-button,
 .flashcard-toolbar .flashcard-sync-button {
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  font-size: calc(16px * var(--ls-font-scale, 1));
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  min-height: var(--ls-control-height-sm);
+  font-size: var(--ls-font-size-control);
 }
 
 .flashcard-history-button:disabled {
@@ -7049,12 +7262,14 @@ body.is-bullet-selecting {
 }
 
 .flashcard-tab {
+  min-height: var(--ls-control-height-sm);
   padding: 7px 11px;
   border: 1px solid var(--ls-border-color);
   border-radius: 6px;
   background: var(--ls-bg-secondary);
   color: var(--ls-text-primary);
-  font-size: calc(12px * var(--ls-font-scale, 1));
+  font: inherit;
+  font-size: var(--ls-font-size-control);
   cursor: pointer;
 }
 
@@ -7120,12 +7335,25 @@ body.is-bullet-selecting {
   margin-bottom: 12px;
 }
 
+/* Herramientas y badge FSRS comparten renglón cuando cabe; si la caja se
+ * estrecha, el badge baja a una segunda fila en vez de pegarse al bloque
+ * «Origen» de la línea inferior. */
+.flashcard-card-header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
 .flashcard-card-tools {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
+  max-width: 100%;
 }
 
 .flashcard-size-controls {
@@ -7143,8 +7371,8 @@ body.is-bullet-selecting {
 }
 
 .flashcard-settings-shortcut {
-  width: 26px;
-  height: 26px;
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
   border-radius: 6px;
   color: var(--ls-text-muted);
 }
@@ -7156,10 +7384,10 @@ body.is-bullet-selecting {
 }
 
 .flashcard-size-controls .flashcard-size-button {
-  width: 26px;
-  height: 26px;
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
   border-radius: 6px;
-  font-size: calc(15px * var(--ls-font-scale, 1));
+  font-size: var(--ls-font-size-control);
   font-weight: 600;
   line-height: 1;
 }
@@ -7530,31 +7758,23 @@ body.is-bullet-selecting {
 }
 
 /* El ancho que importa es el del contenido, no el de la ventana: con la
- * sidebar abierta la cabecera puede colapsar aunque el viewport sea ancho. */
-@container flashcards (max-width: 980px) {
+ * sidebar abierta la cabecera puede colapsar aunque el viewport sea ancho.
+ * El umbral se mide sobre el content-box (992 px de contenedor − 80 px de
+ * padding = 912 px), así que 980 px apilaba demasiado pronto; 700 px deja
+ * una sola fila mientras quepan pestañas, contador y herramientas. */
+@container flashcards (max-width: 700px) {
   .flashcard-header {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: stretch;
+    flex-wrap: wrap;
     gap: 10px;
   }
 
-  .flashcard-header-actions {
-    justify-self: stretch;
-    justify-content: flex-start;
-  }
-
-  .flashcard-toolbar {
-    flex-wrap: wrap;
-  }
-
   .flashcard-progress {
-    justify-self: center;
     white-space: nowrap;
   }
 }
 
 @container flashcards (max-width: 420px) {
-  .flashcard-toolbar {
+  .flashcard-history-group {
     flex: 1 1 100%;
     justify-content: flex-start;
   }
@@ -7586,9 +7806,11 @@ body.is-bullet-selecting {
     var(--ls-card-bg);
   border: 1px solid color-mix(in srgb, var(--ls-accent) 24%, var(--ls-card-border));
   border-radius: 12px;
-  padding: 3%;
+  padding: var(--fc-surface-padding);
   min-height: 280px;
-  max-height: 90vh;
+  /* Crece con la tarjeta (por ejemplo con una imagen 16:9): el único scroll
+   * debe ser el de la vista de Flashcards, no uno anidado en la caja. */
+  max-height: none;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -7679,9 +7901,124 @@ body.mobile-full-editor .flashcard-review-tools {
   min-width: 0;
   padding: 16px;
   overflow: hidden;
+
   border: 1px solid color-mix(in srgb, var(--ls-accent) 10%, var(--ls-card-border));
   border-radius: 14px;
   background: var(--ls-card-bg);
+}
+
+/* Estadísticas: tarjetas con KPIs y gráficas de barras en vez de una lista
+ * interminable de filas número/etiqueta. */
+.stats-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.stats-toolbar .font-option-btn {
+  min-width: var(--ls-control-height-sm);
+  min-height: var(--ls-control-height-sm);
+  padding: 0;
+  border-radius: 8px;
+}
+
+.stats-toolbar strong {
+  min-width: 4.5em;
+  text-align: center;
+  font-size: calc(15px * var(--ls-font-scale, 1));
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+
+.stats-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ls-border-subtle);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ls-accent) 4%, var(--ls-card-bg));
+}
+
+.stats-card h4 {
+  margin: 0 0 12px;
+  color: var(--ls-text-title);
+  font-size: calc(13px * var(--ls-font-scale, 1));
+}
+
+.stats-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stats-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ls-bg-secondary);
+}
+
+.stats-kpi span {
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+
+.stats-kpi strong {
+  color: var(--ls-text-title);
+  font-size: calc(18px * var(--ls-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stats-bar-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+
+.stats-bar-label,
+.stats-bar-value {
+  color: var(--ls-text-muted);
+}
+
+.stats-bar-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ls-bg-tertiary);
+  overflow: hidden;
+}
+
+.stats-bar-fill {
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--ls-accent);
+  transition: width 180ms ease;
+}
+
+/* El título va alineado con los de Actividad y Progreso (padding común de
+ * 16 px). Lo que se reparte es el espacio ENTRE los elementos del panel. */
+#view-flashcards .focus-panel:first-child .pomodoro-clock {
+  margin: 26px auto 26px;
 }
 
 /* Sombras por estilo, modo y subsección. Lino es plano; Aero usa el tinte de
@@ -7763,6 +8100,8 @@ body.mobile-full-editor .flashcard-review-tools {
 }
 
 .pomodoro-clock {
+  --pomodoro-clock-width: 220px;
+  --pomodoro-arc: calc(var(--pomodoro-progress) * 1%);
   --pomodoro-focus-color: #a96870;
   --pomodoro-countup-color: #6685a5;
   --pomodoro-break-color: #6685a5;
@@ -7770,15 +8109,18 @@ body.mobile-full-editor .flashcard-review-tools {
   --pomodoro-color: var(--pomodoro-focus-color);
   position: relative;
   display: flex;
-  width: 100%;
+  /* Antes ocupaba todo el panel: al estrecharse, el aro de bolitas se
+   * estiraba y perdía los bordes laterales. Ancho acotado y centrado. */
+  width: min(var(--pomodoro-clock-width), 100%);
   height: 58px;
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  margin: 10px 0 14px;
-  /* El aro de bolitas define la píldora: sin borde exterior añadido. */
+  margin: 10px auto 14px;
+  /* El aro de bolitas define la píldora: sin borde exterior añadido. El
+   * centro se tiñe con las mismas reglas de color del modo y del progreso. */
   border: 0;
-  border-radius: var(--ma-radius-xl, 14px);
+  border-radius: 999px;
   background: transparent;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -7787,16 +8129,20 @@ body.mobile-full-editor .flashcard-review-tools {
 
 /* El progreso corre por el borde: el arco nace en el color del modo y se
  * tiñe de verde en la punta que avanza. Al empezar cada vuelta vuelve al
- * color base. El centro queda transparente, no teñido. */
+ * color base. El mismo degradado tiñe suavemente el centro de la píldora. */
 .pomodoro-clock::before {
   content: "";
   position: absolute;
+  /* El borde punteado tiene ancho propio, no sigue el del panel. La píldora
+   * ya está centrada con `margin:auto`, aquí basta el mismo ancho. */
   inset: 0;
-  padding: 5px;
-  border-radius: inherit;
+  width: var(--pomodoro-clock-width);
+  max-width: 100%;
+  /* La banda la define la máscara (una cuenta por franja), no el padding. */
+  box-sizing: border-box;
+  border-radius: 999px;
   /* Dos capas: pista del color del modo y arco verde que crece desde el
    * inicio. No se interpolaron rojo y verde: esa mezcla daba un marrón feo. */
-  --pomodoro-arc: calc(var(--pomodoro-progress) * 1%);
   background:
     conic-gradient(
       from -90deg,
@@ -7809,19 +8155,11 @@ body.mobile-full-editor .flashcard-review-tools {
       color-mix(in srgb, var(--pomodoro-green-color) 30%, transparent) 100%
     ),
     color-mix(in srgb, var(--pomodoro-color) 32%, transparent);
-  /* Aro de bolitas grandes: el patrón radial deja círculos de 8 px separados
-   * 10 px, recortados al grosor del borde. El degradado de color y el virado
-   * al verde se mantienen intactos debajo de la máscara. */
-  -webkit-mask:
-    radial-gradient(circle at 7px 7px, #000 4px, transparent 4.5px) center / 14px 14px,
-    linear-gradient(#000 0 0),
-    linear-gradient(#000 0 0) content-box;
-  -webkit-mask-composite: source-in, xor;
-  mask:
-    radial-gradient(circle at 7px 7px, #000 4px, transparent 4.5px) center / 14px 14px,
-    linear-gradient(#000 0 0),
-    linear-gradient(#000 0 0) content-box;
-  mask-composite: intersect, subtract;
+  /* Contorno de píldora ovalada: 34 cuentas huecas repartidas por el perímetro
+   * de una cápsula (radio = mitad de la altura). La máscara SVG evita los
+   * mosaicos y las esquinas duplicadas del patrón de gradientes. */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20220%2058%22%3E%3Ccircle%20cx%3D%2229.0%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2243.04%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2257.08%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2271.12%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2285.15%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2299.19%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22113.23%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22127.27%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22141.31%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22155.35%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22169.39%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22183.42%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22197.39%22%20cy%3D%225.45%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22209.17%22%20cy%3D%2212.72%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22215.11%22%20cy%3D%2225.23%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22213.28%22%20cy%3D%2238.95%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22204.28%22%20cy%3D%2249.47%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22191.0%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22176.96%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22162.92%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22148.88%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22134.85%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22120.81%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22106.77%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2292.73%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2278.69%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2264.65%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2250.61%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2236.58%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2222.61%22%20cy%3D%2252.55%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2210.83%22%20cy%3D%2245.28%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%224.89%22%20cy%3D%2232.77%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%226.72%22%20cy%3D%2219.05%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2215.72%22%20cy%3D%228.53%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20220%2058%22%3E%3Ccircle%20cx%3D%2229.0%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2243.04%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2257.08%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2271.12%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2285.15%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2299.19%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22113.23%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22127.27%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22141.31%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22155.35%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22169.39%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22183.42%22%20cy%3D%224.6%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22197.39%22%20cy%3D%225.45%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22209.17%22%20cy%3D%2212.72%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22215.11%22%20cy%3D%2225.23%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22213.28%22%20cy%3D%2238.95%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22204.28%22%20cy%3D%2249.47%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22191.0%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22176.96%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22162.92%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22148.88%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22134.85%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22120.81%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%22106.77%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2292.73%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2278.69%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2264.65%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2250.61%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2236.58%22%20cy%3D%2253.4%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2222.61%22%20cy%3D%2252.55%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2210.83%22%20cy%3D%2245.28%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%224.89%22%20cy%3D%2232.77%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%226.72%22%20cy%3D%2219.05%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2215.72%22%20cy%3D%228.53%22%20r%3D%223.5%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;
   pointer-events: none;
 }
 
@@ -7860,31 +8198,29 @@ body.mobile-full-editor .flashcard-review-tools {
   --pomodoro-color: var(--pomodoro-countup-color);
 }
 
+/* Cuatro controles de icono, iguales a los del panel superior de Flashcards. */
 .pomodoro-actions {
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .pomodoro-actions .btn-primary,
 .pomodoro-actions .font-option-btn {
-  flex: 1 1 0;
-  min-height: 34px;
-  padding: 6px 12px;
-  font-size: calc(12px * var(--ls-font-scale, 1));
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--ls-control-height-sm);
+  min-height: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  padding: 0;
+  border-radius: 6px;
 }
 
-.pomodoro-mode-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.pomodoro-mode-actions .font-option-btn {
-  flex: 1 1 0;
-  min-height: 32px;
-  padding: 6px 8px;
-  font-size: calc(11px * var(--ls-font-scale, 1));
+.pomodoro-actions [hidden] {
+  display: none;
 }
 
 /* Los botones del panel de productividad usan fondos translúcidos para
@@ -7898,8 +8234,7 @@ body.mobile-full-editor .flashcard-review-tools {
   background: color-mix(in srgb, var(--ls-accent) 90%, transparent);
 }
 
-.pomodoro-actions .font-option-btn,
-.pomodoro-mode-actions .font-option-btn {
+.pomodoro-actions .font-option-btn {
   background: color-mix(in srgb, var(--ls-bg-secondary) 58%, transparent);
   border-color: var(--ls-accent);
 }
@@ -8136,6 +8471,9 @@ body.mobile-full-editor .flashcard-review-tools {
   max-width: 100%;
   align-items: center;
   padding: 2px 8px;
+  /* Las variantes de tono solo cambiaban `border-color`: sin grosor, la
+   * píldora perdía los bordes laterales al estrecharse el panel. */
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 30%, transparent);
   border-radius: 999px;
   background: var(--ls-accent-subtle);
   color: var(--ls-accent);
@@ -8327,7 +8665,7 @@ body.mobile-full-editor .flashcard-review-tools {
 }
 
 #app.flashcard-focus-mode #view-flashcards {
-  overflow: hidden;
+  overflow: auto;
 }
 
 #app.flashcard-focus-mode .flashcards-container {
@@ -8335,7 +8673,8 @@ body.mobile-full-editor .flashcard-review-tools {
   flex-direction: column;
   width: 100%;
   max-width: none;
-  height: 100%;
+  min-height: 100%;
+  height: auto;
   margin: 0;
   padding: 20px clamp(16px, 4vw, 64px);
 }
@@ -8349,7 +8688,7 @@ body.mobile-full-editor .flashcard-review-tools {
 }
 
 #app.flashcard-focus-mode .flashcard-review-layout {
-  flex: 1;
+  flex: 0 0 auto;
   min-height: 0;
   width: 100%;
   max-width: 100%;
@@ -8361,23 +8700,17 @@ body.mobile-full-editor .flashcard-review-tools {
 }
 
 #app.flashcard-focus-mode .flashcard-box {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
   height: auto;
   padding: 3%;
 }
 
-/* T17: con textos largos o fuentes grandes el contenido debe desplazarse
- * dentro de la tarjeta sin empujar los botones de calificación fuera de la
- * pantalla. El área de acciones queda siempre visible abajo. */
+/* La tarjeta crece con su contenido incluso en focus: el único scroll es el
+ * de la vista de Flashcards, no uno anidado dentro de la tarjeta. */
 #app.flashcard-focus-mode .flashcard-content {
-  overflow-y: auto;
-  /* Sin `overscroll-behavior: contain`: en WebView2 (Windows) el scroll
-   * anidado rebotaba con inercia al desplazarse con el joystick. La rueda y
-   * el joystick deben poder encadenarse al contenedor padre como en Linux. */
+  overflow: visible;
   scroll-behavior: auto;
-  scrollbar-gutter: stable;
-  padding-right: 6px;
 }
 
 #app.flashcard-focus-mode .flashcard-content > * {
@@ -8398,25 +8731,52 @@ body.mobile-full-editor .flashcard-review-tools {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  justify-content: safe center;
+  /* Centrar aquí dejaba ~27 px entre los metadatos y la pregunta; el bloque
+   * de contexto ya ocupa esa zona, así que el contenido arranca arriba. */
+  justify-content: flex-start;
   min-height: 0;
-  overflow-y: auto;
-  /* Sin `overscroll-behavior: contain`: cuando la tarjeta no desborda, la
-   * rueda debe seguir desplazando la vista de Flashcards en vez de quedarse
-   * atrapada sobre la tarjeta. `scroll-behavior: auto` evita que un tema
-   * active desplazamientos suaves que pelean con el joystick (60 ms). */
+  /* Sin scroll propio: la tarjeta crece y desplaza la vista de Flashcards.
+   * Así no conviven una barra interna y otra general en la misma sección. */
+  overflow: visible;
   scroll-behavior: auto;
-  scrollbar-gutter: stable;
+}
+
+/* Origen y contexto del bullet padre forman un único bloque centrado sobre la
+ * pregunta; al estrecharse la tarjeta pasan a dos líneas. */
+.flashcard-card-context {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  /* 4 px pegaba el contexto a la pregunta; 14 px da respiración sin volver
+   * al hueco de 44 px que había con `safe center` + margin del 2 %. */
+  margin-bottom: 14px;
+}
+
+/* Flecha de la nota contenedora al bullet padre; se oculta con el contexto. */
+.flashcard-card-context-arrow {
+  color: var(--ls-text-muted);
+  font-size: var(--ls-font-size-control);
+  line-height: 1;
+}
+
+.flashcard-card-context-arrow[hidden] {
+  display: none;
+}
+
+/* Nota contenedora y bullet parental comparten tipografía: la flecha es el
+ * único elemento decorativo entre ellos. */
+.flashcard-card-context {
+  --ls-card-context-font-size: calc(12px * var(--ls-font-scale, 1));
 }
 
 .card-source-tag {
-  font-size: calc(12px * var(--ls-font-scale, 1));
+  font-family: inherit;
+  font-size: var(--ls-card-context-font-size);
   color: var(--ls-text-muted);
-  margin-bottom: 14px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
 }
 
 .fsrs-stats-badge {
@@ -8435,7 +8795,8 @@ body.mobile-full-editor .flashcard-review-tools {
   font-weight: 600;
   line-height: 1.55;
   color: var(--ls-text-title);
-  margin: 2% 0 0 0;
+  /* Antes 2% añadía ~17 px sobre el margen del bloque de contexto. */
+  margin: 0;
   text-align: left;
   white-space: pre-wrap;
   /* Con fuentes grandes una palabra larga puede superar el ancho de la caja y
@@ -8443,18 +8804,21 @@ body.mobile-full-editor .flashcard-review-tools {
   overflow-wrap: break-word;
 }
 
-/* Contexto de la tarjeta: bullet padre inmediato, fuera de pregunta/respuesta.
- * Notita clara y discreta, sin viñeta ni regla lateral. */
+/* Contexto de la tarjeta: mismo texto que la nota contenedora, sin caja ni
+ * énfasis propio; solo se distingue por la flecha que los une. */
 .flashcard-parent-context {
+  /* El contexto suele ser una frase corta: no debe ocupar toda la tarjeta. */
+  width: fit-content;
   max-width: 100%;
-  margin: 14px 0 0;
-  padding: 8px 10px;
-  border: 1px solid var(--ls-border-subtle);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--ls-accent) 4%, var(--ls-card-bg));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--ls-text-muted);
-  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1) * 0.82);
-  font-weight: 500;
+  font-family: inherit;
+  font-size: var(--ls-card-context-font-size);
+  font-weight: inherit;
   line-height: 1.45;
   text-align: left;
   white-space: pre-wrap;
@@ -8651,9 +9015,11 @@ body.mobile-full-editor .flashcard-review-tools {
   );
   color: var(--ls-accent-foreground);
   border: none;
+  min-height: var(--ls-control-height-md);
   padding: 10px 24px;
   border-radius: 8px;
-  font-size: calc(14px * var(--ls-font-scale, 1));
+  font: inherit;
+  font-size: var(--ls-font-size-control);
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 6px 18px -7px color-mix(in srgb, var(--ls-accent) 70%, transparent);

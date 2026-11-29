@@ -1154,8 +1154,7 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
     expect(child?.parentContent).not.toContain("[[Rust Core]]");
   });
 
-  it("acota el contexto largo para que no rompa la tarjeta", () => {
-    const long = "Palabra ".repeat(40);
+  it("acota el contexto del padre a 10 palabras", () => {
     const page: PageData = {
       id: "p-parent-long",
       title: "Contexto largo",
@@ -1165,7 +1164,31 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
         {
           id: "parent",
           type: "text",
-          content: long,
+          content: "Palabra ".repeat(40).trim(),
+          children: [{ id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] }],
+        },
+      ],
+    };
+
+    const cards = new FlashcardsManager().scanVault([page], "new-first");
+    const child = cards.find((card) => card.blockId === "child");
+    const text = child!.parentContent!;
+
+    expect(text.endsWith("…")).toBe(true);
+    expect(text.slice(0, -1).trim().split(/\s+/)).toHaveLength(10);
+  });
+
+  it("no añade ellipsis cuando el contexto tiene exactamente 10 palabras", () => {
+    const page: PageData = {
+      id: "p-parent-ten",
+      title: "Contexto de 10 palabras",
+      path: "notes/Contexto 10.md",
+      frontmatter: [],
+      blocks: [
+        {
+          id: "parent",
+          type: "text",
+          content: "Una dos tres cuatro cinco seis siete ocho nueve diez",
           children: [{ id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] }],
         },
       ],
@@ -1174,8 +1197,7 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
     const cards = new FlashcardsManager().scanVault([page], "new-first");
     const child = cards.find((card) => card.blockId === "child");
 
-    expect(child?.parentContent?.endsWith("…")).toBe(true);
-    expect(child!.parentContent!.length).toBeLessThanOrEqual(190);
+    expect(child?.parentContent).toBe("Una dos tres cuatro cinco seis siete ocho nueve diez");
   });
 
   it("omite imágenes y bullets sin texto visible", () => {
@@ -1235,6 +1257,63 @@ describe("FlashcardsManager - rechequeo de tarjetas vencidas (T23)", () => {
     expect(manager.countDueCards()).toBe(0);
     expect(manager.refreshDueQueue("new-first")).toBe(0);
     expect(manager.getCurrentCard()).toBeNull();
+  });
+
+  it("reincorpora una tarjeta vencida al final sin reordenar la cola ni duplicar pendientes", () => {
+    const manager = new FlashcardsManager();
+    manager.setDetectedCards(manager.scanPages([
+      makePage("p-a", "A", "A :: a"),
+      makePage("p-b", "B", "B :: b"),
+      makePage("p-c", "C", "C :: c"),
+    ]), "new-first");
+    const ids = manager.getAllCards().map((card) => card.id);
+    expect(ids).toHaveLength(3);
+
+    manager.reveal();
+    manager.rate(1);
+    expect(manager.getCurrentIndex()).toBe(1);
+    expect(manager.getCurrentCard()?.id).toBe(ids[1]);
+
+    const rated = manager.getAllCards().find((card) => card.id === ids[0])!;
+    rated.dueDate = "2000-01-01T00:00:00.000Z";
+    rated.fsrs.lastReviewDate = "2000-01-01T00:00:00.000Z";
+    rated.lastIntervalDays = 0;
+
+    expect(manager.appendDueCards()).toBe(1);
+    // El contador crece en uno porque esa tarjeta vuelve a estar pendiente;
+    // lo que no debe cambiar es la tarjeta actual ni el orden de las otras.
+    expect(manager.getCardsCount()).toBe(4);
+    expect(manager.getCurrentIndex()).toBe(1);
+    expect(manager.getCurrentCard()?.id).toBe(ids[1]);
+    // La tarjeta vencida se añade al final, no delante de las pendientes.
+    manager.reveal();
+    manager.rate(3);
+    expect(manager.getCurrentCard()?.id).toBe(ids[2]);
+    manager.reveal();
+    manager.rate(3);
+    expect(manager.getCurrentCard()?.id).toBe(ids[0]);
+    expect(manager.appendDueCards()).toBe(0);
+  });
+
+  it("no altera el total ni la identidad de las tarjetas al reaplicar la misma detección", () => {
+    const pages = [
+      makePage("p-a", "A", "A :: a"),
+      makePage("p-b", "B", "B :: b"),
+      makePage("p-c", "C", "C :: c"),
+    ];
+    const manager = new FlashcardsManager();
+    const detected = manager.scanPages(pages);
+    manager.setDetectedCards(detected, "new-first");
+    const count = manager.getCardsCount();
+    const ids = manager.getAllCards().map((card) => card.id).sort();
+
+    manager.setDetectedCards(detected, "new-first");
+    expect(manager.getAllCards()).toBe(detected);
+    expect(manager.getCardsCount()).toBe(count);
+
+    manager.setDetectedCards(manager.scanPages([...pages].reverse()), "new-first");
+    expect(manager.getAllCardsCount()).toBe(count);
+    expect(manager.getAllCards().map((card) => card.id).sort()).toEqual(ids);
   });
 });
 

@@ -90,7 +90,7 @@ en disco con una pequeña demora para no bloquear la escritura.
 ├── assets/                     # imágenes y capturas de PDF
 └── .sinnotas/
     ├── chronos/                # snapshots (historial de versiones)
-    ├── progress/reviews.json   # historial de repasos
+    ├── progress/reviews/       # historial de repasos por mes (YYYY-MM.json)
     └── documents/links.json    # PDFs enlazados
 ```
 
@@ -318,11 +318,14 @@ tarjetas quedan en la sesión.
 Durante la sesión puedes pulsar **Editar tarjeta** (o **Editar oclusión** en una
 tarjeta de imagen). En una básica se editan pregunta y respuesta; en una cloze se
 abre un minieditor con el bullet de la tarjeta y sus bullets hijos, respetando la
-indentación; en una oclusión se abre el editor de imagen. Al guardar se
-conservan las propiedades FSRS y la tarjeta sigue en su posición de la cola.
-En las oclusiones la imagen se adapta al ancho disponible de la tarjeta sin
-estirar las imágenes pequeñas, y al revelar la respuesta no queda ningún
-separador vacío.
+indentación; en una oclusión se abre el **mismo editor de imagen nativo** que al
+hacer clic en una imagen del editor. Al guardar se conservan las propiedades FSRS
+y la tarjeta sigue en su posición de la cola. En las oclusiones la imagen se
+adapta al ancho disponible de la tarjeta sin estirar las imágenes pequeñas, y al
+revelar la respuesta no queda ningún separador vacío. Si la tarjeta cuelga de un
+bullet padre, su texto se muestra como contexto truncado a 10 palabras junto al
+nombre de la nota contenedora; la tarjeta crece con su contenido y solo hay una
+barra de desplazamiento para toda la vista.
 
 ### Atajos de repaso
 
@@ -344,7 +347,7 @@ practicar sin alterar la programación.
 
 ### Explorador de tarjetas
 
-La pestaña **Explorador de Tarjetas** lista todas las tarjetas con búsqueda por
+La pestaña **Explorador** lista todas las tarjetas con búsqueda por
 pregunta, respuesta o nota, orden por próximo repaso, último repaso o fecha de
 creación, y paginación. Cada tarjeta muestra el contenido en un máximo de dos
 líneas (con `…` si hay más) y el botón **↗** («Ir al bloque en la nota») abre la
@@ -411,8 +414,11 @@ muestra u oculta el panel. La preferencia se guarda en el dispositivo. En modo
 focus el panel sigue disponible y se desplaza si no cabe.
 
 Los ajustes de Pomodoro (duraciones, sesiones antes del descanso largo,
-contador progresivo, sonido y visibilidad en la barra superior) están en
-**Ajustes › Flashcards › Pomodoro**.
+contador progresivo, sonido, iluminación de la barra superior y visibilidad de
+la pastilla) están en **Ajustes › Enfoque › Pomodoro**. En
+**Ajustes › Enfoque › Estadísticas** se acumulan los minutos de enfoque y se
+muestran las rachas, los días y meses con más repasos y la franja horaria más
+activa, calculados desde el diario fragmentado `.sinnotas/progress/reviews/`. Los minutos de enfoque se registran por tramo en `.sinnotas/progress/focus/YYYY-MM.json` y se muestran por día, semana, mes y año.
 
 ## Ajustes
 
@@ -433,7 +439,16 @@ contador progresivo, sonido y visibilidad en la barra superior) están en
 - **General:** mazo activo, creación y edición de mazos, notas del mazo.
 - **Repaso:** orden de las tarjetas, FSRS (retención, intervalo máximo, pasos y
   parámetros), recálculo de vencimientos, atajos de teclado y mando.
-- **Pomodoro:** duraciones y comportamiento del temporizador.
+### Límites en bóvedas grandes
+
+- Las consultas `{{query ...}}` muestran como máximo 10 resultados.
+- Los retroenlaces y el historial de snapshots se muestran de 50 en 50 con un botón **Mostrar más**.
+- La demo web guarda el diario de repasos con un tope de 4 MB (localStorage); el escritorio usa shards por mes y no tiene ese límite.
+
+### Enfoque
+
+- **Pomodoro:** duraciones y comportamiento del temporizador, sonido e iluminación.
+- **Estadísticas:** minutos de enfoque acumulados, rachas, días y meses con más repasos y franja horaria.
 
 ### Atajos
 
@@ -443,6 +458,15 @@ contador progresivo, sonido y visibilidad en la barra superior) están en
   se rechaza con un aviso; el botón ↺ restablece el valor original.
 - El diálogo **Atajos de teclado** muestra siempre las combinaciones vigentes.
   Las teclas de calificación de repaso se configuran en **Flashcards › Repaso**.
+
+### Acerca de
+
+- Muestra la versión del programa (tomada de `package.json`), para qué sirve
+  SinNotas, al creador (**Wulflo**, Alonso) y la licencia **MIT**.
+
+### Datos de repaso
+
+Los tres botones están juntos y explicados: **Borrar estadísticas de repaso** reinicia contadores/minutos/sesiones/puntos sin tocar los logs; **Borrar historial de repasos (logs)** y **Borrar logs de minutos de enfoque** abren un diálogo con **Ámbito**: todos los años, solo años anteriores (conserva el año presente) o solo el año actual.
 
 ### Guardado
 
@@ -524,7 +548,7 @@ sistema siempre pide confirmación.
   archivos. Evita editar la misma nota en dos dispositivos a la vez.
 - Los mazos, snapshots, historial de repasos y enlaces de documentos viven en
   `.sinnotas/` dentro de la bóveda.
-- El historial de repasos conserva como máximo 4.000 eventos, 5 MB y 365 días.
+- El historial de repasos se guarda por meses (`reviews/YYYY-MM.json`): hasta 50.000 eventos en memoria, 5 MB por shard y 365 días.
 
 ## Privacidad y seguridad
 

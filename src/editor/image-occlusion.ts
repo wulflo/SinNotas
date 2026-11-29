@@ -97,6 +97,24 @@ function roundRegionValue(value: number): number {
  * Se aplica al editar coordenadas desde la APK para que ni un gesto ni un dato
  * manipulado puedan producir máscaras fuera del lienzo.
  */
+/** Escala para pintar una imagen dentro de una caja sin agrandarla nunca.
+ *  Sirve para que el editor de oclusiones no estire imágenes pequeñas ni
+ *  desborde el viewport con imágenes grandes (las máscaras son relativas). */
+export function occlusionFitScale(
+  naturalWidth: number,
+  naturalHeight: number,
+  maxWidth: number,
+  maxHeight: number
+): number {
+  if (!Number.isFinite(naturalWidth) || !Number.isFinite(naturalHeight)
+    || naturalWidth <= 0 || naturalHeight <= 0) return 1;
+  if (!Number.isFinite(maxWidth) || !Number.isFinite(maxHeight)) return 1;
+  const availableWidth = Math.max(0, maxWidth);
+  const availableHeight = Math.max(0, maxHeight);
+  if (availableWidth === 0 || availableHeight === 0) return 1;
+  return Math.min(1, availableWidth / naturalWidth, availableHeight / naturalHeight);
+}
+
 export function clampImageOcclusionRegion(
   region: ImageOcclusionRegion
 ): ImageOcclusionRegion {

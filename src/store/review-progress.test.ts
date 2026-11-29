@@ -157,6 +157,20 @@ describe("diario de repasos compartido", () => {
     expect(merged.entries[0].state).toBe("undone");
   });
 
+  it("admite 50.000 repasos en el diario agregado", () => {
+    const entries = Array.from({ length: 50_000 }, (_unused, index) =>
+      makeEvent({
+        id: `bulk-${index}`,
+        at: isoDaysAgo(0),
+        date: isoDateDaysAgo(0),
+        updatedAt: isoDaysAgo(0),
+      })
+    );
+    const parsed = parseReviewProgress(JSON.stringify({ version: 1, entries }));
+    expect(parsed.entries).toHaveLength(50_000);
+    expect(parsed.entries[49_999].id).toBe("bulk-49999");
+  });
+
   it("descarta los repasos de más de un año para acotar el diario", () => {
     const parsed = parseReviewProgress(
       JSON.stringify({
@@ -293,6 +307,58 @@ describe("ReviewProgressStore - deshacer tras una recarga", () => {
     expect(parseReviewProgress(fakeLocalStorage.getItem("sinnotas-review-progress-v1")).entries[0].state).toBe(
       "applied"
     );
+  });
+
+  it("el delta guarda también el cambio de estado al deshacer", async () => {
+    const store = new ReviewProgressStore();
+    const event = await store.record({
+      pagePath: "pages/Nota.md",
+      pageTitle: "Nota",
+      blockId: "b-1",
+      cardId: "fc-basic-p1-b-1",
+      cardType: "basic",
+      rating: 3,
+      before: {},
+      after: { reps: 1, intervalDays: 1 },
+    });
+    const undone = store.takeUndo();
+    expect(undone?.id).toBe(event.id);
+    await store.commitUndo(undone!);
+
+    const saved = parseReviewProgress(fakeLocalStorage.getItem("sinnotas-review-progress-v1"));
+    expect(saved.entries.find((entry) => entry.id === event.id)?.state).toBe("undone");
+  });
+
+  it("la demo web acota el diario a 4 MB", () => {
+    const entries = Array.from({ length: 6_000 }, (_unused, index) =>
+      makeEvent({ id: `web-${index}`, pageTitle: "N".repeat(400) })
+    );
+    const merged = mergeReviewProgress(
+      { version: 1, entries: [] },
+      { version: 1, entries },
+      4_000_000
+    );
+    expect(JSON.stringify(merged).length).toBeLessThan(4_000_000);
+  });
+
+  it("la pila de deshacer se acota a 100 también durante la sesión", async () => {
+    const store = new ReviewProgressStore();
+    for (let index = 0; index < 105; index += 1) {
+      await store.record({
+        pagePath: "pages/Nota.md",
+        pageTitle: "Nota",
+        blockId: `b-${index}`,
+        cardId: `fc-basic-p1-b-${index}`,
+        cardType: "basic",
+        rating: 3,
+        before: {},
+        after: { reps: 1, intervalDays: 1 },
+      });
+    }
+
+    let undone = 0;
+    while (store.takeUndo()) undone += 1;
+    expect(undone).toBe(100);
   });
 
   it("revierte pila y estado si falla la escritura al deshacer", async () => {

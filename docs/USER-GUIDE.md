@@ -87,7 +87,7 @@ delay so typing is not blocked.
 ├── assets/                     # images and PDF captures
 └── .sinnotas/
     ├── chronos/                # snapshots (version history)
-    ├── progress/reviews.json   # review history
+    ├── progress/reviews/       # review history, one file per month (YYYY-MM.json)
     └── documents/links.json    # linked PDFs
 ```
 
@@ -129,6 +129,12 @@ adapts to the status bar and the system navigation bar.
 - **Documents:** PDF library and reader.
 
 Each view keeps its state when you switch between them.
+
+### Large vaults
+
+- `{{query ...}}` blocks show at most 10 results.
+- Backlinks and snapshot history are shown 50 at a time with a **Show more** button.
+- The web demo caps the review journal at 4 MB (localStorage); the desktop app uses monthly shards and has no such limit.
 
 ### Focus
 
@@ -315,10 +321,13 @@ session.
 During a session you can press **Edit card** (**Edit occlusion** for an image
 card). Basic cards expose their question and answer; cloze cards open a mini
 editor with the card's bullet and its child bullets, preserving indentation;
-occlusion cards open the image editor. Saving keeps FSRS properties and leaves
-the card in its place in the queue. Occlusion images fit the available card width
-without stretching small images, and revealing the answer leaves no empty
-separator.
+occlusion cards open the **same native image editor** as clicking an image in the
+note editor. Saving keeps FSRS properties and leaves the card in its place in the
+queue. Occlusion images fit the available card width without stretching small
+images, and revealing the answer leaves no empty separator. If the card hangs
+from a parent bullet, its text appears as context truncated to 10 words next to
+the containing note; the card grows with its content and there is a single
+scrollbar for the whole view.
 
 ### Review shortcuts
 
@@ -340,7 +349,7 @@ without altering the schedule.
 
 ### Card explorer
 
-The **Card Explorer** tab lists every card with search by question, answer or
+The **Explorer** tab lists every card with search by question, answer or
 note, sorting by next review, last review or creation date, and pagination. Each
 card shows its content in at most two lines (with `…` when truncated), and the
 **↗** button ("Go to the block in the note") opens the note and focuses the
@@ -406,8 +415,10 @@ panel. The preference is stored on the device. In focus mode the panel remains
 available and scrolls if it does not fit.
 
 Pomodoro settings (durations, sessions before the long break, progressive
-counter, sound and visibility in the top bar) are in **Settings › Flashcards ›
-Pomodoro**.
+counter, sound, top-bar glow and pill visibility) are in **Settings › Focus ›
+Pomodoro**. **Settings › Focus › Statistics** accumulates focus minutes and
+shows streaks, busiest weekdays/months and the peak review hour, derived from
+the sharded `.sinnotas/progress/reviews/` journal. Focus minutes are logged per session in `.sinnotas/progress/focus/YYYY-MM.json` and shown by day, week, month and year.
 
 ## Settings
 
@@ -428,7 +439,10 @@ Pomodoro**.
 - **General:** active deck, deck creation and editing, deck notes.
 - **Review:** card order, FSRS (retention, maximum interval, steps and
   parameters), due date recalculation, keyboard shortcuts and gamepad.
-- **Pomodoro:** timer durations and behavior.
+### Focus
+
+- **Pomodoro:** timer durations and behavior, sound and glow.
+- **Statistics:** KPI cards and bar charts for reviews and focus by weekday, month and time-of-day (4-hour buckets). The **‹ / ›** arrows change year: only that year's shards are read, without loading the whole history or replacing the in-memory journal.
 
 ### Shortcuts
 
@@ -438,6 +452,15 @@ Pomodoro**.
   Copy/Paste), it is rejected with a notice; the ↺ button restores the default.
 - The **Keyboard shortcuts** dialog always shows the active combinations.
   Review rating keys are configured in **Flashcards › Review**.
+
+### About
+
+- Shows the program version (read from `package.json`), what SinNotas is for,
+  its creator (**Wulflo**, Alonso) and the **MIT** license.
+
+### Review data
+
+The three buttons sit together with an explanation: **Clear review statistics** resets counters/minutes/sessions/points without touching logs; **Delete review history (logs)** and **Delete focus minute logs** open a dialog with **Scope**: all years, previous years only (keeps the current year) or current year only.
 
 ### Saving
 
@@ -514,7 +537,7 @@ Sin Notas does not download or install APKs by itself.
   note on two devices at once.
 - Decks, snapshots, review history and document links live in `.sinnotas/` inside
   the vault.
-- Review history keeps at most 4,000 events, 5 MB and 365 days.
+- Review history is stored per month (`reviews/YYYY-MM.json`): up to 50,000 events in memory, 5 MB per shard and 365 days.
 
 ## Privacy and security
 

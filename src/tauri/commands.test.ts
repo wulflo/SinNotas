@@ -7,6 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 import {
   deletePageCmd,
   findBacklinksCmd,
+  findBacklinksPageCmd,
   readFlashcardDecksCmd,
   readNoteSnapshotsCmd,
   readPagesCachedCmd,
@@ -15,6 +16,9 @@ import {
   restoreSnapshotCmd,
   savePageCmd,
   clearReviewProgressCmd,
+  clearFocusLogCmd,
+  readFocusLogCmd,
+  writeFocusLogCmd,
   writeFlashcardDecksCmd,
   writePageRevisionsCmd,
   writeReviewProgressCmd,
@@ -75,6 +79,18 @@ describe("adaptador tipado de comandos Tauri", () => {
     });
   });
 
+  it("findBacklinksPageCmd envía offset/limit y normaliza la ventana", async () => {
+    invokeMock.mockResolvedValueOnce({ items: [{ sourcePage: "C", lineNumber: 2 }], total: 7 });
+    const page = await findBacklinksPageCmd("C", 10, 25);
+    expect(invokeMock).toHaveBeenCalledWith("find_backlinks_page", {
+      pageTitle: "C",
+      offset: 10,
+      limit: 25,
+    });
+    expect(page.total).toBe(7);
+    expect(page.items[0]).toEqual({ source_page: "C", source_path: "", line_number: 2, snippet: "" });
+  });
+
   it("findBacklinksCmd normaliza snake_case y camelCase al tipo único", async () => {
     invokeMock.mockResolvedValueOnce([
       { source_page: "A", source_path: "pages/A.md", line_number: 3, snippet: "x" },
@@ -95,11 +111,20 @@ describe("adaptador tipado de comandos Tauri", () => {
     expect(invokeMock).toHaveBeenNthCalledWith(2, "write_flashcard_decks", { contents: "{}" });
   });
 
+  it("el registro de enfoque usa sus propios comandos", async () => {
+    await writeFocusLogCmd("{}");
+    await readFocusLogCmd();
+    await clearFocusLogCmd();
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "write_focus_log", { contents: "{}" });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "read_focus_log_all");
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "clear_focus_log");
+  });
+
   it("lecturas y borrado de progreso/mazos no envían argumentos", async () => {
     await readReviewProgressCmd();
     await readFlashcardDecksCmd();
     await clearReviewProgressCmd();
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_progress");
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_progress_all");
     expect(invokeMock).toHaveBeenNthCalledWith(2, "read_flashcard_decks");
     expect(invokeMock).toHaveBeenNthCalledWith(3, "clear_review_progress");
   });

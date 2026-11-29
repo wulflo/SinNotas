@@ -1,10 +1,25 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.6.0 · **Fecha:** 2026-11-28
+**Versión:** 0.6.1 · **Fecha:** 2026-11-29
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.6.1
+
+- **Diarios fragmentados:** repasos y minutos de enfoque se guardan en
+  `.sinnotas/progress/{reviews,focus}/YYYY-MM.json` con índice de meses; el
+  arranque lee solo la ventana reciente y el historico antiguo se consulta por año.
+- **Estadísticas:** tarjetas KPI y gráficas de barras por día/mes/franja horaria,
+  con flechas ‹/› para cambiar de año y cálculo bajo demanda.
+- **Borrado por ámbito:** los dos botones que borran logs preguntan si se borran
+  todos los años, solo los anteriores o solo el año actual. El tope web es 4 MB.
+- **Pomodoro y editor:** aro de cuentas más fino, glow configurable, editor de
+  tarjeta y contexto del bullet pulidos.
+- **Acerca de:** pestaña con versión (de `package.json`), propósito, creador y MIT.
+- **Escala:** consultas `{{query}}` limitadas, retroenlaces e historial de
+  snapshots paginados, árbol de mazos en una pasada y escrituras del diario por deltas.
 
 ## Cambios en 0.6.0
 
@@ -656,7 +671,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.6.0`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.6.1`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -668,12 +683,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.6.0"
-git tag -a v0.6.0 -m "v0.6.0"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.6.1"
+git tag -a v0.6.1 -m "v0.6.1"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.6.0
+git push origin v0.6.1
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -747,7 +762,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.6.0` (`versionCode 6000`)
+- Última release publicada: `0.6.1` (`versionCode 6001`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):
