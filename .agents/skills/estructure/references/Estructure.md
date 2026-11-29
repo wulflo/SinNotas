@@ -1115,7 +1115,7 @@ Resultados publicados en `docs/BENCHMARK-2026-10-29.md`: caché 5.000 notas frí
 
 | Workflow | Trigger | Resultado |
 | :--- | :--- | :--- |
-| `ci.yml` (547) | push/PR a main/master/develop + dispatch | `lint-and-test` (cargo test, tsc, vitest, clippy con Rust 1.100.0 fijado, audit) → APK debug y APK release **firmada** como artefacto (master/dispatch). |
+| `ci.yml` (547) | push/PR a main/master/develop + dispatch | `lint-and-test` (cargo test, tsc, vitest, clippy con Rust 1.100.0 fijado y componente `clippy`, audit) → APK debug y APK release **firmada** como artefacto (master/dispatch). |
 | `build.yml` (108) | push a master/main + dispatch | 4 instaladores (Windows, macOS ×2, Linux) como artefactos; **no crea release**. |
 | `package-linux.yml` (209) | `workflow_call` desde release + dispatch | `.deb` → staging `packaging/linux/deb-root/` → `.snap` (publicación opcional) y `.flatpak` GNOME 51. |
 | `release.yml` (569) | tag `v*` | `validate` (tag ↔ 5 versiones, tsc, test) → Android firmada + desktop ×3 (con `.sig` minisign) + Linux packages → `publish-release` con `prepare-release-assets.mjs` y `latest.json`. |
