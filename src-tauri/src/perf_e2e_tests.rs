@@ -28,9 +28,9 @@
 //! (JSON/Tauri) del payload al front y la construcción de árboles del
 //! editor. El arnés es una cota inferior del tiempo de app.
 
-use crate::metadata_cache::{self, CacheScanOutput};
 use crate::content_search::run_content_search;
 use crate::graph_links_from_cache;
+use crate::metadata_cache::{self, CacheScanOutput};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -49,8 +49,7 @@ fn is_reserved_dir_name(path: &Path) -> bool {
             .iter()
             .any(|reserved| name.eq_ignore_ascii_case(reserved))
     } else {
-        name == metadata_cache::CACHE_FILE_NAME
-            || name == metadata_cache::CACHE_DELTA_FILE_NAME
+        name == metadata_cache::CACHE_FILE_NAME || name == metadata_cache::CACHE_DELTA_FILE_NAME
     }
 }
 
@@ -60,9 +59,7 @@ fn copy_vault(src: &Path, dst: &Path) -> Result<u64, String> {
     let mut total = 0u64;
     let mut stack = vec![src.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        for entry in
-            fs::read_dir(&dir).map_err(|e| format!("read_dir {}: {e}", dir.display()))?
-        {
+        for entry in fs::read_dir(&dir).map_err(|e| format!("read_dir {}: {e}", dir.display()))? {
             let entry = entry.map_err(|e| e.to_string())?;
             let path = entry.path();
             let rel = path.strip_prefix(src).unwrap();
@@ -110,7 +107,10 @@ fn build_folded_index(
 ) -> HashMap<String, crate::FoldedNoteEntry> {
     let mut built = HashMap::with_capacity(entries.len());
     for (relative, note) in entries {
-        built.insert(relative.clone(), crate::VaultCacheRuntime::fold_note_entries(note));
+        built.insert(
+            relative.clone(),
+            crate::VaultCacheRuntime::fold_note_entries(note),
+        );
     }
     built
 }
@@ -149,7 +149,11 @@ mod perf_e2e {
                 .map(|d| d.as_millis())
                 .unwrap_or(0)
         ));
-        println!("[perf-e2e] Copiando {} → {} (sin caché)", source.display(), workdir.display());
+        println!(
+            "[perf-e2e] Copiando {} → {} (sin caché)",
+            source.display(),
+            workdir.display()
+        );
         let copy_started = Instant::now();
         let bytes = copy_vault(&source, &workdir).expect("la copia de la bóveda debe salir");
         println!(
@@ -224,13 +228,17 @@ mod perf_e2e {
         // 5) RETROENLACES: 10 títulos muestreados (nota con refs imaginables).
         {
             let titles: Vec<String> = sample(
-                &entries.values().map(|note| note.title.clone()).collect::<Vec<_>>(),
+                &entries
+                    .values()
+                    .map(|note| note.title.clone())
+                    .collect::<Vec<_>>(),
                 10,
             );
             let per_call = Instant::now();
             let mut total_hits = 0usize;
             for title in &titles {
-                total_hits += metadata_cache::find_cached_backlinks(&cold.cache, &root, title).len();
+                total_hits +=
+                    metadata_cache::find_cached_backlinks(&cold.cache, &root, title).len();
             }
             let wall = per_call.elapsed();
             println!(
@@ -286,7 +294,11 @@ mod perf_e2e {
                     .iter()
                     .map(|b| b.folded.clone())
                     .collect::<Vec<_>>();
-                let Some(pick) = blocks.iter().filter(|text| text.len() > 24).max_by_key(|text| text.len()) else {
+                let Some(pick) = blocks
+                    .iter()
+                    .filter(|text| text.len() > 24)
+                    .max_by_key(|text| text.len())
+                else {
                     continue;
                 };
                 let tokens: Vec<String> = pick

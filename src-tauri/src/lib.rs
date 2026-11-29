@@ -27,18 +27,30 @@ use walkdir::WalkDir;
 
 pub mod bibliography_lookup;
 pub mod content_search;
-use content_search::{ContentSearchHit, FoldedBlockEntry, FoldedNoteEntry, fold_text, visible_block_text, normalize_search_query, run_content_search, search_content, };
 #[cfg(test)]
 use content_search::{count_folded_occurrences, folded_bytes_to_utf16_index};
-use snapshots::{activate_snapshots, delete_all_snapshots, delete_note_snapshots, disable_snapshots, get_snapshot_state, list_active_snapshot_notes, migrate_internal_folders, migrate_legacy_snapshots, move_snapshot_dir_for_note, read_note_snapshots, restore_snapshot, snapshot_dir_for_note, snapshot_note_key, snapshot_root, tick_snapshots};
+use content_search::{
+    fold_text, normalize_search_query, run_content_search, search_content, visible_block_text,
+    ContentSearchHit, FoldedBlockEntry, FoldedNoteEntry,
+};
+use snapshots::{
+    activate_snapshots, delete_all_snapshots, delete_note_snapshots, disable_snapshots,
+    get_snapshot_state, list_active_snapshot_notes, migrate_internal_folders,
+    migrate_legacy_snapshots, move_snapshot_dir_for_note, read_note_snapshots, restore_snapshot,
+    snapshot_dir_for_note, snapshot_note_key, snapshot_root, tick_snapshots,
+};
 #[cfg(test)]
-use snapshots::{activate_snapshots_in_root, delete_all_snapshots_from_root, disable_snapshots_in_root, list_active_snapshot_notes_from_root, read_note_snapshot_config, read_note_snapshots_from_root, restore_snapshot_from_root, tick_snapshots_in_root, write_note_snapshot_config};
+use snapshots::{
+    activate_snapshots_in_root, delete_all_snapshots_from_root, disable_snapshots_in_root,
+    list_active_snapshot_notes_from_root, read_note_snapshot_config, read_note_snapshots_from_root,
+    restore_snapshot_from_root, tick_snapshots_in_root, write_note_snapshot_config,
+};
 
 pub mod metadata_cache;
 pub mod pdf;
-mod snapshots;
 #[cfg(test)]
 mod perf_e2e_tests;
+mod snapshots;
 
 /// Trait que abstrae el almacenamiento de la bóveda.
 /// Permite implementaciones para filesystem local (FsStorage) y SAF (SafStorage).
@@ -775,8 +787,6 @@ fn default_blocks_loaded() -> bool {
     true
 }
 
-
-
 /// FASE 4-C: adyacencia del grafo servida desde la caché de Rust. Una entrada
 /// por nota con wikilinks salientes; el front arma las aristas comprobando la
 /// existencia del destino por título exacto (igual que hacía con
@@ -796,7 +806,9 @@ pub struct GraphLinksEntry {
 
 /// Núcleo de `graph_links`, libre para probarlo sin `AppHandle`: filtra los
 /// wikilinks cacheados por nota. Notas sin wikilinks se omiten del payload.
-fn graph_links_from_cache(cache: &BTreeMap<String, metadata_cache::CachedNote>) -> Vec<GraphLinksEntry> {
+fn graph_links_from_cache(
+    cache: &BTreeMap<String, metadata_cache::CachedNote>,
+) -> Vec<GraphLinksEntry> {
     let mut entries = Vec::with_capacity(cache.len());
     for note in cache.values() {
         let targets = note
@@ -823,7 +835,6 @@ fn graph_links_from_runtime(runtime: &Arc<VaultCacheRuntime>) -> Vec<GraphLinksE
         Err(_) => Vec::new(),
     }
 }
-
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -872,10 +883,7 @@ fn cache_sync_state(cache_state: &VaultCacheState) -> (Option<u64>, u64) {
                 Ok(cache) => Some(metadata_cache::vault_fingerprint(&cache)),
                 Err(_) => None,
             };
-            (
-                fingerprint,
-                runtime.revision.load(Ordering::SeqCst),
-            )
+            (fingerprint, runtime.revision.load(Ordering::SeqCst))
         })
         .unwrap_or((None, 0))
 }
@@ -949,7 +957,6 @@ async fn read_pages_cached(
     };
     Ok(runtime.read_pages_cached(&paths))
 }
-
 
 /// FASE 4-C: adyacencia del grafo desde la caché (solo bóvedas locales). El
 /// front monta las aristas con su criterio de existencia (título exacto) y
@@ -1840,9 +1847,10 @@ impl VaultCacheRuntime {
                 0
             }
         };
-        let pending =
-            self.pending_delta_records
-                .fetch_add(appended, Ordering::Relaxed) + appended;
+        let pending = self
+            .pending_delta_records
+            .fetch_add(appended, Ordering::Relaxed)
+            + appended;
         if pending >= metadata_cache::CACHE_DELTA_COMPACT_RECORDS {
             let snapshot = match self.cache.lock() {
                 Ok(cache) => cache.clone(),
@@ -1868,7 +1876,9 @@ impl VaultCacheRuntime {
                 Err(_) => return result,
             };
             for path in paths {
-                let Some(absolute) = self.resolve_note_input(path) else { continue };
+                let Some(absolute) = self.resolve_note_input(path) else {
+                    continue;
+                };
                 let Some(relative) = metadata_cache::relative_note_path(&self.root, &absolute)
                 else {
                     continue;
@@ -2311,7 +2321,6 @@ pub(crate) fn stable_content_hash(bytes: &[u8]) -> String {
     }
     format!("{hash:016x}")
 }
-
 
 /// Migra el historial antiguo de `.sinnotas/revisions` al nuevo formato de
 /// `.sinnotas/chronos/`. Es idempotente: los archivos ya migrados se omiten.
@@ -2787,7 +2796,11 @@ async fn load_vault(
                 .and_then(|name| name.to_str())
                 .unwrap_or("Vault")
                 .to_string();
-            let (pages, skipped) = match cache_state.activate(&app, &root, metadata_only.unwrap_or(false)) {
+            let (pages, skipped) = match cache_state.activate(
+                &app,
+                &root,
+                metadata_only.unwrap_or(false),
+            ) {
                 Ok(result) => result,
                 Err(error) => {
                     eprintln!("No se pudo usar la caché de metadatos ({error}); se usa el escaneo completo.");
@@ -2849,7 +2862,11 @@ async fn load_vault(
                 .forbid_directory(&legacy_progress_path, true);
 
             let vault_name = "Vault local".to_string();
-            let (pages, skipped) = match cache_state.activate(&app, &root, metadata_only.unwrap_or(false)) {
+            let (pages, skipped) = match cache_state.activate(
+                &app,
+                &root,
+                metadata_only.unwrap_or(false),
+            ) {
                 Ok(result) => result,
                 Err(error) => {
                     eprintln!("No se pudo usar la caché de metadatos ({error}); se usa el escaneo completo.");
@@ -3465,7 +3482,10 @@ fn merge_index_months(existing: Vec<String>, incoming: &[String]) -> Vec<String>
 }
 
 async fn read_review_index(storage: &Arc<dyn VaultStorage>) -> Result<Vec<String>, String> {
-    let Some(raw) = storage.read_progress_file(REVIEW_PROGRESS_INDEX_PATH).await? else {
+    let Some(raw) = storage
+        .read_progress_file(REVIEW_PROGRESS_INDEX_PATH)
+        .await?
+    else {
         return Ok(Vec::new());
     };
     let months: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
@@ -3477,14 +3497,16 @@ async fn read_review_index(storage: &Arc<dyn VaultStorage>) -> Result<Vec<String
 
 /// Borra todos los shards del diario y su índice.
 #[tauri::command]
-async fn clear_review_progress(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<(), String> {
+async fn clear_review_progress(state: tauri::State<'_, ActiveVault>) -> Result<(), String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
     let empty = "{\"version\":1,\"entries\":[]}";
-    storage.write_progress_file(REVIEW_PROGRESS_PATH, empty).await?;
-    storage.write_progress_file(REVIEW_PROGRESS_INDEX_PATH, "[]").await?;
+    storage
+        .write_progress_file(REVIEW_PROGRESS_PATH, empty)
+        .await?;
+    storage
+        .write_progress_file(REVIEW_PROGRESS_INDEX_PATH, "[]")
+        .await?;
     for month in recent_months(read_review_index(&storage).await?) {
         storage
             .write_progress_file(&review_shard_path(&month), empty)
@@ -3678,9 +3700,7 @@ async fn write_focus_log(
 
 /// Borra todos los shards del registro de enfoques.
 #[tauri::command]
-async fn clear_focus_log(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<(), String> {
+async fn clear_focus_log(state: tauri::State<'_, ActiveVault>) -> Result<(), String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
     let months: Vec<String> = storage
@@ -3801,7 +3821,6 @@ fn write_page_revisions(
     let json = serde_json::to_string(&revisions).map_err(|e| e.to_string())?;
     write_file_atomically(&revisions_path, &json)
 }
-
 
 /// Guarda el texto plano de una nota mostrando el diálogo nativo de guardado
 /// desde el backend. Devuelve la ruta guardada, o `None` si el usuario canceló.
@@ -4078,9 +4097,7 @@ fn store_image_in_vault(
 }
 
 #[tauri::command]
-fn pdf_list(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Vec<pdf::PdfListItem>, String> {
+fn pdf_list(state: tauri::State<'_, ActiveVault>) -> Result<Vec<pdf::PdfListItem>, String> {
     let root = active_root(&state)?;
     pdf::list(&root)
 }
@@ -4159,10 +4176,7 @@ fn pdf_set_expiry(
 }
 
 #[tauri::command(async)]
-fn pdf_delete(
-    path: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<bool, String> {
+fn pdf_delete(path: String, state: tauri::State<'_, ActiveVault>) -> Result<bool, String> {
     let root = active_root(&state)?;
     pdf::delete_document(&root, &path)
 }
@@ -4178,10 +4192,7 @@ fn pdf_save_capture(
 }
 
 #[tauri::command(async)]
-fn pdf_unlink(
-    path: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<bool, String> {
+fn pdf_unlink(path: String, state: tauri::State<'_, ActiveVault>) -> Result<bool, String> {
     let root = active_root(&state)?;
     pdf::unlink(&root, &path)
 }
@@ -4379,9 +4390,9 @@ fn collect_backlinks(
     state: &tauri::State<'_, ActiveVault>,
     cache_state: &tauri::State<'_, VaultCacheState>,
 ) -> Result<Vec<Backlink>, String> {
-    let vault_path = active_root(&state)?;
+    let vault_path = active_root(state)?;
     if let Some(runtime) = cache_state.current() {
-        return Ok(runtime.find_backlinks(&page_title));
+        return Ok(runtime.find_backlinks(page_title));
     }
     let mut backlinks = Vec::new();
     // Paridad con la extracción cacheada: `[[Título]]` y `[[Título|Alias]]`
@@ -4818,9 +4829,7 @@ fn desktop_install_kind() -> &'static str {
     }
 
     // Flatpak exporta FLATPAK_ID y crea /.flatpak-info dentro del sandbox.
-    if std::env::var_os("FLATPAK_ID").is_some()
-        || std::path::Path::new("/.flatpak-info").exists()
-    {
+    if std::env::var_os("FLATPAK_ID").is_some() || std::path::Path::new("/.flatpak-info").exists() {
         return "flatpak";
     }
 
@@ -5053,9 +5062,7 @@ fn windows_bios_reports_vm() -> bool {
 fn detect_software_rendering() -> bool {
     #[cfg(target_os = "linux")]
     {
-        linux_dmi_reports_vm()
-            || linux_cpu_reports_hypervisor()
-            || !linux_has_dri_device()
+        linux_dmi_reports_vm() || linux_cpu_reports_hypervisor() || !linux_has_dri_device()
     }
     #[cfg(target_os = "windows")]
     {
@@ -5115,8 +5122,7 @@ fn configure_windows_browser_args(context: &mut tauri::Context<tauri::Wry>) {
 
     // Son los argumentos que wry aplica cuando no se configura nada. Al
     // reemplazar la lista hay que conservarlos para no perder sus ajustes.
-    const WRY_DEFAULT_ARGS: &str =
-        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+    const WRY_DEFAULT_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
     for window in &mut context.config_mut().app.windows {
         let args = window
@@ -5323,9 +5329,7 @@ mod tests {
     #[test]
     fn read_text_bounded_rejects_oversized_notes() {
         let bytes = vec![b'a'; NOTE_MAX_BYTES as usize + 1];
-        assert!(
-            read_text_bounded(std::io::Cursor::new(bytes), NOTE_MAX_BYTES as usize).is_err()
-        );
+        assert!(read_text_bounded(std::io::Cursor::new(bytes), NOTE_MAX_BYTES as usize).is_err());
     }
 
     #[test]
@@ -6697,12 +6701,20 @@ mod tests {
         assert!(!valid_review_month("2026-13"));
         assert!(!valid_review_month("2026-1"));
         assert!(is_review_shard_path(REVIEW_PROGRESS_INDEX_PATH));
-        assert!(is_review_shard_path(".sinnotas/progress/reviews/2026-11.json"));
-        assert!(!is_review_shard_path(".sinnotas/progress/reviews/2026-13.json"));
-        assert!(!is_review_shard_path(".sinnotas/progress/reviews/../../lib.rs"));
+        assert!(is_review_shard_path(
+            ".sinnotas/progress/reviews/2026-11.json"
+        ));
+        assert!(!is_review_shard_path(
+            ".sinnotas/progress/reviews/2026-13.json"
+        ));
+        assert!(!is_review_shard_path(
+            ".sinnotas/progress/reviews/../../lib.rs"
+        ));
         assert!(is_focus_shard_path(FOCUS_LOG_INDEX_PATH));
         assert!(is_focus_shard_path(".sinnotas/progress/focus/2026-11.json"));
-        assert!(!is_focus_shard_path(".sinnotas/progress/focus/2026-13.json"));
+        assert!(!is_focus_shard_path(
+            ".sinnotas/progress/focus/2026-13.json"
+        ));
         let months = vec![
             "2024-12".to_string(),
             "2025-01".to_string(),
@@ -6710,11 +6722,20 @@ mod tests {
             "2026-11".to_string(),
             "malformed".to_string(),
         ];
-        assert_eq!(months_for_scope(months.clone(), "previous", 2026), ["2024-12", "2025-01"]);
-        assert_eq!(months_for_scope(months.clone(), "current", 2026), ["2026-01", "2026-11"]);
+        assert_eq!(
+            months_for_scope(months.clone(), "previous", 2026),
+            ["2024-12", "2025-01"]
+        );
+        assert_eq!(
+            months_for_scope(months.clone(), "current", 2026),
+            ["2026-01", "2026-11"]
+        );
         assert_eq!(months_for_scope(months.clone(), "all", 2026).len(), 4);
         assert_eq!(months_for_scope(months, "unknown", 2026).len(), 0);
-        assert_eq!(months_of_year(vec!["2025-01".into(), "2026-01".into()], 2026), ["2026-01"]);
+        assert_eq!(
+            months_of_year(vec!["2025-01".into(), "2026-01".into()], 2026),
+            ["2026-01"]
+        );
     }
 
     #[test]
@@ -6730,7 +6751,12 @@ mod tests {
         assert_eq!(page.total, 5);
         assert_eq!(page.items.len(), 2);
         assert_eq!(page.items[0].source_page, "Nota 2");
-        assert_eq!(paginate_backlinks((0..5).map(sample).collect(), 0, 999).items.len(), 5);
+        assert_eq!(
+            paginate_backlinks((0..5).map(sample).collect(), 0, 999)
+                .items
+                .len(),
+            5
+        );
     }
 
     #[test]
@@ -6738,7 +6764,12 @@ mod tests {
         let current = current_year_month();
         let cutoff = months_back(&current, 12);
         let ancient = months_back(&current, 24);
-        let months = vec![ancient.clone(), cutoff.clone(), current.clone(), "malformed".into()];
+        let months = vec![
+            ancient.clone(),
+            cutoff.clone(),
+            current.clone(),
+            "malformed".into(),
+        ];
 
         // El índice conserva meses antiguos aunque el contenido recién escrito
         // solo traiga el mes actual (el diario en memoria se recorta a 365 días).
@@ -6770,7 +6801,10 @@ mod tests {
         assert_eq!(grouped.len(), 2);
         assert_eq!(grouped.get("2026-10").unwrap().matches("\"id\"").count(), 2);
         assert_eq!(grouped.get("2026-11").unwrap().matches("\"id\"").count(), 1);
-        assert_eq!(review_shard_path("2026-11"), ".sinnotas/progress/reviews/2026-11.json");
+        assert_eq!(
+            review_shard_path("2026-11"),
+            ".sinnotas/progress/reviews/2026-11.json"
+        );
     }
 
     #[test]
@@ -6989,13 +7023,14 @@ mod tests {
         assert_eq!(folded.blocks.len(), 1);
         assert_eq!(folded.blocks[0].id, "hijo-img");
 
-        let only_properties =
-            test_note("b.md", "B", vec![test_block("p-1", "text", "card-s:: 0.4", vec![])]);
-        assert!(
-            VaultCacheRuntime::fold_note_entries(&only_properties)
-                .blocks
-                .is_empty()
+        let only_properties = test_note(
+            "b.md",
+            "B",
+            vec![test_block("p-1", "text", "card-s:: 0.4", vec![])],
         );
+        assert!(VaultCacheRuntime::fold_note_entries(&only_properties)
+            .blocks
+            .is_empty());
     }
 
     #[test]
@@ -7018,21 +7053,18 @@ mod tests {
         let note_b = test_note(
             "b.md",
             "B",
-            vec![test_block("solo-cafe", "text", "café café café宝贵的 café", vec![])],
+            vec![test_block(
+                "solo-cafe",
+                "text",
+                "café café café宝贵的 café",
+                vec![],
+            )],
         );
 
-        let cache = BTreeMap::from([
-            ("a.md".to_string(), note_a),
-            ("b.md".to_string(), note_b),
-        ]);
+        let cache = BTreeMap::from([("a.md".to_string(), note_a), ("b.md".to_string(), note_b)]);
         let folded_map: HashMap<String, FoldedNoteEntry> = cache
             .iter()
-            .map(|(relative, note)| {
-                (
-                    relative.clone(),
-                    VaultCacheRuntime::fold_note_entries(note),
-                )
-            })
+            .map(|(relative, note)| (relative.clone(), VaultCacheRuntime::fold_note_entries(note)))
             .collect();
 
         // AND: la nota B descartada por no tener el segundo token.
@@ -7080,12 +7112,7 @@ mod tests {
         let cache_c = BTreeMap::from([("c.md".to_string(), note_accents)]);
         let folded_c: HashMap<String, FoldedNoteEntry> = cache_c
             .iter()
-            .map(|(relative, note)| {
-                (
-                    relative.clone(),
-                    VaultCacheRuntime::fold_note_entries(note),
-                )
-            })
+            .map(|(relative, note)| (relative.clone(), VaultCacheRuntime::fold_note_entries(note)))
             .collect();
         let hits = run_content_search(
             &folded_c,
@@ -7117,12 +7144,7 @@ mod tests {
         }
         let folded_map: HashMap<String, FoldedNoteEntry> = cache
             .iter()
-            .map(|(relative, note)| {
-                (
-                    relative.clone(),
-                    VaultCacheRuntime::fold_note_entries(note),
-                )
-            })
+            .map(|(relative, note)| (relative.clone(), VaultCacheRuntime::fold_note_entries(note)))
             .collect();
 
         // Empate en apariciones => orden alfabético; límite 2 trunca.
@@ -7138,26 +7160,22 @@ mod tests {
         assert_eq!(hits[1].page.title, "M");
 
         // Consulta vacía o límite 0: sin resultados (guardas del método).
-        assert!(
-            run_content_search(
-                &folded_map,
-                &cache,
-                &root,
-                &normalize_search_query("   "),
-                25
-            )
-            .is_empty()
-        );
-        assert!(
-            run_content_search(
-                &folded_map,
-                &cache,
-                &root,
-                &normalize_search_query("cafe"),
-                0
-            )
-            .is_empty()
-        );
+        assert!(run_content_search(
+            &folded_map,
+            &cache,
+            &root,
+            &normalize_search_query("   "),
+            25
+        )
+        .is_empty());
+        assert!(run_content_search(
+            &folded_map,
+            &cache,
+            &root,
+            &normalize_search_query("cafe"),
+            0
+        )
+        .is_empty());
 
         fs::remove_dir_all(root).ok();
     }
@@ -7198,8 +7216,11 @@ mod tests {
             is_tag: false,
         }];
         // Sin wikilinks => fuera del payload.
-        let mut note_solo =
-            test_note("sola.md", "Sola", vec![test_block("b3", "text", "sin enlaces", vec![])]);
+        let mut note_solo = test_note(
+            "sola.md",
+            "Sola",
+            vec![test_block("b3", "text", "sin enlaces", vec![])],
+        );
         note_solo.links = vec![metadata_cache::CachedLinkReference {
             target: "Papel".to_string(),
             line_number: 1,

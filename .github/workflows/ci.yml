@@ -20,7 +20,7 @@ concurrency:
 # GitHub; los SHA falsos hacen fallar el checkout antes de compilar).
 # - actions/checkout v4.2.2
 # - actions/setup-node v4.4.0
-# - dtolnay/rust-toolchain stable (2026-10)
+# - dtolnay/rust-toolchain 1.100.0 (SHA verificado por la API de GitHub)
 # - swatinem/rust-cache v2.8.0
 # - actions/upload-artifact v4.6.0
 
@@ -49,7 +49,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # 1.100.0
 
       - name: Cache Rust dependencies
         uses: swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
@@ -109,7 +109,7 @@ jobs:
           java-version: "17"
 
       - name: Setup Rust toolchain + target Android
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # 1.100.0
         with:
           targets: aarch64-linux-android
 
@@ -246,7 +246,7 @@ jobs:
           java-version: "17"
 
       - name: Setup Rust toolchain + target Android
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # 1.100.0
         with:
           targets: aarch64-linux-android
 

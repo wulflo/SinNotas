@@ -399,7 +399,8 @@ pub fn append_cache_delta(
             .map_err(|error| format!("No se pudo serializar el delta: {error}"))?;
         file.write_all(&(payload.len() as u32).to_le_bytes())
             .map_err(|error| error.to_string())?;
-        file.write_all(&payload).map_err(|error| error.to_string())?;
+        file.write_all(&payload)
+            .map_err(|error| error.to_string())?;
         count += 1;
     }
     for (relative, deleted_at_ns) in removed {
@@ -414,7 +415,8 @@ pub fn append_cache_delta(
             .map_err(|error| format!("No se pudo serializar el delta: {error}"))?;
         file.write_all(&(payload.len() as u32).to_le_bytes())
             .map_err(|error| error.to_string())?;
-        file.write_all(&payload).map_err(|error| error.to_string())?;
+        file.write_all(&payload)
+            .map_err(|error| error.to_string())?;
         count += 1;
     }
     file.sync_all().map_err(|error| error.to_string())?;
@@ -445,11 +447,7 @@ pub fn load_cache_delta(root: &Path) -> Option<Vec<CacheDeltaRecord>> {
     if bytes.len() < 8 || &bytes[..4] != CACHE_DELTA_MAGIC {
         return None;
     }
-    let version = u32::from_le_bytes(
-        bytes[4..8]
-            .try_into()
-            .ok()?,
-    );
+    let version = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
     if version != CACHE_DELTA_FORMAT_VERSION {
         return None;
     }
@@ -1279,7 +1277,10 @@ mod tests {
         assert!(!metadata_page.blocks_loaded);
         assert_eq!(metadata_page.block_count, 3);
         assert_eq!(metadata_page.title, "nota");
-        assert_eq!(metadata_page.path, root.join("pages/nota.md").to_string_lossy());
+        assert_eq!(
+            metadata_page.path,
+            root.join("pages/nota.md").to_string_lossy()
+        );
 
         // Modo completo: bloques presentes y conteo coherente.
         let full_scan = load_or_scan_vault_with_mode(&root, false).unwrap();
@@ -1358,7 +1359,8 @@ mod tests {
         assert!(reloaded.entries.is_empty());
 
         // Borrado con recreación posterior (mtime > delete): la recreación gana.
-        let recreated = cached_note_from_content("pages/nota.md", 1_000, 0, 10, "- nueva\n").unwrap();
+        let recreated =
+            cached_note_from_content("pages/nota.md", 1_000, 0, 10, "- nueva\n").unwrap();
         append_cache_delta(
             &root,
             &[("pages/nota.md".to_string(), recreated)],
@@ -1392,8 +1394,7 @@ mod tests {
     fn journal_tail_damage_is_tolerated_and_header_versioning_rejects_old_layouts() {
         let root = test_root("delta-damage");
         let note = cached_note_from_content("pages/nota.md", 100, 0, 10, "- contenido\n").unwrap();
-        let other =
-            cached_note_from_content("pages/nota.md", 200, 0, 10, "- segundo\n").unwrap();
+        let other = cached_note_from_content("pages/nota.md", 200, 0, 10, "- segundo\n").unwrap();
         append_cache_delta(
             &root,
             &[
@@ -1485,7 +1486,10 @@ mod tests {
         let output = load_or_scan_vault(&root).unwrap();
         assert!(output.stats.cache_written);
         let journal = load_cache_delta(&root).unwrap_or_default();
-        assert!(journal.is_empty(), "el diario debe vaciarse tras el cold scan");
+        assert!(
+            journal.is_empty(),
+            "el diario debe vaciarse tras el cold scan"
+        );
         let reloaded = load_or_scan_vault(&root).unwrap();
         assert!(reloaded
             .pages

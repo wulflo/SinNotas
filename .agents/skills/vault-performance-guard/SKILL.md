@@ -40,7 +40,7 @@ git diff --check
 ```
 
 - `npx tsc --noEmit` detecta tipos e imports sin usar; no hace falta `knip`/`jscpd` (no están en `devDependencies` y requerirían red).
-- `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` si se tocó Rust.
+- `cargo clippy --locked -- -D warnings` y `cargo fmt -- --check` si se tocó Rust (en CI, Rust fijado a 1.100.0).
 - Buscar comandos `#[tauri::command]` registrados en `invoke_handler` que ya no se llamen desde el frontend; y exportaciones TS que nadie importa tras el refactor. Revisar también los `invoke` directos que aún no usan `src/tauri/commands.ts` y los tests que quedaron huérfanos al borrar un helper (caso real: `buildReviewHeatmap()` y 4 tests suyos se eliminaron juntos).
 - Revisar que no queden estilos CSS huérfanos introducidos por el cambio (buscar la clase en `src/`, `index.html` y los temas).
 

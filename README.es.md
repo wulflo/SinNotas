@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.1"><img src="https://img.shields.io/badge/version-0.6.1-4f7cff?style=flat-square" alt="Versión 0.6.1"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/version-0.6.2-4f7cff?style=flat-square" alt="Versión 0.6.2"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.6.1:** shards mensuales para repasos y minutos de enfoque, estadísticas por año con gráficas de barras y flechas, borrado de logs por ámbito (todos / años anteriores / año actual), pestaña **Acerca de** y paginación de retroenlaces e historial de snapshots en bóvedas grandes. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.6.1).
+> **Novedades en 0.6.2:** release de mantenimiento — corregido el error de lint del CI de 0.6.1, Rust fijado a 1.100.0 en CI para chequeos reproducibles, formato limpio e índice técnico actualizado. Sin cambios visibles para el usuario. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.6.2).
 
-> **Anterior (0.6.0):** cabecera y explorador de Flashcards unificados, botón **↗** para ir desde cada tarjeta al bullet de su nota, contexto del bullet padre con Markdown renderizado y atajos `Tab`/`Shift+Tab` y de tarjetas corregidos.
+> **Anterior (0.6.1):** shards mensuales para repasos y minutos de enfoque, estadísticas por año con gráficas de barras y flechas, borrado de logs por ámbito (todos / años anteriores / año actual), pestaña **Acerca de** y paginación de retroenlaces e historial de snapshots en bóvedas grandes.
 
 ---
 

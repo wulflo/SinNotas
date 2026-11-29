@@ -1,10 +1,19 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.6.1 · **Fecha:** 2026-11-29
+**Versión:** 0.6.2 · **Fecha:** 2026-11-29
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.6.2
+
+- **CI:** corregidos los dos `needless_borrow` de `collect_backlinks` que hacían
+  fallar `cargo clippy --locked -- -D warnings`.
+- **Toolchain:** `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala
+  Rust 1.100.0, para que un clippy futuro no rompa el pipeline sin cambios en el repo.
+- **Mantenimiento:** formato Rust limpio (`cargo fmt --check`) e índice técnico
+  (`Estructure.md`) con las líneas y versiones actualizadas. Sin cambios funcionales.
 
 ## Cambios en 0.6.1
 
@@ -671,7 +680,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.6.1`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.6.2`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -683,12 +692,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.6.1"
-git tag -a v0.6.1 -m "v0.6.1"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.6.2"
+git tag -a v0.6.2 -m "v0.6.2"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.6.1
+git push origin v0.6.2
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -762,7 +771,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.6.1` (`versionCode 6001`)
+- Última release publicada: `0.6.2` (`versionCode 6002`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

@@ -2,8 +2,8 @@
 
 > **Índice técnico extremadamente detallado de Sin Notas.**
 >
-> Versión del código indexada: **0.6.1** (`package.json`), 2026-11-29.
-> Fecha del índice: **2026-11-27**, actualizado **2026-11-28** (de `f230f45` a la fase 12, centrado del grafo). Los números de línea son de la versión 0.5.6; buscar siempre por símbolo.
+> Versión del código indexada: **0.6.2** (`package.json`), 2026-11-29.
+> Fecha del índice: **2026-11-27**, actualizado **2026-11-29** (release 0.6.2: CI, formato y referencias). Los números de línea son de la versión 0.6.2; buscar siempre por símbolo.
 >
 > Este documento **no modifica ni describe cambios en el código**: es solo un mapa de referencia.
 > Responde a la pregunta _«¿dónde está la pieza que hace que funcione cada cosa?»_.
@@ -18,7 +18,7 @@
 
 | Notación | Significado |
 | :--- | :--- |
-| `ruta/archivo.ts:123` | Archivo y línea aproximada donde empieza el símbolo. Las líneas son las de la versión 0.5.6 y pueden moverse con edits posteriores; el **nombre del símbolo** es el dato estable. |
+| `ruta/archivo.ts:123` | Archivo y línea aproximada donde empieza el símbolo. Las líneas son las de la versión 0.6.2 y pueden moverse con edits posteriores; el **nombre del símbolo** es el dato estable. |
 | `símbolo()` | Función o método exportado. Si va precedido de `privado:` no se exporta. |
 | `#[tauri::command]` | Función Rust expuesta al frontend mediante `invoke("nombre")`. |
 | `LNNN` | Número de línea dentro del archivo que se está describiendo. |
@@ -176,39 +176,39 @@
 
 ### 1.6 Frontera TypeScript ↔ Rust: tabla `invoke` ↔ comando
 
-El frontend llama al backend con `invoke("nombre", args)` desde `@tauri-apps/api/core`. Esta es la lista completa de la superficie expuesta. El registro está en `src-tauri/src/lib.rs:6040-6088` (`tauri::generate_handler!`).
+El frontend llama al backend con `invoke("nombre", args)` desde `@tauri-apps/api/core`. Esta es la lista completa de la superficie expuesta. El registro está en `src-tauri/src/lib.rs:5196-5256` (`tauri::generate_handler!`).
 
 | Comando `invoke` | Definición Rust | Dominio | Quién lo llama (frontend) |
 | :--- | :--- | :--- | :--- |
-| `load_vault` | `lib.rs:3755` | Bóveda | `store/vault.ts`, `desktop.ts`, `mobile/review-app.ts` |
-| `vault_sync_state` | `lib.rs:1103` | Bóveda / watcher | `desktop.ts` |
-| `read_pages_cached` | `lib.rs:1139` | Bóveda / caché | `store/vault.ts` |
+| `load_vault` | `lib.rs:2619` | Bóveda | `store/vault.ts`, `desktop.ts`, `mobile/review-app.ts` |
+| `vault_sync_state` | `lib.rs:913` | Bóveda / watcher | `desktop.ts` |
+| `read_pages_cached` | `lib.rs:949` | Bóveda / caché | `store/vault.ts` |
 | `search_content` | `content_search.rs` | Búsqueda | `desktop.ts` → `store/content-search.ts` |
-| `graph_links` | `lib.rs:1173` | Grafo | `desktop.ts` |
+| `graph_links` | `lib.rs:965` | Grafo | `desktop.ts` |
 | `find_backlinks` | `lib.rs` | Todos los retroenlaces (reescritura al renombrar) | `store/vault.ts` |
 | `find_backlinks_page` | `lib.rs` | Ventana `offset`/`limit` con `total` para el panel | `tauri/commands.ts findBacklinksPageCmd` → `desktop.ts renderBacklinks` |
 | `bibliography_lookup` | `bibliography_lookup.rs:156` | Bibliografía | `views/bibliography-lookup.ts` |
-| `pick_vault_root` | `lib.rs:3655` | Bóveda / diálogo | `desktop.ts`, `mobile/review-app.ts` |
-| `list_system_fonts` | `lib.rs:5496` | Tipografía | `desktop.ts` |
-| `resolve_image_path` | `lib.rs:4035` | Imágenes | `desktop.ts`, `mobile/review-app.ts` |
-| `read_image_data` | `lib.rs:4070` | Imágenes | `desktop.ts`, `mobile/review-app.ts` |
-| `read_page` | `lib.rs:4101` | Bóveda | `store/vault.ts` |
-| `read_note_created_times` | `lib.rs:4153` | Bóveda | `desktop.ts` |
-| `save_page` | `lib.rs:4329` | Bóveda | `store/vault.ts` |
-| `delete_page` | `lib.rs:5328` | Bóveda | `desktop.ts` |
-| `rename_page` | `lib.rs:5417` | Bóveda | `store/vault.ts`, `desktop.ts` |
-| `open_note_with_default_app` | `lib.rs:5395` (desktop) / `5412` (móvil, stub) | Bóveda | `desktop.ts` |
-| `export_page_text` | `lib.rs:4692` | Exportación | `desktop.ts` |
+| `pick_vault_root` | `lib.rs:2513` | Bóveda / diálogo | `desktop.ts`, `mobile/review-app.ts` |
+| `list_system_fonts` | `lib.rs:4657` | Tipografía | `desktop.ts` |
+| `resolve_image_path` | `lib.rs:2908` | Imágenes | `desktop.ts`, `mobile/review-app.ts` |
+| `read_image_data` | `lib.rs:2943` | Imágenes | `desktop.ts`, `mobile/review-app.ts` |
+| `read_page` | `lib.rs:2982` | Bóveda | `store/vault.ts` |
+| `read_note_created_times` | `lib.rs:3034` | Bóveda | `desktop.ts` |
+| `save_page` | `lib.rs:3246` | Bóveda | `store/vault.ts` |
+| `delete_page` | `lib.rs:4489` | Bóveda | `desktop.ts` |
+| `rename_page` | `lib.rs:4578` | Bóveda | `store/vault.ts`, `desktop.ts` |
+| `open_note_with_default_app` | `lib.rs:4556` (desktop) / `4573` (móvil, stub) | Bóveda | `desktop.ts` |
+| `export_page_text` | `lib.rs:3828` | Exportación | `desktop.ts` |
 | `read_review_progress_all` | `lib.rs` | Progreso (lee todos los shards mensuales) | `store/review-progress.ts` |
 | `read_focus_log_all` / `write_focus_log` / `clear_focus_log` | `lib.rs` | Registro de enfoques mensual | `store/focus-log.ts` |
 | `read_review_progress_year` / `read_focus_log_year` | `lib.rs` | Lee solo los shards de un año (paginación de Estadísticas) | `store/review-progress.ts`, `store/focus-log.ts` |
 | `clear_review_progress_scope` / `clear_focus_log_scope` | `lib.rs` | Borra logs por ámbito (`all`/`previous`/`current`) | `store/log-scope.ts` |
-| `write_review_progress` | `lib.rs:4475` | Progreso | `store/review-progress.ts` |
-| `clear_review_progress` | `lib.rs:4454` | Progreso | `desktop.ts` |
-| `read_flashcard_decks` | `lib.rs:4496` | Mazos | `store/flashcard-deck-storage.ts` |
-| `write_flashcard_decks` | `lib.rs:4508` | Mazos | `store/flashcard-deck-storage.ts` |
-| `read_page_revisions` | `lib.rs:4523` | Historial | `store/vault.ts` |
-| `write_page_revisions` | `lib.rs:4535` | Historial | `store/vault.ts` |
+| `write_review_progress` | `lib.rs:3541` | Progreso | `store/review-progress.ts` |
+| `clear_review_progress` | `lib.rs:3500` | Progreso | `desktop.ts` |
+| `read_flashcard_decks` | `lib.rs:3774` | Mazos | `store/flashcard-deck-storage.ts` |
+| `write_flashcard_decks` | `lib.rs:3786` | Mazos | `store/flashcard-deck-storage.ts` |
+| `read_page_revisions` | `lib.rs:3801` | Historial | `store/vault.ts` |
+| `write_page_revisions` | `lib.rs:3813` | Historial | `store/vault.ts` |
 | `get_snapshot_state` | `snapshots.rs` | Snapshots | `desktop.ts` |
 | `activate_snapshots` | `snapshots.rs` | Snapshots | `desktop.ts` |
 | `disable_snapshots` | `snapshots.rs` | Snapshots | `desktop.ts` |
@@ -219,22 +219,22 @@ El frontend llama al backend con `invoke("nombre", args)` desde `@tauri-apps/api
 | `read_note_snapshots` | `snapshots.rs` | Snapshots | `desktop.ts` |
 | `restore_snapshot` | `snapshots.rs` | Snapshots | `desktop.ts` |
 | `migrate_legacy_snapshots` | `snapshots.rs` | Snapshots | `desktop.ts` |
-| `pdf_list` | `lib.rs:4964` | PDF | `views/pdf-view.ts` |
-| `pdf_open` | `lib.rs:4972` | PDF | `views/pdf-view.ts` |
-| `pdf_render_page` | `lib.rs:4982` | PDF | `views/pdf-view.ts` |
-| `pdf_import` | `lib.rs:4995` | PDF | `views/pdf-view.ts` |
-| `pdf_page_text` | `lib.rs:5024` | PDF | `views/pdf-view.ts` |
-| `pdf_set_expiry` | `lib.rs:5035` | PDF | `views/pdf-view.ts` |
-| `pdf_delete` | `lib.rs:5045` | PDF | `views/pdf-view.ts` |
-| `pdf_save_capture` | `lib.rs:5054` | PDF | `views/pdf-view.ts` |
-| `pdf_unlink` | `lib.rs:5064` | PDF | `views/pdf-view.ts` |
-| `save_image` | `lib.rs:5073` | Imágenes | `desktop.ts` |
-| `save_dropped_image` | `lib.rs:5082` | Imágenes | `desktop.ts` |
-| `delete_unused_attachments` | `lib.rs:5253` | Imágenes | `desktop.ts` |
-| `save_android_apk` | `lib.rs:5597` | Actualizador | `services/updater.ts` |
-| `desktop_install_kind` | `lib.rs:5657` | Actualizador | `services/updater.ts`, `desktop.ts` |
-| `set_native_scrollbar_style` | `lib.rs:5729` / `5801` | Apariencia | `desktop.ts` |
-| `software_rendering_active` | `lib.rs:5991` | Render / rendimiento | `desktop.ts` |
+| `pdf_list` | `lib.rs:4100` | PDF | `views/pdf-view.ts` |
+| `pdf_open` | `lib.rs:4106` | PDF | `views/pdf-view.ts` |
+| `pdf_render_page` | `lib.rs:4116` | PDF | `views/pdf-view.ts` |
+| `pdf_import` | `lib.rs:4129` | PDF | `views/pdf-view.ts` |
+| `pdf_page_text` | `lib.rs:4158` | PDF | `views/pdf-view.ts` |
+| `pdf_set_expiry` | `lib.rs:4169` | PDF | `views/pdf-view.ts` |
+| `pdf_delete` | `lib.rs:4179` | PDF | `views/pdf-view.ts` |
+| `pdf_save_capture` | `lib.rs:4185` | PDF | `views/pdf-view.ts` |
+| `pdf_unlink` | `lib.rs:4195` | PDF | `views/pdf-view.ts` |
+| `save_image` | `lib.rs:4201` | Imágenes | `desktop.ts` |
+| `save_dropped_image` | `lib.rs:4210` | Imágenes | `desktop.ts` |
+| `delete_unused_attachments` | `lib.rs:4381` | Imágenes | `desktop.ts` |
+| `save_android_apk` | `lib.rs:4758` | Actualizador | `services/updater.ts` |
+| `desktop_install_kind` | `lib.rs:4818` | Actualizador | `services/updater.ts`, `desktop.ts` |
+| `set_native_scrollbar_style` | `lib.rs:4888` / `4960` | Apariencia | `desktop.ts` |
+| `software_rendering_active` | `lib.rs:5147` | Render / rendimiento | `desktop.ts` |
 
 **Comandos Rust adicionales registrados pero llamados desde lógica interna o plataforma concreta:** `pdf_unlink`, `read_page`, `read_note_created_times`, `open_note_with_default_app` (dos variantes por `cfg`).
 
@@ -242,25 +242,25 @@ El frontend llama al backend con `invoke("nombre", args)` desde `@tauri-apps/api
 
 ```
 Usuario escribe en un .block-content (contentEditable)
-  → src/desktop.ts:8776 handleEditorKeyDown() / input handler
+  → src/desktop.ts:9436 handleEditorKeyDown() / input handler
   → src/editor/tree-engine.ts (operación inmutable sobre BlockNode[])
   → src/editor/history.ts:92 DocumentHistory.capture() (undo/redo, coalescing 1.200 ms)
   → src/desktop.ts renderBlocksTree():7872 → renderBlockNode():7415
-  → src/store/vault.ts savePage() → invoke("save_page") → src-tauri/src/lib.rs:4329
+  → src/store/vault.ts savePage() → invoke("save_page") → src-tauri/src/lib.rs:3246
   → escribe el .md en la bóveda + actualiza .sinnotas_cache.bin
   → el watcher (Rust) emite VaultCacheDelta si el cambio vino de fuera
-  → src/desktop.ts:16796 installVaultCacheDeltaListener() → synchronizeVaultFromDisk():16672
+  → src/desktop.ts:17185 installVaultCacheDeltaListener() → synchronizeVaultFromDisk():16672
 ```
 
 ### 1.8 Flujo típico: calificar una flashcard
 
 ```
-Tecla 1/2/3/4 o botón → src/desktop.ts:13508 applyFSRSRating()
+Tecla 1/2/3/4 o botón → src/desktop.ts:14657 applyFSRSRating()
   → src/editor/fsrs.ts:110 FSRSEngine.previewRatings() (FSRS-7, 34 pesos, doble traza)
   → src/store/review-progress.ts (evento de repaso, persistencia)
   → invoke("write_review_progress") → lib.rs → .sinnotas/progress/reviews/YYYY-MM.json
-  → src/desktop.ts:13744 refreshFlashcardsAfterReviewChange()
-  → views/review-heatmap.ts + desktop.ts:12342 updateFlashcardProgressTree()
+  → src/desktop.ts:14867 refreshFlashcardsAfterReviewChange()
+  → views/review-heatmap.ts + desktop.ts:13323 updateFlashcardProgressTree()
 ```
 
 ---
@@ -510,16 +510,16 @@ Los tipos FSRS (`FSRSItem`, `FSRSParameters`, `FSRSRating`, `CardState`) viven e
 
 | Ruta | Quién la escribe | Contenido |
 | :--- | :--- | :--- |
-| `*.md` | `lib.rs:4329 save_page` | Notas con frontmatter `clave:: valor` y bullets. Las fijadas guardan `pinned:: true` y `pinned-at:: <ISO>` en el frontmatter (`store/pinned-frontmatter.ts`); sin esas claves se conserva el estado previo en memoria/localStorage. |
+| `*.md` | `lib.rs:3246 save_page` | Notas con frontmatter `clave:: valor` y bullets. Las fijadas guardan `pinned:: true` y `pinned-at:: <ISO>` en el frontmatter (`store/pinned-frontmatter.ts`); sin esas claves se conserva el estado previo en memoria/localStorage. |
 | `.sinnotas/chronos/` | `snapshots.rs` | Snapshots automáticos de notas activas (máx. 30 días). |
 | `.sinnotas/progress/reviews/YYYY-MM.json` + `index.json` | `lib.rs` | Diario fragmentado por mes: ≤50.000 entradas en memoria, ≤5 MB por shard, 365 días. El índice conserva meses antiguos (`merge_index_months`), pero el arranque solo lee la ventana reciente (`recent_months`); los años viejos se leen con `read_review_progress_year`. |
 | `.sinnotas/progress/focus/YYYY-MM.json` + `index.json` | `lib.rs` | Registro de enfoques por mes con `seconds` por tramo; mismos topes y retención de índice que el diario de repasos. |
 | `.sinnotas/documents/links.json` | `pdf/storage.rs` | Registro de PDFs enlazados y su caducidad. |
 | `.sinnotas_cache.bin` | `metadata_cache.rs` | Caché binaria de metadatos para arranque rápido. |
-| `assets/` | `lib.rs:5073 save_image` | Imágenes insertadas. |
-| `assets/pdfs/` | `lib.rs:4995 pdf_import` | PDFs importados al vault. |
-| `assets/pdf-captures/` | `lib.rs:5054 pdf_save_capture` | Capturas de páginas. |
-| `.sinnotas/flashcard-decks.json` (o equivalente) | `lib.rs:4508` | Mazos personalizados. |
+| `assets/` | `lib.rs:4201 save_image` | Imágenes insertadas. |
+| `assets/pdfs/` | `lib.rs:4129 pdf_import` | PDFs importados al vault. |
+| `assets/pdf-captures/` | `lib.rs:4185 pdf_save_capture` | Capturas de páginas. |
+| `.sinnotas/flashcard-decks.json` (o equivalente) | `lib.rs:3786` | Mazos personalizados. |
 
 > Las carpetas legacy `chronos/` y `progress/` se migran automáticamente al cargar la bóveda (`docs/SinNotas.md:29-35`).
 
@@ -815,14 +815,14 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 | `pdf-view.ts` | 965 | `PdfReaderView` (97), `renderLibrary()` (320), `open()` (396), `renderCurrentPage()` (429), `renderTextLayer()` (513), `prepareCapture()` (764), `importPdf()` (844) | Lector PDF. 30 ids del DOM en `index.html:1445-1521`. Render PNG vía `pdf_render_page`, capa de texto con `<span>` en `%` y caché LRU de 32 páginas, selección → insertar/copiar, captura de región con `<canvas>` → PNG → insertar o crear oclusión, retención de enlaces en `localStorage`. Nunca abre un PDF automáticamente al entrar en la vista. |
 | `bibliography.ts` | 395 | Constantes `bib-*` (12–23), `bibliographyItemFromPage()` (212), `applyBibliographyPatch()` (269), `linkedBibliographyNotes()` (356), `sanitizeWikilinkTitle()` (329), `filterBibliographyItems()` (368) | Modelo: cada recurso es una nota con frontmatter `biblioteca`, `bib-tipo`, `bib-estado`, `bib-autor`, `bib-anio`, `bib-total`, `bib-actual`, `bib-portada`, `bib-enlace`, `bib-valoracion`; las notas hija usan `bib-nota`/`bib-padre`. |
 | `bibliography-lookup.ts` | 315 | `lookupBibliography()` (256), `detectLookupMode()` (174), `normalizeDoi()` (115), `normalizeIsbn()` (158), `isAllowedLookupCoverUrl()` (182), `lookupErrorCode()` (297) | Cliente IPC: el front **nunca** construye URLs, invoca `bibliography_lookup` y sanea la respuesta (defensa en profundidad). 10 códigos de error estables. |
-| `bibliography-view.ts` | 1.168 | `BibliographyView` (96), `render()` (256), `openDetail()` (380), `openAddDialog()` (726), `renderLookupResults()` (1030), `openNoteDialog()` (1080) | Toda la UI de bibliografía (tablero, filtros, diálogos, estrellas, portadas). No toca el vault: recibe un `BibliographyHost` con 11 métodos implementados en `desktop.ts:6717`. |
+| `bibliography-view.ts` | 1.168 | `BibliographyView` (96), `render()` (256), `openDetail()` (380), `openAddDialog()` (726), `renderLookupResults()` (1030), `openNoteDialog()` (1080) | Toda la UI de bibliografía (tablero, filtros, diálogos, estrellas, portadas). No toca el vault: recibe un `BibliographyHost` con 11 métodos implementados en `desktop.ts:7266`. |
 
 ### 6.4 Componentes y otras vistas
 
 | Módulo | Líneas | Qué hace |
 | :--- | ---: | :--- |
 | `all-pages.ts` | 182 | `filterAllPages()` (80): tokens plegados sobre `título \0 path`; `sortAllPages()` (145): fijadas arriba, `Intl.Collator` numérico, fechas desconocidas al final, desempate estable. `pageUpdatedMs()` (107) y `pageCreatedMs()` (118) prefieren las marcas ms de Rust. |
-| `kanban-view.ts` | 302 | `KanbanManager` (6): `scanTasks()` (44) con epochs, `scanTasksForPage()` (152) extrae TODO/LATER→todo, DOING/NOW→doing, DONE→done y los metadatos `task-due::`, `doing-started-at::`, `done-at::`, `doing-duration-seconds::`; `formatBlockWithStatus()` (248) reescribe el prefijo conservando metadatos ajenos. El render del tablero está en `desktop.ts:10138`. |
+| `kanban-view.ts` | 302 | `KanbanManager` (6): `scanTasks()` (44) con epochs, `scanTasksForPage()` (152) extrae TODO/LATER→todo, DOING/NOW→doing, DONE→done y los metadatos `task-due::`, `doing-started-at::`, `done-at::`, `doing-duration-seconds::`; `formatBlockWithStatus()` (248) reescribe el prefijo conservando metadatos ajenos. El render del tablero está en `desktop.ts:10962`. |
 | `custom-select.ts` | 252 | `CustomSelect` (25), `migrateSelect()` (236), `syncCustomSelect()` (249). El `<select>` original sigue siendo la fuente de verdad; el menú se inserta en `document.body`, con navegación por teclado y `change` sintético. |
 | `virtual-list.ts` | 353 | `VirtualList<T>` (92), `computeVisibleRange()` (55), `findIndexAtOffset()` (32), `renderWindow()` (237). Altura variable con caché por clave, `overscan=300`, `anchorIndex` para evitar saltos, `ResizeObserver`. Con 15.000 filas solo monta <25. |
 
@@ -842,19 +842,19 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 | Escaneo no bloqueante de 14k notas | `views/flashcard-loader.ts:193 load`, `:284 processChunk` |
 | Recálculo masivo por lotes de 40 | `views/flashcard-maintenance.ts:176 runFlashcardMaintenance` |
 | Borrado de propiedades FSRS (todas / notas o mazos elegidos) | `[D] desktop.ts renderFsrsClearPicker` (selector paginado que reutiliza `views/flashcard-decks.ts buildDeckTree/searchDeckTree/flattenDeckRows`) → `[V] flashcard-maintenance.ts runFlashcardMaintenance` acción `reset` |
-| Calificación en escritorio | `desktop.ts:13508 applyFSRSRating` → `views/flashcards-manager.ts:1269 rate` |
+| Calificación en escritorio | `desktop.ts:14657 applyFSRSRating` → `views/flashcards-manager.ts:1269 rate` |
 | Calificación en móvil | `mobile/review-app.ts:2068 rate` (usa `persist=false` en modo Aprendizaje) |
 | Diario de repasos | `store/review-progress.ts:18 ReviewProgressEvent`, `:306 ReviewProgressStore`, `.sinnotas/progress/reviews.json` |
 | Undo/redo de repasos por dispositivo | `store/review-progress.ts:360 rebuildStacks`, `desktop.ts:13777/13804`, `mobile/review-app.ts:2398/2425` |
 | Snapshots antes/después en el diario (sin texto) | `views/flashcards-manager.ts:50 CardScheduleSnapshot`, `:640/:688` |
 | Identidad estable de tarjeta | `views/flashcards-manager.ts:744 cardFingerprint` (FNV-1a) |
 | Modo Aprendizaje | `desktop.ts` (`LEARNING_MODE_STORAGE_KEY`), `mobile/review-app.ts:2581-2627` |
-| Tarjetas de oclusión de imagen | `editor/image-occlusion.ts`, `desktop.ts:12887 createImageOcclusionPreview`, `mobile/review-app.ts:3326 createImagePreview` |
-| Explorador (lista virtual) | `desktop.ts:13167 renderFlashcardExplorer`, `views/virtual-list.ts` |
+| Tarjetas de oclusión de imagen | `editor/image-occlusion.ts`, `desktop.ts:13982 createImageOcclusionPreview`, `mobile/review-app.ts:3326 createImagePreview` |
+| Explorador (lista virtual) | `desktop.ts:14299 renderFlashcardExplorer`, `views/virtual-list.ts` |
 | Heatmap / quipu | `views/review-heatmap.ts buildReviewHeatmapYear / buildReviewHeatmapQuipu`, `desktop.ts renderFlashcardHeatmap` (clases `.heatmap-quipu-*`, cordel segmentado) |
 | "Árbol periódico" de progreso | `periodic-elements.ts:530 progressStageFromPoints` (118 elementos + 15 moléculas), `desktop.ts:12111/12133/12283/12342` |
-| Pomodoro | `desktop.ts:12507 renderPomodoro`, `:12572 startPomodoro`, `:12553 startPomodoroBreak` |
-| Gamepad (calificar con mando) | `gamepad.ts:200 GamepadListener`, `desktop.ts:3462 handleGamepadButton` |
+| Pomodoro | `desktop.ts:13544 renderPomodoro`, `:13647 startPomodoro`, `:13598 startPomodoroBreak` |
+| Gamepad (calificar con mando) | `gamepad.ts:200 GamepadListener`, `desktop.ts:3722 handleGamepadButton` |
 | Atajos de calificación | `1/2/3/4` configurables en Ajustes → Flashcards (`sinnotas-flashcard-key-*`) |
 
 ---
@@ -864,14 +864,14 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 | Necesidad | Archivo y símbolo |
 | :--- | :--- |
 | Extraer wikilinks salientes | `store/wikilinks.ts:28 collectOutgoingLinks` |
-| Adyacencia servida por Rust (FASE 4-C) | `lib.rs:1173 graph_links` → `lib.rs:904 graph_links_from_cache` |
-| Backlinks | `lib.rs:5261 find_backlinks` → `metadata_cache.rs:1117 find_cached_backlinks` |
+| Adyacencia servida por Rust (FASE 4-C) | `lib.rs:965 graph_links` → `lib.rs:809 graph_links_from_cache` |
+| Backlinks | `lib.rs:4456 find_backlinks` → `metadata_cache.rs:1115 find_cached_backlinks` |
 | Física | `views/graph-physics.ts physicsStep` |
 | Centrado del grafo | `views/graph-physics.ts centerNodesInCanvas` + `views/graph-view.ts centerGraphInView` (al revelar, reduced-motion y resize sin interacción del usuario) |
 | Configuración y colores | `views/graph-settings.ts` (`sinnotas-graph-settings`) |
 | Render y gestos | `views/graph-view.ts:820 render`, `:954 setupEvents` |
-| Vecindad de un nodo (T5) | `views/graph-neighborhood.ts:12`, `desktop.ts:14058 openGraphNeighborhood` |
-| Preview lateral | `desktop.ts:13930 showGraphPreview`, `:13850 renderGraphPreviewContent` |
+| Vecindad de un nodo (T5) | `views/graph-neighborhood.ts:12`, `desktop.ts:15182 openGraphNeighborhood` |
+| Preview lateral | `desktop.ts:15050 showGraphPreview`, `:14970 renderGraphPreviewContent` |
 | Mapa conceptual de bullets | `views/concept-map-view.ts:87 ConceptMapView`, modal en `index.html:1601` |
 | Banco de pruebas en vivo | `graph-harness.html` + `dev/graph-harness.ts` (17 comprobaciones, debe terminar en `HARNESS PASS`) |
 
@@ -885,16 +885,16 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 | Límites de seguridad PDF | `pdf/engine.rs:15-19` (10.000 páginas, 2.400 px, 12.000 px alto, 24 Mpx, 50.000 runs) |
 | Enlazar sin copiar | `pdf/storage.rs:460 link_pdf` → `.sinnotas/documents/links.json` |
 | Registro, caducidad, capturas | `pdf/storage.rs:166 load_registry`, `:532 set_expiry`, `:589 save_capture` |
-| 9 comandos PDF | `lib.rs:4964-5064` (tabla completa en §13) |
+| 9 comandos PDF | `lib.rs:4100-4195` (tabla completa en §13) |
 | UI del lector | `views/pdf-view.ts:97 PdfReaderView` |
 | CSS del lector y modo paralelo | `pdf.css:1`, `pdf.css:526` |
-| Propiedad insertada al pegar texto | `pdf-source::` — `desktop.ts:6455 insertPdfTextIntoEditor`, `editor/markdown.ts:142` |
-| Crear oclusión desde captura | `desktop.ts:6491 insertPdfCaptureIntoEditor` |
+| Propiedad insertada al pegar texto | `pdf-source::` — `desktop.ts:7004 insertPdfTextIntoEditor`, `editor/markdown.ts:142` |
+| Crear oclusión desde captura | `desktop.ts:7040 insertPdfCaptureIntoEditor` |
 | Buscar DOI/ISBN/palabras | `views/bibliography-lookup.ts:256` → Rust `bibliography_lookup.rs:156` |
 | Proveedores permitidos | Crossref `api.crossref.org`, Open Library `openlibrary.org` (`bibliography_lookup.rs:29-32`) |
 | Portadas permitidas | `covers.openlibrary.org/b/id/<dígitos>-[SML].jpg` (`bibliography_lookup.rs:1089`) |
 | Frontmatter `bib-*` | `views/bibliography.ts:12-23` |
-| Host de persistencia en desktop | `desktop.ts:6717 createBibliographyHost` |
+| Host de persistencia en desktop | `desktop.ts:7266 createBibliographyHost` |
 
 ---
 
@@ -903,15 +903,15 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 | Necesidad | Archivo y símbolo |
 | :--- | :--- |
 | Extraer tareas de bullets | `views/kanban-view.ts:44 scanTasks` |
-| Render del tablero (3 columnas) | `desktop.ts:10138 renderKanbanBoard`, `index.html:1300-1350` |
-| Cambiar estado | `desktop.ts:10188 updateTaskState`, `views/kanban-view.ts:295 cycleTaskStatus` |
-| Fecha de vencimiento y urgencia | `desktop.ts:9933 taskDueUrgency`, `:9974 promptTaskDueDate` |
-| Lista virtual de tareas | `views/virtual-list.ts`, `desktop.ts:10022 getKanbanVirtualLists` |
-| Recompensa por completar | `desktop.ts:12008 applyTaskCompletionReward`, propiedad `completion-rewarded::` |
+| Render del tablero (3 columnas) | `desktop.ts:10962 renderKanbanBoard`, `index.html:1300-1350` |
+| Cambiar estado | `desktop.ts:11082 updateTaskState`, `views/kanban-view.ts:295 cycleTaskStatus` |
+| Fecha de vencimiento y urgencia | `desktop.ts:10715 taskDueUrgency`, `:10756 promptTaskDueDate` |
+| Lista virtual de tareas | `views/virtual-list.ts`, `desktop.ts:10843 getKanbanVirtualLists` |
+| Recompensa por completar | `desktop.ts:12987 applyTaskCompletionReward`, propiedad `completion-rewarded::` |
 | Diarios | `store/vault.ts:1274 createJournal`, `views/journals-view.ts renderJournalCalendar`, `renderJournalsView` (ruta `journals/AAAA_MM_DD.md`) |
 | Todas las páginas | `views/all-pages.ts`, `views/all-pages-view.ts renderAllPagesView`, `index.html:1352` |
 | Pomodoro | `desktop.ts:12460-12633`, claves `sinnotas-pomodoro-*` |
-| Panel de productividad | `desktop.ts:12643 setFlashcardProductivityVisible`, `style.css:6671` |
+| Panel de productividad | `desktop.ts:13737 setFlashcardProductivityVisible`, `style.css:6671` |
 | Atajos globales | `index.html:1638-1675`, `desktop.ts` sección GLOBAL KEYBOARD SHORTCUTS (L16525) |
 
 ---
@@ -994,33 +994,33 @@ Modelo puro (sin DOM): `MarkdownTableModel` (L11) = `header`, `alignments`, `row
 
 ### 13.1 Arquitectura
 
-El crate `sin-notas` v0.5.6 (`lib` = `sin_notas_lib`) tiene en `lib.rs`:
-- **Trait `VaultStorage` (L38)** con dos implementaciones: `FsStorage` (L109, filesystem, escritorio y vault interno móvil) y `SafStorage` (L274, Android SAF vía `tauri-plugin-android-fs`; `rename_note` = leer+escribir+borrar porque SAF no tiene rename atómico).
-- **Estado global**: `ActiveVault` (600), `ApprovedVaultRoots` (613), `SnapshotGate` (1358), `VaultCacheState` (1837), registrados con `.manage()` en `run()` (6007–6009).
-- **Runtime de caché** `VaultCacheRuntime` (1839): caché en disco + watcher `notify` + índice plegado + deltas al frontend.
-- **Parser Markdown** `parse_markdown_with_frontmatter()` (1376, ids `b-N`, profundidad máx. 64) y `serialize_page_to_markdown()` (1533).
-- **Validación de rutas**: `resolve_note_path()` (1601, rechaza NUL, 7 esquemas URI, `..`, componentes reservadas/temporales, exige `.md`, anti-symlink) y `resolve_vault_path()` (1691, variante para assets, `symlink_metadata`).
+El crate `sin-notas` v0.6.2 (`lib` = `sin_notas_lib`) tiene en `lib.rs`:
+- **Trait `VaultStorage` (L58)** con dos implementaciones: `FsStorage` (L129, filesystem, escritorio y vault interno móvil) y `SafStorage` (L295, Android SAF vía `tauri-plugin-android-fs`; `rename_note` = leer+escribir+borrar porque SAF no tiene rename atómico).
+- **Estado global**: `ActiveVault` (627), `ApprovedVaultRoots` (640), `SnapshotGate` (1150), `VaultCacheState` (1689), registrados con `.manage()` en `run()` (5152).
+- **Runtime de caché** `VaultCacheRuntime` (1691): caché en disco + watcher `notify` + índice plegado + deltas al frontend.
+- **Parser Markdown** `parse_markdown_with_frontmatter()` (1175, ids `b-N`, profundidad máx. 64) y `serialize_page_to_markdown()` (1332).
+- **Validación de rutas**: `resolve_note_path()` (1453, rechaza NUL, 7 esquemas URI, `..`, componentes reservadas/temporales, exige `.md`, anti-symlink) y `resolve_vault_path()` (1543, variante para assets, `symlink_metadata`).
 - **Escritura atómica** `write_file_atomically()` (temp + rename, UUID, 32 intentos): el temporal se crea con `write_new_file()` (`OpenOptions::create_new(true)` + `write_all`) para no seguir symlinks.
 - **Lecturas acotadas**: `read_image_bytes_bounded()` (metadata + `Read::take`) en `read_image_data`, `check_byte_limit()` para SAF, y `read_text_bounded()` en `FsStorage::read_note`; topes `MAX_IMAGE_FILE_BYTES` (5 MiB) y `NOTE_MAX_BYTES` (20 MiB). Tests en `lib.rs tests::*bounded*`.
 
-### 13.2 Los 51 comandos registrados
+### 13.2 Los 59 comandos registrados
 
-Registro exacto: `lib.rs:6040-6092` (`generate_handler!`). El único evento Rust→front es `"vault-cache-delta"` (emitido en `lib.rs:1958`), consumido por `desktop.ts:16796`. Los comandos que transportan datos de dominio se llaman desde `src/tauri/commands.ts` (wrappers `savePageCmd`, `readPagesCachedCmd`, `findBacklinksCmd`, `readReviewProgressCmd`, `writeFlashcardDecksCmd`, etc.); en modo dev `assertRequired()` falla si falta un argumento. No todos los `invoke` están migrados todavía.
+Registro exacto: `lib.rs:5196-5256` (`generate_handler!`). El único evento Rust→front es `"vault-cache-delta"` (emitido en `lib.rs:1811`), consumido por `desktop.ts:17185`. Los comandos que transportan datos de dominio se llaman desde `src/tauri/commands.ts` (wrappers `savePageCmd`, `readPagesCachedCmd`, `findBacklinksCmd`, `readReviewProgressCmd`, `writeFlashcardDecksCmd`, etc.); en modo dev `assertRequired()` falla si falta un argumento. No todos los `invoke` están migrados todavía.
 
 | Dominio | Comandos (línea de la función en `lib.rs` salvo indicación) |
 | :--- | :--- |
-| Bóveda / notas | `load_vault` (3755), `pick_vault_root` (3655), `vault_sync_state` (1103), `read_pages_cached` (1139), `read_page` (4101), `read_note_created_times` (4153), `save_page` (4329), `delete_page` (5328), `rename_page` (5417), `find_backlinks` (5261), `open_note_with_default_app` (5395 / stub móvil 5412), `export_page_text` (4692) |
+| Bóveda / notas | `load_vault` (2619), `pick_vault_root` (2513), `vault_sync_state` (913), `read_pages_cached` (949), `read_page` (2982), `read_note_created_times` (3034), `save_page` (3246), `delete_page` (4489), `rename_page` (4578), `find_backlinks` (4456), `open_note_with_default_app` (5395 / stub móvil 5412), `export_page_text` (3828) |
 | Búsqueda / grafo | `search_content` (`content_search.rs`), `graph_links` (`lib.rs`) |
 | Bibliografía | `bibliography_lookup` (`bibliography_lookup.rs:156`) |
-| Progreso / mazos / revisiones | `read_review_progress_all` (`lib.rs`), `write_review_progress` (`lib.rs`), `clear_review_progress` (4454), `read_flashcard_decks` (4496), `write_flashcard_decks` (4508), `read_page_revisions` (4523), `write_page_revisions` (4535), `migrate_legacy_snapshots` (`snapshots.rs`) |
+| Progreso / mazos / revisiones | `read_review_progress_all` (`lib.rs`), `write_review_progress` (`lib.rs`), `clear_review_progress` (3500), `read_flashcard_decks` (3774), `write_flashcard_decks` (3786), `read_page_revisions` (3801), `write_page_revisions` (3813), `migrate_legacy_snapshots` (`snapshots.rs`) |
 | Snapshots / Chronos | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `delete_note_snapshots`, `delete_all_snapshots`, `tick_snapshots`, `read_note_snapshots`, `restore_snapshot` (`snapshots.rs`) |
-| Imágenes | `resolve_image_path` (4035), `read_image_data` (4070), `save_image` (5073), `save_dropped_image` (5082), `delete_unused_attachments` (5253) |
-| PDF | `pdf_list` (4964), `pdf_open` (4972), `pdf_render_page` (4982), `pdf_import` (4995), `pdf_unlink` (5064), `pdf_page_text` (5024), `pdf_set_expiry` (5035), `pdf_delete` (5045), `pdf_save_capture` (5054) |
-| Sistema | `list_system_fonts` (5496), `save_android_apk` (5597), `desktop_install_kind` (5657), `set_native_scrollbar_style` (5729 Linux / 5801 otros), `software_rendering_active` (5991) |
+| Imágenes | `resolve_image_path` (2908), `read_image_data` (2943), `save_image` (4201), `save_dropped_image` (4210), `delete_unused_attachments` (4381) |
+| PDF | `pdf_list` (4100), `pdf_open` (4106), `pdf_render_page` (4116), `pdf_import` (4129), `pdf_unlink` (4195), `pdf_page_text` (4158), `pdf_set_expiry` (4169), `pdf_delete` (4179), `pdf_save_capture` (4185) |
+| Sistema | `list_system_fonts` (4657), `save_android_apk` (4758), `desktop_install_kind` (4818), `set_native_scrollbar_style` (5729 Linux / 5801 otros), `software_rendering_active` (5147) |
 
 ### 13.3 Subsistemas
 
-- **Caché de metadatos** (`metadata_cache.rs`, 1.545): `.sinnotas_cache.bin` (magic `SNC1`, v3, ≤256 MiB) y `.sinnotas_cache_delta.log` (magic `SND1`, v1). `load_or_scan_vault_with_mode()` (944) reutiliza entradas por `modified_ns`/`size`; `metadata_only=true` sirve `blocksLoaded=false` con `block_count`. `append_cache_delta()` (370) escribe solo lo cambiado con fsync; `apply_cache_delta()` (487) usa reglas convergentes (gana `modified_ns` mayor). `vault_fingerprint()` (543) permite el chequeo O(n) sin IPC. `find_cached_backlinks()` (1117). `extract_links()` (740) separa wikilinks de tags desde v3.
+- **Caché de metadatos** (`metadata_cache.rs`, 1.549): `.sinnotas_cache.bin` (magic `SNC1`, v3, ≤256 MiB) y `.sinnotas_cache_delta.log` (magic `SND1`, v1). `load_or_scan_vault_with_mode()` (942) reutiliza entradas por `modified_ns`/`size`; `metadata_only=true` sirve `blocksLoaded=false` con `block_count`. `append_cache_delta()` (370) escribe solo lo cambiado con fsync; `apply_cache_delta()` (485) usa reglas convergentes (gana `modified_ns` mayor). `vault_fingerprint()` (541) permite el chequeo O(n) sin IPC. `find_cached_backlinks()` (1115). `extract_links()` (738) separa wikilinks de tags desde v3.
 - **Búsqueda en Rust** (FASE 4-B): `fold_text()`, `visible_block_text()` y `run_content_search()` en `content_search.rs`; `refresh_content_index()` (solo rutas sucias) en `lib.rs`. Mantiene AND por bloque, mejor bloque por nota e índices UTF-16 para coincidir con `locateMatch` del front.
 - **Bibliografía** (`bibliography_lookup.rs`, 1.456): único HTTP saliente. Crossref (DOI/búsqueda) y Open Library (ISBN/palabras), `tokio::join!` con resultados parciales, `enforce_rate_limit()` 750 ms, caché 10 min/32 entradas, `https_only`, sin redirects, timeout 12 s, ≤2 MiB, allowlist de hosts y de portadas. 10 códigos de error estables.
 - **PDF** (`pdf/engine.rs` 437 + `pdf/storage.rs` 1.067): `Pdfium` en `Mutex<Option<…>>` con carga perezosa; `links.json` con `link:<uuid>`, caducidad, `missing`, capturas en `assets/pdf-captures/`. El front recibe solo PNG y metadatos, nunca RGBA ni el PDF.
@@ -1030,7 +1030,7 @@ Registro exacto: `lib.rs:6040-6092` (`generate_handler!`). El único evento Rust
 
 ### 13.4 Tests Rust
 
-~56 tests en `lib.rs:6097-7891` (paths/symlinks, parser Markdown, imágenes/SVG, revisiones/snapshots, journals, SAF, progreso, búsqueda/grafo, virtualización); 15 en `metadata_cache.rs:1144-1545`; 12 en `bibliography_lookup.rs:1211-1456`; 4 en `pdf/engine.rs:345-437`; 13 en `pdf/storage.rs:643-1067`; 1 condicional en `perf_e2e_tests.rs:138` (requiere `SINNOTAS_PERF_VAULT`); ejemplo `examples/cache_benchmark.rs`.
+~56 tests en `lib.rs:5262-7248` (paths/symlinks, parser Markdown, imágenes/SVG, revisiones/snapshots, journals, SAF, progreso, búsqueda/grafo, virtualización); 15 en `metadata_cache.rs:1143-1549`; 12 en `bibliography_lookup.rs:1211-1456`; 4 en `pdf/engine.rs:345-437`; 13 en `pdf/storage.rs:643-1067`; 1 condicional en `perf_e2e_tests.rs:138` (requiere `SINNOTAS_PERF_VAULT`); ejemplo `examples/cache_benchmark.rs`.
 
 ---
 
@@ -1079,11 +1079,12 @@ Registro exacto: `lib.rs:6040-6092` (`generate_handler!`). El único evento Rust
 
 | Comando | Qué ejecuta |
 | :--- | :--- |
-| `npm test` | `vitest run` — 667 pruebas en 72 archivos (verificación 2026-11-28). Entorno `happy-dom` donde hace falta DOM. |
+| `npm test` | `vitest run` — 689 pruebas en 76 archivos (verificación 2026-11-29). Entorno `happy-dom` donde hace falta DOM. |
 | `npx tsc --noEmit` | Gate de tipos estricto (`noUnusedLocals`/`noUnusedParameters`). |
 | `npm run build` | `tsc && vite build` → `dist/`. |
-| `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked` | 110 tests Rust (109 pasan, 1 smoke de red ignorado; verificación 2026-11-28, fase 10). |
-| `cargo clippy --locked -- -D warnings` | Lint Rust. |
+| `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked` | 114 pasan, 1 smoke de red ignorado (verificación 2026-11-29). |
+| `cargo clippy --locked -- -D warnings` | Lint Rust (en CI con toolchain fijado a 1.100.0). |
+| `cargo fmt -- --check` | Formato Rust; limpio desde 0.6.2. |
 | `cargo audit` | Auditoría de dependencias (con `glib 0.18.5` tolerada, ver checklist §A3). |
 | `npm run dev` → `localhost:1420/graph-harness.html` | Harness del grafo, debe terminar en `HARNESS PASS`. |
 | `npm run dev` → `localhost:1420/occlusion-zoom-harness.html` | Harness de zoom de oclusiones. |
@@ -1114,10 +1115,10 @@ Resultados publicados en `docs/BENCHMARK-2026-10-29.md`: caché 5.000 notas frí
 
 | Workflow | Trigger | Resultado |
 | :--- | :--- | :--- |
-| `ci.yml` (547) | push/PR a main/master/develop + dispatch | `lint-and-test` (cargo test, tsc, vitest, clippy, audit) → APK debug y APK release **firmada** como artefacto (master/dispatch). |
+| `ci.yml` (547) | push/PR a main/master/develop + dispatch | `lint-and-test` (cargo test, tsc, vitest, clippy con Rust 1.100.0 fijado, audit) → APK debug y APK release **firmada** como artefacto (master/dispatch). |
 | `build.yml` (108) | push a master/main + dispatch | 4 instaladores (Windows, macOS ×2, Linux) como artefactos; **no crea release**. |
 | `package-linux.yml` (209) | `workflow_call` desde release + dispatch | `.deb` → staging `packaging/linux/deb-root/` → `.snap` (publicación opcional) y `.flatpak` GNOME 51. |
-| `release.yml` (569) | tag `v*` | `validate` (tag ↔ 3 versiones, tsc, test) → Android firmada + desktop ×3 (con `.sig` minisign) + Linux packages → `publish-release` con `prepare-release-assets.mjs` y `latest.json`. |
+| `release.yml` (569) | tag `v*` | `validate` (tag ↔ 5 versiones, tsc, test) → Android firmada + desktop ×3 (con `.sig` minisign) + Linux packages → `publish-release` con `prepare-release-assets.mjs` y `latest.json`. |
 | `store-msix.yml` (169) | solo dispatch | MSIX **sin firmar** para Partner Center; verifica que `tauri-plugin-updater` **no** está en el grafo (`--no-default-features --features microsoft-store`). |
 
 Todas las acciones de terceros están pineadas a SHA; `npm ci --ignore-scripts`; Node 24; PDFium se descarga en cada job de empaquetado.
@@ -1187,26 +1188,26 @@ Todas las acciones de terceros están pineadas a SHA; `npm ci --ignore-scripts`;
 | URLs de imágenes anti-SSRF | `[E] editor/url-safety.ts` |
 | Oclusión de imagen (dibujar/mover/rotar/alinear) | `[E] editor/image-occlusion.ts` + `[D] desktop.ts:11172-11447` |
 | Historial de versiones (snapshots) | `[D] desktop.ts` + `[R] snapshots.rs` |
-| Exportar nota a `.txt` | `[S] store/export.ts:59` + `[R] lib.rs:4692` |
-| Grafo de wikilinks salientes en el editor | `[D] desktop.ts:9059 paintOutgoingLinks` + `[S] store/wikilinks.ts` |
+| Exportar nota a `.txt` | `[S] store/export.ts:59` + `[R] lib.rs:3828` |
+| Grafo de wikilinks salientes en el editor | `[D] desktop.ts:9860 paintOutgoingLinks` + `[S] store/wikilinks.ts` |
 | Autocompletado de `[[wikilink]]` | `[D] desktop.ts:5646-5818` |
 
 ### 18.2 Organización y vault
 
 | Funcionalidad | Dónde está |
 | :--- | :--- |
-| Cargar bóveda desde `.md` | `[R] lib.rs:3755 load_vault` → `[S] vault.ts:620 replaceVault` |
-| Caché binaria y arranque rápido | `[R] metadata_cache.rs:944` + `[S] vault.ts:272 isMetadataOnlyBoot` |
-| Hidratar notas bajo demanda | `[R] lib.rs:1139 read_pages_cached` → `[S] vault.ts:794` |
-| Detectar cambios externos | `[R] lib.rs:2183 install_watcher` → evento `vault-cache-delta` → `[D] desktop.ts:16796` |
+| Cargar bóveda desde `.md` | `[R] lib.rs:2619 load_vault` → `[S] vault.ts:620 replaceVault` |
+| Caché binaria y arranque rápido | `[R] metadata_cache.rs:942` + `[S] vault.ts:287 isMetadataOnlyBoot` |
+| Hidratar notas bajo demanda | `[R] lib.rs:949 read_pages_cached` → `[S] vault.ts:794` |
+| Detectar cambios externos | `[R] lib.rs:2038 install_watcher` → evento `vault-cache-delta` → `[D] desktop.ts:17185` |
 | Guardado con debounce 300 ms | `[S] vault.ts:261,874,904` |
-| Renombrar y reescribir wikilinks | `[S] vault.ts:1011,1086` + `[R] lib.rs:5417` |
+| Renombrar y reescribir wikilinks | `[S] vault.ts:1011,1086` + `[R] lib.rs:4578` |
 | Bóvedas múltiples | `[D] desktop.ts:15237-15498` + `sinnotas-vault-registry-v1` |
 | Omnibar (buscar/crear nota) | `[D] desktop.ts updateOmnibarDropdown / appendTitleMatchChunk / renderContentResults / appendContentHitChunk` + `[S] content-search.ts` + `[E] markdown.ts renderInlineToSafeHtml` + `[V] snippet-highlight.ts` |
 | Búsqueda de contenido en Rust | `[R] content_search.rs search_content`, `run_content_search` |
 | Diarios por fecha | `[S] vault.ts:1274` + `[D] views/journals-view.ts` |
 | Todas las páginas (orden/filtro columnas) | `[V] all-pages.ts` + `[D] views/all-pages-view.ts` |
-| Backlinks | `[R] lib.rs:5261 find_backlinks` → `[SVC] tauri/commands.ts findBacklinksCmd` (normaliza `source_page` ↔ `sourcePage`) → `[D] desktop.ts` y `[S] vault.ts rewriteRenameLinks` |
+| Backlinks | `[R] lib.rs:4456 find_backlinks` → `[SVC] tauri/commands.ts findBacklinksCmd` (normaliza `source_page` ↔ `sourcePage`) → `[D] desktop.ts` y `[S] vault.ts rewriteRenameLinks` |
 | Contrato de `invoke` | `[SVC] tauri/commands.ts` (argumentos tipados y assert en dev) + `tauri/commands.test.ts` |
 | Normalizar nota al entrar | `[S] store/normalize-page.ts normalizePage` |
 | Descartar mutación async obsoleta | `[S] store/epoch-guard.ts isStaleMutation` |
@@ -1251,20 +1252,20 @@ Todas las acciones de terceros están pineadas a SHA; `npm ci --ignore-scripts`;
 | Funcionalidad | Dónde está |
 | :--- | :--- |
 | Grafo interactivo | `[V] graph-view.ts` + `[V] graph-physics.ts` + `[V] graph-settings.ts` |
-| Vecindad y preview | `[V] graph-neighborhood.ts` + `[D] desktop.ts:13930/14058` |
+| Vecindad y preview | `[V] graph-neighborhood.ts` + `[D] desktop.ts:15050/14058` |
 | Grafo apilado sobre referencias en la sidebar derecha | `[D] desktop.ts showReferenceGraph / renderReferenceGraph` (`#reference-pane-graph`, `reference-graph-canvas`), reutiliza `[V] graph-view.ts GraphView` (con `centerOn()` que sigue al nodo mientras avanza la física) y `connectedPageTitles` |
 | Buscador de notas de referencia | `[D] desktop.ts createReferenceNotePicker` + `REFERENCE_RESULTS_CHUNK = 20` (resultados por tandas con «Mostrar más» y debounce de 120 ms, sin montar todas las notas) |
 | Mapa conceptual | `[V] concept-map-view.ts` + `index.html:1601` |
 | Lector PDF | `[V] pdf-view.ts` (`PdfReaderHost.copyText` → `[D] desktop.ts writeClipboardText`; test `pdf-view.test.ts`) + `[R] pdf/engine.rs` + `[R] pdf/storage.rs` |
 | Enlazar PDF sin copiar | `[R] pdf/storage.rs:460 link_pdf` |
 | Texto seleccionable del PDF | `[R] pdf/engine.rs:281` → `[V] pdf-view.ts:513` |
-| Capturas y oclusiones desde PDF | `[D] desktop.ts:6491` + `[R] lib.rs:5054` |
+| Capturas y oclusiones desde PDF | `[D] desktop.ts:7040` + `[R] lib.rs:4185` |
 | Búsqueda DOI/ISBN | `[V] bibliography-lookup.ts` → `[R] bibliography_lookup.rs` |
 | Bibliografía (frontmatter `bib-*`) | `[V] bibliography.ts` + `[V] bibliography-view.ts` (todos sus `<select>` migrados a `[V] custom-select.ts CustomSelect`) |
 | Kanban | `[V] kanban-view.ts` + `[D] desktop.ts:9895-10250` |
-| Fuentes del sistema | `[R] lib.rs:5496 list_system_fonts` |
-| Actualizaciones | `[SVC] services/updater.ts` (`androidFetchInit`, `maxRedirections: 5`) + `[SVC] services/update-utils.ts isAllowedUpdateUrl` + `[R] lib.rs:5657/5597`; scope HTTP con `scopeRedirects` en `tauri.conf.json` y allowlist en `capabilities/android.json` |
-| Detección de tienda / render software | `[R] lib.rs:5657`, `:5991` |
+| Fuentes del sistema | `[R] lib.rs:4657 list_system_fonts` |
+| Actualizaciones | `[SVC] services/updater.ts` (`androidFetchInit`, `maxRedirections: 5`) + `[SVC] services/update-utils.ts isAllowedUpdateUrl` + `[R] lib.rs:4818/4758`; scope HTTP con `scopeRedirects` en `tauri.conf.json` y allowlist en `capabilities/android.json` |
+| Detección de tienda / render software | `[R] lib.rs:4818`, `:5147` |
 
 ### 18.5 Plataforma y build
 
@@ -1289,19 +1290,19 @@ Todas las acciones de terceros están pineadas a SHA; `npm ci --ignore-scripts`;
 | :--- | :--- |
 | **Vault / bóveda** | Carpeta de notas Markdown. Raíz activa en `sinnotas-active-vault-root`; registro en `sinnotas-vault-registry-v1`. |
 | **Bloque** | Unidad del outliner (`BlockNode`, `types.ts:3`). Id `b-…`. `type: "text"\|"image"`. |
-| **Propiedad** | Línea `clave:: valor` dentro del contenido de un bloque. Se excluye del texto visible (`content-search.ts:19`, `markdown.ts:142`, `lib.rs:831`). |
-| **Frontmatter** | Bloque YAML `--- … ---` al inicio del `.md` (`lib.rs:1376`, `store/vault.ts`). |
+| **Propiedad** | Línea `clave:: valor` dentro del contenido de un bloque. Se excluye del texto visible (`content-search.ts:19`, `markdown.ts:142`, `content_search.rs:79 visible_block_text`). |
+| **Frontmatter** | Bloque YAML `--- … ---` al inicio del `.md` (`lib.rs:1175`, `store/vault.ts`). |
 | **`#card` / `::`** | Marcadores de tarjeta básica (`flashcards-manager.ts:973`). |
 | **`{{c1::…}}` / `==…==`** | Cloze (`editor/markdown.ts:173-193`, `flashcards-manager.ts:973`). |
 | **`image-occlusions::`** | JSON de regiones normalizadas (0..1) en la propiedad del bloque (`editor/image-occlusion.ts:66`). |
-| **`pdf-source::`** | Origen de un fragmento insertado desde un PDF (`desktop.ts:6455`). |
-| **`task-due::`, `doing-started-at::`, `done-at::`, `doing-duration-seconds::`, `completion-rewarded::`** | Metadatos de Kanban (`views/kanban-view.ts:19`, `desktop.ts:12008`). |
+| **`pdf-source::`** | Origen de un fragmento insertado desde un PDF (`desktop.ts:7004`). |
+| **`task-due::`, `doing-started-at::`, `done-at::`, `doing-duration-seconds::`, `completion-rewarded::`** | Metadatos de Kanban (`views/kanban-view.ts:19`, `desktop.ts:12987`). |
 | **`card-s`, `card-d`, `card-s-fast`, `card-reps`, `card-lapses`, `last-reviewed`, `interval-days`, `ease-factor`, `due-date`, `card-state`, `card-learn-step`** | Estado FSRS serializado en el bloque (`flashcards-manager.ts:791`). `stabilityFast` es la doble traza FSRS-7. |
 | **Separador de mazo `→`** | U+2192, canónico (`deck-title.ts:8`). Aliases `::`, `->`, `=>`, `›`, `»`, `>`. |
 | **FSRS-7** | 34 pesos oficiales, `stability` + `stabilityFast`, retención [0.7,0.97], pasos <1 día (`editor/fsrs.ts`). |
 | **`fingerprint`** | Huella FNV-1a del texto visible + tipo de tarjeta; identifica la tarjeta aunque cambie el `b-N` (`flashcards-manager.ts:744`). |
 | **Metadata-only / `blocksLoaded:false`** | Arranque rápido: la nota llega sin bloques y se rehidrata con `read_pages_cached` (`types.ts:74`, `vault.ts:778`). |
-| **`VaultCacheDelta`** | Evento del watcher Rust con `changed`, `removed` y `revision` (`types.ts:96`, `lib.rs:1958`). |
+| **`VaultCacheDelta`** | Evento del watcher Rust con `changed`, `removed` y `revision` (`types.ts:96`, `lib.rs:1811`). |
 | **`link:<uuid>`** | Identificador de un PDF enlazado desde fuera del vault (`pdf/storage.rs:137`). |
 | **`.sinnotas/`** | Única carpeta administrada por la app dentro del vault: `chronos/`, `progress/`, `documents/`, `flashcards/`, `revisions/`. Legacy `chronos/` y `progress/` se migran automáticamente. |
 | **SAF** | Android Storage Access Framework; `SafStorage` (`lib.rs:274`) y `pick_vault_root` con `show_open_dir_dialog`. |

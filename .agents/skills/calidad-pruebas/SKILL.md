@@ -16,8 +16,12 @@ npx tsc --noEmit
 npm test                 # 689 pruebas / 76 archivos en la última verificación (2026-11-29)
 npm run build
 cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 114 pasan, 1 smoke de red ignorado (2026-11-29)
+cargo fmt -- --check                                            # limpio desde 0.6.2
 git diff --check
 ```
+
+Nota: `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala Rust
+1.100.0; reproduce el clippy del CI con `cargo clippy --locked -- -D warnings`.
 
 ## 2. Vitest en este repo
 
