@@ -670,7 +670,12 @@ class MobileReviewApp {
             <button type="button" data-page-format="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button>
             <button type="button" data-page-format="strike" title="Tachado" aria-label="Tachado"><s>S</s></button>
           </div>
+          <div class="mobile-page-mode" role="tablist" aria-label="Modo">
+            <button type="button" data-page-mode="rendered" class="active">Renderizado</button>
+            <button type="button" data-page-mode="live">Live</button>
+          </div>
           <div class="mobile-editor-scroll" data-page-blocks></div>
+          <div class="mobile-editor-scroll mobile-page-rendered markdown-rendered" data-page-rendered hidden></div>
           <footer class="mobile-editor-actions">
             <button class="mobile-secondary" type="button" data-action="close-page">Cancelar</button>
             <button class="mobile-primary" type="button" data-action="save-page-blocks">Guardar</button>
@@ -1282,6 +1287,10 @@ class MobileReviewApp {
     this.root.querySelectorAll<HTMLButtonElement>("[data-page-format]").forEach((button) => {
       button.addEventListener("mousedown", (event) => event.preventDefault()); // no perder foco/selección
       button.addEventListener("click", () => this.applyPageFormat((button.dataset.pageFormat || "bold") as "bold" | "italic" | "underline" | "strike"));
+    });
+    this.root.querySelectorAll<HTMLButtonElement>("[data-page-mode]").forEach((button) => {
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => this.setPageMode(button.dataset.pageMode === "live" ? "live" : "rendered"));
     });
     this.refs.pageSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.pageSheet) this.closePageEditor();
@@ -2800,6 +2809,48 @@ class MobileReviewApp {
     }
   }
 
+  private pageMode: "rendered" | "live" = "rendered";
+  private pageRenderedSource: PageData | null = null;
+
+  /** Modo del editor de nota: Renderizado (solo lectura renderizada) vs Live (editar + live preview). */
+  private setPageMode(mode: "rendered" | "live"): void {
+    this.pageMode = mode;
+    const pageBlocks = this.refs.pageBlocks;
+    const pageRendered = this.root.querySelector<HTMLElement>("[data-page-rendered]");
+    this.root.querySelectorAll<HTMLButtonElement>("[data-page-mode]").forEach((b) =>
+      b.classList.toggle("active", b.dataset.pageMode === mode)
+    );
+    if (mode === "rendered") {
+      // volver a renderizado: re-pintar bloques colapsados + nota completa
+      this.refs.pageBlocks.querySelectorAll<HTMLTextAreaElement>("textarea").forEach((t) => { t.hidden = true; });
+      this.refs.pageBlocks.querySelectorAll<HTMLElement>(".mobile-page-block-render").forEach((r) => { r.hidden = false; });
+      pageBlocks.hidden = false;
+      if (pageRendered) { pageRendered.hidden = true; }
+      this.renderFullNote();
+    } else {
+      if (pageRendered) { pageRendered.hidden = false; }
+      this.renderFullNote();
+    }
+  }
+
+  /** Renderiza la nota completa (Markdown saneado + imágenes) en el panel renderizado. */
+  private renderFullNote(): void {
+    const pageRendered = this.root.querySelector<HTMLElement>("[data-page-rendered]");
+    if (!pageRendered) return;
+    // source: bloques actuales (incluye ediciones no guardadas en live) o la página.
+    const wrappers = [...this.refs.pageBlocks.querySelectorAll<HTMLElement>("[data-block-id]")];
+    let source = "";
+    if (wrappers.length > 0) {
+      source = wrappers.map((w) => w.querySelector<HTMLTextAreaElement>("textarea")?.value ?? w.querySelector<HTMLElement>(".mobile-page-block-render")?.textContent ?? "").join("\n");
+    } else if (this.pageRenderedSource) {
+      source = getAllBlocksFlat(this.pageRenderedSource.blocks).map((b) => b.content).join("\n");
+    }
+    pageRendered.innerHTML = renderMarkdownToHtml(source);
+    pageRendered.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+      void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => { if (url) image.src = url; });
+    });
+  }
+
   private openPageEditor(page: PageData): void {
     this.refs.pageTitle.textContent = page.title;
     // Renombrar nota (título = nombre de archivo; `vault.renamePage` valida).
@@ -2807,7 +2858,15 @@ class MobileReviewApp {
     this.pageRenameOriginalTitle = page.title;
     this.pageRenameInput.onchange = () => { void this.renameCurrentPage(); };
     this.pageRenameInput.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); void this.renameCurrentPage(); } };
+    this.pageRenderedSource = page;
     this.refs.pageBlocks.replaceChildren();
+    const resolveImagesIn = (rootEl: HTMLElement): void => {
+      rootEl.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
+          if (url) image.src = url;
+        });
+      });
+    };
     for (const block of getAllBlocksFlat(page.blocks)) {
       const wrapper = document.createElement("div");
       wrapper.className = "mobile-page-block";
@@ -2820,11 +2879,7 @@ class MobileReviewApp {
         : block.content;
       rendered.innerHTML = renderMarkdownToHtml(content);
       // Las imágenes se resuelven con el mismo mecanismo que el repaso.
-      rendered.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
-        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
-          if (url) image.src = url;
-        });
-      });
+      resolveImagesIn(rendered);
       rendered.title = "Pulsar para editar este bloque";
 
       const textarea = document.createElement("textarea");
@@ -2835,15 +2890,25 @@ class MobileReviewApp {
       textarea.spellcheck = false;
 
       rendered.addEventListener("click", () => {
+        // Editor de nota: permitir ver renderizado + live; no solo campos.
+        // (La edición por CAMPOS queda para la edición durante el repaso.)
+        if (this.pageMode !== "live") return;
         rendered.hidden = true;
         textarea.hidden = false;
         textarea.focus();
+      });
+      // Live preview: actualizar el renderizado del bloque (y la nota completa) al escribir.
+      textarea.addEventListener("input", () => {
+        rendered.innerHTML = renderMarkdownToHtml(textarea.value);
+        resolveImagesIn(rendered);
+        this.renderFullNote();
       });
       wrapper.append(rendered, textarea);
       this.refs.pageBlocks.appendChild(wrapper);
     }
     this.refs.pageSheet.hidden = false;
     this.syncOverlayState();
+    this.setPageMode("rendered");
   }
 
   private closePageEditor(): void {
