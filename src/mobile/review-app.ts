@@ -238,6 +238,23 @@ const MOBILE_ICONS = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>
     </svg>`,
+  clock: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </svg>`,
+  learning: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>
+      <path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/>
+    </svg>`,
+  activity: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 3v18h18"/><path d="M8 16v-4"/><path d="M13 16V7"/><path d="M18 16v-7"/>
+    </svg>`,
+  info: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>
+    </svg>`,
   arrowLeft: `
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M20 12H4"/><path d="m10 6-6 6 6 6"/>
@@ -891,7 +908,7 @@ class MobileReviewApp {
           <div class="mobile-drawer-layout">
             <nav class="mobile-drawer-sections" aria-label="Secciones">
               <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="Aprendizaje">
-                <span aria-hidden="true">${MOBILE_ICONS.cards}</span>
+                <span aria-hidden="true">${MOBILE_ICONS.learning}</span>
                 <strong>Aprendizaje</strong>
                 <small>Repasa sin guardar el progreso FSRS</small>
                 <span class="mobile-switch" aria-hidden="true"></span>
@@ -912,13 +929,13 @@ class MobileReviewApp {
                 <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>Páginas y diarios</strong><small>Buscar y editar notas</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="focus">
-                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>Enfoque y repasos</strong><small>Estadísticas de la bóveda</small>
+                <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>Enfoque y repasos</strong><small>Estadísticas de la bóveda</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pomodoro">
-                <span aria-hidden="true">${MOBILE_ICONS.plus}</span><strong>Pomodoro</strong><small>Configuración de enfoque</small>
+                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>Pomodoro</strong><small>Configuración de enfoque</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="about">
-                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Acerca de")}</strong><small>${translate("Versión")} y licencia</small>
+                <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong><small>${translate("Versión")} y licencia</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section mobile-drawer-action--accent" data-section="settings">
                 <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>Ajustes</strong><small>Tema e idioma</small>

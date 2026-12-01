@@ -20,7 +20,7 @@
   --mobile-danger: #f87171;
   --mobile-warning: #eab308;
   --mobile-success: #22c55e;
-  --mobile-radius: 20px;
+  --mobile-radius: 14px;
   --mobile-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
   /* Tablas: tinte derivado del acento para ganar visibilidad en ambos temas. */
   --mobile-table-bg: color-mix(in srgb, var(--mobile-accent) 12%, var(--mobile-bg-soft));
@@ -1137,7 +1137,7 @@ body.mobile-review-body {
   place-items: center;
   width: 66px;
   height: 66px;
-  border-radius: 22px;
+  border-radius: var(--mobile-radius);
   background: color-mix(in srgb, var(--mobile-accent) 18%, transparent);
   color: color-mix(in srgb, var(--mobile-accent) 78%, white);
   font-size: calc(30px * var(--mobile-font-scale, 1));
@@ -1377,7 +1377,7 @@ body.mobile-review-body {
   padding: 18px;
   overflow-y: auto;
   border: 1px solid var(--mobile-border);
-  border-radius: 22px;
+  border-radius: var(--mobile-radius);
   background: var(--mobile-bg-elevated);
   box-shadow: var(--mobile-shadow);
   animation: mobile-sheet-up 180ms ease;
@@ -1743,7 +1743,7 @@ body.mobile-review-body {
 
 .mobile-section-title {
   margin: 0 0 10px;
-  font-size: 15px;
+  font-size: calc(15px * var(--mobile-font-scale, 1));
   color: var(--mobile-text);
 }
 
@@ -2526,9 +2526,9 @@ body.mobile-review-body {
   justify-self: end;
   width: 46px;
   height: 26px;
-  border: 1px solid color-mix(in srgb, var(--mobile-success) 65%, var(--mobile-border));
+  border: 1px solid var(--mobile-border);
   border-radius: var(--ls-radius-sm);
-  background: var(--mobile-success);
+  background: var(--mobile-bg-soft);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
   transition: background-color 160ms ease, border-color 160ms ease;
 }
@@ -2772,7 +2772,7 @@ body.mobile-review-body {
   height: 100%;
   max-height: none;
   margin: 0;
-  border-radius: 18px;
+  border-radius: var(--mobile-radius);
 }
 
 .mobile-fsrs-editor {
@@ -3425,7 +3425,7 @@ body.mobile-review-body {
   background: transparent;
   color: var(--mobile-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--mobile-font-scale, 1));
   line-height: 1;
   cursor: pointer;
 }
@@ -3567,10 +3567,10 @@ body.mobile-review-body {
   min-height: var(--ls-control-height-sm);
   padding: 5px 9px;
   border: 1px solid var(--ls-border-color);
-  border-radius: 8px;
+  border-radius: var(--ls-radius-sm, 10px);
   background: var(--mobile-bg-soft);
   color: var(--mobile-text-primary);
-  font-size: 12px;
+  font-size: calc(12px * var(--mobile-font-scale, 1));
 }
 
 .mobile-occlusion-item.selected {
@@ -3698,7 +3698,7 @@ body.mobile-review-body {
   border-radius: 16px;
   background: var(--mobile-accent);
   color: #fff;
-  font-size: 20px;
+  font-size: calc(20px * var(--mobile-font-scale, 1));
   font-weight: 700;
 }
 
@@ -3974,7 +3974,7 @@ body.mobile-full-editor .workspace {
   border-radius: 8px;
   background: transparent;
   color: var(--mobile-text);
-  font-size: 17px;
+  font-size: calc(17px * var(--mobile-font-scale, 1));
   font-weight: 700;
   line-height: 1;
 }
@@ -4274,9 +4274,9 @@ body.mobile-full-editor .workspace {
 }
 .mobile-occlusion-editor .image-occlusion-tool-group { display: flex; flex-direction: column; gap: 4px; }
 .mobile-occlusion-editor .image-occlusion-tool-label,
-.mobile-occlusion-editor .image-occlusion-toolbar label > span { font-size: 11px; color: var(--mobile-muted); }
+.mobile-occlusion-editor .image-occlusion-toolbar label > span { font-size: calc(11px * var(--mobile-font-scale, 1)); color: var(--mobile-muted); }
 .mobile-occlusion-editor .image-occlusion-align-tools { display: flex; flex-wrap: wrap; gap: 4px; }
-.mobile-occlusion-editor .image-occlusion-toolbar label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--mobile-muted); }
+.mobile-occlusion-editor .image-occlusion-toolbar label { display: flex; flex-direction: column; gap: 3px; font-size: calc(11px * var(--mobile-font-scale, 1)); color: var(--mobile-muted); }
 .mobile-occlusion-editor .image-occlusion-toolbar select,
 .mobile-occlusion-editor .image-occlusion-toolbar input[type="text"] {
   min-height: var(--ls-control-height-sm, 32px);
@@ -4293,7 +4293,7 @@ body.mobile-full-editor .workspace {
   border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm, 10px); background: var(--mobile-bg-soft);
 }
 .mobile-occlusion-editor .image-occlusion-hint-control { flex: 1 1 160px; }
-.mobile-occlusion-editor .image-occlusion-instructions { font-size: 11px; color: var(--mobile-muted); flex-basis: 100%; }
+.mobile-occlusion-editor .image-occlusion-instructions { font-size: calc(11px * var(--mobile-font-scale, 1)); color: var(--mobile-muted); flex-basis: 100%; }
 
 .mobile-occlusion-editor .oc-icon-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -4314,11 +4314,11 @@ body.mobile-full-editor .workspace {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   min-height: var(--ls-control-height-sm, 32px); padding: 5px 9px;
   border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm, 10px);
-  background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font-size: 12px; cursor: pointer;
+  background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font-size: calc(12px * var(--mobile-font-scale, 1)); cursor: pointer;
 }
 .mobile-occlusion-editor .image-occlusion-list-item.selected { border-color: var(--ls-accent); background: var(--ls-accent-subtle); color: var(--ls-accent); }
-.mobile-occlusion-editor .image-occlusion-list-item .btn-icon { min-width: 26px; height: 26px; border: none; background: transparent; color: inherit; font-size: 16px; cursor: pointer; }
-.mobile-occlusion-editor .image-occlusion-empty { color: var(--mobile-muted); font-size: 12px; padding: 6px; }
+.mobile-occlusion-editor .image-occlusion-list-item .btn-icon { box-sizing: border-box; width: var(--ls-control-height-sm); min-width: var(--ls-control-height-sm); height: var(--ls-control-height-sm); border: none; background: transparent; color: inherit; font-size: var(--ls-icon-size-sm); cursor: pointer; }
+.mobile-occlusion-editor .image-occlusion-empty { color: var(--mobile-muted); font-size: calc(12px * var(--mobile-font-scale, 1)); padding: 6px; }
 
 /* Refuerzo de layout del editor de oclusión Mobile (antes roto por constructor
    lanzando antes de pintar): pie compacto, no píldoras gigantes. */
@@ -4454,16 +4454,16 @@ body.mobile-full-editor .workspace {
   box-shadow: none;
 }
 .journal-calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; color: var(--mobile-text-primary); }
-.journal-calendar-navigation .btn-icon { width: 36px; height: 36px; min-width: 36px; min-height: 36px; border-radius: 8px; font-size: 18px; line-height: 1; }
-.journal-calendar-header h2 { font-size: 14px; font-weight: 650; text-transform: capitalize; }
+.journal-calendar-navigation .btn-icon { width: var(--ls-control-height-md); height: var(--ls-control-height-md); min-width: var(--ls-control-height-md); min-height: var(--ls-control-height-md); border-radius: var(--ls-radius-sm); font-size: calc(18px * var(--mobile-font-scale, 1)); line-height: 1; }
+.journal-calendar-header h2 { font-size: calc(14px * var(--mobile-font-scale, 1)); font-weight: 650; text-transform: capitalize; }
 .journal-calendar-navigation { display: flex; gap: 6px; }
 .journal-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.journal-calendar-weekday { padding: 5px 0; color: var(--mobile-muted); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-align: center; }
+.journal-calendar-weekday { padding: 5px 0; color: var(--mobile-muted); font-size: calc(10px * var(--mobile-font-scale, 1)); font-weight: 700; letter-spacing: 0.04em; text-align: center; }
 .journal-calendar-separator { grid-column: 1 / -1; height: 1px; margin-inline: -16px; background: var(--ls-border-color); }
 .journal-calendar-day {
   position: relative; display: grid; place-items: center; min-width: 0; box-sizing: border-box; aspect-ratio: 1;
   padding-bottom: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mobile-text-primary);
-  font: inherit; font-size: 11.5px; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease;
+  font: inherit; font-size: calc(11.5px * var(--mobile-font-scale, 1)); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease;
 }
 .journal-calendar-day:hover:not(:disabled) { background: color-mix(in srgb, var(--ls-accent) 12%, transparent); }
 .journal-calendar-day:disabled { color: var(--mobile-muted); opacity: 0.45; cursor: default; }
