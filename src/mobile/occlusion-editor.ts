@@ -34,6 +34,12 @@ const HISTORY_LIMIT = 60;
 const SCALE_FACTOR_DOWN = 0.9;
 const SCALE_FACTOR_UP = 1.1;
 const ROTATION_STEP = 15;
+// Pinch-zoom sobre la zona izquierda (contenedor de imagen): no afecta la sidebar.
+export const OCCLUSION_ZOOM_MIN = 1;
+export const OCCLUSION_ZOOM_MAX = 4;
+export const OCCLUSION_ZOOM_STEP = 0.25;
+function clampZoom(value: number): number { return Math.max(OCCLUSION_ZOOM_MIN, Math.min(OCCLUSION_ZOOM_MAX, value)); }
+function distance(a: { x: number; y: number }, b: { x: number; y: number }): number { return Math.hypot(a.x - b.x, a.y - b.y); }
 
 interface PointerAction {
   pointerId: number;
@@ -174,9 +180,15 @@ export class MobileOcclusionEditor {
   private marquee: Rect | null = null;
   private marqueePx: Rect | null = null;
   private marqueeStartPx: { x: number; y: number } | null = null;
+  private zoom = 1;
+  private baseFitWidth = 0;
+  private baseFitHeight = 0;
+  private readonly activePointers = new Map<number, { x: number; y: number }>();
+  private pinch: { startDist: number; startZoom: number } | null = null;
   private undoStack: ImageOcclusionRegion[][] = [];
   private redoStack: ImageOcclusionRegion[][] = [];
 
+  private readonly viewport: HTMLElement;
   private readonly stage: HTMLElement;
   private readonly image: HTMLImageElement;
   private readonly layer: HTMLElement;
@@ -206,6 +218,7 @@ export class MobileOcclusionEditor {
     root.classList.add("occlusion-editor-root");
     root.innerHTML = this.template(); // markup propio de confianza; valores dinámicos escapados con escapeHtml
 
+    this.viewport = this.q("[data-occlusion-viewport]");
     this.stage = this.q(".image-occlusion-stage");
     this.image = this.q(".image-occlusion-source") as HTMLImageElement;
     this.layer = this.q(".image-occlusion-layer");
@@ -315,12 +328,10 @@ export class MobileOcclusionEditor {
   }
 
   private bind(): void {
-    this.q('[data-occlusion-viewport]').addEventListener("pointerdown", (e) => this.onPointerDown(e as PointerEvent));
-    // Capturar siempre en el viewport; los eventos burbujean.
-    const viewport = this.q('[data-occlusion-viewport]');
-    viewport.addEventListener("pointermove", (e) => this.onPointerMove(e as PointerEvent));
-    viewport.addEventListener("pointerup", (e) => this.onPointerUp(e as PointerEvent));
-    viewport.addEventListener("pointercancel", (e) => this.onPointerCancel(e as PointerEvent));
+    this.viewport.addEventListener("pointerdown", (e) => this.onPointerDown(e as PointerEvent));
+    this.viewport.addEventListener("pointermove", (e) => this.onPointerMove(e as PointerEvent));
+    this.viewport.addEventListener("pointerup", (e) => this.onPointerUp(e as PointerEvent));
+    this.viewport.addEventListener("pointercancel", (e) => this.onPointerCancel(e as PointerEvent));
 
     this.toolSelectBtn.addEventListener("click", () => { this.tool = "select"; this.render(); });
     this.toolDrawBtn.addEventListener("click", () => { this.tool = "draw"; this.render(); });
@@ -659,13 +670,25 @@ export class MobileOcclusionEditor {
   }
 
   private onPointerDown(event: PointerEvent): void {
-    if (event.button !== 0 || this.layer.clientWidth === 0 || this.layer.clientHeight === 0) return;
     // ignorar clics sobre controles
     if (event.target instanceof Element && event.target.closest(".image-occlusion-sidebar")) return;
     event.preventDefault();
+    const viewport = this.viewport;
+    this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    // Pellizco de dos dedos sobre la zona izquierda → pinch-zoom, cancela edición.
+    if (this.activePointers.size >= 2) {
+      this.cancelPointer();
+      const pts = Array.from(this.activePointers.values());
+      this.pinch = { startDist: Math.max(1, distance(pts[0], pts[1])), startZoom: this.zoom };
+      this.pointerAction = null;
+      this.draft = null;
+      return;
+    }
+
+    if (event.button !== 0 || this.layer.clientWidth === 0 || this.layer.clientHeight === 0) return;
     const point = this.imagePoint(event);
     if (!point) return;
-    const viewport = this.q('[data-occlusion-viewport]');
 
     const handle = event.target instanceof Element ? event.target.closest<HTMLElement>(".image-occlusion-resize-handle") : null;
     const selection = event.target instanceof Element ? event.target.closest<HTMLElement>(".image-occlusion-selection") : null;
@@ -731,6 +754,14 @@ export class MobileOcclusionEditor {
   }
 
   private onPointerMove(event: PointerEvent): void {
+    if (this.activePointers.has(event.pointerId)) this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    // Pinch-zoom (dos dedos) sobre la zona izquierda.
+    if (this.pinch && this.activePointers.size >= 2) {
+      const pts = Array.from(this.activePointers.values());
+      const dist = Math.max(1, distance(pts[0], pts[1]));
+      this.applyZoom(this.pinch.startZoom * (dist / this.pinch.startDist));
+      return;
+    }
     const action = this.pointerAction;
     if (!action || action.pointerId !== event.pointerId) return;
     const point = this.imagePoint(event);
@@ -777,6 +808,8 @@ export class MobileOcclusionEditor {
   }
 
   private onPointerUp(event: PointerEvent): void {
+    this.activePointers.delete(event.pointerId);
+    if (this.pinch && this.activePointers.size < 2) { this.pinch = null; return; }
     const action = this.pointerAction;
     if (!action || action.pointerId !== event.pointerId) return;
     if (action.mode === "marquee") this.finishMarquee(event);
@@ -796,6 +829,8 @@ export class MobileOcclusionEditor {
   }
 
   private onPointerCancel(event: PointerEvent): void {
+    this.activePointers.delete(event.pointerId);
+    if (this.pinch) { this.pinch = null; return; }
     if (this.pointerAction?.pointerId !== event.pointerId) return;
     this.cancelPointer();
     this.render();
@@ -855,18 +890,39 @@ export class MobileOcclusionEditor {
     }).catch(() => { this.stage.classList.add("has-error"); this.onError(translate("No se pudo cargar la imagen para editar la oclusión.")); });
   }
 
-  /** Ajusta la imagen al viewport sin agrandarla (`occlusionFitScale`). */
+  /** Tamaño base: imagen ajustada al viewport sin agrandarla (`occlusionFitScale`). */
   fitImageToViewport(): void {
-    const viewport = this.q('[data-occlusion-viewport]');
+    const viewport = this.viewport;
     if (!this.image.naturalWidth || !this.image.naturalHeight) return;
     const cs = getComputedStyle(viewport);
     const width = Math.max(0, viewport.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
     const height = Math.max(0, viewport.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
     const scale = occlusionFitScale(this.image.naturalWidth, this.image.naturalHeight, width, height);
-    const w = Math.round(this.image.naturalWidth * scale);
-    const h = Math.round(this.image.naturalHeight * scale);
+    this.baseFitWidth = Math.round(this.image.naturalWidth * scale);
+    this.baseFitHeight = Math.round(this.image.naturalHeight * scale);
+    this.applyLayout();
+  }
+
+  /** Zoom actual (pinch). Escala el contenedor interno; la sidebar no se toca. */
+  getZoom(): number { return this.zoom; }
+
+  applyZoom(zoom: number): void {
+    const next = clampZoom(zoom);
+    if (Math.abs(next - this.zoom) < 0.001) return;
+    this.zoom = next;
+    this.applyLayout();
+  }
+
+  private applyLayout(): void {
+    const w = Math.round(this.baseFitWidth * this.zoom);
+    const h = Math.round(this.baseFitHeight * this.zoom);
+    if (w <= 0 || h <= 0) return;
     this.image.style.width = `${w}px`; this.image.style.height = `${h}px`;
     this.stage.style.width = `${w}px`; this.stage.style.height = `${h}px`;
+    // no ampliar por CSS adicional; el tamaño real crece para que `overflow` y
+    // `appendOcclusionMasks` (`clientWidth`) sigan coincidiendo con la máscara.
+    this.stage.classList.toggle("is-zoomed", this.zoom > 1.001);
+    this.render();
   }
 }
 

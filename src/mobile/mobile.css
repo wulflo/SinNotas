@@ -4390,3 +4390,19 @@ body.mobile-full-editor .workspace {
   .mobile-occlusion-editor .image-occlusion-viewport { padding: 10px; }
   .mobile-occlusion-editor .image-occlusion-sidebar { padding: 8px; }
 }
+
+/* =====================================================================
+   Separación de gestos (no conflictos) en la zona izquierda:
+   · 2 dedos (pinch) sobre `.image-occlusion-viewport`  → zoom interno.
+   · 1 dedo sobre la imagen vacía                        → dibujar / marquee.
+   · 1 dedo sobre `.image-occlusion-selection`           → mover la oclusión.
+   · 1 dedo sobre `.image-occlusion-resize-handle`       → redimensionar (esquina).
+   Elementos editables `touch-action:none` para no disparar scroll/zoom
+   nativo; el exterior `.image-occlusion-viewport` conserva `overflow:auto`.
+   ===================================================================== */
+.mobile-occlusion-editor .image-occlusion-stage { touch-action: none; }
+.mobile-occlusion-editor .image-occlusion-layer { touch-action: none; }
+.mobile-occlusion-editor .image-occlusion-resize-handle { touch-action: none; }
+.mobile-occlusion-editor .image-occlusion-selection { touch-action: none; }
+.mobile-occlusion-editor .image-occlusion-marquee { touch-action: none; }
+.mobile-occlusion-editor .image-occlusion-viewport { overscroll-behavior: contain; }
