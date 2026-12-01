@@ -4526,3 +4526,6 @@ body.mobile-full-editor .workspace {
 
 /* `rendered` + `.block-editor-rendered`: nunca truncar, word-wrap. */
 .mobile-page-editor .block-editor-rendered { max-height: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+
+/* raw `<textarea>` no truncar scrolleando: auto-grow + no overflow vertical. */
+.mobile-page-editor .mobile-page-block-input { overflow-y: hidden; resize: none; min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }

@@ -2849,7 +2849,14 @@ class MobileReviewApp {
       resolveImagesIn(rendered);
     };
     rendered.addEventListener("click", () => { rendered.hidden = true; textarea.hidden = false; textarea.focus(); });
-    textarea.addEventListener("input", () => { block.content = textarea.value; });
+    // `<textarea>` trunca scrolleando; auto-grow (scrollHeight) para NO truncar en raw.
+    const autoGrow = (): void => {
+      textarea.style.height = "auto";
+      textarea.style.height = `${textarea.scrollHeight}px`;
+    };
+    textarea.style.overflowY = "hidden";
+    textarea.addEventListener("input", () => { block.content = textarea.value; autoGrow(); });
+    autoGrow();
     // Enter añade nuevo bullet después (como Desktop); Shift+Enter = nueva línea.
     textarea.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
