@@ -4506,3 +4506,20 @@ body.mobile-full-editor .workspace {
 }
 .mobile-page-editor .mobile-editor-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .mobile-page-editor .mobile-editor-header, .mobile-page-editor .mobile-editor-actions { flex: 0 0 auto; }
+
+/* Bullets en contenedores: NUNCA truncar; word-wrap. */
+.mobile-page-editor .block-item,
+.mobile-page-editor .block-row,
+.mobile-page-editor .mobile-page-block,
+.mobile-page-editor .mobile-page-block-render,
+.mobile-page-editor .mobile-page-block-input {
+  max-height: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  word-wrap: break-word;
+}
+.mobile-page-editor .mobile-page-block-input { resize: none; overflow: hidden; }
+.mobile-page-editor .mobile-page-block-render :is(p, li, pre, code, a, span, div) { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
