@@ -4313,3 +4313,28 @@ body.mobile-full-editor .workspace {
 .mobile-occlusion-editor .image-occlusion-list-item.selected { border-color: var(--ls-accent); background: var(--ls-accent-subtle); color: var(--ls-accent); }
 .mobile-occlusion-editor .image-occlusion-list-item .btn-icon { min-width: 26px; height: 26px; border: none; background: transparent; color: inherit; font-size: 16px; cursor: pointer; }
 .mobile-occlusion-editor .image-occlusion-empty { color: var(--mobile-muted); font-size: 12px; padding: 6px; }
+
+/* Refuerzo de layout del editor de oclusión Mobile (antes roto por constructor
+   lanzando antes de pintar): pie compacto, no píldoras gigantes. */
+.mobile-occlusion-editor .mobile-editor-actions {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+.mobile-occlusion-editor .mobile-editor-actions button,
+.mobile-occlusion-editor .mobile-primary,
+.mobile-occlusion-editor .mobile-secondary {
+  min-height: var(--ls-control-height-sm, 32px);
+  padding: 6px 12px;
+  border-radius: var(--ls-radius-sm, 10px);
+  font-size: var(--ls-font-size-control, 13px);
+  font-weight: 600;
+  box-shadow: none;
+}
+/* Caja de imagen: nunca colapsar; el stage se ajusta a la imagen pintada. */
+.mobile-occlusion-editor .image-occlusion-viewport { min-height: 200px; }
+.mobile-occlusion-editor .image-occlusion-stage { min-width: 1px; min-height: 1px; }
+/* Estructura del toolbar: fila + grupos sin solaparse. */
+.mobile-occlusion-editor .image-occlusion-toolbar { align-items: flex-end; }
+.mobile-occlusion-editor .oc-icon-btn { flex: 0 0 auto; }

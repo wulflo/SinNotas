@@ -25,6 +25,7 @@ const TRUSTED = [
   "OUTGOING_SVG",
   "SIDEBAR_",
   "MOBILE_ICONS.", // SVG propios de la superficie Mobile, sin datos del usuario
+  "this.template()", // markup propio de confianza; valores dinámicos escapados con escapeHtml
 ];
 
 function sourceFiles(directory: string): string[] {

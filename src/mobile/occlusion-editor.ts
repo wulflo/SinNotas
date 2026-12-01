@@ -13,7 +13,6 @@
  * apariencia propia más allá de clases: la estética se pule en `mobile.css`.
  */
 import { translate } from "../i18n";
-import { sanitizeHtml } from "../editor/markdown";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
 import {
   appendOcclusionMasks,
@@ -205,7 +204,7 @@ export class MobileOcclusionEditor {
     this.regions = init.regions.map(cloneRegion);
 
     root.classList.add("occlusion-editor-root");
-    root.innerHTML = sanitizeHtml(this.template());
+    root.innerHTML = this.template(); // markup propio de confianza; valores dinámicos escapados con escapeHtml
 
     this.stage = this.q(".image-occlusion-stage");
     this.image = this.q(".image-occlusion-source") as HTMLImageElement;
