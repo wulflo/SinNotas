@@ -4424,3 +4424,45 @@ body.mobile-full-editor .workspace {
   line-height: 1;
   color: inherit;
 }
+
+/* =====================================================================
+   Sección «Páginas y diarios» Mobile: acciones + diarios por calendario
+   portado de Desktop (journals-view). Mismas clases `.journal-calendar-*`,
+   tokens Mobile. ====================================================== */
+.mobile-pages-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.mobile-pages-actions .mobile-primary, .mobile-pages-actions .mobile-secondary { flex: 1 1 auto; min-height: var(--ls-control-height-sm, 32px); }
+.mobile-pages-actions .mobile-secondary.active { border-color: var(--ls-accent); color: var(--ls-accent); background: var(--ls-accent-subtle); }
+.mobile-pages-container { min-height: 0; }
+.mobile-diaries-container { margin-top: 12px; }
+.mobile-diaries-container[hidden] { display: none; }
+
+.journal-calendar {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto 12px;
+  padding: 16px;
+  background: var(--mobile-bg-elevated, var(--mobile-bg-soft));
+  border: 1px solid var(--ls-border-color);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.journal-calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; color: var(--mobile-text-primary); }
+.journal-calendar-navigation .btn-icon { width: 36px; height: 36px; min-width: 36px; min-height: 36px; border-radius: 8px; font-size: 18px; line-height: 1; }
+.journal-calendar-header h2 { font-size: 14px; font-weight: 650; text-transform: capitalize; }
+.journal-calendar-navigation { display: flex; gap: 6px; }
+.journal-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.journal-calendar-weekday { padding: 5px 0; color: var(--mobile-muted); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-align: center; }
+.journal-calendar-separator { grid-column: 1 / -1; height: 1px; margin-inline: -16px; background: var(--ls-border-color); }
+.journal-calendar-day {
+  position: relative; display: grid; place-items: center; min-width: 0; box-sizing: border-box; aspect-ratio: 1;
+  padding-bottom: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mobile-text-primary);
+  font: inherit; font-size: 11.5px; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease;
+}
+.journal-calendar-day:hover:not(:disabled) { background: color-mix(in srgb, var(--ls-accent) 12%, transparent); }
+.journal-calendar-day:disabled { color: var(--mobile-muted); opacity: 0.45; cursor: default; }
+.journal-calendar-day.outside-month { opacity: 0.45; }
+.journal-calendar-day.is-today { outline: 1px solid var(--ls-accent); outline-offset: -2px; }
+.journal-calendar-day.has-journal { background: color-mix(in srgb, var(--ls-accent) 18%, transparent); color: var(--ls-accent); font-weight: 700; }
+.journal-calendar-day.is-today.has-journal { background: var(--ls-accent); color: var(--mobile-bg); }
+.journal-calendar-marker { position: absolute; bottom: 6%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }

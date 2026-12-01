@@ -89,6 +89,7 @@ import packageInfo from "../../package.json";
 import { hideAppSplash } from "../splash";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
 import {
+  currentLanguage,
   currentLanguagePreference,
   initializeLocalization,
   setLanguagePreference,
@@ -116,6 +117,7 @@ import { formatBytes } from "../services/update-utils";
 import { getWebAttachmentUrl } from "../services/web-attachments";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
 import { NOTES_RENDER_CHUNK, paginateNotes } from "./notes-pagination";
+import { localDateKey } from "../views/journals-view";
 import "./mobile.css";
 
 interface VaultSnapshot {
@@ -409,6 +411,7 @@ class MobileReviewApp {
   private cardEditRows: CardMiniEditorRow[] = [];
   private occlusionEditing: OcclusionEditingContext | null = null;
   private mobileOcclusionEditor: MobileOcclusionEditor | null = null;
+  private journalCalendarMonth: Date = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   private accent: AccentColor = DEFAULT_ACCENT;
   private notesSearch = "";
   private notesDraft = new Map<string, boolean>();
@@ -2629,6 +2632,126 @@ class MobileReviewApp {
 
   /* ==================== PÁGINAS: HOJA DE EDICIÓN ==================== */
 
+  /**
+   * Crea una nota nueva en la bóveda y la abre en el editor. Nombre único
+   * generado (no `window.prompt`, no fiable en WebView Android); renombrar en
+   * el editor. `this.pages` (Mobile) se sincroniza con `vault.getPages()`.
+   */
+  private createNewPageNote(): void {
+    const base = translate("Nueva nota");
+    let title = base;
+    let counter = 1;
+    while (this.vault.getPageByTitle(title)) {
+      counter += 1;
+      title = `${base} ${counter}`;
+    }
+    const page = this.vault.createPage(title);
+    this.pages = this.vault.getPages();
+    this.render();
+    this.openDrawerSection("pages");
+    this.openPageEditor(page);
+  }
+
+  /**
+   * Diarios desde calendario — portado tal cual de Desktop
+   * (`journals-view.ts renderJournalCalendar`): 42 días, mes anterior/siguiente,
+   * hoy, día existente con marcador, `vault.createJournal(dateKey)` + abrir.
+   */
+  private renderMobileJournalCalendar(container: HTMLElement): void {
+    const calendar = document.createElement("section");
+    calendar.className = "journal-calendar";
+
+    const header = document.createElement("header");
+    header.className = "journal-calendar-header";
+    const monthTitle = document.createElement("h2");
+    let monthLabel = this.journalCalendarMonth.toLocaleDateString(currentLanguage(), { month: "long", year: "numeric" });
+    if (currentLanguage() === "es") {
+      monthLabel = monthLabel.replace(/\s+de\s+/i, " ");
+      monthTitle.textContent = monthLabel.charAt(0).toLowerCase() + monthLabel.slice(1);
+    } else {
+      monthTitle.textContent = monthLabel;
+    }
+    const navigation = document.createElement("div");
+    navigation.className = "journal-calendar-navigation";
+    const previousMonth = document.createElement("button");
+    previousMonth.type = "button";
+    previousMonth.className = "btn-icon";
+    previousMonth.setAttribute("aria-label", translate("Mes anterior"));
+    previousMonth.textContent = "‹";
+    previousMonth.addEventListener("click", () => {
+      this.journalCalendarMonth = new Date(this.journalCalendarMonth.getFullYear(), this.journalCalendarMonth.getMonth() - 1, 1);
+      this.renderMobileJournalCalendar(container);
+    });
+    const nextMonth = document.createElement("button");
+    nextMonth.type = "button";
+    nextMonth.className = "btn-icon";
+    nextMonth.setAttribute("aria-label", translate("Mes siguiente"));
+    nextMonth.textContent = "›";
+    nextMonth.addEventListener("click", () => {
+      this.journalCalendarMonth = new Date(this.journalCalendarMonth.getFullYear(), this.journalCalendarMonth.getMonth() + 1, 1);
+      this.renderMobileJournalCalendar(container);
+    });
+    navigation.append(previousMonth, nextMonth);
+    header.append(monthTitle, navigation);
+
+    const grid = document.createElement("div");
+    grid.className = "journal-calendar-grid";
+    const topSeparator = document.createElement("div");
+    topSeparator.className = "journal-calendar-separator";
+    topSeparator.setAttribute("aria-hidden", "true");
+    grid.appendChild(topSeparator);
+    ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].forEach((name) => {
+      const weekday = document.createElement("span");
+      weekday.className = "journal-calendar-weekday";
+      weekday.textContent = translate(name);
+      grid.appendChild(weekday);
+    });
+    const separator = document.createElement("div");
+    separator.className = "journal-calendar-separator";
+    separator.setAttribute("aria-hidden", "true");
+    grid.appendChild(separator);
+
+    const existingDates = new Set(this.pages.map((page) => page.journalDate).filter((d): d is string => Boolean(d)));
+    const firstOfMonth = new Date(this.journalCalendarMonth.getFullYear(), this.journalCalendarMonth.getMonth(), 1);
+    const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
+    const firstCalendarDay = new Date(firstOfMonth.getFullYear(), firstOfMonth.getMonth(), 1 - mondayOffset);
+    const today = localDateKey(new Date());
+
+    for (let index = 0; index < 42; index += 1) {
+      const date = new Date(firstCalendarDay.getFullYear(), firstCalendarDay.getMonth(), firstCalendarDay.getDate() + index);
+      const dateKey = localDateKey(date);
+      const isCurrentMonth = date.getMonth() === this.journalCalendarMonth.getMonth();
+      const hasJournal = existingDates.has(dateKey);
+      const day = document.createElement("button");
+      day.type = "button";
+      day.className = "journal-calendar-day";
+      day.classList.toggle("outside-month", !isCurrentMonth);
+      day.classList.toggle("is-today", dateKey === today);
+      day.classList.toggle("has-journal", hasJournal);
+      day.disabled = !isCurrentMonth;
+      day.setAttribute("aria-label",
+        `${date.toLocaleDateString(currentLanguage(), { dateStyle: "full" })}${hasJournal ? `, ${translate("diario existente")}` : `, ${translate("crear diario")}`}`);
+      const dayNumber = document.createElement("span");
+      dayNumber.textContent = String(date.getDate());
+      day.appendChild(dayNumber);
+      if (hasJournal) {
+        const marker = document.createElement("span");
+        marker.className = "journal-calendar-marker";
+        marker.setAttribute("aria-hidden", "true");
+        day.appendChild(marker);
+      }
+      day.addEventListener("click", () => {
+        const page = this.vault.createJournal(dateKey);
+        this.pages = this.vault.getPages();
+        this.render();
+        this.openPageEditor(page);
+      });
+      grid.appendChild(day);
+    }
+    calendar.append(header, grid);
+    container.replaceChildren(calendar);
+  }
+
   private openPageEditor(page: PageData): void {
     this.refs.pageTitle.textContent = page.title;
     this.refs.pageBlocks.replaceChildren();
@@ -3861,6 +3984,32 @@ class MobileReviewApp {
     panel.replaceChildren();
 
     if (name === "pages") {
+      // Barra de acciones: crear nota + sección de diarios (calendario portado de Desktop).
+      const actions = document.createElement("div");
+      actions.className = "mobile-pages-actions";
+      const newNote = document.createElement("button");
+      newNote.type = "button";
+      newNote.className = "mobile-primary";
+      newNote.textContent = translate("Nueva nota");
+      newNote.addEventListener("click", () => this.createNewPageNote());
+      const diariesToggle = document.createElement("button");
+      diariesToggle.type = "button";
+      diariesToggle.className = "mobile-secondary";
+      diariesToggle.textContent = translate("Diarios");
+      actions.append(newNote, diariesToggle);
+
+      const pagesContainer = document.createElement("div");
+      pagesContainer.className = "mobile-pages-container";
+
+      const diariesContainer = document.createElement("div");
+      diariesContainer.className = "mobile-diaries-container";
+      diariesContainer.hidden = true;
+      diariesToggle.addEventListener("click", () => {
+        diariesContainer.hidden = !diariesContainer.hidden;
+        diariesToggle.classList.toggle("active", !diariesContainer.hidden);
+        if (!diariesContainer.hidden) this.renderMobileJournalCalendar(diariesContainer);
+      });
+
       const search = document.createElement("input");
       search.type = "search";
       search.className = "mobile-section-search";
@@ -3907,7 +4056,8 @@ class MobileReviewApp {
         pagination.append(previous, info, next);
       };
       search.addEventListener("input", () => { pageIndex = 0; render(); });
-      panel.append(search, list, pagination);
+      pagesContainer.append(search, list, pagination);
+      panel.append(actions, pagesContainer, diariesContainer);
       render();
       return;
     }
