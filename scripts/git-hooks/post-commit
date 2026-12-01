@@ -1,0 +1,21 @@
+#!/bin/sh
+# Aviso posterior al commit: comprueba que el índice y las skills sigan al día.
+# No bloquea el commit y no hace push. Instalación voluntaria:
+#   git config core.hooksPath scripts/git-hooks
+# Desinstalar: git config --unset core.hooksPath
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$root" || exit 0
+
+out=$(mktemp) || exit 0
+if node scripts/check-doc-drift.mjs --quiet >"$out" 2>&1; then
+  rm -f "$out"
+  exit 0
+fi
+
+printf '\n[doc-drift] El código cambió y la documentación derivada puede estar desactualizada.\n' >&2
+printf '[doc-drift] Revisa Estructure y las skills antes de continuar:\n' >&2
+sed 's/^/  /' "$out" >&2
+printf '[doc-drift] Procedimiento: .agents/skills/mantenimiento-skills/references/SINCRONIZACION.md\n\n' >&2
+rm -f "$out"
+exit 0

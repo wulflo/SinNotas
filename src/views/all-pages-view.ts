@@ -1,13 +1,10 @@
 import type { PageData, ViewType } from "../types";
 import { currentLanguage, translate } from "../i18n";
-import { getAllBlocksFlat } from "../editor/tree-engine";
 import { createPageIcon } from "./page-icon";
 import {
   filterAllPages,
   formatPageDate,
-  isAllPagesSort,
   nextAllPagesSort,
-  pageCreatedMs,
   pageUpdatedMs,
   sortAllPagesMulti,
   type AllPagesSort,
@@ -16,17 +13,34 @@ import {
 import {
   ALL_PAGES_QUICK_FILTERS,
   applyAllPagesQuickFilters,
-  pageBlockCount,
 } from "./all-pages-filters";
+import {
+  allPagesPropertyColumnId,
+  allPagesPropertyKeyFromColumnId,
+  reorderAllPagesPropertyColumns,
+} from "./all-pages-view-config";
 import {
   ALL_PAGES_COLUMNS,
   ALL_PAGES_COLUMN_IDS,
   ALL_PAGES_TITLE_FIT_MIN,
   persistAllPagesViewConfig,
   readAllPagesViewConfig,
+  setAllPagesColumnVisibility,
   type AllPagesColumnId,
+  type AllPagesQuickFilterId,
   type AllPagesViewConfig,
 } from "./all-pages-view-config";
+import {
+  applyAllPagesPropertyFilters,
+  normalizeAllPagesPropertyFilters,
+  type AllPagesPropertyFilter,
+  type AllPagesPropertyFilterLogic,
+} from "./all-pages-properties";
+import {
+  createAllPagesPropertyCell,
+  configureAllPagesPropertiesUi,
+  renderAllPagesPropertyControls,
+} from "./all-pages-properties-ui";
 
 /** Funciones de desktop.ts que la tabla «Todas las páginas» necesita. */
 export interface AllPagesHost {
@@ -42,6 +56,11 @@ export interface AllPagesHost {
   renderSidebar(): void;
   showSidebarContextMenu(x: number, y: number, pageId: string, pageTitle: string): void;
   confirmAction(message: string, acceptLabel: string): Promise<boolean>;
+  savePageFrontmatter(
+    pageId: string,
+    expectedFrontmatter: string[],
+    nextFrontmatter: string[]
+  ): Promise<void>;
   notify(message: string): void;
   scaledFontSize(px: number): string;
 }
@@ -50,14 +69,48 @@ let host!: AllPagesHost;
 
 export function configureAllPagesView(nextHost: AllPagesHost): void {
   host = nextHost;
+  configureAllPagesPropertiesUi({
+    getPages: nextHost.getPages,
+    getPropertyColumns: () => allPagesViewConfig.propertyColumns,
+    addPropertyColumn: (rawKey) => {
+      const key = rawKey.trim();
+      if (!key || /[\r\n]/.test(key) ||
+        allPagesViewConfig.propertyColumns.includes(key)) return false;
+      const id = allPagesPropertyColumnId(key);
+      allPagesViewConfig.propertyColumns.push(key);
+      allPagesColumnWidths[id] = 180;
+      allPagesViewConfig.widths = allPagesColumnWidths;
+      const order = allPagesViewConfig.columnOrder;
+      const insertionIndex = order.indexOf("updated");
+      order.splice(insertionIndex < 0 ? order.length : insertionIndex, 0, id);
+      persistAllPagesViewConfig(allPagesViewConfig);
+      renderAllPagesView();
+      return true;
+    },
+    removePropertyColumn: (key) => {
+      removeAllPagesPropertyColumn(key);
+    },
+    refreshAllPagesView: renderAllPagesView,
+    getPropertyFilters: () => allPagesViewConfig.propertyFilters,
+    getPropertyFilterLogic: () => allPagesViewConfig.propertyFilterLogic,
+    setPropertyFilters: (
+      filters: AllPagesPropertyFilter[],
+      logic: AllPagesPropertyFilterLogic
+    ) => {
+      allPagesViewConfig.propertyFilters = normalizeAllPagesPropertyFilters(filters);
+      allPagesViewConfig.propertyFilterLogic = logic;
+      persistAllPagesViewConfig(allPagesViewConfig);
+      allPagesCurrentPage = 1;
+      renderAllPagesView();
+    },
+    savePageFrontmatter: nextHost.savePageFrontmatter,
+    notify: nextHost.notify,
+  });
+  renderAllPagesPropertyControls();
 }
 
 export function resetAllPagesPage(): void {
   allPagesCurrentPage = 1;
-}
-
-export function getAllPagesSortSelect(): HTMLSelectElement | null {
-  return document.getElementById("all-pages-sort") as HTMLSelectElement | null;
 }
 
 document.getElementById("all-pages-prev")?.addEventListener("click", () => {
@@ -78,10 +131,6 @@ document.getElementById("all-pages-next")?.addEventListener("click", () => {
 const allPagesSearchInput = document.getElementById(
   "all-pages-search"
 ) as HTMLInputElement | null;
-const allPagesSortSelect = document.getElementById(
-  "all-pages-sort"
-) as HTMLSelectElement | null;
-
 allPagesSearchInput?.addEventListener("input", () => {
   if (allPagesSearchTimer !== null) window.clearTimeout(allPagesSearchTimer);
   // Pequeño debounce para que un vault grande no reordene en cada pulsación.
@@ -94,11 +143,6 @@ allPagesSearchInput?.addEventListener("input", () => {
   }, 160);
 });
 
-allPagesSortSelect?.addEventListener("change", () => {
-  const selected = allPagesSortSelect.value;
-  setAllPagesSort(isAllPagesSort(selected) ? selected : "updated-desc");
-});
-
 const ALL_PAGES_PER_PAGE = 20;
 let allPagesCurrentPage = 1;
 let allPagesFiltered: PageData[] = [];
@@ -106,11 +150,33 @@ let allPagesSearchQuery = "";
 let allPagesSearchTimer: number | null = null;
 
 let allPagesViewConfig: AllPagesViewConfig = readAllPagesViewConfig();
-let allPagesColumnWidths: Record<AllPagesColumnId, number> = allPagesViewConfig.widths;
-let allPagesRenderedWidths: Record<AllPagesColumnId, number> = { ...allPagesColumnWidths };
+let allPagesColumnWidths: Record<string, number> = allPagesViewConfig.widths;
+let allPagesRenderedWidths: Record<string, number> = { ...allPagesColumnWidths };
+
+function removeAllPagesPropertyColumn(key: string): void {
+  const id = allPagesPropertyColumnId(key);
+  allPagesViewConfig.propertyColumns =
+    allPagesViewConfig.propertyColumns.filter((column) => column !== key);
+  allPagesViewConfig.columnOrder =
+    allPagesViewConfig.columnOrder.filter((column) => column !== id);
+  allPagesViewConfig.hidden =
+    allPagesViewConfig.hidden.filter((column) => column !== id);
+  delete allPagesColumnWidths[id];
+  allPagesViewConfig.widths = allPagesColumnWidths;
+  persistAllPagesViewConfig(allPagesViewConfig);
+  renderAllPagesView();
+}
+
+function moveAllPagesPropertyColumn(fromKey: string, toKey: string): void {
+  if (!reorderAllPagesPropertyColumns(allPagesViewConfig, fromKey, toKey)) return;
+  persistAllPagesViewConfig(allPagesViewConfig);
+  renderAllPagesView();
+}
 
 function isAllPagesColumnId(value: unknown): value is AllPagesColumnId {
-  return typeof value === "string" && (ALL_PAGES_COLUMN_IDS as readonly string[]).includes(value);
+  return typeof value === "string" &&
+    ((ALL_PAGES_COLUMN_IDS as readonly string[]).includes(value) ||
+      value.startsWith("property:") && value.length > "property:".length);
 }
 
 function visibleAllPagesColumns(): AllPagesColumnId[] {
@@ -120,7 +186,7 @@ function visibleAllPagesColumns(): AllPagesColumnId[] {
 }
 
 function minAllPagesWidth(id: AllPagesColumnId): number {
-  return ALL_PAGES_COLUMNS.find((column) => column.id === id)?.minWidth ?? 80;
+  return ALL_PAGES_COLUMNS.find((column) => column.id === id)?.minWidth ?? 120;
 }
 
 function primaryAllPagesSort(): AllPagesSort {
@@ -131,38 +197,214 @@ function primaryAllPagesSort(): AllPagesSort {
 function applyAllPagesColumnLayout(): void {
   const table = document.getElementById("all-pages-table") as HTMLTableElement | null;
   if (!table) return;
-  const order = allPagesViewConfig.columnOrder;
+  const propertyKeys = new Set(allPagesViewConfig.propertyColumns);
   const colgroup = table.querySelector("colgroup");
   const headRow = table.querySelector("thead tr");
-  if (colgroup) {
-    order.forEach((id) => {
-      const col = colgroup.querySelector<HTMLTableColElement>(`col[data-col="${id}"]`);
-      if (!col) return;
-      col.style.display = allPagesViewConfig.hidden.includes(id) ? "none" : "";
+  if (!colgroup || !headRow) return;
+
+  colgroup.querySelectorAll<HTMLTableColElement>("col[data-col]").forEach((col) => {
+    const id = col.dataset.col;
+    if (!isAllPagesColumnId(id)) return;
+    const key = allPagesPropertyKeyFromColumnId(id);
+    if (key !== null && !propertyKeys.has(key)) col.remove();
+  });
+  headRow.querySelectorAll<HTMLTableCellElement>("th[data-col]").forEach((header) => {
+    const id = header.dataset.col;
+    if (!isAllPagesColumnId(id)) return;
+    const key = allPagesPropertyKeyFromColumnId(id);
+    if (key !== null && !propertyKeys.has(key)) header.remove();
+  });
+  allPagesViewConfig.propertyColumns.forEach((key) => {
+    const id = allPagesPropertyColumnId(key);
+    if (!Array.from(colgroup.querySelectorAll("col[data-col]"))
+      .some((col) => (col as HTMLTableColElement).dataset.col === id)) {
+      const col = document.createElement("col");
+      col.dataset.col = id;
       colgroup.appendChild(col);
-    });
-  }
-  if (headRow) {
-    order.forEach((id) => {
-      const th = headRow.querySelector<HTMLTableCellElement>(`th[data-col="${id}"]`);
-      if (!th) return;
-      th.hidden = allPagesViewConfig.hidden.includes(id);
-      headRow.appendChild(th);
-    });
-  }
+    }
+    if (!Array.from(headRow.querySelectorAll("th[data-col]"))
+      .some((header) => (header as HTMLTableCellElement).dataset.col === id)) {
+      const header = document.createElement("th");
+      header.dataset.col = id;
+      header.className = "all-pages-property-column-header";
+      header.draggable = true;
+      header.title = `${translate("Arrastra para mover la propiedad")}: ${key}`;
+      const label = document.createElement("span");
+      label.className = "all-pages-property-column-label";
+      label.textContent = key;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "all-pages-property-column-remove";
+      remove.textContent = "×";
+      remove.title = translate("Quitar columna de la vista");
+      remove.setAttribute("aria-label", `${translate("Quitar columna de la vista")}: ${key}`);
+      remove.addEventListener("click", (event) => {
+        event.stopPropagation();
+        removeAllPagesPropertyColumn(key);
+      });
+      const resizer = document.createElement("span");
+      resizer.className = "col-resizer";
+      resizer.dataset.col = id;
+      resizer.setAttribute("role", "separator");
+      resizer.setAttribute("aria-orientation", "vertical");
+      resizer.tabIndex = 0;
+      resizer.setAttribute("aria-label", `${translate("Redimensionar columna")}: ${key}`);
+      header.append(label, remove, resizer);
+      header.addEventListener("dragstart", (event) => {
+        const target = event.target;
+        if (target instanceof Element && target.closest(".col-resizer, .all-pages-property-column-remove")) {
+          event.preventDefault();
+          return;
+        }
+        if (!event.dataTransfer) return;
+        event.dataTransfer.setData("text/plain", id);
+        event.dataTransfer.effectAllowed = "move";
+        header.classList.add("is-dragging");
+      });
+      header.addEventListener("dragend", () => {
+        header.classList.remove("is-dragging", "is-drop-target");
+      });
+      header.addEventListener("dragover", (event) => {
+        if (!event.dataTransfer?.types.includes("text/plain")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        header.classList.add("is-drop-target");
+      });
+      header.addEventListener("dragleave", (event) => {
+        const relatedTarget = event.relatedTarget;
+        if (!(relatedTarget instanceof Node) || !header.contains(relatedTarget)) {
+          header.classList.remove("is-drop-target");
+        }
+      });
+      header.addEventListener("drop", (event) => {
+        event.preventDefault();
+        header.classList.remove("is-drop-target");
+        const draggedId = event.dataTransfer?.getData("text/plain");
+        if (!isAllPagesColumnId(draggedId)) return;
+        const draggedKey = allPagesPropertyKeyFromColumnId(draggedId);
+        const targetKey = allPagesPropertyKeyFromColumnId(id);
+        if (draggedKey !== null && targetKey !== null) {
+          moveAllPagesPropertyColumn(draggedKey, targetKey);
+        }
+      });
+      headRow.appendChild(header);
+    }
+  });
+
+  const order = allPagesViewConfig.columnOrder;
+  const orderedIds = [...order, "add-column"];
+  orderedIds.forEach((id) => {
+    const col = Array.from(colgroup.querySelectorAll<HTMLTableColElement>("col[data-col]"))
+      .find((item) => item.dataset.col === id);
+    if (col) {
+      col.style.display = allPagesViewConfig.hidden.includes(id as AllPagesColumnId) ? "none" : "";
+      colgroup.appendChild(col);
+    }
+    const header = Array.from(headRow.querySelectorAll<HTMLTableCellElement>("th[data-col]"))
+      .find((item) => item.dataset.col === id);
+    if (header) {
+      header.hidden = allPagesViewConfig.hidden.includes(id as AllPagesColumnId);
+      headRow.appendChild(header);
+    }
+  });
 }
 applyAllPagesColumnLayout();
+
+const ALL_PAGES_TOGGLEABLE_COLUMNS = [
+  { id: "updated", label: "Última Actualización" },
+  { id: "actions", label: "Acciones" },
+] as const;
+
+function renderAllPagesColumnVisibilityMenu(): void {
+  const menu = document.getElementById("all-pages-columns-menu");
+  if (!menu) return;
+  menu.replaceChildren();
+  menu.setAttribute("aria-label", translate("Columnas"));
+  ALL_PAGES_TOGGLEABLE_COLUMNS.forEach(({ id, label }) => {
+    const row = document.createElement("label");
+    row.className = "all-pages-column-toggle";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = !allPagesViewConfig.hidden.includes(id);
+    checkbox.addEventListener("change", () => {
+      if (!setAllPagesColumnVisibility(allPagesViewConfig, id, checkbox.checked)) return;
+      persistAllPagesViewConfig(allPagesViewConfig);
+      renderAllPagesView();
+    });
+    const text = document.createElement("span");
+    text.textContent = translate(label);
+    row.append(checkbox, text);
+    menu.appendChild(row);
+  });
+}
+
+function setAllPagesColumnMenuOpen(open: boolean): void {
+  const button = document.getElementById("all-pages-columns-button");
+  const menu = document.getElementById("all-pages-columns-menu");
+  if (!button || !menu) return;
+  menu.hidden = !open;
+  button.setAttribute("aria-expanded", String(open));
+}
+
+renderAllPagesColumnVisibilityMenu();
+
+document.getElementById("all-pages-columns-button")?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const menu = document.getElementById("all-pages-columns-menu");
+  setAllPagesColumnMenuOpen(Boolean(menu?.hidden));
+});
+
+document.getElementById("all-pages-columns-menu")?.addEventListener("click", (event) => {
+  event.stopPropagation();
+});
+
+document.getElementById("all-pages-columns-menu")?.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  setAllPagesColumnMenuOpen(false);
+  document.getElementById("all-pages-columns-button")?.focus({ preventScroll: true });
+});
+
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest(".all-pages-columns-control")) return;
+  setAllPagesColumnMenuOpen(false);
+});
+
+const QUICK_FILTER_ICON_PATHS: Record<AllPagesQuickFilterId, string[]> = {
+  journals: ["M5 4.5h14v16H5z", "M8 3v3", "M16 3v3", "M5 9h14", "M8.5 12.5h2", "M13.5 12.5h2", "M8.5 16h2"],
+  pinned: ["M8 4h8l-1 5 2.5 2.5v1H6.5v-1L9 9z", "M12 12.5v7"],
+  "created-7d": ["M4.5 5.5h15v14h-15z", "M8 3.5v4", "M16 3.5v4", "M4.5 9h15", "M12 12v4", "M10 14h4"],
+  "updated-7d": ["M20 11a8 8 0 1 1-2.3-5.7", "M20 4v5h-5", "M12 8v4l2.5 1.5"],
+  "with-blocks": ["M9 6h11", "M9 12h11", "M9 18h11", "M4 6h.01", "M4 12h.01", "M4 18h.01"],
+};
+
+function createQuickFilterIcon(id: AllPagesQuickFilterId): SVGSVGElement {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  QUICK_FILTER_ICON_PATHS[id].forEach((data) => {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", data);
+    icon.appendChild(path);
+  });
+  return icon;
+}
 
 function renderAllPagesQuickFilters(): void {
   const container = document.getElementById("all-pages-quick-filters");
   if (!container) return;
+  container.setAttribute("aria-label", translate("Filtros rápidos"));
   container.replaceChildren();
   ALL_PAGES_QUICK_FILTERS.forEach((filter) => {
     const active = allPagesViewConfig.quickFilters.includes(filter.id);
     const button = document.createElement("button");
     button.type = "button";
     button.className = `all-pages-quick-filter${active ? " active" : ""}`;
-    button.textContent = translate(filter.label);
+    button.title = translate(filter.label);
+    button.setAttribute("aria-label", translate(filter.label));
+    button.appendChild(createQuickFilterIcon(filter.id));
     button.setAttribute("aria-pressed", String(active));
     button.addEventListener("click", () => {
       const next = active
@@ -195,7 +437,7 @@ function allPagesTableAvailableWidth(table: HTMLTableElement): number {
  */
 function fittedAllPagesWidths(
   available: number
-): Record<AllPagesColumnId, number> {
+): Record<string, number> {
   const widths = { ...allPagesColumnWidths };
   if (available <= 0) return widths;
   const ids = visibleAllPagesColumns();
@@ -250,15 +492,20 @@ function fittedAllPagesWidths(
 export function applyAllPagesColumnWidths(): void {
   const table = document.getElementById("all-pages-table") as HTMLTableElement | null;
   if (!table) return;
-  const available = allPagesTableAvailableWidth(table);
+  const available = Math.max(0, allPagesTableAvailableWidth(table) - 44);
   // Siempre se ajustan al ancho visible, también cuando el usuario ha
   // redimensionado columnas: así la tabta nunca se queda corta a la derecha
   // ni deja un hueco a la derecha en ventanas anchas.
   allPagesRenderedWidths = fittedAllPagesWidths(available);
   table.querySelectorAll<HTMLTableColElement>("colgroup col[data-col]").forEach((col) => {
     const id = col.dataset.col;
-    if (!isAllPagesColumnId(id)) return;
-    col.style.width = `${allPagesRenderedWidths[id]}px`;
+    if (id === "add-column") {
+      col.style.width = "44px";
+      return;
+    }
+    if (isAllPagesColumnId(id)) {
+      col.style.width = `${allPagesRenderedWidths[id]}px`;
+    }
   });
 }
 
@@ -304,7 +551,7 @@ document.addEventListener("click", (event) => {
   const button = target.closest<HTMLElement>(".all-pages-sort-button");
   if (!button) return;
   const key = button.dataset.sortKey;
-  if (key !== "title" && key !== "created" && key !== "updated") return;
+  if (key !== "title" && key !== "updated") return;
   setAllPagesSort(nextAllPagesSort(primaryAllPagesSort(), key));
 });
 
@@ -373,9 +620,9 @@ export function renderAllPagesView() {
   const prevBtn = document.getElementById("all-pages-prev") as HTMLButtonElement;
   const nextBtn = document.getElementById("all-pages-next") as HTMLButtonElement;
   const pageInfoEl = document.getElementById("all-pages-page-info") as HTMLSpanElement;
-  const sortSelect = document.getElementById("all-pages-sort") as HTMLSelectElement | null;
-  if (sortSelect && sortSelect.value !== primaryAllPagesSort()) sortSelect.value = primaryAllPagesSort();
+  renderAllPagesPropertyControls();
   tbody.innerHTML = "";
+  applyAllPagesColumnLayout();
   applyAllPagesColumnWidths();
   syncAllPagesSortHeaders();
 
@@ -386,8 +633,13 @@ export function renderAllPagesView() {
     allPagesViewConfig.quickFilters,
     host.flashcardPageCreatedMs
   );
-  allPagesFiltered = sortAllPagesMulti(
+  const propertyFilteredPages = applyAllPagesPropertyFilters(
     visiblePages,
+    allPagesViewConfig.propertyFilters,
+    allPagesViewConfig.propertyFilterLogic
+  );
+  allPagesFiltered = sortAllPagesMulti(
+    propertyFilteredPages,
     allPagesViewConfig.sort,
     host.pageDisplayTitle,
     host.flashcardPageCreatedMs
@@ -406,35 +658,6 @@ export function renderAllPagesView() {
   }
 
   countEl.innerText = `${allPagesFiltered.length} páginas`;
-
-  const totalBlocks = allPagesFiltered.reduce((sum, item) => sum + pageBlockCount(item), 0);
-  const pinnedCount = allPagesFiltered.filter((item) => item.pinned).length;
-  const totalTitle = document.getElementById("all-pages-total-title");
-  if (totalTitle) totalTitle.textContent = `${pinnedCount} fijadas`;
-  const totalBlocksCell = document.getElementById("all-pages-total-blocks");
-  if (totalBlocksCell) totalBlocksCell.textContent = `${totalBlocks} bloques`;
-  const rangeText = (values: number[]): string => {
-    if (values.length === 0) return "—";
-    const min = values.reduce((low, value) => Math.min(low, value), values[0]);
-    const max = values.reduce((high, value) => Math.max(high, value), values[0]);
-    return `${formatPageDate(min, currentLanguage())} – ${formatPageDate(max, currentLanguage())}`;
-  };
-  const totalCreated = document.getElementById("all-pages-total-created");
-  if (totalCreated) {
-    totalCreated.textContent = rangeText(
-      allPagesFiltered
-        .map((item) => pageCreatedMs(item, host.flashcardPageCreatedMs))
-        .filter((value): value is number => typeof value === "number")
-    );
-  }
-  const totalUpdated = document.getElementById("all-pages-total-updated");
-  if (totalUpdated) {
-    totalUpdated.textContent = rangeText(
-      allPagesFiltered
-        .map((item) => pageUpdatedMs(item))
-        .filter((value): value is number => typeof value === "number")
-    );
-  }
 
   const totalPages = Math.max(1, Math.ceil(allPagesFiltered.length / ALL_PAGES_PER_PAGE));
   if (allPagesCurrentPage > totalPages) allPagesCurrentPage = totalPages;
@@ -456,11 +679,12 @@ export function renderAllPagesView() {
   if (pageSlice.length === 0) {
     const row = document.createElement("tr");
     const emptyCell = document.createElement("td");
-    emptyCell.colSpan = Math.max(1, visibleAllPagesColumns().length);
+    emptyCell.colSpan = Math.max(1, visibleAllPagesColumns().length + 1);
     emptyCell.className = "all-pages-empty";
     emptyCell.textContent = allPages.length === 0
       ? translate("Todavía no hay páginas en esta bóveda.")
       : allPagesViewConfig.quickFilters.length > 0
+        || allPagesViewConfig.propertyFilters.length > 0
         ? translate("No hay páginas que coincidan con los filtros.")
         : translate("No hay notas cuyo título coincida con la búsqueda.");
     row.appendChild(emptyCell);
@@ -469,10 +693,6 @@ export function renderAllPagesView() {
 
   pageSlice.forEach((p) => {
     const row = document.createElement("tr");
-    // FASE 4-D: con el boot de metadatos (4-E) la nota puede estar
-    // descargada; el resumen de Rust ya trae el conteo plano de bloques.
-    const blockCount =
-      p.blocksLoaded === false ? p.blockCount ?? 0 : getAllBlocksFlat(p.blocks).length;
 
     const nameCell = document.createElement("td");
     const linkCell = document.createElement("div");
@@ -490,52 +710,39 @@ export function renderAllPagesView() {
     linkCell.append(iconWrap, title);
     nameCell.appendChild(linkCell);
 
-    const blocksCell = document.createElement("td");
-    const blocksCount = document.createElement("span");
-    blocksCount.className = "blocks-count";
-    blocksCount.textContent = String(blockCount);
-    blocksCell.appendChild(blocksCount);
-
-    const kindCell = document.createElement("td");
-    const kindBadge = document.createElement("span");
-    kindBadge.className = "badge-kind";
-    const kindDot = document.createElement("span");
-    kindDot.className = "badge-dot";
-    kindBadge.append(kindDot, document.createTextNode(translate(p.isJournal ? "Diario" : "Página")));
-    kindCell.appendChild(kindBadge);
-
-    const createdCell = document.createElement("td");
-    createdCell.style.color = "var(--ls-text-muted)";
-    createdCell.style.fontSize = host.scaledFontSize(13);
-    createdCell.textContent = formatPageDate(
-      pageCreatedMs(p, host.flashcardPageCreatedMs),
-      currentLanguage()
-    );
-
     const updatedCell = document.createElement("td");
     updatedCell.style.color = "var(--ls-text-muted)";
     updatedCell.style.fontSize = host.scaledFontSize(13);
     updatedCell.textContent = formatPageDate(pageUpdatedMs(p), currentLanguage());
 
     const actionsCell = document.createElement("td");
-    actionsCell.style.textAlign = "right";
+    actionsCell.className = "all-pages-actions";
 
     const deleteButton = document.createElement("button");
     deleteButton.className = "btn-table-delete";
+    deleteButton.type = "button";
     deleteButton.dataset.id = p.id;
     deleteButton.title = translate("Eliminar página");
+    deleteButton.setAttribute("aria-label", translate("Eliminar página"));
     deleteButton.textContent = "🗑️";
     actionsCell.appendChild(deleteButton);
 
-    const cells: Record<AllPagesColumnId, HTMLTableCellElement> = {
+    const cells: Partial<Record<AllPagesColumnId, HTMLTableCellElement>> = {
       title: nameCell,
-      blocks: blocksCell,
-      kind: kindCell,
-      created: createdCell,
       updated: updatedCell,
       actions: actionsCell,
     };
-    visibleAllPagesColumns().forEach((id) => row.appendChild(cells[id]));
+    allPagesViewConfig.propertyColumns.forEach((key) => {
+      cells[allPagesPropertyColumnId(key)] = createAllPagesPropertyCell(p, key);
+    });
+    visibleAllPagesColumns().forEach((id) => {
+      const cell = cells[id];
+      if (cell) row.appendChild(cell);
+    });
+    const addColumnCell = document.createElement("td");
+    addColumnCell.dataset.col = "add-column";
+    addColumnCell.className = "all-pages-add-column-cell";
+    row.appendChild(addColumnCell);
 
     row.querySelector(".page-link-cell")?.addEventListener("click", () => {
       host.loadPage(p.title);

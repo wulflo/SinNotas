@@ -29,6 +29,7 @@ consultarse por sección o por símbolo, no de principio a fin: busca por símbo
 - Las guías de usuario (`docs/GUIA-DE-USO.md`, `docs/USER-GUIDE.md`) no deben duplicar este índice técnico.
 - Esta skill es la fuente técnica única; **no** recrear `docs/Estructure.md`.
 - Si un símbolo o ruta del índice dejó de existir, corregirlo en el mismo cambio y registrar la corrección en la checklist de la fase.
+- Al cerrar un cambio de código, ejecutar `node scripts/check-doc-drift.mjs`: reporta referencias rotas y símbolos nuevos sin documentar. El procedimiento completo está en `mantenimiento-skills/references/SINCRONIZACION.md`.
 
 ## Nombres canónicos de superficie
 
@@ -44,5 +45,7 @@ No usar «review», «APK» ni «flashcards» como sinónimos en documentación 
 | Backend y comandos | `src-tauri/src/lib.rs`, `src-tauri/src/metadata_cache.rs`, `src-tauri/src/repetition_index.rs` |
 | Imagen remota segura | `src/editor/url-safety.ts` (`sanitizeRemoteImageUrl`, predicado NAT64/multicast), `src/tauri/commands.ts` (`fetchRemoteImageCmd`), `src-tauri/src/remote_image.rs` (`fetch_remote_image`) |
 | Matriz de tests de flashcards | `src/views/flashcard-test-matrix.ts` + `src/views/flashcard-image-layout.test.ts` (3 tipos × Desktop/Mobile) |
+| Editor de nota Mobile (F6.2) | `src/mobile/review-app.ts` → `openPageEditor`, `renderNoteBlock`, `renderNoteBlockTree`, `renderMobileJournalCalendar`; ver índice §14 y §18 |
+| Sincronización índice/skills ↔ código | `node scripts/check-doc-drift.mjs` y `mantenimiento-skills/references/SINCRONIZACION.md` |
 | Benchmark en vivo | `docs/BENCHMARK-FLASHCARDS-2026-11-29.md` |
-| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md`, `docs/CHECKLIST-RECOLECCION-DUE.md` y `~/Descargas/Checklist-Fusion-2026-11-30.md` |
+| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md`, `docs/CHECKLIST-RECOLECCION-DUE.md` |

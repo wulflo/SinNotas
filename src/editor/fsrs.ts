@@ -40,6 +40,8 @@ export interface FSRSItem {
 export interface FSRSParameters {
   /** FSRS-7 uses 34 weights. */
   w: number[];
+  /** Preserved FSRS-4.5 weights; retained for export but never applied to FSRS-7. */
+  legacyWeights?: number[];
   requestRetention: number; // default: 0.9 (90% target retention)
   maximumInterval: number; // default: 36500 (100 years)
   /** Learning steps in days. Must stay below one day (official FSRS recommendation). */

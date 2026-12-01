@@ -70,7 +70,7 @@
 - **Todas las páginas:** recorre todas las notas de la bóveda y abre su historial de versiones desde el icono del mosaico de navegación.
 - **Recientes:** la sidebar muestra hasta 20 notas abiertas recientemente; las fijadas tienen su propia sección.
 - **Bóvedas externas:** abre cualquier carpeta Markdown con el selector de directorios y navega sus páginas y subcarpetas.
-- **Arranque rápido:** las bóvedas locales mantienen una caché binaria persistente de metadatos (`.sinnotas_cache.bin`), así que solo se analizan las notas nuevas o modificadas al iniciar. Un watcher nativo aplica cambios externos de forma incremental.
+- **Arranque rápido:** las bóvedas locales mantienen una caché binaria persistente de metadatos (`.sinnotas/incremental/.sinnotas_cache.bin`), así que solo se analizan las notas nuevas o modificadas al iniciar. Un watcher nativo aplica cambios externos de forma incremental.
 - **Sincroniza como quieras:** usa cualquier servicio de sincronización de archivos en el que confíes. SinNotas no impone un proveedor de nube.
 
 ### 🧠 Flashcards y repaso espaciado

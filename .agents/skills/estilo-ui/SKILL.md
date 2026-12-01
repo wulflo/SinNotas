@@ -55,7 +55,13 @@ Al convertir un botón de glyph a icono: mantener `id`, `class`, `title`, `aria-
 
 6. **Verificación final**
    - `npx tsc --noEmit` y `npm test`.
-   - Si el cambio afecta a símbolos documentados, actualizar la skill `estructure`.
+   - Si el cambio afecta a símbolos documentados, actualizar la skill `estructure` y ejecutar
+     `node scripts/check-doc-drift.mjs` (ver `mantenimiento-skills/references/SINCRONIZACION.md`).
+   - Editor de nota Mobile (F6.2): `.mobile-page-block-render` y `.block-editor-rendered` deben
+     crecer con el contenido (`overflow:visible`, `word-break:break-word`); `.mobile-page-block-input`
+     usa auto-grow con `overflow-y:hidden`; `.block-children` aplica la sangría. El `<img>` de
+     `block.type === "image"` lleva `.mobile-page-image`, pero `.block-image-preview-text` solo está
+     definido en `style.css` y Mobile no lo carga: darle estilo propio en `mobile.css` si se usa.
 
 ## Referencias rápidas
 

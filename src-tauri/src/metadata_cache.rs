@@ -4,8 +4,9 @@
 //! the block tree, frontmatter, extracted wikilinks/tags and a lightweight
 //! flashcard summary. On startup the backend only reads `std::fs::metadata`
 //! for each note; a note is re-parsed only when it is new or its modification
-//! time/size changed. The cache lives in `<vault>/.sinnotas_cache.bin` and is
-//! encoded with `bincode`.
+//! time/size changed. The cache lives in
+//! `<vault>/.sinnotas/incremental/.sinnotas_cache.bin` and is encoded with
+//! `bincode`.
 //!
 //! Security notes:
 //! - Relative paths are validated with the same whitelist used by the rest of
@@ -14,8 +15,8 @@
 //!   names.
 //! - A cache file is untrusted input. Entries are re-validated and sanitized
 //!   before they can become `PageData` for the frontend.
-//! - The cache file never follows symlinks and is written atomically with a
-//!   temporary file inside the vault root.
+//! - The cache directory rejects symlinked components, cache files never
+//!   follow symlinks, and writes use a temporary file inside that directory.
 
 use crate::{
     is_safe_note_component, journal_date_from_relative_path, parse_markdown_with_frontmatter,
@@ -30,13 +31,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Write};
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::UNIX_EPOCH;
 use walkdir::WalkDir;
 
-/// Binary cache file stored at the vault root.
+/// Directory for internal incremental metadata caches.
+pub const CACHE_DIRECTORY: &str = ".sinnotas/incremental";
+/// Binary cache file stored in [`CACHE_DIRECTORY`].
 pub const CACHE_FILE_NAME: &str = ".sinnotas_cache.bin";
+const LEGACY_CACHE_FILE_NAME: &str = ".sinnotas_cache.bin";
 const CACHE_MAGIC: &[u8; 4] = b"SNC1";
 // Historial de versiones (bincode no es auto-descriptivo: cada cambio de
 // layout exige bump, y la caché incompatible se descarta con escaneo frío).
@@ -234,7 +238,7 @@ fn cache_options() -> impl Options {
 /// Reads and deserializes a cache file. Any corruption is treated as a cache
 /// miss: the caller falls back to a cold scan instead of failing the vault.
 pub fn load_cache_file(root: &Path) -> Option<VaultMetadataCache> {
-    let path = root.join(CACHE_FILE_NAME);
+    let path = cache_directory(root).ok()?.join(CACHE_FILE_NAME);
     let metadata = fs::symlink_metadata(&path).ok()?;
     if metadata.file_type().is_symlink() || !metadata.file_type().is_file() {
         return None;
@@ -265,7 +269,8 @@ pub fn load_cache_file(root: &Path) -> Option<VaultMetadataCache> {
 
 /// Serializes the cache to disk atomically (temp file + rename).
 pub fn write_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
-    let path = root.join(CACHE_FILE_NAME);
+    let cache_dir = cache_directory(root)?;
+    let path = cache_dir.join(CACHE_FILE_NAME);
     let payload = bincode::DefaultOptions::new()
         .with_fixint_encoding()
         .serialize(cache)
@@ -282,7 +287,7 @@ pub fn write_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), S
             .map(|duration| duration.as_nanos())
             .unwrap_or_default()
     );
-    let temp_path = root.join(temp_name);
+    let temp_path = cache_dir.join(temp_name);
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -326,6 +331,7 @@ pub fn write_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), S
 /// `CACHE_DELTA_COMPACT_RECORDS` records it is folded back into the main
 /// cache file and truncated.
 pub const CACHE_DELTA_FILE_NAME: &str = ".sinnotas_cache_delta.log";
+const LEGACY_CACHE_DELTA_FILE_NAME: &str = ".sinnotas_cache_delta.log";
 const CACHE_DELTA_MAGIC: &[u8; 4] = b"SND1";
 const CACHE_DELTA_FORMAT_VERSION: u32 = 1;
 /// Fold the journal back into the main cache after this many records.
@@ -375,7 +381,8 @@ pub fn append_cache_delta(
     if changed.is_empty() && removed.is_empty() {
         return Ok(0);
     }
-    let path = root.join(CACHE_DELTA_FILE_NAME);
+    let path = cache_directory(root)?.join(CACHE_DELTA_FILE_NAME);
+    reject_symlink_cache_file(&path)?;
     let mut file = fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -427,7 +434,7 @@ pub fn append_cache_delta(
 /// (the cache file plus the valid prefix is still consistent); returning
 /// `None` means "no journal / unusable header" and replay is skipped.
 pub fn load_cache_delta(root: &Path) -> Option<Vec<CacheDeltaRecord>> {
-    let path = root.join(CACHE_DELTA_FILE_NAME);
+    let path = cache_directory(root).ok()?.join(CACHE_DELTA_FILE_NAME);
     let metadata = fs::symlink_metadata(&path).ok()?;
     if metadata.file_type().is_symlink()
         || !metadata.file_type().is_file()
@@ -516,7 +523,8 @@ pub fn apply_cache_delta(cache: &mut VaultMetadataCache, records: &[CacheDeltaRe
 /// cold scan rewrites the main cache — the scan already saw the current
 /// disk state, so pending records are stale — and (b) after compaction.
 pub fn truncate_cache_delta(root: &Path) -> Result<(), String> {
-    let path = root.join(CACHE_DELTA_FILE_NAME);
+    let path = cache_directory(root)?.join(CACHE_DELTA_FILE_NAME);
+    reject_symlink_cache_file(&path)?;
     let mut file = fs::OpenOptions::new()
         .create(true)
         .truncate(true)
@@ -533,6 +541,92 @@ pub fn truncate_cache_delta(root: &Path) -> Result<(), String> {
 pub fn compact_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
     write_cache_file(root, cache)?;
     truncate_cache_delta(root)
+}
+
+fn cache_directory(root: &Path) -> Result<PathBuf, String> {
+    ensure_cache_directory(root)?;
+    let directory = root.join(CACHE_DIRECTORY);
+    migrate_legacy_cache_file(root, &directory, LEGACY_CACHE_FILE_NAME)?;
+    migrate_legacy_cache_file(root, &directory, LEGACY_CACHE_DELTA_FILE_NAME)?;
+    Ok(directory)
+}
+
+fn ensure_cache_directory(root: &Path) -> Result<(), String> {
+    ensure_real_directory(root)?;
+    ensure_real_directory(&root.join(".sinnotas"))?;
+    ensure_real_directory(&root.join(CACHE_DIRECTORY))
+}
+
+fn ensure_real_directory(path: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_dir() => Ok(()),
+        Ok(_) => Err(format!(
+            "La ruta de caché no es un directorio seguro: {}",
+            path.display()
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            if let Err(error) = fs::create_dir(path) {
+                if error.kind() != std::io::ErrorKind::AlreadyExists {
+                    return Err(error.to_string());
+                }
+            }
+            match fs::symlink_metadata(path) {
+                Ok(metadata) if metadata.file_type().is_dir() => Ok(()),
+                Ok(_) => Err(format!(
+                    "La ruta de caché no es un directorio seguro: {}",
+                    path.display()
+                )),
+                Err(error) => Err(error.to_string()),
+            }
+        }
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn migrate_legacy_cache_file(root: &Path, directory: &Path, name: &str) -> Result<(), String> {
+    let legacy_path = root.join(name);
+    let legacy_metadata = match fs::symlink_metadata(&legacy_path) {
+        Ok(metadata) if metadata.file_type().is_file() => metadata,
+        Ok(_) => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.to_string()),
+    };
+    let destination = directory.join(name);
+    match fs::symlink_metadata(&destination) {
+        Ok(metadata) if metadata.file_type().is_file() => return Ok(()),
+        Ok(_) => {
+            return Err(format!(
+                "La ruta de caché existente no es un archivo regular: {}",
+                destination.display()
+            ))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.to_string()),
+    }
+    if legacy_metadata.file_type().is_file() {
+        if let Err(error) = fs::rename(&legacy_path, &destination) {
+            let source_gone = fs::symlink_metadata(&legacy_path)
+                .is_err_and(|source_error| source_error.kind() == std::io::ErrorKind::NotFound);
+            let destination_ready = fs::symlink_metadata(&destination)
+                .is_ok_and(|metadata| metadata.file_type().is_file());
+            if !(source_gone && destination_ready) {
+                return Err(error.to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn reject_symlink_cache_file(path: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_file() => Ok(()),
+        Ok(_) => Err(format!(
+            "La ruta de caché existente no es un archivo regular: {}",
+            path.display()
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 /// Deterministic fingerprint of a materialized cache: size + ordered
@@ -862,9 +956,8 @@ fn truncate_chars(value: &str, max_bytes: usize) -> String {
 
 /// Regex de tarjetas de relleno (cloze). Compilada una sola vez: se usa en
 /// cada re-parseo de notas y compilaba una copia nueva por llamada.
-static CLOZE_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"==[^=\n]{1,500}==").expect("cloze regex")
-});
+static CLOZE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"==[^=\n]{1,500}==").expect("cloze regex"));
 
 fn flashcard_state(blocks: &[BlockNode]) -> CachedFlashcardState {
     let mut state = CachedFlashcardState::default();
@@ -1221,12 +1314,54 @@ mod tests {
     }
 
     #[test]
+    fn legacy_cache_and_delta_move_into_incremental_directory() {
+        let root = test_root("legacy-cache-migration");
+        let note = cached_note_from_content("pages/nota.md", 100, 0, 10, "- contenido\n").unwrap();
+        write_cache_file(&root, &VaultMetadataCache::default()).unwrap();
+        append_cache_delta(&root, &[("pages/nota.md".to_string(), note)], &[]).unwrap();
+
+        let cache_dir = root.join(CACHE_DIRECTORY);
+        let current_cache = cache_dir.join(CACHE_FILE_NAME);
+        let current_delta = cache_dir.join(CACHE_DELTA_FILE_NAME);
+        let legacy_cache = root.join(LEGACY_CACHE_FILE_NAME);
+        let legacy_delta = root.join(LEGACY_CACHE_DELTA_FILE_NAME);
+        fs::rename(&current_cache, &legacy_cache).unwrap();
+        fs::rename(&current_delta, &legacy_delta).unwrap();
+
+        let loaded = load_cache_file(&root).expect("la caché migrada debe cargarse");
+        assert!(loaded.entries.contains_key("pages/nota.md"));
+        assert!(current_cache.is_file());
+        assert!(current_delta.is_file());
+        assert!(!legacy_cache.exists());
+        assert!(!legacy_delta.exists());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cache_does_not_follow_symlinked_internal_directory() {
+        use std::os::unix::fs::symlink;
+
+        let root = test_root("cache-dir-symlink");
+        let external = root.join("external");
+        fs::create_dir(&external).unwrap();
+        symlink(&external, root.join(".sinnotas")).unwrap();
+
+        assert!(write_cache_file(&root, &VaultMetadataCache::default()).is_err());
+        assert!(!external.join("incremental").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn corrupt_or_foreign_cache_files_are_ignored() {
         let root = test_root("corrupt");
-        fs::write(root.join(CACHE_FILE_NAME), b"not a cache").unwrap();
+        let path = root.join(CACHE_DIRECTORY).join(CACHE_FILE_NAME);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, b"not a cache").unwrap();
         assert!(load_cache_file(&root).is_none());
 
-        fs::write(root.join(CACHE_FILE_NAME), b"SNC1\xff\xff\xff").unwrap();
+        fs::write(&path, b"SNC1\xff\xff\xff").unwrap();
         assert!(load_cache_file(&root).is_none());
 
         fs::remove_dir_all(root).unwrap();
@@ -1461,7 +1596,7 @@ mod tests {
         )
         .unwrap();
 
-        let journal_path = root.join(CACHE_DELTA_FILE_NAME);
+        let journal_path = root.join(CACHE_DIRECTORY).join(CACHE_DELTA_FILE_NAME);
         let bytes = fs::read(&journal_path).unwrap();
 
         // Cola truncada: se conservan los registros completos (aquí solo hay
@@ -1499,7 +1634,8 @@ mod tests {
     #[test]
     fn oversized_delta_journal_is_ignored_before_reading_contents() {
         let root = test_root("delta-oversized");
-        let path = root.join(CACHE_DELTA_FILE_NAME);
+        let path = root.join(CACHE_DIRECTORY).join(CACHE_DELTA_FILE_NAME);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
         let file = fs::File::create(&path).unwrap();
         file.set_len(MAX_CACHE_DELTA_BYTES + 1).unwrap();
 
@@ -1515,7 +1651,9 @@ mod tests {
         let root = test_root("delta-symlink");
         let external = root.join("external.log");
         fs::write(&external, b"SND1\x01\x00\x00\x00").unwrap();
-        symlink(&external, root.join(CACHE_DELTA_FILE_NAME)).unwrap();
+        let path = root.join(CACHE_DIRECTORY).join(CACHE_DELTA_FILE_NAME);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        symlink(&external, &path).unwrap();
 
         assert!(load_cache_delta(&root).is_none());
         fs::remove_dir_all(root).unwrap();

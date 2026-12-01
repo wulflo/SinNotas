@@ -6,6 +6,11 @@
  * sola clave; las claves históricas se migran una sola vez.
  */
 import { isAllPagesSort, type AllPagesSort } from "./all-pages";
+import {
+  normalizeAllPagesPropertyFilters,
+  type AllPagesPropertyFilter,
+  type AllPagesPropertyFilterLogic,
+} from "./all-pages-properties";
 
 export const ALL_PAGES_VIEW_VERSION = 1;
 export const ALL_PAGES_VIEW_STORAGE_KEY = "sinnotas-all-pages-view-v1";
@@ -13,9 +18,11 @@ const LEGACY_WIDTHS_KEY = "sinnotas-all-pages-widths";
 const LEGACY_SORT_KEY = "sinnotas-all-pages-sort";
 
 export const ALL_PAGES_COLUMN_IDS = [
-  "title", "blocks", "kind", "created", "updated", "actions",
+  "title", "updated", "actions",
 ] as const;
-export type AllPagesColumnId = (typeof ALL_PAGES_COLUMN_IDS)[number];
+export type AllPagesBuiltinColumnId = (typeof ALL_PAGES_COLUMN_IDS)[number];
+export type AllPagesColumnId = AllPagesBuiltinColumnId | `property:${string}`;
+const PROPERTY_COLUMN_PREFIX = "property:";
 
 export type AllPagesColumnType = "text" | "number" | "badge" | "date" | "actions";
 
@@ -30,9 +37,6 @@ export interface AllPagesColumnDef {
 
 export const ALL_PAGES_COLUMNS: readonly AllPagesColumnDef[] = [
   { id: "title", label: "Título de Página", type: "text", sortable: true, defaultWidth: 300, minWidth: 80 },
-  { id: "blocks", label: "Bloques", type: "number", sortable: false, defaultWidth: 96, minWidth: 64 },
-  { id: "kind", label: "Tipo", type: "badge", sortable: false, defaultWidth: 110, minWidth: 100 },
-  { id: "created", label: "Creación", type: "date", sortable: true, defaultWidth: 165, minWidth: 110 },
   { id: "updated", label: "Última Actualización", type: "date", sortable: true, defaultWidth: 165, minWidth: 110 },
   { id: "actions", label: "Acciones", type: "actions", sortable: false, defaultWidth: 96, minWidth: 50 },
 ];
@@ -49,17 +53,91 @@ export interface AllPagesViewConfig {
   version: number;
   columnOrder: AllPagesColumnId[];
   hidden: AllPagesColumnId[];
-  widths: Record<AllPagesColumnId, number>;
+  widths: Record<string, number>;
   sort: AllPagesSort[];
   quickFilters: AllPagesQuickFilterId[];
+  propertyColumns: string[];
+  propertyFilters: AllPagesPropertyFilter[];
+  propertyFilterLogic: AllPagesPropertyFilterLogic;
+}
+
+export function allPagesPropertyColumnId(key: string): AllPagesColumnId {
+  return `${PROPERTY_COLUMN_PREFIX}${key}` as AllPagesColumnId;
+}
+
+export function allPagesPropertyKeyFromColumnId(id: AllPagesColumnId): string | null {
+  return id.startsWith(PROPERTY_COLUMN_PREFIX)
+    ? id.slice(PROPERTY_COLUMN_PREFIX.length)
+    : null;
+}
+
+export function setAllPagesColumnVisibility(
+  config: AllPagesViewConfig,
+  id: AllPagesBuiltinColumnId,
+  visible: boolean
+): boolean {
+  const currentlyHidden = config.hidden.includes(id);
+  if (currentlyHidden === !visible) return false;
+  config.hidden = visible
+    ? config.hidden.filter((column) => column !== id)
+    : [...config.hidden, id];
+  return true;
+}
+
+export function reorderAllPagesPropertyColumns(
+  config: AllPagesViewConfig,
+  fromKey: string,
+  toKey: string
+): boolean {
+  const fromIndex = config.propertyColumns.indexOf(fromKey);
+  const toIndex = config.propertyColumns.indexOf(toKey);
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return false;
+
+  const propertyColumns = [...config.propertyColumns];
+  propertyColumns.splice(fromIndex, 1);
+  propertyColumns.splice(toIndex, 0, fromKey);
+  config.propertyColumns = propertyColumns;
+
+  const fixedColumns = config.columnOrder.filter(
+    (id) => allPagesPropertyKeyFromColumnId(id) === null
+  );
+  const updatedIndex = fixedColumns.indexOf("updated");
+  config.columnOrder = updatedIndex < 0
+    ? [...fixedColumns, ...propertyColumns.map(allPagesPropertyColumnId)]
+    : [
+      ...fixedColumns.slice(0, updatedIndex),
+      ...propertyColumns.map(allPagesPropertyColumnId),
+      ...fixedColumns.slice(updatedIndex),
+    ];
+  return true;
+}
+
+function isBuiltinColumnId(value: unknown): value is AllPagesBuiltinColumnId {
+  return typeof value === "string" &&
+    (ALL_PAGES_COLUMN_IDS as readonly string[]).includes(value);
+}
+
+function isPropertyColumnId(value: unknown): value is AllPagesColumnId {
+  return typeof value === "string" &&
+    value.startsWith(PROPERTY_COLUMN_PREFIX) &&
+    value.length > PROPERTY_COLUMN_PREFIX.length;
 }
 
 function isColumnId(value: unknown): value is AllPagesColumnId {
-  return typeof value === "string" && (ALL_PAGES_COLUMN_IDS as readonly string[]).includes(value);
+  return isBuiltinColumnId(value) || isPropertyColumnId(value);
+}
+
+function normalizePropertyColumnKeys(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.flatMap((item) => {
+    if (typeof item !== "string") return [];
+    const key = item.trim();
+    return key && !/[\r\n]/.test(key) ? [key] : [];
+  }))];
 }
 
 export function defaultAllPagesViewConfig(): AllPagesViewConfig {
-  const widths = {} as Record<AllPagesColumnId, number>;
+  const widths: Record<string, number> = {};
   ALL_PAGES_COLUMNS.forEach((column) => { widths[column.id] = column.defaultWidth; });
   return {
     version: ALL_PAGES_VIEW_VERSION,
@@ -68,6 +146,9 @@ export function defaultAllPagesViewConfig(): AllPagesViewConfig {
     widths,
     sort: ["updated-desc"],
     quickFilters: [],
+    propertyColumns: [],
+    propertyFilters: [],
+    propertyFilterLogic: "and",
   };
 }
 
@@ -77,23 +158,47 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
   if (!raw || typeof raw !== "object") return config;
   const candidate = raw as Partial<AllPagesViewConfig>;
   if (candidate.version !== ALL_PAGES_VIEW_VERSION) return config;
+  config.propertyColumns = normalizePropertyColumnKeys(candidate.propertyColumns);
+  config.propertyColumns.forEach((key) => {
+    config.widths[allPagesPropertyColumnId(key)] = 180;
+  });
 
   if (Array.isArray(candidate.columnOrder)) {
-    const order = candidate.columnOrder.filter(isColumnId);
+    const allowedIds = new Set([
+      ...ALL_PAGES_COLUMN_IDS,
+      ...config.propertyColumns.map(allPagesPropertyColumnId),
+    ]);
+    const order = candidate.columnOrder.filter(
+      (id): id is AllPagesColumnId => isColumnId(id) && allowedIds.has(id)
+    );
     const unique = Array.from(new Set(order));
     ALL_PAGES_COLUMN_IDS.forEach((id) => { if (!unique.includes(id)) unique.push(id); });
+    config.propertyColumns.forEach((key) => {
+      const id = allPagesPropertyColumnId(key);
+      if (!unique.includes(id)) unique.push(id);
+    });
     config.columnOrder = unique;
   }
 
   if (Array.isArray(candidate.hidden)) {
-    config.hidden = Array.from(new Set(candidate.hidden.filter(isColumnId)));
+    config.hidden = Array.from(new Set(candidate.hidden.filter((id): id is AllPagesColumnId =>
+      isBuiltinColumnId(id) || (
+        isPropertyColumnId(id) &&
+        config.propertyColumns.includes(allPagesPropertyKeyFromColumnId(id) || "")
+      )
+    )));
   }
 
   if (candidate.widths && typeof candidate.widths === "object") {
     for (const [key, value] of Object.entries(candidate.widths as Record<string, unknown>)) {
-      if (!isColumnId(key) || typeof value !== "number" || !Number.isFinite(value)) continue;
-      const column = ALL_PAGES_COLUMNS.find((item) => item.id === key)!;
-      config.widths[key] = Math.max(column.minWidth, Math.min(1200, Math.round(value)));
+      const isValidConfiguredColumn = isBuiltinColumnId(key) ||
+        (isPropertyColumnId(key) &&
+          config.propertyColumns.includes(allPagesPropertyKeyFromColumnId(key) || ""));
+      if (!isValidConfiguredColumn || typeof value !== "number" || !Number.isFinite(value)) continue;
+      const minWidth = isBuiltinColumnId(key)
+        ? ALL_PAGES_COLUMNS.find((item) => item.id === key)?.minWidth ?? 80
+        : 120;
+      config.widths[key] = Math.max(minWidth, Math.min(1200, Math.round(value)));
     }
   }
 
@@ -106,6 +211,10 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
     config.quickFilters = Array.from(new Set(candidate.quickFilters.filter((id) =>
       typeof id === "string" && (ALL_PAGES_QUICK_FILTER_IDS as readonly string[]).includes(id)
     ))) as AllPagesQuickFilterId[];
+  }
+  config.propertyFilters = normalizeAllPagesPropertyFilters(candidate.propertyFilters);
+  if (candidate.propertyFilterLogic === "and" || candidate.propertyFilterLogic === "or") {
+    config.propertyFilterLogic = candidate.propertyFilterLogic;
   }
 
   return config;

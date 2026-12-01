@@ -218,9 +218,19 @@ export function exportVaultAsCsv(pages: PageData[], rootPath?: string | null): v
   pages.forEach((page) => appendBlocks(page, page.blocks, 0));
 
   const csv = rows
-    .map((row) => row.map((value) => `"${value.replace(/"/g, '""')}"`).join(","))
+    .map((row) => row.map((value) => safeCsvCell(value)).join(","))
     .join("\r\n");
   downloadBlob("sinnotas.csv", new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+}
+
+/**
+ * CSV cell seguro: comillas `""` + neutraliza Formula/CSV Injection (OWASP).
+ * `= + - @` y tab/CR/LF (incl. con espacio inicial) no deben ser fórmula.
+ */
+export function safeCsvCell(value: string): string {
+  let cell = value.replace(/"/g, '""');
+  if (/^[\s]*[=+\-@\t\r\n]/.test(cell)) cell = `'${cell}`;
+  return `"${cell}"`;
 }
 
 function escapeHtml(value: string): string {
@@ -233,8 +243,9 @@ function escapeHtml(value: string): string {
 }
 
 export function printVaultAsPdf(pages: PageData[]): boolean {
-  const printWindow = window.open("", "_blank");
+  const printWindow = window.open("", "_blank", "noopener,noreferrer");
   if (!printWindow) return false;
+  try { printWindow.opener = null; } catch { /* noopener */ }
 
   const notes = pages
     .map((page) => {

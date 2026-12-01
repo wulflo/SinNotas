@@ -72,14 +72,14 @@ describe("filterAllPages", () => {
 
 describe("parseAllPagesSort", () => {
   it("valida los valores admitidos", () => {
-    expect(isAllPagesSort("created-desc")).toBe(true);
-    expect(isAllPagesSort("created-sideways")).toBe(false);
+    expect(isAllPagesSort("updated-desc")).toBe(true);
+    expect(isAllPagesSort("created-desc")).toBe(false);
     expect(isAllPagesSort(null)).toBe(false);
   });
 
   it("usa la última modificación descendente por defecto", () => {
     expect(parseAllPagesSort("desconocido")).toEqual({ key: "updated", direction: "desc" });
-    expect(parseAllPagesSort("created-asc")).toEqual({ key: "created", direction: "asc" });
+    expect(parseAllPagesSort("created-asc")).toEqual({ key: "updated", direction: "desc" });
   });
 });
 
@@ -105,7 +105,7 @@ describe("pageUpdatedMs y pageCreatedMs", () => {
     expect(pageCreatedMs(entry, () => null)).toBeNull();
   });
 
-  it("ordena por updatedAtMs y createdAtMs ignorando el string", () => {
+  it("ordena por updatedAtMs ignorando el string", () => {
     const entries = [
       page("a", "Alfa", "2026-01-01 00:00", { updatedAtMs: 300, createdAtMs: 30 }),
       page("b", "Beta", "2026-02-01 00:00", { updatedAtMs: 200, createdAtMs: 10 }),
@@ -113,8 +113,6 @@ describe("pageUpdatedMs y pageCreatedMs", () => {
     ];
     expect(sortAllPages(entries, "updated-asc", displayTitle, () => null).map((p) => p.id))
       .toEqual(["c", "b", "a"]);
-    expect(sortAllPages(entries, "created-desc", displayTitle, () => null).map((p) => p.id))
-      .toEqual(["a", "c", "b"]);
   });
 });
 
@@ -123,7 +121,7 @@ describe("nextAllPagesSort", () => {
     expect(nextAllPagesSort("updated-desc", "updated")).toBe("updated-asc");
     expect(nextAllPagesSort("updated-asc", "updated")).toBe("updated-desc");
     expect(nextAllPagesSort("updated-desc", "title")).toBe("title-asc");
-    expect(nextAllPagesSort("title-asc", "created")).toBe("created-asc");
+    expect(nextAllPagesSort("title-asc", "updated")).toBe("updated-asc");
   });
 });
 
@@ -160,14 +158,6 @@ describe("sortAllPages", () => {
       .toEqual(["a", "b", "c"]);
     expect(sortAllPages(pages, "title-desc", displayTitle, createdAtOf).map((p) => p.id))
       .toEqual(["c", "b", "a"]);
-  });
-
-  it("ordena por fecha de creación y deja las desconocidas al final", () => {
-    const withUnknown = [...pages, page("z", "Zeta")];
-    expect(sortAllPages(withUnknown, "created-asc", displayTitle, createdAtOf).map((p) => p.id))
-      .toEqual(["a", "c", "b", "z"]);
-    expect(sortAllPages(withUnknown, "created-desc", displayTitle, createdAtOf).map((p) => p.id))
-      .toEqual(["b", "c", "a", "z"]);
   });
 
   it("deja las fechas de modificación desconocidas al final en ambos sentidos", () => {

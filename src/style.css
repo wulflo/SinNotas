@@ -33,6 +33,8 @@ y esa regla de autor gana al `[hidden]` del
   --ls-accent: #61afef;
   --ls-accent-subtle: rgba(97, 175, 239, 0.15);
   --ls-accent-foreground: #17202a;
+  --ls-pomodoro-paused-color: #e06c75;
+  --ls-pomodoro-done-color: #668d74;
   --ls-menu-bg: #21252be6;
   --ls-menu-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
   
@@ -61,7 +63,8 @@ y esa regla de autor gana al `[hidden]` del
   --ls-cloze-revealed-bg: rgba(152, 195, 121, 0.25);
   --ls-cloze-revealed-color: #98c379;
   
-  --ls-sidebar-width: 260px;
+  --ls-sidebar-width: 360px;
+  --ls-sidebar-rail-width: 56px;
   /* Respiración de la barra lateral: buscador separado de la cabecera y de la
      navegación, y hueco moderado entre iconos del mosaico. */
   --ls-sidebar-search-gap-top: 10px;
@@ -81,6 +84,26 @@ y esa regla de autor gana al `[hidden]` del
   --ls-control-height-sm: 32px;
   --ls-control-height-md: 40px;
   --ls-control-height-lg: 46px;
+  /* Padding vertical de las pestañas de la sidebar de Ajustes: 6 px dejaba
+   * los botones a ~33 px y apretados; 10 px los acerca a la escala md (40 px). */
+  --ls-settings-tab-padding-y: 10px;
+  /* Paleta de acento: cuadrado redondeado suave y acento activo más grande. */
+  --ls-accent-option-radius: var(--ma-radius-md);
+  --ls-accent-option-inset: 0px;
+  --ls-accent-option-active-scale: 1.18;
+  /* Switch de tema (Ajustes): píldora suave, borde y pulgar tokenizados. */
+  --ls-theme-switch-width: 72px;
+  --ls-theme-switch-height: var(--ls-control-height-sm);
+  --ls-theme-switch-thumb-size: calc(var(--ls-theme-switch-height) - 8px);
+  --ls-theme-switch-radius: var(--ma-radius-md);
+  --ls-theme-switch-border-width: 2px;
+  --ls-theme-switch-inset: 2px;
+  --ls-theme-switch-border-color: color-mix(in srgb, var(--ls-accent) 70%, var(--ls-border-color));
+  --ls-theme-switch-border-active: var(--ls-accent);
+  /* Borde compartido por el contenedor de subpestañas y sus pestañas inactivas. */
+  --ls-settings-subtab-border-color: color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
+  /* Borde de tarjetas de Ajustes y divisores internos del panel «Acerca de». */
+  --ls-settings-card-border-color: color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
   /* Tamaños de icono tokenizados: escalan con la tipografía de la app. */
   --ls-icon-size-sm: calc(14px * var(--ls-font-scale, 1));
   --ls-icon-size-md: calc(17px * var(--ls-font-scale, 1));
@@ -149,6 +172,8 @@ button {
   --ls-accent: #2563eb;
   --ls-accent-subtle: rgba(37, 99, 235, 0.1);
   --ls-accent-foreground: #ffffff;
+  --ls-pomodoro-paused-color: #e06c75;
+  --ls-pomodoro-done-color: #4f8c63;
   --ls-menu-bg: #fffffffa;
   --ls-menu-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
   
@@ -1450,70 +1475,11 @@ descanso largo) y no interfiere con la
 .pomodoro-mini {
   display: flex;
   align-items: center;
-  gap: 6px;
-  /* El botón ocupa todo el contenedor: una sola pastilla en la topbar. */
-  padding: 0;
-  background: color-mix(in srgb, var(--md-surface-container) 70%, transparent);
-  border: 1px solid var(--md-outline-variant);
-  border-radius: 10px;
-  font-size: calc(13px * var(--ls-font-scale, 1));
-  font-weight: 600;
-  color: var(--ls-text-primary);
 }
 .pomodoro-mini[hidden] {
   display: none;
-}/* El tiempo es el control: el reloj comparte la paleta del botón que colapsa
-   la sidebar (btn-icon: fondo transparente y texto tenue) y el único estado
-   con color propio es la pausa,
-en rojo. Se usa el ID para que las reglas
-   genéricas de botones (incluidas las del tema) no anulen estos estilos. */
-#headbar-pomodoro-clock {
-  display: inline-flex;
-  width: 100%;
-  height: 36px;
-  min-width: 82px;
-  min-height: 36px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10px;
-  border: 0;
-  background: none;
-  color: var(--ls-text-muted);
-  font: inherit;
-  font-size: calc(13px * var(--ls-font-scale, 1));
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: none;
-  transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease;
-}/* Capa de tema integrada: tokens y componentes visuales. */
-.pomodoro-mini #headbar-pomodoro-clock {
-  border-radius: 10px;
 }
-#headbar-pomodoro-clock:hover {
-  background-color: var(--ls-bg-secondary);
-  border-color: var(--ls-border-subtle);
-  color: var(--ls-text-title);
-}
-#headbar-pomodoro-clock:focus-visible {
-  outline: 2px solid var(--ls-accent);
-  outline-offset: 2px;
-}
-#headbar-pomodoro-clock.is-paused {
-  background-color: color-mix(in srgb, #e06c75 14%, transparent);
-  color: #e06c75;
-}
-#headbar-pomodoro-clock.is-paused:focus-visible {
-  outline-color: #e06c75;
-}
-@media (prefers-reduced-motion: reduce) {#headbar-pomodoro-clock {
-    transition: none;
-  }
+@media (prefers-reduced-motion: reduce) {
 .flashcard-progress-ring .progress-value {
     transition: none;
   }
@@ -1624,6 +1590,7 @@ los botones
   cursor: default;
 }/* Capa de tema integrada: tokens y componentes visuales. */
 #btn-toggle-sidebar {
+  display: none;
   /* Sin box-sizing ni padding explícitos el botón se ensanchaba con el borde
    * y el icono quedaba recortado en pantallas estrechas. */
   box-sizing: border-box;
@@ -1653,6 +1620,15 @@ los botones
   gap: 8px;
   position: relative;
   flex: 0 0 auto;
+}
+/* Las herramientas de la nota solo existen en la vista Editor (también cuando
+ * el PDF comparte pantalla con él). El Pomodoro no lleva esta clase: sigue
+ * visible en cualquier vista mientras la preferencia esté activada. */
+.headbar-actions .note-toolbar-action {
+  display: none;
+}
+body.editor-view-active .headbar-actions .note-toolbar-action:not([hidden]) {
+  display: inline-flex;
 }
 .window-controls {
   display: flex;
@@ -2053,7 +2029,7 @@ no repartirse entre filas. */
   flex-wrap: wrap;
   gap: 6px;
   padding: 3px;
-  border: 1px solid var(--ls-border-subtle);
+  border: 1px solid var(--ls-settings-subtab-border-color);
   border-radius: 999px;
   background: color-mix(in srgb, var(--ls-bg-secondary) 70%, transparent);
   width: fit-content;
@@ -2261,7 +2237,7 @@ no repartirse entre filas. */
   width: 26px;
   height: 26px;
   border: 2px solid var(--ls-border-color);
-  border-radius: 50%;
+  border-radius: var(--ls-accent-option-radius);
   background: var(--ls-bg-secondary);
   cursor: pointer;
   position: relative;
@@ -2270,8 +2246,8 @@ no repartirse entre filas. */
 .accent-option::after {
   content: "";
   position: absolute;
-  inset: 3px;
-  border-radius: 50%;
+  inset: var(--ls-accent-option-inset);
+  border-radius: var(--ls-accent-option-radius);
   background: var(--swatch-color);
   transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
@@ -2298,6 +2274,15 @@ no repartirse entre filas. */
 .accent-option:hover {
   transform: translateY(-1px);
 }
+/* El activo destaca por tamaño, no solo por el anillo de acento. La regla de
+   hover va después para no perder el pequeño desplazamiento al pasar el ratón. */
+.accent-option.active,
+.accent-option:focus-visible {
+  transform: scale(var(--ls-accent-option-active-scale));
+}
+.accent-option.active:hover {
+  transform: translateY(-1px) scale(var(--ls-accent-option-active-scale));
+}
 .accent-option:hover::after,
 .accent-option.active::after,
 .accent-option:focus-visible::after {
@@ -2305,9 +2290,73 @@ no repartirse entre filas. */
     0 0 0 2px color-mix(in srgb, var(--swatch-color) 30%, transparent),
     0 0 12px color-mix(in srgb, var(--swatch-color) 70%, transparent);
 }
+
+/* Switch de tema con sol y luna: el pulgar marca el modo activo. */
+#settings-overlay .theme-switch {
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--ls-theme-switch-width);
+  height: var(--ls-theme-switch-height);
+  padding: 0;
+  border: var(--ls-theme-switch-border-width) solid var(--ls-theme-switch-border-color);
+  border-radius: var(--ls-theme-switch-radius);
+  background: var(--ls-bg-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+#settings-overlay .theme-switch:hover,
+#settings-overlay .theme-switch:focus-visible {
+  border-color: var(--ls-theme-switch-border-active);
+}
+#settings-overlay .theme-switch:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ls-accent) 45%, transparent);
+  outline-offset: 2px;
+}
+#settings-overlay .theme-switch-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+#settings-overlay .theme-switch-icon {
+  z-index: 1;
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ls-text-muted);
+}
+#settings-overlay .theme-switch-thumb {
+  position: absolute;
+  z-index: 0;
+  top: var(--ls-theme-switch-inset);
+  left: var(--ls-theme-switch-inset);
+  width: var(--ls-theme-switch-thumb-size);
+  height: var(--ls-theme-switch-thumb-size);
+  border-radius: var(--ls-theme-switch-radius);
+  background: color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-secondary));
+  border: 1px solid var(--ls-theme-switch-border-active);
+  transition: left 0.18s ease, background-color 0.18s ease;
+}
+:root[data-theme="light"] #settings-overlay .theme-switch-thumb {
+  left: calc(100% - var(--ls-theme-switch-thumb-size) - var(--ls-theme-switch-inset));
+}
+#settings-overlay .theme-switch-moon,
+:root[data-theme="light"] #settings-overlay .theme-switch-sun {
+  color: var(--ls-accent);
+}
+:root[data-theme="light"] #settings-overlay .theme-switch-moon {
+  color: var(--ls-text-muted);
+}
 .font-selector-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: minmax(34px, auto);
   gap: 8px;
   margin-top: 4px;
@@ -2386,7 +2435,7 @@ no repartirse entre filas. */
     gap: 8px;
   }
 .font-selector-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }/* Caja de ajustes (usada en todo el panel Ajustes) */
 .sync-box {
@@ -2915,21 +2964,13 @@ body.editor-split-active .note-scroll-nav {
   min-width: 0;
   margin-bottom: 0;
 }
-.page-title-action {
-  flex: none;
-  margin-top: 5px;
-  opacity: 0.75;
-}/* Sin nota abierta (kanban,
+/* Sin nota abierta (kanban,
 flashcards,
 etc.) no mostramos acciones de página. */
 body.no-active-page .page-export-menu,
 body.no-active-page #btn-page-history,
 body.no-active-page #btn-delete-page {
   display: none;
-}
-.page-title-row:hover .page-title-action,
-.page-title-action:focus-visible {
-  opacity: 1;
 }
 .page-properties {
   margin: -12px 0 18px;
@@ -2938,11 +2979,41 @@ body.no-active-page #btn-delete-page {
 }
 .page-properties summary {
   width: fit-content;
+  min-height: var(--ls-control-height-sm);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 28%, var(--ls-border-color));
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) 4%, var(--ls-bg-primary));
+  color: var(--ls-text-primary);
   cursor: pointer;
+  list-style: none;
   user-select: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.page-properties summary::-webkit-details-marker {
+  display: none;
+}
+.page-properties summary:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+.page-properties-icon {
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  flex: none;
+  color: var(--ls-accent);
+}
+.page-properties-label {
+  font-size: var(--ls-font-size-control);
+  font-weight: 600;
 }
 .page-properties summary:hover {
-  color: var(--ls-accent);
+  border-color: color-mix(in srgb, var(--ls-accent) 58%, var(--ls-border-color));
+  background: color-mix(in srgb, var(--ls-accent) 4%, var(--ls-bg-primary));
 }
 .page-properties-values {
   margin: 8px 0 0;
@@ -6553,7 +6624,6 @@ sin fijar colores nuevos. */
 .flashcard-toolbar .font-option-btn svg,
 .flashcard-size-button svg,
 .flashcard-card-tools .btn-icon svg,
-.page-title-action svg,
 .headbar-actions .btn-icon svg {
   width: var(--ls-icon-size-md);
   height: var(--ls-icon-size-md);
@@ -6567,7 +6637,6 @@ sin fijar colores nuevos. */
 .flashcard-toolbar .font-option-btn,
 .flashcard-size-button,
 .flashcard-card-tools .btn-icon,
-.page-title-action,
 .headbar-actions .btn-icon {
   color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
 }
@@ -6578,8 +6647,6 @@ sin fijar colores nuevos. */
 .flashcard-size-button:focus-visible,
 .flashcard-card-tools .btn-icon:hover,
 .flashcard-card-tools .btn-icon:focus-visible,
-.page-title-action:hover,
-.page-title-action:focus-visible,
 .headbar-actions .btn-icon:hover,
 .headbar-actions .btn-icon:focus-visible {
   color: var(--ls-accent);
@@ -8485,6 +8552,8 @@ pero con
 .all-pages-search > svg {
   position: absolute;
   left: 11px;
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
   color: var(--ls-text-muted);
   pointer-events: none;
 }
@@ -8507,13 +8576,6 @@ pero con
 .all-pages-search input:focus {
   border-color: var(--ls-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ls-accent) 22%, transparent);
-}
-#all-pages-sort {
-  height: 34px;
-  max-width: 100%;
-  padding: 0 10px;
-  border-radius: 999px !important;
-  font-size: calc(13px * var(--ls-font-scale, 1));
 }
 .all-pages-empty {
   padding: 28px 16px !important;
@@ -8831,8 +8893,8 @@ en color accent */
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 14px;
-  border: 1px solid var(--md-journals-item-border);
+  /* Sin sangría horizontal: la fila se alinea con el título «Diarios existentes». */
+  padding: 11px 0;
   border-radius: 12px;
   background: color-mix(in srgb, var(--md-journals-item-bg) 70%, transparent);
   color: var(--md-on-surface);
@@ -8844,7 +8906,6 @@ en color accent */
 }
 #view-journals .journals-list-item:hover,
 #view-journals .journals-list-item:focus-visible {
-  border-color: var(--md-primary);
   background: var(--md-journals-item-hover-bg);
   color: var(--md-on-primary-container);
   transform: translateY(-1px);
@@ -8891,12 +8952,11 @@ en color accent */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  /* Los dos grupos van juntos y centrados: `space-between` dejaba un hueco
+   * desigual entre el tamaño de página y la paginación. */
+  justify-content: center;
+  gap: 24px;
   margin: 12px 0 10px;
-  /* El usuario pidió quitar solo el envoltorio: sin borde ni fondo, pero con
-   * el padding ajustado para que los controles sigan alineados con la tarjeta
-   * de diario de abajo (14 px de padding + 1 px de borde). */
   padding: 4px 13px;
   border: 0;
   border-radius: 0;
@@ -9326,6 +9386,29 @@ el splash cambiaría de apariencia justo al llegar el CSS y
 .graph-settings-box {
   gap: 12px;
 }
+#view-graph #btn-toggle-graph-settings,
+#view-graph #btn-toggle-graph-settings:hover,
+#view-graph #btn-toggle-graph-settings.active,
+#view-graph #graph-settings-panel,
+#view-graph #graph-settings-panel .sync-box,
+#view-graph #graph-settings-panel .graph-settings-box {
+  border-color: var(--ls-accent);
+}
+#view-graph #graph-settings-panel {
+  width: min(561.68px, calc(100% - 32px));
+}
+#view-graph #graph-settings-panel .settings-section-title {
+  margin-top: 16px;
+  margin-bottom: 10px;
+  font-size: calc(12.5px * var(--ls-font-scale, 1));
+}
+#view-graph #graph-settings-panel .graph-toolbar-body > .settings-section-title:first-child {
+  margin-top: 0;
+}
+#view-graph #graph-settings-panel #btn-reset-graph-settings {
+  margin-top: 16px;
+  padding: 4px 10px;
+}
 .graph-range-control {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(70px, 1.5fr) minmax(52px, auto);
@@ -9399,6 +9482,10 @@ el splash cambiaría de apariencia justo al llegar el CSS y
 }
 .graph-color-rule-add input[type="text"] {
   flex: 1 1 180px;
+}
+#view-graph #graph-settings-panel .graph-color-rule input[type="text"],
+#view-graph #graph-settings-panel .graph-color-rule-add input[type="text"] {
+  border-color: var(--ls-accent);
 }
 @keyframes settingsFadeIn {from {
     opacity: 0;
@@ -9498,16 +9585,9 @@ el splash cambiaría de apariencia justo al llegar el CSS y
 .graph-range-control span {
     grid-column: 1 / -1;
   }
-.page-title-row {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
 .page-title-row .page-title {
     flex: 1 1 100%;
     width: 100%;
-  }
-.page-title-action {
-    margin-top: 0;
   }
 }/* ==================== MÓVIL: EDITOR COMPLETO ==================== */
 .mobile-editor-only {
@@ -9545,23 +9625,15 @@ body.mobile-full-editor .headbar-left {
 }body.mobile-full-editor .window-controls {
   display: none;
 }body.mobile-full-editor #btn-toggle-sidebar {
+  display: inline-flex;
   box-sizing: border-box;
   flex: 0 0 38px;
   min-width: 38px;
   width: 38px;
   height: 38px;
   padding: 0;
-}/* En Android (y en pantallas angostas) las herramientas de la nota pasan a una
- * línea propia debajo del título,
-en vez de encoger el h1 hasta que haga wrap. */
-body.mobile-full-editor .page-title-row {
-  flex-wrap: wrap;
-  gap: 8px;
-}body.mobile-full-editor .page-title-row .page-title {
-  flex: 1 1 100%;
-  width: 100%;
-}body.mobile-full-editor .page-title-action {
-  margin-top: 0;
+}body.mobile-full-editor #btn-toggle-sidebar-corner {
+  display: none;
 }body.mobile-full-editor .sidebar-left {
   position: fixed;
   left: 0;
@@ -11227,9 +11299,7 @@ DIARIOS Y TARJETAS ==================== */
 }
 .journals-list-item {
   gap: 10px;
-  padding: 10px 12px;
   background: color-mix(in srgb, var(--md-surface-container-high) 52%, transparent);
-  border: 1px solid var(--ma-glass-border);
   box-shadow: none;
 }/* La lista de diarios heredaba el tamaño grande del cuerpo; se iguala al
    resto de listas del panel para que la fecha no domine la vista. */
@@ -11240,7 +11310,6 @@ DIARIOS Y TARJETAS ==================== */
 .journals-list-item:hover {
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
-  border-color: transparent;
   box-shadow: var(--md-elevation-1);
 }
 .journal-date-badge {
@@ -11541,10 +11610,6 @@ se normalizan aquí con la misma escala "suave": al ser el
  * último archivo importado,
 con la misma especificidad gana este bloque.
  */
-.pomodoro-time-pill,
-#headbar-pomodoro-clock {
-  border-radius: var(--ma-radius-md);
-}
 #flashcard-points-badge,
 #kanban-total-count,
 .editor-tag,
@@ -11562,9 +11627,6 @@ con la misma especificidad gana este bloque.
   border-radius: var(--ma-radius-lg);
 }/* La hoja base fuerza 999px !important en el orden de la tabla: sólo otra
    regla con !important remedia ese caso puntual. */
-#all-pages-sort {
-  border-radius: var(--ma-radius-lg) !important;
-}
 .settings-subtab {
   border-radius: var(--ma-radius-md);
 }
@@ -11628,10 +11690,16 @@ con la misma especificidad gana este bloque.
   --ma-glass-strong: var(--md-surface-container);
   --ma-glass-border: var(--md-outline-variant);
   --ma-sheen: none;
-  --visual-body-bg: #1b1e26;
-  --visual-sidebar-bg: #14161d;
-  --visual-prefix-bg: #14161d;
+  /* Fondo principal: mismo tinte de acento suave que usa el lector PDF
+     (--ls-bg-primary = --md-surface), en vez de un gris plano sin acento. */
+  --visual-body-bg: var(--ls-bg-primary);
+  --visual-sidebar-bg: var(--ls-bg-primary);
+  --visual-prefix-bg: var(--ls-bg-primary);
   --visual-glow-opacity: 0;
+  /* Divisoras: el mismo acento que la interfaz, sin transparencia, para que
+     se distingan sobre el fondo teñido. Aplica a los dos modos de tema. */
+  --ls-divider-color: color-mix(in srgb, var(--ls-accent) 45%, var(--md-outline-variant));
+  --ls-border-subtle: var(--ls-divider-color);
 }/* Capa de tema integrada: tokens y componentes visuales. */
 :root:is([data-theme], :not([data-theme]))[data-theme="light"] {
   --md-surface-dim: color-mix(in srgb, var(--ls-accent) 4%, #eceef5);
@@ -11681,11 +11749,11 @@ con la misma especificidad gana este bloque.
   --ma-glass: var(--md-surface-bright);
   --ma-glass-strong: var(--md-surface-bright);
   --ma-glass-border: var(--md-outline-variant);
-  /* Tapiz claro plano: fondo casi blanco de un solo color y barras (sidebar y
-     headbar) MÁS CLARAS que el fondo, en blanco puro. */
-  --visual-body-bg: #fbfcfe;
-  --visual-sidebar-bg: #ffffff;
-  --visual-prefix-bg: #ffffff;
+  /* Tapiz claro: fondo y barras (sidebar, rail y headbar) comparten el mismo
+     tinte de acento suave que el lector PDF (--ls-bg-primary, 3 %). */
+  --visual-body-bg: var(--ls-bg-primary);
+  --visual-sidebar-bg: var(--ls-bg-primary);
+  --visual-prefix-bg: var(--ls-bg-primary);
   --visual-glow-opacity: 0;
 }
 
@@ -11714,8 +11782,14 @@ así que el resultado es idéntico. */
 }
 :root:is([data-theme], :not([data-theme])) #view-journals .journals-list-item {
   background: transparent;
-  border-color: var(--md-outline-variant);
+  border: 0;
   box-shadow: none;
+}
+/* La paginación de Diarios es solo una pareja de chevrons: sin superficie,
+ * el acento del glifo basta también en hover y foco. */
+:root:is([data-theme], :not([data-theme])) #view-journals .btn-pagination {
+  border: 0;
+  background: transparent;
 }
 :root:is([data-theme], :not([data-theme])) .main-container::before,
 :root:is([data-theme], :not([data-theme])) .main-container::after {
@@ -11871,7 +11945,7 @@ sin superficies grises apiladas ni sombras de acento. */
 
 #settings-overlay .settings-tab {
   min-height: var(--ls-control-height-sm);
-  padding: 6px 12px;
+  padding: var(--ls-settings-tab-padding-y) 12px;
   border: 1px solid color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
   border-radius: var(--ma-radius-md);
   background: transparent;
@@ -11905,9 +11979,13 @@ sin superficies grises apiladas ni sombras de acento. */
 
 #settings-overlay .sync-box {
   background: var(--ls-bg-secondary);
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
+  border: 1px solid var(--ls-settings-card-border-color);
   border-radius: var(--ma-radius-xl);
   padding: 14px;
+}
+#settings-overlay [data-settings-panel="about"] .sync-box .settings-row + .settings-row {
+  border-top: 1px solid var(--ls-settings-card-border-color);
+  padding-top: 10px;
 }
 
 #settings-overlay .settings-row select,
@@ -11929,7 +12007,7 @@ sin superficies grises apiladas ni sombras de acento. */
 #settings-overlay .advanced-actions .font-option-btn,
 #settings-overlay .settings-shortcut {
   background: color-mix(in srgb, var(--ls-accent) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
+  border: 1px solid var(--ls-settings-subtab-border-color);
   border-radius: var(--ma-radius-md);
   color: var(--ls-accent);
   font-family: inherit;
@@ -12051,8 +12129,7 @@ sin superficies grises apiladas ni sombras de acento. */
 #app .vault-switch-button,
 #app .headbar .btn-icon,
 #app .headbar .nav-history,
-#app .headbar .window-controls,
-#app .headbar .pomodoro-time-pill {
+#app .headbar .window-controls {
   border: 1px solid color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
   border-radius: var(--ma-radius-md);
   background: transparent;
@@ -12208,38 +12285,624 @@ sin superficies grises apiladas ni sombras de acento. */
   pointer-events: none;
 }
 
-/* Filtros rápidos y fila de totales de «Todas las páginas». */
+/* Toolbar compacta de «Todas las páginas». */
+.all-pages-toolbar {
+  width: 100%;
+  gap: 8px;
+}
+
+.all-pages-toolbar .all-pages-search {
+  flex: 1 1 240px;
+  min-width: 180px;
+}
+
+.all-pages-toolbar .all-pages-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--ls-control-height-sm);
+  font-size: var(--ls-font-size-control);
+}
+
 .all-pages-quick-filters {
   display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.all-pages-quick-filter {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--ls-control-height-sm);
+  min-width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  padding: 0;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+  cursor: pointer;
+}
+
+.all-pages-quick-filter svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.all-pages-quick-filter:hover,
+.all-pages-quick-filter:focus-visible {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+.all-pages-quick-filter.active {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+
+#view-all-pages .all-pages-table tbody td {
+  padding: 8px 10px;
+  background: transparent;
+}
+#view-all-pages .all-pages-table tbody tr:hover td {
+  background: transparent;
+}
+
+.all-pages-property-filter-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 var(--ls-control-height-sm);
+  width: var(--ls-control-height-sm);
+  min-width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  padding: 0;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+  cursor: pointer;
+}
+
+.all-pages-property-filter-button svg {
+  display: block;
+  flex: none;
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.all-pages-property-filter-button:hover,
+.all-pages-property-filter-button:focus-visible {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+.all-pages-property-filter-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+.all-pages-property-filter-count:not(:empty) {
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 99px;
+  background: var(--ls-accent);
+  color: var(--ls-bg-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.all-pages-property-filter-button.has-filters {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+
+.all-pages-columns-control {
+  position: relative;
+  flex: none;
+}
+
+.all-pages-columns-button {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--ls-control-height-sm);
+  min-width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  padding: 0;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+  cursor: pointer;
+}
+
+.all-pages-columns-button svg {
+  display: block;
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.all-pages-columns-button:hover,
+.all-pages-columns-button:focus-visible,
+.all-pages-columns-button[aria-expanded="true"] {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+.all-pages-columns-menu {
+  position: absolute;
+  z-index: 2300;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-bg-primary);
+  box-shadow: var(--ls-menu-shadow);
+}
+
+.all-pages-columns-menu[hidden] {
+  display: none !important;
+}
+
+.all-pages-column-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--ls-control-height-sm);
+  padding: 4px 8px;
+  border-radius: var(--ma-radius-sm);
+  color: var(--ls-text-primary);
+  font-size: var(--ls-font-size-control);
+  cursor: pointer;
+}
+
+.all-pages-column-toggle:hover {
+  background: var(--ls-bg-hover);
+}
+
+.all-pages-column-toggle input {
+  flex: none;
+  accent-color: var(--ls-accent);
+}
+
+.all-pages-property-filter-chips {
+  display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 
-.all-pages-quick-filter {
+.all-pages-property-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
   min-height: var(--ls-control-height-sm);
-  padding: 4px 10px;
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
+  padding: 3px 6px 3px 10px;
+  border: 1px solid var(--ls-border-color);
   border-radius: var(--ma-radius-md);
+  background: var(--visual-sidebar-bg);
+  color: var(--ls-text-primary);
+  font-size: var(--ls-font-size-control);
+}
+
+.all-pages-property-filter-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.all-pages-property-filter-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  border: 0;
+  border-radius: var(--ma-radius-sm);
   background: transparent;
   color: var(--ls-text-muted);
-  font-family: inherit;
-  font-size: var(--ls-font-size-control);
-  font-weight: 600;
   cursor: pointer;
 }
 
-.all-pages-quick-filter.active {
-  border-color: var(--ls-accent);
-  background: color-mix(in srgb, var(--ls-accent) 12%, transparent);
+.all-pages-property-filter-chip-remove:hover,
+.all-pages-property-filter-chip-remove:focus-visible {
+  background: var(--ls-bg-hover);
   color: var(--ls-accent);
 }
 
-.all-pages-table tfoot td {
-  padding: 8px 10px;
-  border-top: 1px solid var(--ls-border-color);
+.all-pages-table .all-pages-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.all-pages-table .all-pages-add-column-header {
+  padding-right: 4px;
+  padding-left: 4px;
+  text-align: center;
+}
+
+.all-pages-add-column-header button {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: max(28px, calc(var(--ls-control-height-sm) * 0.875));
+  height: max(28px, calc(var(--ls-control-height-sm) * 0.875));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: transparent;
+  color: color-mix(in srgb, var(--ls-accent) 65%, var(--ls-text-muted));
+  font-size: calc(20px * 0.7 * var(--ls-font-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.all-pages-add-column-header button:hover,
+.all-pages-add-column-header button:focus-visible {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+.all-pages-table .all-pages-property-column-header {
+  padding-right: 24px;
+  cursor: grab;
+}
+
+.all-pages-property-column-header.is-dragging {
+  opacity: 0.45;
+}
+
+.all-pages-property-column-header.is-drop-target {
+  box-shadow: inset 2px 0 0 var(--ls-accent);
+}
+
+.all-pages-property-column-label {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.all-pages-property-column-remove {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
   color: var(--ls-text-muted);
   font-size: var(--ls-font-size-control);
+  cursor: pointer;
+}
+
+.all-pages-property-column-remove:hover,
+.all-pages-property-column-remove:focus-visible {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+.all-pages-property-cell-button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ls-control-height-sm);
+  padding: 4px 6px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.all-pages-property-cell-button.is-empty {
+  color: var(--ls-text-muted);
+  font-style: italic;
+}
+
+.all-pages-property-cell-button:hover,
+.all-pages-property-cell-button:focus-visible {
+  border-color: var(--ls-border-color);
+  background: var(--ls-bg-hover);
+  outline: none;
+}
+
+.all-pages-property-cell-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ls-control-height-sm);
+  padding: 4px 7px;
+  border: 1px solid var(--ls-accent);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ls-bg-primary);
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+}
+
+.all-pages-property-cell-input:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 1px;
+}
+
+.all-pages-table .all-pages-property-cell {
+  position: relative;
+  overflow: visible;
+}
+
+.all-pages-table .all-pages-property-cell:focus-within {
+  z-index: 10;
+}
+
+.all-pages-property-value-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% - 10px);
+  left: 12px;
+  display: grid;
+  width: calc(100% - 24px);
+  max-height: min(30vh, 220px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-bg-primary);
+  box-shadow: var(--ls-menu-shadow);
+}
+
+.all-pages-property-value-suggestions[hidden] {
+  display: none !important;
+}
+
+.all-pages-property-value-suggestions.opens-upward {
+  top: auto;
+  bottom: calc(100% - 10px);
+}
+
+.all-pages-property-value-suggestion {
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.all-pages-property-value-suggestion:hover,
+.all-pages-property-value-suggestion:focus-visible,
+.all-pages-property-value-suggestion.is-active {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+.all-pages-add-column-cell {
+  padding-right: 0 !important;
+  padding-left: 0 !important;
+}
+
+.all-pages-modal-overlay {
+  position: fixed;
+  z-index: 2600;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.all-pages-modal-overlay[hidden],
+.all-pages-modal-field[hidden],
+.all-pages-modal-error[hidden] {
+  display: none !important;
+}
+
+.all-pages-modal {
+  width: min(620px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: auto;
+}
+
+.all-pages-modal-description {
+  margin: 0;
+  color: var(--ls-text-muted);
+  font-size: var(--ls-font-size-control);
+}
+
+.all-pages-modal-body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.all-pages-filter-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.all-pages-filter-builder > .btn-primary {
+  min-height: var(--ls-control-height-md);
+}
+
+.all-pages-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.all-pages-modal-field input,
+.all-pages-modal-field textarea,
+.all-pages-modal-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ls-control-height-md);
+  padding: 8px 10px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-bg-primary);
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+}
+
+.all-pages-modal-field textarea {
+  min-height: min(48vh, 400px);
+  resize: vertical;
+  font-family: var(--ls-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.all-pages-modal-field input:focus-visible,
+.all-pages-modal-field textarea:focus-visible,
+.all-pages-modal-field select:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+
+.all-pages-property-suggestions {
+  display: grid;
+  gap: 2px;
+  max-height: min(30vh, 220px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-bg-primary);
+}
+
+.all-pages-property-suggestions[hidden] {
+  display: none !important;
+}
+
+.all-pages-property-suggestion {
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+  cursor: pointer;
+}
+
+.all-pages-property-suggestion:hover,
+.all-pages-property-suggestion:focus-visible {
+  background: var(--ls-bg-hover);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+.all-pages-modal .custom-select {
+  min-height: var(--ls-control-height-md);
+  border-radius: var(--ma-radius-md);
+}
+
+.all-pages-modal-error {
+  margin: 0;
+  color: var(--ls-error-color, var(--ls-accent));
+  font-size: var(--ls-font-size-control);
+}
+
+.all-pages-property-filter-list {
+  display: grid;
+  gap: 8px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.all-pages-property-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  color: var(--ls-text-primary);
+}
+
+.all-pages-property-filter-item-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .all-pages-filter-builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .all-pages-modal-overlay {
+    padding: 12px;
+  }
+
+  .all-pages-modal {
+    width: 100%;
+    padding: 16px;
+  }
 }
 
 /* =====================================================================
@@ -12266,4 +12929,495 @@ sin superficies grises apiladas ni sombras de acento. */
   transform: translateY(-50%);
   line-height: 1;
   color: inherit;
+}
+
+/* Navegación en rail y panel de páginas ancho. */
+#app .sidebar-left {
+  box-sizing: border-box;
+  flex: 0 0 var(--ls-sidebar-width);
+  flex-direction: column;
+  padding-left: var(--ls-sidebar-rail-width);
+  border-right: 1px solid var(--ls-border-color);
+  background: var(--visual-sidebar-bg);
+  box-shadow: none;
+  transition: width 0.2s ease, min-width 0.2s ease, max-width 0.2s ease;
+}
+
+#app .sidebar-left::before,
+#app .sidebar-left::after {
+  display: none;
+}
+
+#app .sidebar-nav {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 22;
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: var(--ls-sidebar-rail-width);
+  padding: calc(var(--ls-headbar-height) + 12px) 7px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid var(--ls-border-color);
+  background: var(--visual-sidebar-bg);
+}
+
+#app .sidebar-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  box-sizing: border-box;
+  height: var(--ls-headbar-height);
+  border-bottom: 2px solid color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
+  background: var(--visual-sidebar-bg);
+  pointer-events: none;
+}
+
+#app .sidebar-corner-toggle {
+  position: absolute;
+  z-index: 30;
+  top: calc((var(--ls-headbar-height) - var(--ls-control-height-md)) / 2);
+  left: calc((var(--ls-sidebar-rail-width) - var(--ls-control-height-md)) / 2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+  padding: 4px;
+  border: 1px solid var(--ls-accent);
+  border-radius: var(--ma-radius-md);
+  background: var(--visual-sidebar-bg);
+  color: var(--ls-accent);
+  cursor: pointer;
+}
+
+#app .sidebar-corner-toggle:hover,
+#app .sidebar-corner-toggle:focus-visible {
+  background: var(--ls-bg-hover);
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 1px;
+}
+
+#app .sidebar-corner-toggle svg {
+  display: block;
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+#app .sidebar-nav .nav-item {
+  box-sizing: border-box;
+  flex: 0 0 var(--ls-control-height-md);
+  width: var(--ls-control-height-md);
+  min-height: var(--ls-control-height-md);
+  padding: 4px;
+  border: 1px solid var(--ls-accent);
+  border-radius: var(--ma-radius-md);
+  background: transparent;
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+  box-shadow: none;
+  transform: none;
+}
+
+#app .sidebar-nav .nav-item > svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+#app .sidebar-nav .nav-item:hover,
+#app .sidebar-nav .nav-item:focus-visible {
+  border-color: var(--ls-accent);
+  background: var(--ls-bg-hover);
+  color: var(--ls-accent);
+  box-shadow: none;
+  transform: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+#app .sidebar-nav .nav-item.active {
+  border-color: var(--ls-accent);
+  background: var(--visual-sidebar-bg);
+  color: var(--ls-accent);
+  box-shadow: inset 3px 0 0 var(--ls-accent);
+}
+
+#app .sidebar-nav .nav-item::after {
+  left: calc(100% + 8px);
+  top: 50%;
+  bottom: auto;
+  transform: translate(-4px, -50%);
+}
+
+#app .sidebar-nav .nav-item:hover::after,
+#app .sidebar-nav .nav-item:focus-visible::after {
+  transform: translate(0, -50%);
+}
+
+#app .sidebar-nav-separator {
+  flex: none;
+  width: 24px;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--ls-border-color);
+}
+
+#app .sidebar-search-container {
+  margin-top: 0;
+  padding: 16px 14px 12px;
+}
+
+#app .sidebar-search-icon {
+  display: grid;
+  place-items: center;
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+}
+
+#app .sidebar-search-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#app .sidebar-panel-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 14px 8px;
+  padding: 3px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  background: transparent;
+}
+
+#app .sidebar-panel-tab {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ls-control-height-sm);
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-muted);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+#app .sidebar-panel-tab:hover,
+#app .sidebar-panel-tab:focus-visible {
+  color: var(--ls-accent);
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 1px;
+}
+
+#app .sidebar-panel-tab.active {
+  border-color: var(--ls-accent);
+  background: var(--visual-sidebar-bg);
+  color: var(--ls-accent);
+  font-weight: 650;
+}
+
+#app .sidebar-pages-list {
+  min-height: 0;
+  padding: 4px 10px 12px;
+  scrollbar-gutter: stable;
+}
+
+#app .sidebar-footer {
+  flex: none;
+  padding: 8px 10px;
+  border-top: 1px solid var(--ls-border-color);
+}
+
+#app .sidebar-left.is-collapsed {
+  flex-basis: var(--ls-sidebar-rail-width);
+  width: var(--ls-sidebar-rail-width);
+  min-width: var(--ls-sidebar-rail-width);
+  max-width: var(--ls-sidebar-rail-width);
+  margin-left: 0;
+  padding-left: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#app .sidebar-left.is-collapsed > :not(.sidebar-nav):not(.sidebar-resizer):not(.sidebar-corner-toggle) {
+  display: none;
+}
+
+#app .sidebar-left.is-collapsed .sidebar-nav {
+  width: var(--ls-sidebar-rail-width);
+  border-right: 0;
+}
+
+#app .sidebar-left.is-collapsed .sidebar-resizer {
+  display: none;
+}
+
+#app .vault-tree-page.active {
+  background: var(--ls-bg-hover);
+  color: var(--ls-accent);
+}
+
+@media (max-width: 720px) {
+  #app .sidebar-nav .nav-item {
+    flex-basis: 44px;
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Divisoras estructurales que usaban --ls-border-color (casi invisible sobre
+   el fondo teñido): pasan al mismo acento que el resto de la interfaz. */
+:root:is([data-theme], :not([data-theme])) #app .sidebar-left,
+:root:is([data-theme], :not([data-theme])) #app .sidebar-nav,
+:root:is([data-theme], :not([data-theme])) .pdf-library {
+  border-right: 2px solid var(--ls-divider-color);
+}
+:root:is([data-theme], :not([data-theme])) #app .sidebar-footer {
+  border-top: 1px solid var(--ls-divider-color);
+}
+:root:is([data-theme], :not([data-theme])) .pdf-reader-toolbar {
+  border-bottom: 1px solid var(--ls-divider-color);
+}
+:root:is([data-theme], :not([data-theme])) #app .sidebar-panel-switcher {
+  border-color: var(--ls-divider-color);
+}
+
+/* Rail de navegación: menos contornos sueltos, activo relleno de acento y
+   separadores visibles, sin perder los 40 px de objetivo táctil. */
+#app .sidebar-nav .nav-item {
+  border-color: transparent;
+  background: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+#app .sidebar-nav .nav-item:hover {
+  border-color: transparent;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+#app .sidebar-nav .nav-item:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+#app .sidebar-nav .nav-item.active,
+#app .sidebar-nav .nav-item.active:hover {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground);
+  box-shadow: none;
+}
+#app .sidebar-nav .nav-item.active > svg {
+  color: inherit;
+}
+#app .sidebar-nav-separator {
+  width: 28px;
+  height: 2px;
+  margin: 4px 0;
+  border-radius: 2px;
+  background: var(--ls-divider-color);
+}
+
+/* Headbar: el mismo lenguaje que el rail (reposo sin borde, acento en hover,
+   foco visible). El reloj conserva su píldula pero con el acento de la app. */
+#app .headbar .btn-icon {
+  border-color: transparent;
+  background: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+#app .headbar .btn-icon:hover:not(:disabled),
+#app .headbar .btn-icon:focus-visible {
+  border-color: transparent;
+  background: var(--ls-accent-subtle);
+}
+#app .headbar .btn-icon:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+#app .headbar .btn-icon.active,
+#app .headbar .btn-icon.active:hover {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground);
+}
+#app .headbar .btn-icon.active > svg {
+  color: inherit;
+}
+
+/* Marca de la app: logo y nombre agrupados en una pastilla con acento. */
+.sidebar-header .graph-identity {
+  gap: 10px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--ls-divider-color);
+  border-radius: var(--ma-radius-lg);
+  background: var(--ls-accent-subtle);
+}
+.sidebar-header .graph-icon {
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  border-radius: var(--ma-radius-md);
+  font-size: calc(14px * var(--ls-font-scale, 1));
+  box-shadow: none;
+}
+.sidebar-header .graph-identity > span {
+  font-size: calc(14px * var(--ls-font-scale, 1));
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+/* El nombre de la app vuelve a ser texto sobre el fondo: sin pastilla. */
+.sidebar-header .graph-identity {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Toggle de la sidebar: mismo tamaño que los iconos del ribbon. */
+#app .sidebar-corner-toggle {
+  top: calc((var(--ls-headbar-height) - var(--ls-control-height-md)) / 2);
+  left: calc((var(--ls-sidebar-rail-width) - var(--ls-control-height-md)) / 2);
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+  border-color: transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+}
+#app .sidebar-corner-toggle:hover {
+  border-color: transparent;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+#app .sidebar-corner-toggle:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+/* El glifo del toggle es el primero del rail y va un escalón por encima. */
+#app .sidebar-corner-toggle svg {
+  width: var(--ls-icon-size-lg);
+  height: var(--ls-icon-size-lg);
+}
+
+/* Pomodoro en la topbar: un botón de icono más, salvo en pausa (rojo) y en
+ * el descanso que sigue a un enfoque regresivo completado (verde). */
+#app .headbar .pomodoro-mini #headbar-pomodoro-clock.is-paused {
+  background: color-mix(in srgb, var(--ls-pomodoro-paused-color) 14%, transparent);
+  color: var(--ls-pomodoro-paused-color);
+}
+#app .headbar .pomodoro-mini #headbar-pomodoro-clock.is-paused > svg {
+  color: var(--ls-pomodoro-paused-color);
+}
+#app .headbar .pomodoro-mini #headbar-pomodoro-clock.is-complete {
+  background: color-mix(in srgb, var(--ls-pomodoro-done-color) 18%, transparent);
+  color: var(--ls-pomodoro-done-color);
+}
+#app .headbar .pomodoro-mini #headbar-pomodoro-clock.is-complete > svg {
+  color: var(--ls-pomodoro-done-color);
+}
+
+/* Ajustes: navegación de solo iconos con el mismo estilo del rail. El texto
+   sigue en el DOM (nombre accesible y traducción), pero no ocupa ni se pinta. */
+@media (min-width: 721px) {
+  #settings-overlay .settings-dropdown-menu {
+    grid-template-columns: var(--ls-sidebar-rail-width) minmax(0, 1fr);
+  }
+}
+#settings-overlay .settings-tabs {
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border-right: 2px solid var(--ls-divider-color);
+  border-bottom: 0;
+}
+#settings-overlay .settings-tab {
+  position: relative;
+  justify-content: center;
+  flex: 0 0 var(--ls-control-height-md);
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+  min-height: var(--ls-control-height-md);
+  padding: 4px;
+  /* El texto oculto con font-size:0 sigue siendo un ítem flex: sin quitar el
+     gap, sus 8 px desplazan el icono 4 px a la izquierda del centro. */
+  gap: 0;
+  border-color: transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+  font-size: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+#settings-overlay .settings-tab .settings-tab-icon {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  color: inherit;
+}
+/* La regla base tiñe el icono con --ls-option-hue; sobre el activo relleno
+   hay que heredar el color del botón para que el glifo no se pierda. */
+#settings-overlay .settings-tab.active .settings-tab-icon,
+#settings-overlay .settings-tab:hover .settings-tab-icon {
+  color: inherit;
+}
+#settings-overlay .settings-tab:hover {
+  border-color: transparent;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+#settings-overlay .settings-tab:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+#settings-overlay .settings-tab.active,
+#settings-overlay .settings-tab.active:hover {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground);
+  box-shadow: none;
+}
+#settings-overlay .settings-tab[data-settings-tab="about"] {
+  margin-top: auto;
+}
+#settings-overlay .settings-tab::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  z-index: 80;
+  padding: 6px 10px;
+  border: 1px solid var(--ls-divider-color);
+  border-radius: 8px;
+  background: var(--ls-bg-primary);
+  color: var(--ls-text-title);
+  font-size: calc(11.5px * var(--ls-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: var(--ls-menu-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-4px, -50%);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+#settings-overlay .settings-tab:hover::after,
+#settings-overlay .settings-tab:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
 }

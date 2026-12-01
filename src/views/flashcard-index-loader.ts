@@ -58,41 +58,39 @@ export async function loadFlashcardsFromIndex(
     order: "due",
   };
 
-  const windows: CardIdWindow[] = [];
-  const due = await source.queryFlashcardIds({ ...base, due_before: Date.now() }, allowed);
-  if (due && due.ids.length > 0) windows.push(due);
-  const fresh = await source.queryFlashcardIds(base, allowed);
-  if (fresh && fresh.ids.length > 0) windows.push(fresh);
-
-  const ids = [...new Set(windows.flatMap((window) => window.ids))];
+  // `order: "due"` ya coloca todas las vencidas antes de las futuras, así
+  // que una segunda consulta con `due_before` solo repetiría esos IDs.
+  const window = await source.queryFlashcardIds(base, allowed);
+  const ids = [...new Set(window.ids)];
   if (import.meta.env.DEV) {
-    console.info("[chasqui] ventanas", {
-      due: due?.ids.length ?? 0,
-      nuevas: fresh?.ids.length ?? 0,
-      ids: ids.length,
-    });
+    console.info("[chasqui] ventana", { ids: ids.length });
   }
   if (ids.length === 0) return null;
 
   const pages = source.getPages();
   const byPath = new Map(pages.map((page) => [page.path, page]));
-  const seenBlocks = new Set<string>();
+  const blocksByPage = new Map<string, Set<string>>();
   const scannedPaths: string[] = [];
   const detected: Flashcard[] = [];
   for (const id of ids) {
     const parsed = parseIndexedCardId(id);
     if (!parsed) continue;
-    const key = `${parsed.pagePath}::${parsed.blockId}`;
-    if (seenBlocks.has(key)) continue;
-    seenBlocks.add(key);
-    const page = byPath.get(parsed.pagePath);
+    let blockIds = blocksByPage.get(parsed.pagePath);
+    if (!blockIds) {
+      blockIds = new Set<string>();
+      blocksByPage.set(parsed.pagePath, blockIds);
+    }
+    blockIds.add(parsed.blockId);
+  }
+  for (const [pagePath, blockIds] of blocksByPage) {
+    const page = byPath.get(pagePath);
     if (!page) continue;
-    scannedPaths.push(parsed.pagePath);
-    // Un bloque puede generar varias tarjetas (un grupo de oclusión por `cId`,
-    // o cloze + básica). El índice tiene una entrada por bloque, así que hay
-    // que tomar TODAS las tarjetas del bloque, no solo la primera: si no, se
-    // pierden las oclusiones agrupadas al cargar la cola desde el índice.
-    const fromPage = manager.scanPages([page]).filter((card) => card.blockId === parsed.blockId);
+    scannedPaths.push(pagePath);
+    // Escanear cada página una sola vez: varias tarjetas de la misma nota
+    // comparten su árbol y reescanearlo por bloque multiplica el trabajo.
+    // Un bloque puede producir varias tarjetas de oclusión, así que se
+    // conservan todas las coincidencias de los IDs indexados.
+    const fromPage = manager.scanPages([page]).filter((card) => blockIds.has(card.blockId));
     detected.push(...fromPage);
   }
   if (detected.length === 0) return null;

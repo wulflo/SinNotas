@@ -6,6 +6,7 @@ import {
   type CardScanner,
   type FlashcardIndexSource,
 } from "./flashcard-index-loader";
+import type { RepetitionQuery } from "./flashcard-index-contract";
 
 function page(path: string): PageData {
   return {
@@ -54,13 +55,17 @@ describe("carga de la cola desde el índice", () => {
 
   it("escanea solo las notas de la ventana y entrega tarjetas al manager", async () => {
     const pages = [page("pages/a.md"), page("pages/b.md"), page("pages/c.md")];
+    const queries: RepetitionQuery[] = [];
     const source: FlashcardIndexSource = {
       getPages: () => pages,
-      queryFlashcardIds: () => ({
-        ids: ["ci-pages/a.md::b-1", "ci-pages/b.md::b-2"],
-        total: 2,
-        offset: 0,
-      }),
+      queryFlashcardIds: (query) => {
+        queries.push(query);
+        return {
+          ids: ["ci-pages/a.md::b-1", "ci-pages/b.md::b-2"],
+          total: 2,
+          offset: 0,
+        };
+      },
     };
     const scanned: string[][] = [];
     const loaded: Flashcard[][] = [];
@@ -76,8 +81,44 @@ describe("carga de la cola desde el índice", () => {
 
     const ok = await loadFlashcardsFromIndex(source, manager, ["Nota"], "new-first");
     expect(ok).not.toBeNull();
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toMatchObject({ due_before: null, order: "due", offset: 0 });
     expect(scanned).toEqual([["pages/a.md"], ["pages/b.md"]]);
     expect(loaded[0].map((item) => item.id)).toEqual(["a", "b"]);
+  });
+
+  it("escanea cada nota una vez aunque la ventana incluya varios bloques", async () => {
+    const pages = [page("pages/a.md")];
+    const source: FlashcardIndexSource = {
+      getPages: () => pages,
+      queryFlashcardIds: () => ({
+        ids: [
+          "ci-pages/a.md::b-1",
+          "ci-pages/a.md::b-2",
+          "ci-pages/a.md::b-3",
+        ],
+        total: 3,
+        offset: 0,
+      }),
+    };
+    const loaded: Flashcard[][] = [];
+    let scanCount = 0;
+    const manager: CardScanner = {
+      scanPages: () => {
+        scanCount += 1;
+        return [
+          card("a", "b-1"),
+          card("b", "b-2"),
+          card("c", "b-3"),
+        ];
+      },
+      setDetectedCards: (detected) => loaded.push(detected),
+    };
+
+    await loadFlashcardsFromIndex(source, manager, ["Nota"], "new-first");
+
+    expect(scanCount).toBe(1);
+    expect(loaded[0].map((item) => item.id)).toEqual(["a", "b", "c"]);
   });
 
   it("entrega todas las tarjetas de un bloque con oclusiones agrupadas", async () => {

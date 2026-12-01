@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PageData } from "../types";
-import { serializePageAsPlainText } from "./export";
+import { safeCsvCell, serializePageAsPlainText } from "./export";
 
 function pageWithImage(text: string): PageData {
   return {
@@ -52,5 +52,19 @@ describe("exportar imagen con texto", () => {
     };
     expect(serializePageAsPlainText(page)).toMatch(/Texto con\s+y/);
     expect(serializePageAsPlainText(page)).not.toMatch(/#\w/);
+  });
+});
+
+describe("CSV Formula Injection (OWASP)", () => {
+  it("neutraliza `= + - @`, espacio inicial, tab/CR/LF y preserva quotes", () => {
+    expect(safeCsvCell("=1+1")).toBe(`"'=1+1"`);
+    expect(safeCsvCell("+cmd|'/C calc'!A0")).toBe(`"'+cmd|'/C calc'!A0"`);
+    expect(safeCsvCell("-2+3+cmd")).toBe(`"'-2+3+cmd"`);
+    expect(safeCsvCell("@SUM(1)")).toBe(`"'@SUM(1)"`);
+    expect(safeCsvCell(" =HYPERLINK(\"x\")")).toBe(`"' =HYPERLINK(""x"")"`);
+    expect(safeCsvCell("\t=cmd")).toBe(`"'\t=cmd"`);
+    expect(safeCsvCell("\n=cmd")).toBe(`"'\n=cmd"`);
+    expect(safeCsvCell("say \"hi\"")).toBe(`"say ""hi"""`);
+    expect(safeCsvCell("plain")).toBe(`"plain"`);
   });
 });

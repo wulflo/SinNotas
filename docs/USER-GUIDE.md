@@ -216,8 +216,13 @@ cards.
 
 ### All pages
 
-Lists every note with its creation and modification dates. It allows sorting,
-filtering and opening the history of each note.
+Lists every note with its title and last modification date; both headers are
+sortable. Quick filters appear as icons with accessible text on hover. Click **+**
+to add a YAML column by selecting an existing property or entering a new property
+name. Edit values in the cells; they are saved to each page's frontmatter.
+Removing a column only removes it from the view, not from the notes. The
+properties icon in each row still lets you edit the full YAML frontmatter. Filters
+and columns are saved in the view's local configuration.
 
 ### Graph and concept map
 
@@ -543,8 +548,9 @@ Sin Notas does not download or install APKs by itself.
 ## Data, backups and sync
 
 - Your notes are `.md` files. Copy the whole folder to back up the vault.
-- The metadata cache (`.sinnotas_cache.bin`) speeds up startup; it can be cleared
-  from **Settings › Advanced › Maintenance** and rebuilds itself.
+- The internal metadata cache (`.sinnotas/incremental/.sinnotas_cache.bin`)
+  speeds up startup and rebuilds itself if missing. Older cache files in the
+  vault root are moved automatically when the vault opens.
 - To sync between devices, use any file-syncing service. Avoid editing the same
   note on two devices at once.
 - Decks, snapshots, review history and document links live in `.sinnotas/` inside

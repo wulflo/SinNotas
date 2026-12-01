@@ -32,7 +32,6 @@ beforeAll(async () => {
       <input id="graph-repulsion" type="range" />
       <output id="graph-repulsion-value"></output>
     </div>
-    <select id="all-pages-sort"></select>
   `;
   m = {
     journals: await import("./views/journals-view"),
@@ -64,7 +63,6 @@ describe("fase 14: referencias entre módulos extraídos", () => {
     expect(typeof m.shortcuts.refreshShortcutModalBindings).toBe("function");
     expect(typeof m.allPages.renderAllPagesView).toBe("function");
     expect(typeof m.allPages.resetAllPagesPage).toBe("function");
-    expect(typeof m.allPages.getAllPagesSortSelect).toBe("function");
     expect(typeof m.graph.syncGraphSettingsUi).toBe("function");
     expect(typeof m.graph.syncGraphSettingsUiIfPanelOpen).toBe("function");
     expect(typeof m.cardEditor.closeCardEditor).toBe("function");
@@ -104,11 +102,6 @@ describe("fase 14: referencias entre módulos extraídos", () => {
     expect(m.nav.readLastNavigation()).toEqual({ view: "editor", pageId: "p-1" });
     m.nav.resetNavigationHistory();
     expect(m.nav.readLastNavigation()).toEqual({ view: "editor", pageId: "p-1" });
-  });
-
-  it("encuentra el selector de ordenación de Todas las páginas", () => {
-    const select = document.getElementById("all-pages-sort");
-    expect(m.allPages.getAllPagesSortSelect()).toBe(select);
   });
 
   it("sincroniza el panel del grafo cerrado y vuelve a pintar los sliders al abrirlo", () => {

@@ -442,6 +442,7 @@ export class FlashcardsManager {
 
   /** Sincroniza las fechas numéricas con las propiedades textuales. */
   private syncNumericDates(card: Flashcard): void {
+    card.dueDateMsSource = card.dueDate;
     card.dueMs = card.dueDate ? parseIsoMs(card.dueDate) : undefined;
     if (card.dueMs !== undefined && !Number.isFinite(card.dueMs)) card.dueMs = undefined;
     const lastReviewed = card.fsrs.lastReviewDate;
@@ -459,10 +460,8 @@ export class FlashcardsManager {
     // `interval-days` a 0/ausente NO puede convertirla en siempre vencida.
     // `due-date` (fuente de verdad) tiene prioridad sobre `dueMs` (derivado,
     // puede quedar obsoleto si se muta `due-date` sin re-sincronizar).
-    const dueDateMs = card.dueDate ? parseIsoMs(card.dueDate) : Number.NaN;
-    const dueMs = card.dueMs ?? Number.NaN;
-    const explicitDue = Number.isFinite(dueDateMs) ? dueDateMs : (Number.isFinite(dueMs) ? dueMs : Number.NaN);
-    if (Number.isFinite(explicitDue)) return explicitDue <= now.getTime();
+    const dueDateMs = this.dueDateTimeMs(card);
+    if (Number.isFinite(dueDateMs)) return dueDateMs <= now.getTime();
 
     // Sin `due-date` finita: tarjeta nueva o legacy sin vencimiento explícito.
     const lastReviewed = card.fsrs.lastReviewDate;
@@ -473,6 +472,30 @@ export class FlashcardsManager {
 
     const elapsedDays = (now.getTime() - reviewedAt) / 86_400_000;
     return elapsedDays >= card.lastIntervalDays;
+  }
+
+  private dueTimeMs(card: Flashcard): number {
+    const dueDateMs = this.dueDateTimeMs(card);
+    if (Number.isFinite(dueDateMs)) return dueDateMs;
+
+    const lastReviewed = card.fsrs.lastReviewDate;
+    if (!lastReviewed) return Number.NEGATIVE_INFINITY;
+    const reviewedAt = card.lastReviewedMs ?? parseIsoMs(lastReviewed);
+    if (!Number.isFinite(reviewedAt)) return Number.NEGATIVE_INFINITY;
+    if (!Number.isFinite(card.lastIntervalDays)) return Number.POSITIVE_INFINITY;
+    return reviewedAt + card.lastIntervalDays * 86_400_000;
+  }
+
+  private dueDateTimeMs(card: Flashcard): number {
+    const cachedDueMs = card.dueMs;
+    if (
+      card.dueDate === card.dueDateMsSource &&
+      typeof cachedDueMs === "number" &&
+      Number.isFinite(cachedDueMs)
+    ) {
+      return cachedDueMs;
+    }
+    return card.dueDate ? parseIsoMs(card.dueDate) : Number.NaN;
   }
 
   private parseImageOcclusions(content: string): ImageOcclusionRegion[] {
@@ -1382,10 +1405,31 @@ export class FlashcardsManager {
    */
   public appendDueCards(now: Date = new Date()): number {
     const pending = new Set(this.reviewCards.slice(this.currentIndex).map((card) => card.id));
-    const added = this.dueCandidates(now).filter((card) => !pending.has(card.id));
+    const added: Flashcard[] = [];
+    const seen = new Set<string>(pending);
+    // `appendDueCards` solo reañade vencidas. `includeAllCards`/Aprendizaje NO
+    // debe colar no-vencidas por `dueCandidates`. `applyPageFilter` aparte.
+    for (const card of this.cards) {
+      if (!this.isDue(card, now)) continue;
+      if (seen.has(card.id)) continue;
+      seen.add(card.id);
+      added.push(card);
+    }
     if (added.length === 0) return 0;
     this.reviewCards.push(...added);
     return added.length;
+  }
+
+  /** Próximo vencimiento futuro que aún no está pendiente en la cola. */
+  public getNextDueMs(now: number = Date.now()): number | null {
+    const pending = new Set(this.reviewCards.slice(this.currentIndex).map((card) => card.id));
+    let nextDueMs = Number.POSITIVE_INFINITY;
+    for (const card of this.cards) {
+      if (pending.has(card.id)) continue;
+      const dueMs = this.dueTimeMs(card);
+      if (dueMs > now && dueMs < nextDueMs) nextDueMs = dueMs;
+    }
+    return Number.isFinite(nextDueMs) ? nextDueMs : null;
   }
 
   public scanVault(
@@ -1402,9 +1446,10 @@ export class FlashcardsManager {
     this.cards = this.allowedPages
       ? this.allCards.filter((card) => this.allowedPages!.has(card.pageTitle))
       : this.allCards;
+    const now = new Date();
     const sessionCards = this.includeAllCards
       ? this.cards
-      : this.cards.filter((card) => this.isDue(card, new Date()));
+      : this.cards.filter((card) => this.isDue(card, now));
     this.reviewCards = this.orderReviewCards(sessionCards, order);
     this.currentIndex = 0;
     this.isAnswerRevealed = false;

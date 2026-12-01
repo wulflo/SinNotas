@@ -21,3 +21,19 @@ const SCROLL_KEYS = new Set([
 export function isUserScrollKey(event: KeyboardEvent): boolean {
   return SCROLL_KEYS.has(event.key);
 }
+
+export function scrollTopPreservingAnchor(
+  previousScrollTop: number,
+  previousAnchorTop: number | null,
+  currentAnchorTop: number | null
+): number {
+  if (
+    previousAnchorTop === null ||
+    currentAnchorTop === null ||
+    !Number.isFinite(previousAnchorTop) ||
+    !Number.isFinite(currentAnchorTop)
+  ) {
+    return previousScrollTop;
+  }
+  return Math.max(0, previousScrollTop + currentAnchorTop - previousAnchorTop);
+}

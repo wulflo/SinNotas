@@ -11,7 +11,9 @@
 //! The generated vault is always a temporary directory (never an existing
 //! user vault) and is removed before exiting.
 
-use sin_notas_lib::metadata_cache::{load_or_scan_vault, CacheScanOutput, CACHE_FILE_NAME};
+use sin_notas_lib::metadata_cache::{
+    load_or_scan_vault, CacheScanOutput, CACHE_DIRECTORY, CACHE_FILE_NAME,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -87,7 +89,7 @@ fn main() {
     let (cold, cold_output) = run_scan("cold", &root);
     assert!(cold_output.cache.entries.len() == notes);
     assert!(
-        root.join(CACHE_FILE_NAME).is_file(),
+        root.join(CACHE_DIRECTORY).join(CACHE_FILE_NAME).is_file(),
         "cold scan must write the cache"
     );
 

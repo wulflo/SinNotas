@@ -1546,6 +1546,116 @@ describe("vencimiento con precisión de tiempo (due <= now)", () => {
     expect(manager.getCards().filter((c) => c.id === rated.id)).toHaveLength(1);
   });
 
+  it("simula dos pasos Again cortos y recoge la tarjeta al vencer cada uno", () => {
+    vi.useFakeTimers();
+    try {
+      const start = new Date("2026-01-02T12:00:00.000Z");
+      vi.setSystemTime(start);
+      const manager = dueManager("Tarjeta de simulación #card");
+      const id = manager.getCurrentCard()!.id;
+
+      manager.reveal();
+      manager.rate(1);
+      const firstDue = manager.getAllCards()[0].dueMs!;
+      expect(firstDue).toBeGreaterThan(start.getTime());
+      expect(firstDue - start.getTime()).toBeLessThan(86_400_000);
+      expect(manager.getNextDueMs()).toBe(firstDue);
+      expect(manager.appendDueCards(new Date(firstDue - 1))).toBe(0);
+
+      vi.setSystemTime(firstDue);
+      expect(manager.appendDueCards()).toBe(1);
+      expect(manager.getCurrentCard()?.id).toBe(id);
+
+      manager.reveal();
+      manager.rate(1);
+      const secondDue = manager.getAllCards()[0].dueMs!;
+      expect(secondDue).toBeGreaterThan(firstDue);
+      expect(secondDue - firstDue).toBeLessThan(86_400_000);
+      expect(manager.getNextDueMs()).toBe(secondDue);
+      vi.setSystemTime(secondDue);
+      expect(manager.appendDueCards()).toBe(1);
+      expect(manager.getCardsCount()).toBe(3);
+      expect(manager.getCurrentCard()?.id).toBe(id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("simula Again, Hard, Good y Easy en tarjetas nuevas de una bóveda en memoria", () => {
+    vi.useFakeTimers();
+    try {
+      const start = new Date("2026-01-03T09:00:00.000Z");
+      vi.setSystemTime(start);
+      const page = makePage("p-simulation", "Simulation", "");
+      page.blocks = ([1, 2, 3, 4] as const).map((index) => ({
+        id: `b-${index}`,
+        type: "text" as const,
+        content: `Pregunta ${index} #card`,
+        children: [],
+      }));
+      const manager = new FlashcardsManager();
+      manager.setDetectedCards(manager.scanPages([page]), "new-first");
+      const intervals: number[] = [];
+
+      for (const rating of [1, 2, 3, 4] as const) {
+        const card = manager.getCurrentCard();
+        expect(card).not.toBeNull();
+        manager.reveal();
+        const result = manager.rate(rating);
+        expect(result).not.toBeNull();
+        intervals.push(result!.intervalDays);
+        expect(result!.card.dueMs).toBeGreaterThan(Date.now());
+      }
+
+      expect(intervals.every((interval) => Number.isFinite(interval) && interval > 0)).toBe(true);
+      expect(intervals[0]).toBeLessThan(1);
+      const earliestDue = Math.min(...manager.getAllCards().map((card) => card.dueMs ?? Infinity));
+      vi.setSystemTime(earliestDue);
+      expect(manager.appendDueCards()).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("busca el vencimiento futuro más próximo y omite tarjetas ya pendientes", () => {
+    const now = Date.now() + 10_000;
+    const pages = [1, 10, 60].map((minutes, index) =>
+      makePage(
+        `p-future-${index}`,
+        `Future${index}`,
+        `T${index} #card\nlast-reviewed:: ${iso(now - 60_000)}\ninterval-days:: ${minutes / 1440}\ndue-date:: ${iso(now + minutes * 60_000)}`
+      )
+    );
+    const manager = new FlashcardsManager();
+    const cards = manager.scanPages(pages);
+    manager.setDetectedCards(cards, "new-first");
+
+    expect(manager.getNextDueMs(now)).toBe(now + 60_000);
+    expect(manager.appendDueCards(new Date(now + 60_000))).toBe(1);
+    expect(manager.getNextDueMs(now + 60_000)).toBe(now + 10 * 60_000);
+  });
+
+  it("comprueba una sola vez cada tarjeta al añadir vencidas", () => {
+    const now = Date.now();
+    const manager = new FlashcardsManager();
+    const card = manager.scanPages([
+      makePage("p-single-check", "SingleCheck", `T #card\ndue-date:: ${iso(now - 1)}`),
+    ])[0];
+    let checks = 0;
+    const dueMs = card.dueMs;
+    Object.defineProperty(card, "dueMs", {
+      get: () => {
+        checks += 1;
+        return dueMs;
+      },
+    });
+    manager.setDetectedCards([card], "new-first");
+    checks = 0;
+
+    expect(manager.appendDueCards()).toBe(0);
+    expect(checks).toBe(1);
+  });
+
   it("interval-days:: 0 no convierte una tarjeta con due-date futuro en siempre vencida", () => {
     const now = Date.now();
     const manager = dueManager(
@@ -1556,5 +1666,12 @@ describe("vencimiento con precisión de tiempo (due <= now)", () => {
 
   it("sin due-date, una tarjeta nueva está vencida", () => {
     expect(dueManager("T #card").countDueCards()).toBe(1);
+  });
+
+  it("appendDueCards no reañade no vencidas con includeAllCards (Aprendizaje)", () => {
+    const manager = dueManager("T #card\ndue-date:: 2999-01-01T00:00:00.000Z");
+    manager.setIncludeAllCards(true); // Aprendizaje: `applyPageFilter` incluye no-vencidas
+    expect(manager.getCardsCount()).toBeGreaterThan(0); // pero `appendDueCards` no
+    expect(manager.appendDueCards(new Date())).toBe(0);
   });
 });

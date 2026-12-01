@@ -5,6 +5,9 @@
 > comando Rust o clave de almacenamiento exactos.
 >
 > **Versión del código indexada:** 0.6.2 (`package.json`). **Reconstruido:** 2026-11-30.
+> **Actualizado:** 2026-12-01 para el editor de nota Mobile (F6.2); ver §11.2, §14 y §18.
+> Para mantener este índice y las skills a punto con el código, ver
+> `.agents/skills/mantenimiento-skills/references/SINCRONIZACION.md`.
 > **Convención importante:** este índice **no usa números de línea**. El código crece y las líneas
 > se mueven; el dato estable es el **símbolo**. Para localizarlo:
 >
@@ -69,7 +72,6 @@ de Desktop. El cambio entre ellas es solo por consola (`sinNotas.emulateMobile` 
 | `docs/GUIA-DE-USO.md` / `docs/USER-GUIDE.md` | Guía de usuario (es/en), pantalla por pantalla. | Cómo se usa, no dónde está. |
 | `docs/CHECKLIST-CONSOLIDADO.md` | Trazabilidad de ejecución de fases. | Por qué se hizo algo. |
 | `docs/CHECKLIST-RECOLECCION-DUE.md` | F0–F10 del recolector due-time. | Due-time. |
-| `~/Descargas/Checklist-Fusion-2026-11-30.md` | Hoja de ruta única y fases pendientes. | Estado del trabajo. |
 | `docs/RELEASE.md`, `docs/KEYSTORES.md` | Publicación y firma. | Release / APK. |
 | `docs/BENCHMARK-2026-10-29.md`, `docs/BENCHMARK-FLASHCARDS-2026-11-29.md` | Rendimiento y caché. | Rendimiento. |
 
@@ -92,7 +94,7 @@ src/main.ts → src/app-mode.ts  — decide superficie
                                      │
                         src-tauri/src/lib.rs + módulos Rust
                                      │ FS
-                    bóveda Markdown + .sinnotas/ + .sinnotas_cache.bin
+                    bóveda Markdown + .sinnotas/ (incluida la caché incremental)
 ```
 
 - **Sin React, sin Tailwind.** UI DOM imperativo en `desktop.ts`, `views/` y `mobile/review-app.ts`.
@@ -111,7 +113,7 @@ src/main.ts → src/app-mode.ts  — decide superficie
 
 | Archivo | Rol |
 | :--- | :--- |
-| `index.html` | Documento único: barra lateral, headbar, panel de ajustes con pestañas, 8 vistas (`#view-editor`, `#view-all-pages`, `#view-flashcards`, `#view-graph`, `#view-pdf`, `#view-bibliography`, `#view-kanban`, `#view-journals`), 4 menús contextuales, modales y splash. |
+| `index.html` | Documento único: barra lateral con rail, pestañas Recientes/Fijadas y toggle en la esquina (`#btn-toggle-sidebar-corner`); `#btn-toggle-sidebar` sigue en la headbar para Mobile. Incluye panel de ajustes, 8 vistas (`#view-editor`, `#view-all-pages`, `#view-flashcards`, `#view-graph`, `#view-pdf`, `#view-bibliography`, `#view-kanban`, `#view-journals`), 4 menús contextuales, modales y splash. |
 | `src/main.ts` | `bootstrap()`: escribe `__APP_MODE__` en `dataset.appMode`, importa `app-mode`, decide superficie y carga dinámicamente `desktop` o `mobile/review-app`. |
 | `src/app-mode.ts` | `resolveAppMode()`, `resolveSurfaceMode()`, `shouldUseMobileFullEditor()`, `readSurfaceRequest()`, `requestMobileMode()`, `requestDesktopMode()`, `requestReviewMode()`, `requestDesktopEditor()`, `isFlashcardsMode()`. Claves `REVIEW_MODE_STORAGE_KEY`, `FULL_EDITOR_STORAGE_KEY`, `MOBILE_MODULES_KEY`. |
 | `src/boot-invariants.ts` | `shouldRenderEditorOnBoot()`, `needsEditorHydration()`. |
@@ -156,7 +158,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | Archivo | Responsabilidad / símbolos |
 | :--- | :--- |
 | `tree-engine.ts` | Outliner: `generateId()`, `cloneTree()`, `findNodeLocation()`, `getFlatVisibleBlocks()`, `removeBlocks()`, `insertBlockAfter()`, `indentBlocks()`, `moveBlocksTo()`, `deleteOrMergeBlock()`, `toggleTaskStatus()`, `applyFormatting()`, `toggleCollapse()`. |
-| `markdown.ts` | `renderMarkdownToHtml()`, `renderInlineToSafeHtml()`, `sanitizeHtml()`, `stripCardTag()`, `isSystemPropertyLine()`, `stripSystemProperties()`. |
+| `markdown.ts` | `renderMarkdownToHtml()`, `renderMarkdownTableToHtml()`, `renderInlineToSafeHtml()`, `sanitizeHtml()`, `stripCardTag()`, `isSystemPropertyLine()`, `stripSystemProperties()`. |
 | `markdown-table.ts` | `findMarkdownTableRanges()`, `editMarkdownTable()`, `editMarkdownTableCell()`, `serializeMarkdownTable()`. |
 | `fsrs.ts` | `defaultFSRSParams`, `FSRS7_WEIGHT_COUNT` (34), `computeDueDate()`, `FSRSEngine`, `DAY_MS`. |
 | `fsrs-settings.ts` | `loadFSRSParameters()`, `saveFSRSParameters()`, `normalizeFSRSParameters()`, `parseLearningSteps()`, `formatLearningSteps()`. Clave `FSRS_SETTINGS_KEY`. |
@@ -170,7 +172,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `history.ts` | `DocumentHistory` (undo/redo de la nota). |
 | `html.ts`, `math.ts`, `url-safety.ts` | `escapeHtml()`, `renderMathToHtml()`, `sanitizeRemoteImageUrl()`, `isAllowedRemoteImageUrl()`, `resolveAllowedRemoteImageUrl()`. |
 | `paste-sanitizer.ts`, `plain-text-paste.ts` | `sanitizePastedHtmlToMarkdown()`, `insertPlainTextAtSelection()`. |
-| `note-search.ts`, `note-scroll-nav.ts`, `scroll-restore.ts` | Búsqueda en bloques plegados, navegación de scroll, `isUserScrollKey()`. |
+| `note-search.ts`, `note-scroll-nav.ts`, `scroll-restore.ts`, `scroll-restore.test.ts` | Búsqueda en bloques plegados, navegación de scroll, `isUserScrollKey()`, `scrollTopPreservingAnchor()`. |
 
 ### 2.3 `src/store/`
 
@@ -182,9 +184,9 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-decks.ts` | `FlashcardDeckRepository` y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`). |
 | `flashcard-deck-storage.ts` | `FLASHCARD_DECKS_INTERNAL_PATH`, persistencia en `.sinnotas/flashcards/decks.json`. |
 | `flashcard-index-store.ts` | `FlashcardIndexStore`, `entriesFromPage()` (índice derivado Fase 7). |
-| `review-progress.ts` | `ReviewProgressStore`, `parseReviewProgress()`, `mergeReviewProgress()`, `readReviewYearEntries()`. Shards mensuales. |
+| `review-progress.ts` | `ReviewProgressStore`, `parseReviewProgress()`, `mergeReviewProgress()`, `readReviewYearEntries()`, `persistReviewSnapshotTransition()`. Shards mensuales y rollback compensatorio de undo/redo. |
 | `focus-log.ts` | `loadFocusLog()`, `recordFocusSession()`, `clearFocusLogScope()`, `readFocusYearEntries()`. |
-| `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de sidebar, wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
+| `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
 
 ### 2.4 `src/views/`
 
@@ -193,19 +195,20 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcards-manager.ts` | `FlashcardsManager`: escaneo, cola, FSRS, oclusiones agrupadas, due-time. Ver §7. |
 | `flashcard-loader.ts` | `FlashcardLoader` con lotes adaptativos y rendering diferido. |
 | `flashcard-maintenance.ts` | `runFlashcardMaintenance()` por lotes con abort y progreso. |
-| `flashcard-index-contract.ts` / `flashcard-index-loader.ts` | Contrato y carga del índice derivado (ventanas, epochs). Ver §7.4. |
+| `flashcard-index-contract.ts` / `flashcard-index-loader.ts` / `flashcard-index-loader.test.ts` | Contrato y carga del índice derivado (ventanas, epochs); prueba la carga de una ventana y el escaneo único por nota. Ver §7.4. |
 | `flashcard-decks.ts` | Árbol de mazos (`buildDeckTree()`, `flattenDeckRows()`, `searchDeckTree()`). |
 | `flashcard-test-matrix.ts` | Matriz de pruebas de tarjetas: `CARD_VARIANTS`, `OCCLUSION_MODES`, `pageForVariant()`, `cardsForVariant()`. |
 | `review-target.ts` | `findReviewCardTarget()`, `locateReviewBlock()`, `reviewCardIdForBlock()`. |
 | `image-source.ts` | `createImageBlobUrl()`, `imageUrlLoads()`, `decodeImageSource()`. |
 | `virtual-list.ts` | `VirtualList<T>`, `computeVisibleRange()`. |
-| `all-pages-view.ts`, `all-pages.ts`, `all-pages-filters.ts`, `all-pages-view-config.ts` | Vista «Todas las páginas», ordenación, filtros rápidos y configuración de columnas. |
+| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey`, `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. |
 | `graph-view.ts`, `graph-physics.ts`, `graph-settings.ts`, `graph-settings-ui.ts`, `graph-labels.ts`, `graph-neighborhood.ts` | Grafo y mapa conceptual. Ver §8. |
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
 | `kanban-view.ts`, `kanban-cleanup.ts`, `journals-view.ts` | Tareas y diarios. Ver §10. |
 | `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` | Actividad, quipu y estadísticas. |
 | `pomodoro-beads.ts` | `buildPomodoroBeads()`, `renderPomodoroBeads()`, `beadPosition()`. |
+| `pomodoro-headbar.ts` | `pomodoroHeadbarState()` → `idle` / `paused` / `complete` para el icono del Pomodoro en la topbar. |
 | `card-mini-editor.ts`, `custom-select.ts`, `ui/*` | Mini-editor de tarjetas, selector personalizado y utilidades de UI. |
 
 ### 2.5 `src/mobile/`, `src/services/`, `src/tauri/`, `src/ui/`, `src/review/`, `src/settings/`
@@ -221,6 +224,7 @@ Ver §14 (Mobile), §12 (servicios) y §11 (UI). `review/card-editor.ts` exporta
 | `lib.rs` | Registro de comandos, watcher de la bóveda, SAF, imágenes, progreso, PDF y estado de escritorio. |
 | `snapshots.rs` | Revisions/snapshots (`get_snapshot_state`, `activate_snapshots`, `read_note_snapshots`…). |
 | `metadata_cache.rs` | Caché de metadatos y arranque (`is_metadata_only_boot`). |
+| `src-tauri/examples/cache_benchmark.rs` | Benchmark de arranque frío/caliente de la caché de metadatos. |
 | `repetition_index.rs` | Índice derivado de flashcards (Fase 7): `CardIndexEntry`, `card_id()`, `fingerprint()`, `entries_from_blocks()`. |
 | `content_search.rs` | `search_content` paginado. |
 | `remote_image.rs` | `fetch_remote_image` con IP fijada y validación. |
@@ -271,7 +275,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | FSRS y mazos | `sinnotas-fsrs-settings`. |
 | Progreso y foco (espejo local) | `sinnotas-review-progress-v1`, `sinnotas-focus-log-v1`. |
 | Tema y tipografía | `sinnotas-theme`, `sinnotas-visual` (clave heredada que el arranque limpia), `sinnotas-accent`, `sinnotas-font`, `sinnotas-system-font`, `sinnotas-font-size-*`, `sinnotas-font-defaults-version`, `sinnotas-page-width`, `sinnotas-glow-intensity`. |
-| Vistas | `sinnotas-last-view`, `sinnotas-last-page-id`, `sinnotas-sidebar-collapsed`, `sinnotas-sidebar-width`, `sinnotas-settings-tab`, `sinnotas-all-pages-sort`, `sinnotas-all-pages-widths`, `sinnotas-all-pages-view-v1`, `sinnotas-kanban-hide-completed`, `sinnotas-journals-page`, `sinnotas-journals-page-size`, `sinnotas-graph-settings`, `sinnotas-graph-settings-v2`, `sinnotas-graph-node-colors`, `sinnotas-pdf-editor-split`, `sinnotas-pdf-editor-split-ratio`, `sinnotas-pdf-retention`, `sinnotas-split-view`, `sinnotas-split-open`, `sinnotas-split-reference-page(s)`. |
+| Vistas | `sinnotas-last-view`, `sinnotas-last-page-id`, `sinnotas-sidebar-collapsed`, `sinnotas-sidebar-width`, `sinnotas-sidebar-panel` (`recent` / `pinned`; el valor heredado `index` se migra a `pinned`), `sinnotas-settings-tab`, `sinnotas-all-pages-sort`, `sinnotas-all-pages-widths`, `sinnotas-all-pages-view-v1` (columnas y filtros de propiedades), `sinnotas-kanban-hide-completed`, `sinnotas-journals-page`, `sinnotas-journals-page-size`, `sinnotas-graph-settings`, `sinnotas-graph-settings-v2`, `sinnotas-graph-node-colors`, `sinnotas-pdf-editor-split`, `sinnotas-pdf-editor-split-ratio`, `sinnotas-pdf-retention`, `sinnotas-split-view`, `sinnotas-split-open`, `sinnotas-split-reference-page(s)`. |
 | Pomodoro / gamepad / i18n | `sinnotas-pomodoro-*`, `sinnotas-gamepad-*`, `sinnotas-language`, `sinnotas-custom-shortcuts`, `sinnotas-learning-mode`, `sinnotas-web-attachments`, `sinnotas-revisions-*`. |
 
 ### 3.4 Archivos en la bóveda
@@ -282,14 +286,16 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | `.sinnotas/progress/reviews/YYYY-MM.json` + `index.json` | Diario de repasos en shards mensuales (≤5 MB por archivo; en memoria se acota a 365 días / 50.000 entradas). Legacy: `.sinnotas/progress/reviews.json`. |
 | `.sinnotas/progress/focus/YYYY-MM.json` + `index.json` | Shards equivalentes para el registro de foco. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. |
-| `.sinnotas_cache.bin`, `.sinnotas_cache_delta.log` | Caché de metadatos y delta del watcher. |
+| `.sinnotas/incremental/.sinnotas_cache.bin`, `.sinnotas/incremental/.sinnotas_cache_delta.log` | Caché de metadatos y delta del watcher. Los archivos antiguos en la raíz se migran al cargarse la bóveda. |
 
 ### 3.5 Almacenamiento web
 
 `src/services/web-attachments.ts` guarda imágenes en IndexedDB con claves `sinnotas-web-attachments`
 y expone `isWebAttachmentSource()`, `saveWebAttachment()`, `getWebAttachmentUrl()`. En Tauri **no**
 se usa esta ruta: `resolveImageUrl` (`src/desktop.ts`) solo llama a `getWebAttachmentUrl()` cuando
-`!isTauri()`; en Desktop se resuelve por IPC (`resolve_image_path` / `read_image_data`).
+`!isTauri()`; en Desktop Linux lee bytes por `read_image_data` y crea una URL `blob:` para evitar
+respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_image_path` +
+`convertFileSrc`, con fallback a `read_image_data`.
 
 ---
 
@@ -339,7 +345,8 @@ se usa esta ruta: `resolveImageUrl` (`src/desktop.ts`) solo llama a `getWebAttac
 - `url-safety.ts`: `sanitizeRemoteImageUrl()` y `resolveAllowedRemoteImageUrl()` bloquean hosts
   privados, multicast y localhost; junto con `fetch_remote_image` de Rust (IP fijada).
 - `history.ts`: `DocumentHistory` para undo/redo. `scroll-restore.ts`: `isUserScrollKey()` evita
-  restaurar el scroll cuando el usuario está navegando con el teclado.
+  restaurar el scroll cuando el usuario está navegando con el teclado; `scrollTopPreservingAnchor()`
+  compensa la posición del bullet activo al reconstruir el árbol.
 
 ---
 
@@ -354,14 +361,16 @@ se usa esta ruta: `resolveImageUrl` (`src/desktop.ts`) solo llama a `getWebAttac
 - **`FlashcardDeckRepository`** (`flashcard-decks.ts`): gestiona los mazos en `.sinnotas/flashcards/decks.json`
   con validación, tombstones y migración legacy. `resolveFlashcardDeckPageTitles()` resuelve la
   selección de páginas, incluidos hijos.
-- **`FlashcardIndexStore`** (`flashcard-index-store.ts`) + `views/flashcard-index-contract.ts`:
+- **`FlashcardIndexStore`** (`flashcard-index-store.ts` + `flashcard-index-store.test.ts`) + `views/flashcard-index-contract.ts`:
   índice derivado de tarjetas (`CARD_INDEX_SCHEMA_VERSION`, `cards-index.bin`) con ventanas de ids
   (`CardIdWindow`, `INDEX_WINDOW_LIMIT`) y epochs para consultas paginadas en Rust.
+  `due` conserva fecha+minutos+ms (`due-date` `toISOString`, no solo `YYYY-MM-DD`); `due_before` = `due <= before`.
+  `appendDueCards` no reañade no-vencidas con `includeAllCards`. `scheduleFlashcardDueRecheck`.
 - **`ReviewProgressStore`** (`review-progress.ts`): shards mensuales; `mergeReviewProgress()`
   fusiona cambios sin perder los de otro dispositivo; `readReviewYearEntries()` para analíticas.
 - **`focus-log.ts`** y **`log-scope.ts`**: registro de foco y borrado por ámbito (día/mes/año/todo).
-- **`export.ts`**: `exportVaultAsMarkdownZip()`, `exportVaultAsJson()`, `exportVaultAsCsv()`,
-  `printVaultAsPdf()`.
+- **`export.ts`** + `export.test.ts` (CSV injection): `exportVaultAsMarkdownZip()`, `exportVaultAsJson()`, `exportVaultAsCsv()`, `safeCsvCell()`,
+  `printVaultAsPdf()` (`noopener,noreferrer`, `opener=null`).
 
 ---
 
@@ -504,13 +513,31 @@ generado por `review-app.ts`.
   `theme-dracula.css`: sus tokens y componentes quedaron integrados en `src/style.css`.
   No existe `data-visual` ni `sinnotas-visual`; el arranque limpia la clave heredada.
 - `src/style.css` es la hoja de Desktop: tokens `--ls-*` y `--md-*`, alturas
-  `--ls-control-height-sm/md/lg` (32/40/46 px), tipografía `--ls-font-size-control` =
+  `--ls-control-height-sm/md/lg` (32/40/46 px), `--ls-settings-tab-padding-y` (10 px, pestañas de
+  la sidebar de Ajustes `#settings-overlay .settings-tab`) y los de la paleta de acento
+  (`.accent-option`): `--ls-accent-option-radius` (`--ma-radius-md`, 8 px),
+  `--ls-accent-option-inset` (0 px, el color llena el borde) y `--ls-accent-option-active-scale` (1,18); los del switch de tema
+  (`#btn-theme-switch`, `index.html` → `desktop.ts setTheme()`): `--ls-theme-switch-width/height`,
+  `--ls-theme-switch-thumb-size`, `--ls-theme-switch-radius` (`--ma-radius-md`),
+  `--ls-theme-switch-inset`, `--ls-theme-switch-border-width` (2 px),
+  `--ls-theme-switch-border-color` (acento al 70 %) y `--ls-theme-switch-border-active`;
+  tipografía `--ls-font-size-control` =
   `calc(13px * var(--ls-font-scale, 1))`. Regla base `button { font: inherit; font-size: … }`.
 - `src/mobile/mobile.css` es la **única** hoja de Mobile: no importa `style.css` ni hojas de tema.
   Define en `:root` un **puente** que deriva `--md-*` / `--ls-*` de `--mobile-*`
   (`--md-primary: var(--mobile-accent)`, `--md-outline-variant: var(--mobile-border)`, etc.).
   Si aparece un borde `0px none` en Mobile, sospecha de un token sin puente.
+  Editor de nota (F6.2): `.mobile-page-editor`, `.mobile-page-block`, `.mobile-page-block-render`,
+  `.mobile-page-block-input`, `.block-editor-raw` (textarea auto-grow, `overflow-y: hidden`),
+  `.block-editor-rendered` (sin truncar, `word-break: break-word`), `.block-children` (sangría),
+  `.block-bullet-handle` y el calendario portado `.journal-calendar*` (42 días, `has-journal`,
+  `outside-month`, `is-today`). **Mobile no carga `style.css`**: cualquier clase que solo se
+  defina en `style.css` (p. ej. `.block-image-preview-text`) queda sin estilo en Mobile.
 - Otras hojas: `src/pdf.css`, `src/bibliography.css`.
+- `--ls-settings-subtab-border-color` es el borde compartido por `.settings-subtabs` y sus pestañas inactivas (antes el contenedor usaba `--ls-border-subtle`, casi invisible). `--ls-settings-card-border-color` da el borde de `.sync-box` y los divisores entre filas del panel `about`, sin texto de descripción de la app.
+- `.font-selector-grid` (Ajustes › Apariencia) coloca las 4 tipografías en una sola fila
+  (`repeat(4, minmax(0,1fr))`; 2 columnas bajo 620 px); etiquetas cortas `Sans`, `Serif`, `Mono`,
+  `Dyslexic` con entradas es/en/zh en `i18n.ts`.
 - Componentes: `views/custom-select.ts` (`migrateSelect`/`syncCustomSelect`), `src/typography.ts`,
   `settings/shortcuts-ui.ts`, `ui/toast.ts` (`showToast()`), `ui/navigation-history.ts`.
 
@@ -526,7 +553,7 @@ generado por `review-app.ts`.
 | `tauri/commands.ts` | Wrappers tipados de `invoke` (ver §13.3). |
 | `ui/toast.ts`, `ui/navigation-history.ts` | Notificaciones y historial de navegación. |
 | `review/card-editor.ts` | `configureCardEditor()`, `closeCardEditor()` (editor de tarjeta compartido). |
-| `store/export.ts` | Exportación y estampa de la bóveda. |
+| `store/export.ts` + `store/export.test.ts` | Exportación, `safeCsvCell` CSV injection, `printVaultAsPdf` `noopener`, estampa. |
 
 ---
 
@@ -557,7 +584,15 @@ generado por `review-app.ts`.
 `queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`. Todos los `invoke` nuevos deberían pasar por
 este módulo.
 
-### 13.4 Configuración
+### 13.4 Seguridad (hardening)
+- **XSS**: `src/editor/markdown.ts` `renderMarkdownToHtml`, `renderInlineToSafeHtml`, `sanitizeHtml` (`DOMPurify` `MARKDOWN_SANITIZE_CONFIG`, `sanitizeStyleAttributeValue`, `FORBID_TAGS`, `ALLOW_UNKNOWN_PROTOCOLS=false`); `src/mobile/note-block-render.ts` `renderNoteBlockHtml`; `src/editor/paste-sanitizer.ts` `sanitizePastedHtmlToMarkdown`; `src/editor/math.ts` `renderMathToHtml` (`trust:false`); `src/security-innerhtml.test.ts` (`innerHTML` + `insertAdjacentHTML` + `outerHTML` + `setHTMLUnsafe`); `printVaultAsPdf()` `escapeHtml`. No `csp:null`; `window.open(..., "noopener,noreferrer")`, `opener=null`.
+- **CSV injection**: `src/store/export.ts` `exportVaultAsCsv` + `safeCsvCell` (`= + - @`, `\t\r\n`, `'`, `""`).
+- **FS/Tauri**: `resolve_vault_path`, `resolve_note_path`, `write_file_atomically`, `write_new_file`, `resolve_image_path`, `read_image_data`, `read_image_bytes_bounded`, `read_text_bounded`, `check_byte_limit`, `validate_image_file`. `opener`/`capabilities`, `scopeRedirects`, `updater`, `assetProtocol`. No `shell`.
+- **Imágenes**: `validate_image_file`, `svg_has_active_content`; `read_image_data` rechaza `svg` activo; `<img>`. `fetch_remote_image` (`is_public_ip`, `resolve_validated`, `resolve_to_addrs`, `Policy::none`, `no_proxy`, `MAX_IMAGE_BYTES`, `content-type`, no redirects). `read_image_data`.
+- **SAF Android**: `SafStorage::read_image` `open_file` + `Read::take(MAX_IMAGE_FILE_BYTES+1)` + `check_byte_limit`.
+- **`read_image`**: `read_image_bytes_bounded`, `MAX_IMAGE_FILE_BYTES`. `FsStorage`. `SafStorage`.
+
+### 13.5 Configuración
 
 `src-tauri/tauri.conf.json` (CSP, windows, plugins), `src-tauri/tauri.store.conf.json` (build de
 store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/` (ACL) y
@@ -569,8 +604,52 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 ## 14. Aplicación Mobile (`src/mobile/`)
 
 - `review-app.ts` → `mountMobileReviewApp()`: topbar común (`.mobile-header`), secciones
-  (Inicio, Repaso, Páginas y diarios, Ajustes, Mazos…), tarjeta de repaso, calificación FSRS,
+  (`.mobile-drawer` + `.mobile-drawer-sections`; orden: Repaso, Ajustes, Pomodoro, Mazos, Aprendizaje, Páginas y diarios, Tareas, Enfoque y repasos, Retención, Acerca de; `Aprendizaje` `.mobile-learning-toggle[data-action="toggle-learning"]`), tarjeta de repaso, calificación FSRS,
   editor de tarjeta y editor de oclusión responsive (`.mobile-occlusion-editor`).
+- **Editor de nota Mobile (F6.2)**: `openDrawerSection()` / `renderDrawerSection()` montan la sección
+  `pages` (`.mobile-pages-grid`) y el panel; `createNewPageNote()` crea notas con nombre único;
+  `renderMobileJournalCalendar()` porta el calendario de diarios de Desktop (42 días, mes ±, hoy,
+  `vault.createJournal()`); `openPageEditor()` / `closePageEditor()` gestionan el editor; el título
+  es un único input en la cabecera y renombra al salir del campo o pulsar Enter; el cuerpo se guarda
+  en vivo con `vault.scheduleSavePage()` (sin acciones Guardar/Cancelar). `renderNoteBlock()` /
+  `renderNoteBlockTree()` pintan el outliner anidado con preview Markdown, imágenes, tablas y
+  `{{query ...}}` (resultados de `runQuery()`); raw por bullet con `autoGrow()`, `replaceMobileNoteBlockText()`
+  conserva las propiedades ocultas y Enter divide en el caret. Tab/Shift+Tab indentan/desindentan
+  con `indentBlock()` / `outdentBlock()`; Ctrl/Cmd+B/I/U/S usa `applyPageFormat()` para conservar el
+  formato inline de Desktop sin una barra fija. **Ojo:** `openEditor()` es el editor de **tarjeta** (FSRS),
+  no el de nota; `renderNotesList()` es el selector de mazos, no la sección `pages`.
+  Render del editor: `src/mobile/note-block-render.ts` → `parseMobileNoteBlock()` prepara el raw
+  (reconstruye `![alt](ruta)` desde los bloques `image` sin ensuciar la ruta) y separa el texto
+  visible con `splitBlockProperties()`; `renderNoteBlockHtml()` reutiliza `renderMarkdownToHtml()`,
+  `renderMarkdownTableToHtml()` y `runQuery()`, convierte `#card` en `.editor-tag`, inserta saltos,
+  resultados navegables y `<img data-image-source>` para imágenes inline. `renderNoteBlock()` usa
+  un único `draw()` para el render inicial y el blur del raw, y `resolveImagesIn()` asigna la URL
+  resuelta o marca `image-block-failed`. `renderNoteBlockTree()` reutiliza el `<ul>` del nivel para
+  no duplicar sangría. En `mobile.css` (que no carga `style.css`) hay reglas propias para chips,
+  wikilinks, imágenes, tablas, consultas y placeholder de bullet vacío. Pendiente de confirmar en
+  Tauri/Android: carga real del blob
+  de `assets/…` (el loader web de `dev/` omite la carpeta `assets/`).
+- **Sección «Páginas y diarios» + «Acerca de» Mobile (M1–M13, ronda 2 2026-12-01)**: `renderDrawerSection("pages")`
+  crea `.mobile-pages-actions` con «Nueva nota»/«Diarios» (M1: `.mobile-pages-actions` `justify-content:center`,
+  botones `flex:0 0 auto`, `min-height:var(--ls-control-height-sm,32px)`, `padding:6px 14px`,
+  `font-size:var(--ls-font-size-control,13px)`; sobre `.mobile-primary`/`.mobile-secondary`). Boxes
+  `.mobile-page-item` (M2) y buscador `.mobile-section-search` (M3) con `border-color:var(--ls-accent)`;
+  buscador `translate("Buscar páginas...")`. **Calendario** `renderMobileJournalCalendar()`: M4 al abrir
+  «Diarios» se oculta `.mobile-pages-container` (`hidden`, `.mobile-pages-container[hidden]{display:none}`)
+  y solo se muestra el calendario; M5 al pulsar un día `vault.createJournal(dateKey)` +
+  `openPageEditor(page)` (editor Mobile corregido, ronda 1); `.journal-calendar` (M6) `border-color:var(--ls-accent)`;
+  botones `.journal-calendar-navigation .btn-icon` (M7) `box-shadow:none`, `background-color:transparent`,
+  `border:1px solid var(--ls-accent)`, `color:var(--ls-accent)`. **Acerca de** `renderAboutSection()`:
+  M11 sin párrafo de descripción (`.mobile-editor-hint`); M12 `.mobile-about-card` `border-color:var(--ls-accent)`;
+  M13 `.mobile-about-row + .mobile-about-row` `border-top:1px solid var(--ls-settings-card-border-color)` +
+  `padding-top:10px`. Mobile define `--ls-settings-card-border-color`
+  (`color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border))`) en su puente `:root`; réplica
+  móvil de `#settings-overlay [data-settings-panel="about"] .sync-box .settings-row + .settings-row`.
+  **M10 i18n Mobile**: `showToast(...)` envuelto en `translate()`, claves es/en/zh nuevas
+  (`Buscar páginas...`, `bloques`, `Nota guardada`, `No se pudo guardar el mazo.`, `No se pudo guardar la tarea.`,
+  `Tareas completadas borradas`, `Intervalo máximo en días`, `Ningún mazo ni nota coincide con la búsqueda.`,
+  `Repasos por día de la semana`, `Duración actualizada.`, `páginas en la bóveda. El historial de snapshots se gestiona en Desktop.`);
+  clave `SinNotas es un editor de notas jerárquico…` retirada (M11).
 - **Editor de oclusión Mobile**: réplica responsive **idéntica** al de Desktop. `review-app.ts`
   `openOcclusionEditor()` monta `src/mobile/occlusion-editor.ts` → `MobileOcclusionEditor` y lo
   guarda con `saveOcclusionEditor()`. Mismas clases `.image-occlusion-*`, mismos helpers compartidos
@@ -586,6 +665,9 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
   `fitImageToViewport` + `occlusionFitScale`. Selectores con `migrateSelect`/`syncCustomSelect`.
   Paridad reforzada por `occlusion-editor-contract.ts` (`OCCLUSION_EDITOR_FEATURES`,
   `missingOcclusionEditorFeatures`); el test lee `review-app.ts` + `occlusion-editor.ts`.
+   Zoom del preview por pinza de 2 dedos en `.image-occlusion-viewport`: `OCCLUSION_ZOOM_MIN`
+   (1), `OCCLUSION_ZOOM_MAX` (4), `OCCLUSION_ZOOM_STEP` (0.25) y `clampZoom()` en
+   `occlusion-editor.ts`; escala el `.image-occlusion-stage` sin tocar la sidebar.
   Estética responsive en `mobile.css`; **Mobile no carga `style.css`**.
 - `resolveImageUrl()` usa `getWebAttachmentUrl()` en modo web; en Tauri/Android usa bytes→blob vía
   IPC. `findReviewCardTarget` con discriminador de grupo (ver §7.2).
@@ -598,11 +680,11 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 
 ## 15. Pruebas, benchmarks y verificación
 
-- `npm test` → Vitest. Última verificación: **836 pruebas en 102 archivos** (2026-11-30), 3 tipos
+- `npm test` → Vitest. Última verificación: **846 pruebas en 103 archivos** (2026-12-01), 3 tipos
   de tarjeta × 2 superficies en la matriz (§7.5).
 - `npx tsc --noEmit`: strict, sin errores. `npm run build`: `tsc && vite build`.
-- `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked`: últimas 128 pruebas en verde
-  (2026-11-30). `cargo fmt -- --check` limpio.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked`: últimas 129 pruebas en verde
+  (2026-11-30; `cargo fmt --all`, `cargo clippy --locked -- -D warnings` verde). `cargo fmt --all -- --check` limpio.
 - `git diff --check` al cerrar cualquier fase; sin commit/push sin revisión del usuario.
 - Pruebas Rust con `#[[test]]`: `lib.rs`, `metadata_cache.rs`, `pdf/engine.rs`, `pdf/storage.rs`,
   `perf_e2e_tests.rs`, `remote_image.rs`, `repetition_index.rs`, `bibliography_lookup.rs`.
@@ -628,7 +710,7 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 
 Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 `docs/USER-GUIDE.md`, `docs/CHECKLIST-CONSOLIDADO.md`, `docs/CHECKLIST-RECOLECCION-DUE.md`,
-`docs/RELEASE.md`, `docs/KEYSTORES.md`, benchmarks y `~/Descargas/Checklist-Fusion-2026-11-30.md`.
+`docs/RELEASE.md`, `docs/KEYSTORES.md` y benchmarks.
 
 ---
 
@@ -645,6 +727,9 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |
 | Editor de oclusión Desktop | [V] | `desktop.ts` → `openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport` |
 | Editor de oclusión Mobile | [M] | `review-app.ts` → `openOcclusionEditor`, `.mobile-occlusion-editor`; `occlusion-editor-contract.ts` |
+| Editor de nota Mobile (Páginas y diarios) | [M] | `review-app.ts` → `renderDrawerSection`, `createNewPageNote`, `openPageEditor`, `renderNoteBlock`, `renderNoteBlockTree`, `addBlockAfterBlock`, `applyPageFormat`, `renameCurrentPage`; `note-block-render.ts` → `renderNoteBlockHtml`, `replaceMobileNoteBlockText`; `markdown.ts` → `renderMarkdownTableToHtml`; `mobile.css` → `.mobile-page-editor` |
+| Diarios en Mobile | [M] | `review-app.ts` → `renderMobileJournalCalendar`, `localDateKey`; `mobile.css` → `.journal-calendar*` |
+| Imágenes en editor de nota Mobile | [M] | `review-app.ts` → `renderNoteBlock` (`block.type === "image"`), `resolveImageUrl`; `style.css` → `.block-image-preview-text` (no cargada en Mobile) |
 | Borrado de marcadores | [E][V] | `flashcard-markers.ts` → `removeFlashcardMarkers`; `flashcard-maintenance.ts` → `runFlashcardMaintenance` |
 | Índice derivado Fase 7 | [R][V][S] | `repetition_index.rs` → `query_repetition_cards`; `flashcard-index-contract.ts`, `flashcard-index-loader.ts`, `flashcard-index-store.ts` |
 | Mazos | [S][V][M] | `flashcard-decks.ts` → `FlashcardDeckRepository`; `flashcard-decks.ts` (vistas); `.sinnotas/flashcards/decks.json` |
@@ -654,8 +739,8 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | PDF | [V][R] | `pdf-view.ts`, `src-tauri/src/pdf/`, `pdf_list`, `export_page_text` |
 | Bibliografía | [V][R] | `bibliography.ts`, `bibliography-view.ts`, `bibliography_lookup` |
 | Tareas / Kanban | [V][M] | `kanban-view.ts` → `KanbanManager`, `kanban-cleanup.ts` |
-| Diarios | [V][M] | `journals-view.ts` → `renderJournalsView`, `localDateKey` |
-| Pomodoro y cuentas | [V][M] | `pomodoro-beads.ts` → `buildPomodoroBeads`, `renderPomodoroBeads` |
+| Diarios | [V][M] | `journals-view.ts` → `renderJournalsView`, `localDateKey`; `review-app.ts` → `renderMobileJournalCalendar` |
+| Pomodoro y cuentas | [V][M] | `pomodoro-beads.ts` → `buildPomodoroBeads`, `renderPomodoroBeads`; icono de la topbar en `pomodoro-headbar.ts` → `pomodoroHeadbarState` |
 | Actividad (quipu) | [V] | `review-heatmap.ts` → `buildReviewHeatmapQuipu` |
 | i18n es/en/zh | [raíz] | `i18n.ts` → `translate`, `setLanguagePreference`; `i18n-coverage.test.ts` |
 | Temas y CSS | [raíz][M] | `style.css` (Simple claro/oscuro), `mobile.css` (puente `--md-*`/`--ls-*`) |

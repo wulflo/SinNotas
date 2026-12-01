@@ -523,6 +523,15 @@
   color: var(--ls-accent-highlight-text);
 }
 
+#view-pdf .pdf-retention-select,
+#view-pdf .pdf-retention-select:hover:not(:disabled),
+#view-pdf .pdf-retention-select:focus,
+#view-pdf .pdf-fit-button,
+#view-pdf .pdf-tool-button,
+#view-pdf .custom-select {
+  border-color: var(--ls-accent);
+}
+
 /* ==================== PDF + EDITOR EN PARALELO ==================== */
 
 /* El headbar ocupa una fila completa; debajo, el PDF y el editor comparten

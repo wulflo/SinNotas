@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cargar bóveda local — SinNotas (dev)</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0a0c12; color: #e6e9ef; padding: 32px 20px; }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    h2 { font-size: 15px; margin: 24px 0 8px; color: #a9b4c8; }
+    p { line-height: 1.5; color: #bcc6d8; }
+    code { background: #171c27; border: 1px solid #2a3344; border-radius: 5px; padding: 1px 5px; font-size: 12px; }
+    .card { background: #111620; border: 1px solid #2a3344; border-radius: 12px; padding: 18px; margin: 16px 0; }
+    .warn { border-color: #6b5220; background: #1d180e; }
+    button { font: inherit; font-size: 13px; min-height: 36px; padding: 8px 14px; border-radius: 8px;
+             border: 1px solid #3b475c; background: #1b2230; color: #e6e9ef; cursor: pointer; margin: 4px 6px 4px 0; }
+    button.primary { background: #244a6b; border-color: #3a78a8; }
+    button:hover { filter: brightness(1.15); }
+    button:disabled { opacity: .5; cursor: default; }
+    #fileInput { display: none; }
+    #status { white-space: pre-wrap; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+              background: #0d1119; border: 1px solid #2a3344; border-radius: 8px; padding: 12px;
+              max-height: 320px; overflow: auto; min-height: 64px; }
+    .ok { color: #7fd6a5; } .bad { color: #f08a8a; } .dim { color: #8492a8; }
+    ul { margin: 6px 0 0 18px; padding: 0; color: #bcc6d8; }
+    li { margin: 3px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Cargar bóveda local — SinNotas (solo dev)</h1>
+  <p>Esta página lee una carpeta de tu equipo y la deja disponible en
+     <code>http://localhost:1421</code> como bóveda de <strong>solo lectura</strong>:
+     los cambios que hagas en la app se guardan en el navegador, <strong>no vuelven a tu carpeta</strong>.</p>
+
+  <div class="card warn">
+    <strong>Antes de continuar</strong>
+    <ul>
+      <li>Reemplaza <code>sinnotas-vault-v4</code> de <em>este origen/puerto</em>. Guarda antes una copia.</li>
+      <li>Se omiten <code>.sinnotas/</code>, <code>assets/</code>, <code>.git/</code>, <code>node_modules/</code> y carpetas ocultas.</li>
+      <li>Límite de seguridad: 3000 notas, 2 MB por archivo <code>.md</code>.</li>
+      <li>Las imágenes <code>assets/…</code> de la carpeta no se importan: usa notas con texto para verificar la UI.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <button id="download" class="primary">1. Descargar copia de la bóveda actual</button>
+    <button id="pick">2. Elegir carpeta y cargar</button>
+    <button id="restore">Restaurar bóveda demo</button>
+    <input id="fileInput" type="file" webkitdirectory multiple />
+    <h2>Resultado</h2>
+    <div id="status">Sin cargar nada todavía.</div>
+    <p id="go" hidden><a href="/" class="primary" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#244a6b;border:1px solid #3a78a8;color:#e6e9ef;text-decoration:none">Abrir SinNotas con esta bóveda →</a></p>
+  </div>
+
+  <h2>Cómo se usa</h2>
+  <p>Abre esta URL en Chromium/Edge, pulsa <strong>descargar copia</strong>, luego <strong>elegir carpeta</strong> y selecciona la raíz de tu bóveda (la carpeta que contiene <code>pages/</code> y <code>journals/</code>). Al terminar, pulsa <strong>Abrir SinNotas</strong>. Para volver a la bóveda de prueba, usa <strong>Restaurar bóveda demo</strong>.</p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const KEY = "sinnotas-vault-v4";
+  const ROOT_KEY = "sinnotas-active-vault-root";
+  const NAME_KEY = "sinnotas-active-vault-name";
+  const BACKUP_KEY = "sinnotas-vault-web-backup";
+  const MAX_FILES = 3000;
+  const MAX_BYTES = 2 * 1024 * 1024;
+  const SKIP_DIRS = new Set([".sinnotas", "assets", ".git", ".obsidian", ".trash", "node_modules", "dist", "target"]);
+
+  const $ = (id) => document.getElementById(id);
+  const status = $("status");
+  const go = $("go");
+  let counter = 0;
+  const log = (msg, cls = "") => {
+    const span = document.createElement("span");
+    if (cls) span.className = cls;
+    span.textContent = msg + "\n";
+    status.appendChild(span);
+    status.scrollTop = status.scrollHeight;
+  };
+  const reset = () => { status.textContent = ""; go.hidden = true; };
+
+  $("download").addEventListener("click", () => {
+    reset();
+    const current = localStorage.getItem(KEY);
+    if (!current) { log("No hay bóveda guardada en este origen.", "dim"); return; }
+    localStorage.setItem(BACKUP_KEY, current);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([current], { type: "application/json" }));
+    a.download = "sinnotas-vault-backup.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    log("Copia descargada y guardada en " + BACKUP_KEY, "ok");
+  });
+
+  $("restore").addEventListener("click", () => {
+    reset();
+    const backup = localStorage.getItem(BACKUP_KEY);
+    if (backup) {
+      localStorage.setItem(KEY, backup);
+      log("Bóveda anterior restaurada desde " + BACKUP_KEY + ".", "ok");
+    } else {
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(ROOT_KEY);
+      localStorage.removeItem(NAME_KEY);
+      log("Claves borradas: la app regenerará la bóveda demo al abrirla.", "ok");
+    }
+    go.hidden = false;
+  });
+
+  $("pick").addEventListener("click", async () => {
+    reset();
+    if (typeof window.showDirectoryPicker === "function") {
+      try {
+        const handle = await window.showDirectoryPicker({ id: "sinnotas-vault", mode: "read" });
+        await loadFromHandle(handle, handle.name);
+      } catch (err) {
+        if (err && err.name !== "AbortError") log("Error: " + err.message, "bad");
+        else log("Selección cancelada.", "dim");
+      }
+    } else {
+      log("Este navegador no tiene File System Access API; usando selector de carpeta compatible…", "dim");
+      $("fileInput").click();
+    }
+  });
+
+  $("fileInput").addEventListener("change", async (ev) => {
+    reset();
+    const files = Array.from(ev.target.files || []);
+    if (!files.length) { log("No se eligió ninguna carpeta.", "dim"); return; }
+    const rootName = (files[0].webkitRelativePath || "").split("/")[0] || "Vault local";
+    await loadFromFiles(files, rootName);
+  });
+
+  async function collectFromHandle(handle, prefix = "", depth = 0, out = []) {
+    if (depth > 12 || out.length >= MAX_FILES) return out;
+    for await (const entry of handle.values()) {
+      if (out.length >= MAX_FILES) break;
+      if (entry.kind === "directory") {
+        if (SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
+        await collectFromHandle(entry, prefix + entry.name + "/", depth + 1, out);
+      } else if (entry.kind === "file" && /\.md$/i.test(entry.name)) {
+        out.push({ path: prefix + entry.name, file: await entry.getFile() });
+      }
+    }
+    return out;
+  }
+
+  async function loadFromHandle(handle, rootName) {
+    try {
+      log("Leyendo carpeta «" + rootName + "»…", "dim");
+      const entries = await collectFromHandle(handle);
+      await build(entries, rootName);
+    } catch (err) {
+      log("No se pudo leer la carpeta: " + err.message, "bad");
+    }
+  }
+
+  async function loadFromFiles(files, rootName) {
+    const entries = files
+      .filter((f) => /\.md$/i.test(f.name))
+      .filter((f) => {
+        const parts = (f.webkitRelativePath || "").split("/");
+        return !parts.some((p) => SKIP_DIRS.has(p) || p.startsWith("."));
+      })
+      .map((f) => ({ path: f.webkitRelativePath || f.name, file: f }));
+    await build(entries.slice(0, MAX_FILES), rootName);
+  }
+
+  async function build(entries, rootName) {
+    if (!entries.length) { log("No se encontraron archivos .md.", "bad"); return; }
+    const pages = [];
+    let skipped = 0;
+    for (const entry of entries) {
+      if (entry.file.size > MAX_BYTES) { skipped++; continue; }
+      const text = await entry.file.text();
+      const rel = entry.path.replace(/^\/+/, "").replace(/\\/g, "/");
+      const page = parseNote(text, rel, "web-" + (++counter));
+      if (page) pages.push(page);
+    }
+    if (!pages.length) { log("No se pudo convertir ninguna nota.", "bad"); return; }
+    pages.sort((a, b) => a.path.localeCompare(b.path));
+    localStorage.setItem(KEY, JSON.stringify(pages));
+    localStorage.setItem(ROOT_KEY, "web-fsa:" + rootName);
+    localStorage.setItem(NAME_KEY, rootName);
+    log("OK: " + pages.length + " notas cargadas desde «" + rootName + "».", "ok");
+    if (skipped) log(skipped + " archivos omitidos por tamaño.", "dim");
+    log("Ejemplos: " + pages.slice(0, 6).map((p) => p.title).join(", "), "dim");
+    log("Abre la app con el botón de abajo. Recuerda: solo lectura, los cambios no vuelven a la carpeta.", "dim");
+    go.hidden = false;
+  }
+
+  function parseNote(text, relPath, idPrefix) {
+    const lines = text.replace(/\r\n?/g, "\n").split("\n");
+    let frontmatter = [];
+    if (lines[0] && lines[0].trim() === "---") {
+      const end = lines.indexOf("---", 1);
+      if (end > 0) { frontmatter = lines.slice(1, end); lines.splice(0, end + 1); }
+    }
+    const roots = [];
+    const stack = [];
+    lines.forEach((raw) => {
+      if (!raw.trim()) return;
+      const m = raw.match(/^([ \t]*)-\s?(.*)$/);
+      if (!m) {
+        if (stack.length) {
+          stack[stack.length - 1].content += "\n" + raw.trimEnd();
+        } else {
+          roots.push(makeBlock(raw.trimEnd(), idPrefix + "-p" + roots.length));
+        }
+        return;
+      }
+      const indent = m[1].replace(/\t/g, "  ").length;
+      const depth = Math.floor(indent / 2);
+      const block = makeBlock(m[2], idPrefix + "-b" + (++counter));
+      // Profundidad 0 SIEMPRE es raíz; el fallback solo sirve para saltos
+      // de indentación inválidos hacia niveles más profundos.
+      const parent = depth > 0 ? (stack[depth - 1] || stack[stack.length - 1]) : null;
+      stack.length = depth + 1;
+      stack[depth] = block;
+      (parent ? parent.children : roots).push(block);
+    });
+    if (!roots.length) return null;
+    const path = /^(?:pages|journals)\//.test(relPath) ? relPath : "pages/" + relPath;
+    const fileName = relPath.split("/").pop().replace(/\.md$/i, "");
+    const journal = /^journals\/(\d{4}-\d{2}-\d{2})\.md$/.exec(path);
+    return {
+      id: idPrefix,
+      title: fileName || "Sin título",
+      path,
+      blocks: roots,
+      frontmatter,
+      ...(journal ? { isJournal: true, journalDate: journal[1] } : {}),
+    };
+  }
+
+  function makeBlock(content, id) {
+    const first = content.split(/\r?\n/)[0];
+    const img = first.match(/^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)\s*(.*)$/);
+    if (img && /\.(?:png|jpe?g|webp|svg|gif|bmp)$/i.test(img[2].trim())) {
+      const rest = [img[3].trim(), ...content.split(/\r?\n/).slice(1)].filter(Boolean);
+      return { id, type: "image", imageAlt: img[1], content: [img[2].trim(), ...rest].join("\n"), children: [], collapsed: false };
+    }
+    return { id, type: "text", content, children: [], collapsed: false };
+  }
+})();
+</script>
+</body>
+</html>

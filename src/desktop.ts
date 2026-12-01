@@ -73,6 +73,7 @@ import {
 } from "./views/flashcard-decks";
 import {
   ReviewProgressStore,
+  persistReviewSnapshotTransition,
   readReviewYearEntries,
   type ReviewProgressEvent,
 } from "./store/review-progress";
@@ -107,7 +108,6 @@ import {
 } from "./views/journals-view";
 import {
   configureAllPagesView,
-  getAllPagesSortSelect,
   renderAllPagesView,
   resetAllPagesPage,
 } from "./views/all-pages-view";
@@ -147,6 +147,7 @@ import { listen } from "@tauri-apps/api/event";
 import { join } from "@tauri-apps/api/path";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { platform } from "@tauri-apps/plugin-os";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   serializePageAsPlainText,
@@ -241,7 +242,7 @@ import {
   parseImageAttachment,
   resolveEditedAttachment,
 } from "./editor/image-attachment";
-import { isUserScrollKey } from "./editor/scroll-restore";
+import { isUserScrollKey, scrollTopPreservingAnchor } from "./editor/scroll-restore";
 import { sanitizePastedHtmlToMarkdown } from "./editor/paste-sanitizer";
 import { insertPlainTextAtSelection } from "./editor/plain-text-paste";
 import { normalizeRasterImageFile } from "./editor/image-bytes";
@@ -286,6 +287,7 @@ import { buildFocusAnalytics } from "./views/focus-analytics";
 import { renderStatsChart } from "./views/stats-chart";
 import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
 import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
+import { pomodoroHeadbarState } from "./views/pomodoro-headbar";
 import {
   getFocusEntries,
   loadFocusLog,
@@ -459,7 +461,8 @@ let desktopReady = false;
 let flashcardLoading = false;
 /** Evita re-renderizar la pantalla de "completado" en cada tick. */
 let flashcardDueRecheckTimer: number | null = null;
-const FLASHCARD_DUE_RECHECK_MS = 30_000;
+let flashcardDueRecheckAt: number | null = null;
+let flashcardDueScheduleChecked = false;
 /** Diario compartido en .sinnotas/progress/reviews.json para deshacer repasos. */
 const reviewProgress = new ReviewProgressStore();
 let reviewHistoryActionInFlight = false;
@@ -758,8 +761,10 @@ let pomodoroCompletedFocusSessions = 0;
 let pomodoroTotalSessions = 0;
 let pomodoroSessionFocusSeconds = 0;
 let pomodoroIsLongBreak = false;
-// Distingue una pausa real del estado inicial/detenido para pintar la píldora.
+// Distingue una pausa real del estado inicial/detenido para pintar el icono.
 let pomodoroPaused = false;
+// El verde del icono solo vale para el descanso tras un enfoque completado.
+let pomodoroFocusCompleted = false;
 let pomodoroHeadbarVisible = true;
 let pomodoroSoundEnabled = true;
 let pomodoroGlowEnabled = true;
@@ -848,6 +853,8 @@ const sidebarLeft = document.getElementById("sidebar-left") as HTMLElement;
 const sidebarResizer = document.getElementById("sidebar-resizer") as HTMLElement;
 const sidebarPagesList = document.getElementById("sidebar-pages-list") as HTMLDivElement;
 const sidebarSearchInput = document.getElementById("sidebar-search-input") as HTMLInputElement;
+const sidebarRecentTab = document.getElementById("sidebar-recent-tab") as HTMLButtonElement;
+const sidebarPinnedTab = document.getElementById("sidebar-pinned-tab") as HTMLButtonElement;
 const searchResultsDropdown = document.getElementById("search-results-dropdown") as HTMLDivElement;
 const pageTitleHeading = document.getElementById("page-title-heading") as HTMLHeadingElement;
 const noteFindBar = document.getElementById("note-find-bar") as HTMLDivElement | null;
@@ -895,6 +902,7 @@ const ctxIndentBtn = document.getElementById("ctx-indent") as HTMLButtonElement 
 const ctxOutdentBtn = document.getElementById("ctx-outdent") as HTMLButtonElement | null;
 const sidebarContextMenu = document.getElementById("sidebar-context-menu") as HTMLDivElement;
 const btnToggleSidebar = document.getElementById("btn-toggle-sidebar") as HTMLButtonElement;
+const btnToggleSidebarCorner = document.getElementById("btn-toggle-sidebar-corner") as HTMLButtonElement;
 const btnWindowMinimize = document.getElementById("btn-window-minimize") as HTMLButtonElement | null;
 const btnWindowMaximize = document.getElementById("btn-window-maximize") as HTMLButtonElement | null;
 const btnWindowClose = document.getElementById("btn-window-close") as HTMLButtonElement | null;
@@ -1874,13 +1882,14 @@ function syncNativeScrollbarTheme(): void {
 function setTheme(isLight: boolean) {
   if (isLight) {
     document.documentElement.setAttribute("data-theme", "light");
-    btnThemeSwitch.innerText = "Modo Claro Activo";
     localStorage.setItem("sinnotas-theme", "light");
   } else {
     document.documentElement.removeAttribute("data-theme");
-    btnThemeSwitch.innerText = "Modo Oscuro Activo";
     localStorage.setItem("sinnotas-theme", "dark");
   }
+  // El switch es solo iconos (sol/luna): no escribir textContent desde JS,
+  // borraría los SVG. El estado lo expone `aria-checked`.
+  btnThemeSwitch.setAttribute("aria-checked", String(isLight));
   syncNativeScrollbarTheme();
 }
 
@@ -3541,6 +3550,9 @@ function renderFSRSSettings(): void {
   flashcardFSRSLearningSteps.value = formatLearningSteps(parameters.learningSteps);
   flashcardFSRSRelearningSteps.value = formatLearningSteps(parameters.relearningSteps);
   flashcardFSRSWeights.value = parameters.w.join(", ");
+  flashcardFSRSStatus.textContent = parameters.legacyWeights
+    ? translate("Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.")
+    : "";
   if (flashcardFSRSScopeHelp) {
     flashcardFSRSScopeHelp.textContent = selectedDeck
       ? translate("Estás editando los ajustes del mazo «") + selectedDeck.name + translate("».")
@@ -3583,6 +3595,7 @@ async function saveFSRSSettings(useDefaults = false): Promise<void> {
     const parameters = normalizeFSRSParameters({
       ...current,
       w: weights,
+      legacyWeights: undefined,
       requestRetention: useDefaults ? defaultFSRSParams.requestRetention : flashcardFSRSRetention.valueAsNumber,
       maximumInterval,
       learningSteps: useDefaults ? [...defaultFSRSParams.learningSteps] : learningSteps,
@@ -3724,6 +3737,7 @@ btnFlashcardRecalc.addEventListener("click", async () => {
     if (result.updatedCards > 0) {
       // Vuelve a escanear para que la cola y el explorador reflejen las
       // propiedades recién escritas, y repinta la vista actual.
+      clearFlashcardDueRecheck();
       flashcardsManager.scanVault(vault.getPages(), flashcardReviewOrder);
       currentPage = vault.getPageByTitle(currentPage.title) || currentPage;
       if (currentView === "editor") renderEditor();
@@ -4609,6 +4623,7 @@ btnClearFsrsProperties.addEventListener("click", async () => {
     }
     if (result.updatedCards > 0) {
       invalidateChasquiIndex();
+      clearFlashcardDueRecheck();
       flashcardsManager.scanVault(vault.getPages(), flashcardReviewOrder);
       if (currentView === "flashcards") startFlashcardsSession();
       renderFlashcardExplorer();
@@ -5138,7 +5153,8 @@ usageDocsLink?.addEventListener("click", (event) => {
 });
 
 /* ==================== SIDEBAR COLLAPSE / EXPAND ==================== */
-const SIDEBAR_MIN_WIDTH = 120;
+const SIDEBAR_RAIL_WIDTH = 56;
+const SIDEBAR_MIN_WIDTH = 300;
 const SIDEBAR_MAX_WIDTH = 480;
 let sidebarResizeActive = false;
 
@@ -5148,11 +5164,15 @@ function setSidebarWidth(width: number, persist = false): void {
   document.documentElement.style.setProperty("--ls-sidebar-width", `${bounded}px`);
   sidebarResizer.setAttribute("aria-valuenow", String(bounded));
   sidebarResizer.setAttribute("aria-valuemax", String(maximum));
-  if (persist) localStorage.setItem("sinnotas-sidebar-width", String(bounded));
+  if (persist) {
+    localStorage.setItem("sinnotas-sidebar-width", String(bounded - SIDEBAR_RAIL_WIDTH));
+  }
 }
 
 const storedSidebarWidth = Number(localStorage.getItem("sinnotas-sidebar-width"));
-if (Number.isFinite(storedSidebarWidth) && storedSidebarWidth > 0) setSidebarWidth(storedSidebarWidth);
+if (Number.isFinite(storedSidebarWidth) && storedSidebarWidth > 0) {
+  setSidebarWidth(storedSidebarWidth + SIDEBAR_RAIL_WIDTH);
+}
 
 sidebarResizer.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || sidebarLeft.classList.contains("is-collapsed")) return;
@@ -5193,44 +5213,50 @@ sidebarResizer.addEventListener("keydown", (event) => {
 function initSidebarState() {
   if (document.body.classList.contains("mobile-full-editor")) {
     sidebarLeft.classList.remove("is-collapsed", "mobile-open");
-    btnToggleSidebar.classList.remove("active");
+    setSidebarToggleActive(false);
     return;
   }
   const collapsed = localStorage.getItem("sinnotas-sidebar-collapsed") === "true";
   if (collapsed) {
     sidebarLeft.classList.add("is-collapsed");
-    btnToggleSidebar.classList.remove("active");
+    setSidebarToggleActive(false);
   } else {
     sidebarLeft.classList.remove("is-collapsed");
-    btnToggleSidebar.classList.add("active");
+    setSidebarToggleActive(true);
   }
+}
+
+function setSidebarToggleActive(active: boolean): void {
+  btnToggleSidebar.classList.toggle("active", active);
+  btnToggleSidebarCorner.classList.toggle("active", active);
 }
 
 function toggleSidebar() {
   if (document.body.classList.contains("mobile-full-editor")) {
     sidebarLeft.classList.remove("is-collapsed");
     const isOpen = sidebarLeft.classList.toggle("mobile-open");
-    btnToggleSidebar.classList.toggle("active", isOpen);
+    setSidebarToggleActive(isOpen);
     return;
   }
   const isCurrentlyCollapsed = sidebarLeft.classList.contains("is-collapsed");
   if (isCurrentlyCollapsed) {
     sidebarLeft.classList.remove("is-collapsed");
-    btnToggleSidebar.classList.add("active");
+    setSidebarToggleActive(true);
     localStorage.setItem("sinnotas-sidebar-collapsed", "false");
   } else {
     sidebarLeft.classList.add("is-collapsed");
-    btnToggleSidebar.classList.remove("active");
+    setSidebarToggleActive(false);
     localStorage.setItem("sinnotas-sidebar-collapsed", "true");
   }
   repaintMainSurface();
 }
 
 btnToggleSidebar.addEventListener("click", toggleSidebar);
+btnToggleSidebarCorner.addEventListener("click", toggleSidebar);
 
 function closeMobileSidebar(): void {
   sidebarLeft.classList.remove("mobile-open");
-  btnToggleSidebar.classList.remove("active");
+  setSidebarToggleActive(false);
 }
 
 document.addEventListener("keydown", (event) => {
@@ -5242,7 +5268,11 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("pointerdown", (event) => {
   if (!sidebarLeft.classList.contains("mobile-open")) return;
   const target = event.target as Node;
-  if (sidebarLeft.contains(target) || btnToggleSidebar.contains(target)) return;
+  if (
+    sidebarLeft.contains(target) ||
+    btnToggleSidebar.contains(target) ||
+    btnToggleSidebarCorner.contains(target)
+  ) return;
   closeMobileSidebar();
 });
 
@@ -5271,6 +5301,7 @@ function switchView(view: ViewType) {
   const hasOpenPage = view === "editor" || (view === "pdf" && splitActive);
   if (!hasOpenPage) setHeadbarTitle("");
   document.body.classList.toggle("no-active-page", !hasOpenPage);
+  document.body.classList.toggle("editor-view-active", hasOpenPage);
 
   const navItems = [navEditor, navJournals, navFlashcards, navGraph, navKanban, navAllPages, navBibliography, navPdf];
   navItems.forEach((item) => item.classList.remove("active"));
@@ -6864,6 +6895,15 @@ async function resolveImageUrl(source: string): Promise<string | null> {
     : root
       ? await join(root, decodedSource.replace(/^\.\//, "").replace(/\\/g, "/"))
       : decodedSource;
+  if (platform() === "linux") {
+    const cacheKey = `${root}\0${source}`;
+    const cachedBlobUrl = resolvedImageFallbackUrls.get(cacheKey);
+    if (cachedBlobUrl) return cachedBlobUrl;
+    const bytes = await invoke<number[]>("read_image_data", { source: sourcePath });
+    const blobUrl = createImageBlobUrl(bytes, imageExtension(decodedSource) || "png");
+    resolvedImageFallbackUrls.set(cacheKey, blobUrl);
+    return blobUrl;
+  }
   const absolutePath = resolvedImagePaths.get(source) || resolvedImagePaths.get(decodedSource) ||
     await invoke<string>("resolve_image_path", { source: sourcePath });
   resolvedImagePaths.set(source, absolutePath);
@@ -8904,6 +8944,15 @@ function renderBlocksTree(forcedScrollTop?: number) {
   // pasa explícitamente el scroll que tenía antes del blur.
   const scrollRoot = blocksContainer.closest<HTMLElement>(".content-scroll");
   const previousScrollTop = forcedScrollTop ?? scrollRoot?.scrollTop ?? 0;
+  const activeBlock = document.activeElement?.closest<HTMLElement>(".block-item[data-id]");
+  const anchorBlockId = activeBlock?.dataset.id || cursorState?.blockId || null;
+  const previousAnchorTop = activeBlock?.dataset.id === anchorBlockId
+    ? activeBlock.getBoundingClientRect().top
+    : anchorBlockId
+      ? Array.from(blocksContainer.querySelectorAll<HTMLElement>(".block-item[data-id]"))
+        .find((block) => block.dataset.id === anchorBlockId)
+        ?.getBoundingClientRect().top ?? null
+      : null;
   // Las imágenes nuevas no tienen dimensiones hasta que cargan: sin reservar
   // su tamaño, el layout cambia después de restaurar el scroll y la vista da
   // un salto (visible al indentar bullets con imágenes).
@@ -8958,24 +9007,33 @@ function renderBlocksTree(forcedScrollTop?: number) {
     scrollRoot.addEventListener("wheel", markUserScroll, { passive: true });
     scrollRoot.addEventListener("touchmove", markUserScroll, { passive: true });
     scrollRoot.addEventListener("keydown", markUserScroll);
+    scrollRoot.addEventListener("pointerdown", markUserScroll);
     const restore = (): void => {
       if (token !== scrollRestoreToken || !scrollRoot.isConnected || userScrolled) return;
-      // Tras `innerHTML=""` el contenedor no tiene altura y asignar scrollTop
-      // se recorta a 0; por eso se reintenta en frames posteriores. No basta
-      // con comparar el valor actual: ese 0 lo puso el navegador, no el usuario.
       scrollRoot.scrollTop = previousScrollTop;
+      const anchor = anchorBlockId
+        ? Array.from(blocksContainer.querySelectorAll<HTMLElement>(".block-item[data-id]"))
+          .find((block) => block.dataset.id === anchorBlockId)
+        : null;
+      scrollRoot.scrollTop = scrollTopPreservingAnchor(
+        previousScrollTop,
+        previousAnchorTop,
+        anchor?.getBoundingClientRect().top ?? null
+      );
     };
     restore();
-    // El foco con caret y la carga de imágenes pueden mover el scroll justo
-    // después de este restore; repetir en los dos siguientes frames evita el
-    // salto al principio de la nota al indentar con imágenes.
-    requestAnimationFrame(() => requestAnimationFrame(restore));
-    setTimeout(() => {
-      scrollRoot.removeEventListener("wheel", markUserScroll);
-      scrollRoot.removeEventListener("touchmove", markUserScroll);
-      scrollRoot.removeEventListener("keydown", markUserScroll);
+    // Corrige la posición después del layout síncrono, pero deja que scroll
+    // anchoring gestione las cargas de imágenes que terminan más tarde.
+    requestAnimationFrame(() => {
       restore();
-    }, 250);
+      requestAnimationFrame(() => {
+        restore();
+        scrollRoot.removeEventListener("wheel", markUserScroll);
+        scrollRoot.removeEventListener("touchmove", markUserScroll);
+        scrollRoot.removeEventListener("keydown", markUserScroll);
+        scrollRoot.removeEventListener("pointerdown", markUserScroll);
+      });
+    });
   }
 
   // Cuando la vista de Diarios está activa, los bloques visibles se muestran
@@ -10400,7 +10458,31 @@ function renderEditor() {
     const properties = document.createElement("details");
     properties.className = "page-properties";
     const summary = document.createElement("summary");
-    summary.innerText = `Propiedades de página (${frontmatter.length})`;
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.classList.add("page-properties-icon");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "1.8");
+    icon.setAttribute("stroke-linecap", "round");
+    icon.setAttribute("aria-hidden", "true");
+    const iconPaths = ["M4 6h5m4 0h7", "M4 12h9m4 0h3", "M4 18h2m4 0h10"];
+    for (const pathData of iconPaths) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", pathData);
+      icon.appendChild(path);
+    }
+    for (const [cx, cy] of [[11, 6], [15, 12], [8, 18]] as const) {
+      const knob = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      knob.setAttribute("cx", String(cx));
+      knob.setAttribute("cy", String(cy));
+      knob.setAttribute("r", "1.6");
+      icon.appendChild(knob);
+    }
+    const label = document.createElement("span");
+    label.className = "page-properties-label";
+    label.textContent = translate("Propiedades");
+    summary.append(icon, label);
     const values = document.createElement("pre");
     values.className = "page-properties-values";
     values.textContent = frontmatter.join("\n");
@@ -10454,6 +10536,43 @@ configureAllPagesView({
   renderSidebar,
   showSidebarContextMenu,
   confirmAction,
+  savePageFrontmatter: async (pageId, expectedFrontmatter, nextFrontmatter) => {
+    const found = vault.getPages().find((page) => page.id === pageId);
+    if (!found) throw new Error("No se encontró la página que se quiere editar.");
+    const page = await vault.ensurePageLoaded(found, { pin: true });
+    if (page.blocksLoaded === false) {
+      throw new Error("No se pudo cargar la página para guardar sus propiedades.");
+    }
+    if ((page.frontmatter || []).join("\n") !== expectedFrontmatter.join("\n")) {
+      throw new Error("Las propiedades de la página cambiaron mientras se editaban.");
+    }
+    const previousFrontmatter = page.frontmatter;
+    const nextPageFrontmatter = writePinnedToFrontmatter(
+      nextFrontmatter,
+      page.pinned,
+      page.pinnedAt
+    );
+    page.frontmatter = nextPageFrontmatter;
+    try {
+      await vault.savePage(page, true);
+    } catch (saveError) {
+      const current = vault.getPages().find((candidate) => candidate.id === pageId);
+      if (current?.frontmatter === nextPageFrontmatter) {
+        current.frontmatter = previousFrontmatter;
+        try {
+          await vault.savePage(current, true);
+        } catch (rollbackError) {
+          console.error("No se pudieron revertir las propiedades tras el error de guardado:", rollbackError);
+        }
+      }
+      throw saveError;
+    }
+    if (currentPage.id === page.id) {
+      currentPage = vault.getPages().find((candidate) => candidate.id === page.id) || page;
+      renderEditor();
+    }
+    bibliographyView.onPagesChanged();
+  },
   notify: showToast,
   scaledFontSize,
 });
@@ -12776,6 +12895,7 @@ async function saveImageOcclusionEditor(): Promise<void> {
     if (wasFromReview) {
       documentHistory.capture(targetPage.id, targetPage.blocks, targetPage.title);
       const { cardId, revealed } = imageOcclusionFromReview!;
+      clearFlashcardDueRecheck();
       flashcardsManager.refreshCard(vault.getPages(), cardId, flashcardReviewOrder, revealed);
       updateFlashcardUI();
     } else {
@@ -14401,14 +14521,25 @@ function renderPomodoro(): void {
   pomodoroLongBreak?.classList.toggle("active", isLongBreak);
   pomodoroLongBreak?.setAttribute("aria-pressed", String(isLongBreak));
 
-  headbarPomodoroClock.textContent = timeString;
   headbarPomodoro.hidden = !pomodoroHeadbarVisible;
+  // No reasignar textContent: el botón contiene el SVG del reloj.
+  const headbarState = pomodoroHeadbarState({
+    isRunning,
+    isPaused: pomodoroPaused,
+    isCountUp: pomodoroCountUp,
+    mode: pomodoroMode,
+    focusCompleted: pomodoroFocusCompleted,
+  });
+  headbarPomodoroClock.classList.toggle("is-paused", headbarState === "paused");
+  headbarPomodoroClock.classList.toggle("is-complete", headbarState === "complete");
 
-  const actionLabel = isRunning ? "Pausar Pomodoro" : "Iniciar Pomodoro";
+  const actionLabel = translate(
+    headbarState === "paused"
+      ? "Continuar Pomodoro"
+      : isRunning ? "Pausar Pomodoro" : "Iniciar Pomodoro"
+  );
   headbarPomodoroClock.title = actionLabel;
   headbarPomodoroClock.setAttribute("aria-label", `${timeString} · ${actionLabel}`);
-  headbarPomodoroClock.classList.toggle("is-running", isRunning);
-  headbarPomodoroClock.classList.toggle("is-paused", !isRunning && pomodoroPaused);
 }
 
 function renderCardProgress(text: string, current: number, total: number): void {
@@ -14417,9 +14548,12 @@ function renderCardProgress(text: string, current: number, total: number): void 
   cardProgressRingValue.style.setProperty("--progress-offset", String(56.55 * (1 - progress)));
 }
 
-/** Salta directamente a un descanso corto o largo y lo inicia. */
 /** Deja una fase cargada en el reloj, sin arrancarla. Inicio/Pausa la arranca. */
-function preparePomodoroPhase(mode: "focus" | "break", isLong = false): void {
+function preparePomodoroPhase(
+  mode: "focus" | "break",
+  isLong = false,
+  focusCompleted = false,
+): void {
   stopPomodoro();
   pomodoroMode = mode;
   pomodoroIsLongBreak = mode === "break" && isLong;
@@ -14427,6 +14561,7 @@ function preparePomodoroPhase(mode: "focus" | "break", isLong = false): void {
     ? pomodoroFocusMinutes * 60
     : (isLong ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
   pomodoroPaused = false;
+  pomodoroFocusCompleted = focusCompleted;
   renderPomodoro();
 }
 
@@ -14447,9 +14582,9 @@ function skipPomodoro(): void {
     }
     const long = finished
       && pomodoroCompletedFocusSessions % pomodoroSessionsBeforeLongBreak === 0;
-    preparePomodoroPhase("break", long);
+    preparePomodoroPhase("break", long, finished);
   } else {
-    preparePomodoroPhase("focus", false);
+    preparePomodoroPhase("focus");
   }
 }
 
@@ -14527,6 +14662,7 @@ function startPomodoro(): void {
         renderFocusStatistics();
         pomodoroIsLongBreak = pomodoroCompletedFocusSessions % pomodoroSessionsBeforeLongBreak === 0;
         pomodoroMode = "break";
+        pomodoroFocusCompleted = true;
         pomodoroRemainingSeconds = (pomodoroIsLongBreak ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
         flashHeadbarPomodoroCycle("focus");
         playPomodoroChime("focus-end");
@@ -14539,6 +14675,7 @@ function startPomodoro(): void {
         const finishedKind = pomodoroIsLongBreak ? "long-break" : "short-break";
         pomodoroMode = "focus";
         pomodoroIsLongBreak = false;
+        pomodoroFocusCompleted = false;
         pomodoroRemainingSeconds = pomodoroFocusMinutes * 60;
         flashHeadbarPomodoroCycle(finishedKind);
         playPomodoroChime("break-end");
@@ -14566,6 +14703,7 @@ pomodoroReset.addEventListener("click", () => {
   pomodoroMode = "focus";
   pomodoroIsLongBreak = false;
   pomodoroCompletedFocusSessions = 0;
+  pomodoroFocusCompleted = false;
   pomodoroRemainingSeconds = pomodoroFocusMinutes * 60;
   pomodoroPaused = false;
   renderPomodoro();
@@ -14782,6 +14920,7 @@ function renderFlashcardSessionResult(): void {
 }
 
 function startFlashcardsSession(preserve?: { cardId: string; revealed: boolean }) {
+  clearFlashcardDueRecheck();
   loadFlashcardProgressStats();
   renderPomodoro();
   const pages = flashcardScanPages(vault.getPages());
@@ -14829,7 +14968,13 @@ function showFlashcardPanel(showExplorer: boolean) {
   flashcardReviewTools.hidden = showExplorer || !flashcardProductivityVisible;
   flashcardFocusToggle.hidden = showExplorer;
   flashcardProductivityBar.hidden = showExplorer;
-  if (showExplorer) renderFlashcardExplorer();
+  if (showExplorer) {
+    renderFlashcardExplorer();
+  } else {
+    clearFlashcardDueRecheck();
+    refreshDueFlashcardQueue();
+    updateFlashcardUI();
+  }
 }
 
 flashcardReviewTab.addEventListener("click", () => showFlashcardPanel(false));
@@ -15334,6 +15479,8 @@ function clearFlashcardDueRecheck(): void {
     window.clearTimeout(flashcardDueRecheckTimer);
     flashcardDueRecheckTimer = null;
   }
+  flashcardDueRecheckAt = null;
+  flashcardDueScheduleChecked = false;
 }
 
 /**
@@ -15348,25 +15495,44 @@ function refreshDueFlashcardQueue(): boolean {
 }
 
 /**
- * Revisa periódicamente si alguna tarjeta venció (incluidos los pasos cortos
- * de 1–10 min de "Otra vez"). Antes solo se miraba en la pantalla de
- * completado, así que una tarjeta vencida no reaparecía hasta reiniciar.
+ * Programa una sola comprobación para el vencimiento más cercano. Los pasos
+ * cortos vuelven a entrar puntualmente, sin recorrer toda la colección cada
+ * 30 segundos mientras se espera.
  */
-function scheduleFlashcardDueRecheck(): void {
-  if (flashcardDueRecheckTimer !== null) return;
+function scheduleFlashcardDueRecheck(dueAtHint?: number): void {
+  if (currentView !== "flashcards" || flashcardExplorerActive || flashcardLoading) return;
+  if (dueAtHint !== undefined) {
+    if (
+      flashcardDueRecheckTimer !== null &&
+      flashcardDueRecheckAt !== null &&
+      flashcardDueRecheckAt <= dueAtHint
+    ) return;
+    clearFlashcardDueRecheck();
+    flashcardDueRecheckAt = dueAtHint;
+  } else {
+    if (flashcardDueRecheckTimer !== null || flashcardDueScheduleChecked) return;
+    flashcardDueScheduleChecked = true;
+    const nextDueMs = flashcardsManager.getNextDueMs();
+    if (nextDueMs === null) return;
+    flashcardDueRecheckAt = nextDueMs;
+  }
+  const dueAt = flashcardDueRecheckAt;
+  if (dueAt === null) return;
+  const delay = Math.min(2_147_483_647, Math.max(0, dueAt - Date.now()));
   flashcardDueRecheckTimer = window.setTimeout(() => {
     flashcardDueRecheckTimer = null;
+    flashcardDueRecheckAt = null;
+    flashcardDueScheduleChecked = false;
     if (currentView !== "flashcards" || flashcardLoading || flashcardExplorerActive) return;
     if (refreshDueFlashcardQueue()) return;
     scheduleFlashcardDueRecheck();
-  }, FLASHCARD_DUE_RECHECK_MS);
+  }, delay);
 }
 
 function updateFlashcardUI() {
   updateReviewHistoryButtons();
   if (btnEditFlashcard) btnEditFlashcard.hidden = true;
   if (flashcardLoading) return;
-  if (currentView === "flashcards" && !flashcardExplorerActive) scheduleFlashcardDueRecheck();
   const total = flashcardsManager.getCardsCount();
   const current = flashcardsManager.getCurrentIndex();
   const card = flashcardsManager.getCurrentCard();
@@ -15375,7 +15541,11 @@ function updateFlashcardUI() {
   syncClozeRevealLayout(card, false);
 
   if (!card) {
-    if (refreshDueFlashcardQueue()) return;
+    if (
+      flashcardDueRecheckTimer === null &&
+      !flashcardDueScheduleChecked &&
+      refreshDueFlashcardQueue()
+    ) return;
     scheduleFlashcardDueRecheck();
     renderCardProgress(`${total} de ${total}`, total, total);
     cardTypePill.innerText = "FSRS";
@@ -15396,6 +15566,7 @@ function updateFlashcardUI() {
     return;
   }
 
+  scheduleFlashcardDueRecheck();
   renderCardProgress(`${current + 1} de ${total}`, current + 1, total);
   cardTypePill.innerText = card.cardType === "image-occlusion"
     ? "IMAGEN"
@@ -15630,6 +15801,9 @@ function applyFSRSRating(
 
   const result = flashcardsManager.rate(rating, persist);
   if (result) {
+    if (persist && result.card.dueMs !== undefined) {
+      scheduleFlashcardDueRecheck(result.card.dueMs);
+    }
     // Si falla la escritura hay que devolver también las estadísticas: antes
     // se sumaban aquí y el catch solo revertía el contenido del bloque.
     const previousStats = { ...flashcardProgressStats };
@@ -15681,6 +15855,7 @@ function applyFSRSRating(
           // sido escrita por el primer savePage.
           block.content = previousContent;
           flashcardsManager.updateCardInSession(card.id, previousContent, card.id, true);
+          clearFlashcardDueRecheck();
           Object.assign(flashcardProgressStats, previousStats);
           saveFlashcardProgressStats();
           updateFlashcardProgressPanel();
@@ -15850,6 +16025,7 @@ function refreshFlashcardsAfterReviewChange(
     false
   );
   if (!refreshed) startFlashcardsSession();
+  clearFlashcardDueRecheck();
   updateFlashcardUI();
   renderFlashcardExplorer();
 }
@@ -15865,13 +16041,23 @@ async function undoLastReview(): Promise<void> {
       return;
     }
 
-    const applied = await applyReviewSnapshot(event, "undo");
-    if (!applied) {
+    let transitioned: boolean;
+    try {
+      transitioned = await persistReviewSnapshotTransition(
+        () => applyReviewSnapshot(event, "undo"),
+        () => reviewProgress.commitUndo(event),
+        () => applyReviewSnapshot(event, "redo")
+      );
+    } catch (error) {
+      console.error("No se pudo guardar el diario al deshacer el repaso:", error);
+      showToast(translate("No se pudo guardar el historial de repasos."));
+      return;
+    }
+    if (!transitioned) {
       reviewProgress.restoreUndo(event);
       return;
     }
 
-    await reviewProgress.commitUndo(event);
     adjustStatsForReviewEvent(event, -1);
     refreshFlashcardsAfterReviewChange(event, "undo");
     showToast(translate("Último repaso deshecho."));
@@ -15892,13 +16078,23 @@ async function redoLastReview(): Promise<void> {
       return;
     }
 
-    const applied = await applyReviewSnapshot(event, "redo");
-    if (!applied) {
+    let transitioned: boolean;
+    try {
+      transitioned = await persistReviewSnapshotTransition(
+        () => applyReviewSnapshot(event, "redo"),
+        () => reviewProgress.commitRedo(event),
+        () => applyReviewSnapshot(event, "undo")
+      );
+    } catch (error) {
+      console.error("No se pudo guardar el diario al rehacer el repaso:", error);
+      showToast(translate("No se pudo guardar el historial de repasos."));
+      return;
+    }
+    if (!transitioned) {
       reviewProgress.restoreRedo(event);
       return;
     }
 
-    await reviewProgress.commitRedo(event);
     adjustStatsForReviewEvent(event, 1);
     refreshFlashcardsAfterReviewChange(event, "redo");
     showToast(translate("Repaso rehecho."));
@@ -16194,6 +16390,13 @@ const SIDEBAR_PAGE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 
 /** Máximo de notas en Recientes: las 20 aperturas más recientes. */
 const RECENT_PAGES_LIMIT = 20;
+const SIDEBAR_PANEL_STORAGE_KEY = "sinnotas-sidebar-panel";
+type SidebarPanel = "recent" | "pinned";
+const storedSidebarPanel = localStorage.getItem(SIDEBAR_PANEL_STORAGE_KEY);
+let sidebarPanel: SidebarPanel =
+  storedSidebarPanel === "pinned" || storedSidebarPanel === "index"
+    ? "pinned"
+    : "recent";
 
 /**
  * Rutas de las últimas notas abiertas (la más reciente primero). Se guardar
@@ -16291,45 +16494,42 @@ function buildSidebarItem(page: PageData): HTMLElement {
 }
 
 function renderSidebar() {
+  const scrollTop = sidebarPagesList.scrollTop;
   sidebarPagesList.innerHTML = "";
   activeVaultName.innerText = vault.getActiveVaultName();
-
+  sidebarRecentTab.classList.toggle("active", sidebarPanel === "recent");
+  sidebarRecentTab.setAttribute("aria-pressed", String(sidebarPanel === "recent"));
+  sidebarPinnedTab.classList.toggle("active", sidebarPanel === "pinned");
+  sidebarPinnedTab.setAttribute("aria-pressed", String(sidebarPanel === "pinned"));
   const { pinned, recent } = selectSidebarPages(vault.getPages(), recentPagePaths);
+  const visiblePages = sidebarPanel === "pinned" ? pinned : recent;
 
-  if (pinned.length > 0) {
-    const pinnedHeader = document.createElement("div");
-    pinnedHeader.className = "sidebar-section-title";
-    pinnedHeader.style.fontSize = scaledFontSize(11);
-    pinnedHeader.style.opacity = "0.7";
-    pinnedHeader.textContent = translate("Fijadas");
-    sidebarPagesList.appendChild(pinnedHeader);
-    pinned.forEach((page) => sidebarPagesList.appendChild(buildSidebarItem(page)));
-  }
-
-  if (recent.length > 0) {
-    const recentHeader = document.createElement("div");
-    recentHeader.className = "sidebar-section-title";
-    recentHeader.style.fontSize = scaledFontSize(11);
-    recentHeader.style.opacity = "0.7";
-    recentHeader.textContent = translate("Recientes");
-    sidebarPagesList.appendChild(recentHeader);
-    recent.forEach((page) => sidebarPagesList.appendChild(buildSidebarItem(page)));
-  } else if (pinned.length === 0) {
-    // Bóveda sin fijadas ni recientes: se conserva la cabecera y una pista
-    // atenuada para que la zona no parezca un hueco sin explicación.
-    const recentHeader = document.createElement("div");
-    recentHeader.className = "sidebar-section-title";
-    recentHeader.style.fontSize = scaledFontSize(11);
-    recentHeader.style.opacity = "0.7";
-    recentHeader.textContent = translate("Recientes");
-    sidebarPagesList.appendChild(recentHeader);
-
+  if (visiblePages.length === 0) {
     const emptyHint = document.createElement("div");
     emptyHint.className = "sidebar-empty-hint";
-    emptyHint.textContent = translate("Abre una nota para verla aquí");
+    emptyHint.textContent = translate(
+      sidebarPanel === "pinned"
+        ? "No hay notas fijadas."
+        : "Abre una nota para verla aquí"
+    );
     sidebarPagesList.appendChild(emptyHint);
+  } else {
+    visiblePages.forEach((page) =>
+      sidebarPagesList.appendChild(buildSidebarItem(page))
+    );
   }
+  sidebarPagesList.scrollTop = scrollTop;
 }
+
+function setSidebarPanel(panel: SidebarPanel): void {
+  sidebarPanel = panel;
+  localStorage.setItem(SIDEBAR_PANEL_STORAGE_KEY, panel);
+  sidebarPagesList.scrollTop = 0;
+  renderSidebar();
+}
+
+sidebarRecentTab.addEventListener("click", () => setSidebarPanel("recent"));
+sidebarPinnedTab.addEventListener("click", () => setSidebarPanel("pinned"));
 
 /* ==================== VAULT MANAGER ==================== */
 function vaultPathKey(rootPath: string): string {
@@ -18330,7 +18530,6 @@ function migrateDesktopSelects(): void {
   migrateSelect(flashcardActiveDeckSelect);
   migrateSelect(flashcardDeckSwitcher);
   migrateSelect(flashcardExplorerSort);
-  migrateSelect(getAllPagesSortSelect());
   migrateSelect(flashcardHeatmapStyleSelect);
   migrateSelect(fsrsClearTargetSelect);
   migrateSelect(flashcardClearTargetSelect);

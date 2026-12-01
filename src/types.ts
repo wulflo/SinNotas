@@ -121,6 +121,8 @@ export interface Flashcard {
   dueDate?: string;
   /** `dueDate` como epoch ms; evita `Date.parse` al ordenar la cola. */
   dueMs?: number;
+  /** Valor de texto del que se derivó `dueMs`, para detectar mutaciones manuales. */
+  dueDateMsSource?: string;
   /** `last-review` como epoch ms; evita `Date.parse` en `isDue`. */
   lastReviewedMs?: number;
   imageSource?: string;

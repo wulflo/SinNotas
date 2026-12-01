@@ -35,11 +35,27 @@ import {
 import { MobileOcclusionEditor } from "./occlusion-editor";
 import { isRemoteImageSource, resolveAllowedRemoteImageUrl } from "../editor/url-safety";
 import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
-import { renderMarkdownToHtml, sanitizeHtml } from "../editor/markdown";
-import { applyFormatting, findNodeLocation, insertBlockAfter, removeBlocks } from "../editor/tree-engine";
+import { sanitizeHtml } from "../editor/markdown";
+import {
+  applyFormatting,
+  findNodeLocation,
+  indentBlock,
+  insertBlockAfter,
+  outdentBlock,
+  removeBlocks,
+} from "../editor/tree-engine";
 import { splitBlockProperties } from "../editor/flashcard-markers";
+import {
+  parseMobileNoteBlock,
+  renderNoteBlockHtml,
+  replaceMobileNoteBlockText,
+} from "./note-block-render";
 import { initialVaultPages, isSafVaultRoot, VaultStore } from "../store/vault";
-import { ReviewProgressStore, type ReviewProgressEvent } from "../store/review-progress";
+import {
+  persistReviewSnapshotTransition,
+  ReviewProgressStore,
+  type ReviewProgressEvent,
+} from "../store/review-progress";
 import {
   addFlashcardDeck,
   deleteFlashcardDeck,
@@ -394,14 +410,17 @@ class MobileReviewApp {
   private readonly historySeeded = new Set<string>();
   private readonly imageUrls = new Map<string, string>();
   private readonly imageFallbackUrls = new Map<string, string>();
+  private readonly pageImageSizes = new Map<string, { width: number; height: number }>();
   private lastHistoryPageId: string | null = null;
   private lastHistoryCardId: string | null = null;
   private lastDiskSyncAt = 0;
   private diskSyncInFlight = false;
   private historyActionInFlight = false;
   private pomodoroTimer: number | null = null;
-  /** Rechequeo periódico de tarjetas vencidas (paridad con escritorio). */
+  /** Rechequeo único del próximo vencimiento, sin sondear toda la colección. */
   private dueRecheckTimer: number | null = null;
+  private dueRecheckAt: number | null = null;
+  private dueScheduleChecked = false;
   private pomodoroMode: "focus" | "break" = "focus";
   private pomodoroLongBreak = false;
   private pomodoroRemaining = 25 * 60;
@@ -428,8 +447,7 @@ class MobileReviewApp {
   private cardEditRows: CardMiniEditorRow[] = [];
   private occlusionEditing: OcclusionEditingContext | null = null;
   private mobileOcclusionEditor: MobileOcclusionEditor | null = null;
-  private pageRenameInput!: HTMLInputElement;
-  private pageRenameOriginalTitle = "";
+  private pageEditingId: string | null = null;
   private journalCalendarMonth: Date = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   private accent: AccentColor = DEFAULT_ACCENT;
   private notesSearch = "";
@@ -483,8 +501,7 @@ class MobileReviewApp {
     refreshButton: HTMLButtonElement;
     activeDeckName: HTMLElement;
     pageSheet: HTMLElement;
-    pageTitle: HTMLElement;
-    pageRename: HTMLInputElement;
+    pageTitle: HTMLInputElement;
     pageBlocks: HTMLElement;
     sectionChip: HTMLElement;
     sectionChipName: HTMLElement;
@@ -673,25 +690,12 @@ class MobileReviewApp {
       </div>
 
       <div class="mobile-editor-scrim" data-page-sheet hidden>
-        <section class="mobile-editor mobile-page-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-page-title">
+        <section class="mobile-editor mobile-page-editor" role="dialog" aria-modal="true" aria-label="${translate("Renombrar nota")}">
           <header class="mobile-editor-header">
-            <h2 id="mobile-page-title" class="mobile-page-title-heading"></h2>
-            <button class="mobile-icon-button" type="button" data-action="close-page" aria-label="Cerrar nota">${MOBILE_ICONS.close}</button>
+            <input id="mobile-page-title" type="text" class="mobile-page-title-input" data-page-rename aria-label="${translate("Nombre de la nota")}" placeholder="${translate("Nombre de la nota")}" />
+            <button class="mobile-icon-button" type="button" data-action="close-page" aria-label="${translate("Cerrar nota")}">${MOBILE_ICONS.close}</button>
           </header>
-          <div class="mobile-page-rename-row">
-            <input type="text" class="mobile-page-rename" data-page-rename aria-label="Renombrar nota" placeholder="Nombre de la nota" />
-          </div>
-          <div class="mobile-page-format" role="toolbar" aria-label="Formato">
-            <button type="button" data-page-format="bold" title="Negrita" aria-label="Negrita"><strong>B</strong></button>
-            <button type="button" data-page-format="italic" title="Cursiva" aria-label="Cursiva"><em>I</em></button>
-            <button type="button" data-page-format="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button>
-            <button type="button" data-page-format="strike" title="Tachado" aria-label="Tachado"><s>S</s></button>
-          </div>
           <div class="mobile-editor-scroll" data-page-blocks></div>
-          <footer class="mobile-editor-actions">
-            <button class="mobile-secondary" type="button" data-action="close-page">Cancelar</button>
-            <button class="mobile-primary" type="button" data-action="save-page-blocks">Guardar</button>
-          </footer>
         </section>
       </div>
 
@@ -907,39 +911,40 @@ class MobileReviewApp {
           </header>
           <div class="mobile-drawer-layout">
             <nav class="mobile-drawer-sections" aria-label="Secciones">
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="review">
+                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>Repaso</strong><small>Volver a las tarjetas</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section mobile-drawer-action--accent" data-section="settings">
+                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>Ajustes</strong><small>Tema e idioma</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pomodoro">
+                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>Pomodoro</strong><small>Configuración de enfoque</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="decks">
+                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>Mazos</strong><small>Elegir, crear o editar mazos</small><span class="mobile-filter-badge" data-decks-badge hidden></span>
+              </button>
               <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="Aprendizaje">
                 <span aria-hidden="true">${MOBILE_ICONS.learning}</span>
                 <strong>Aprendizaje</strong>
                 <small>Repasa sin guardar el progreso FSRS</small>
                 <span class="mobile-switch" aria-hidden="true"></span>
               </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="review">
-                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>Repaso</strong><small>Volver a las tarjetas</small>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="retention">
-                <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong><small>${translate("Retención, intervalos y pasos del algoritmo")}</small>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="decks">
-                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>Mazos</strong><small>Elegir, crear o editar mazos</small><span class="mobile-filter-badge" data-decks-badge hidden></span>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pages">
+                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>Páginas y diarios</strong><small>Buscar y editar notas</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="tasks">
                 <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>Tareas</strong><small>Ver y cambiar el estado de las tareas</small>
               </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pages">
-                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>Páginas y diarios</strong><small>Buscar y editar notas</small>
-              </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="focus">
                 <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>Enfoque y repasos</strong><small>Estadísticas de la bóveda</small>
               </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pomodoro">
-                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>Pomodoro</strong><small>Configuración de enfoque</small>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="retention">
+                <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong><small>${translate("Retención, intervalos y pasos del algoritmo")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="about">
                 <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong><small>${translate("Versión")} y licencia</small>
               </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section mobile-drawer-action--accent" data-section="settings">
-                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>Ajustes</strong><small>Tema e idioma</small>
-              </button>
+</button>
             </nav>
             <div class="mobile-drawer-cleanup" data-drawer-cleanup hidden>
               <strong>Borrar tareas completadas</strong>
@@ -994,7 +999,6 @@ class MobileReviewApp {
       pageSheet: requireElement(this.root, "[data-page-sheet]"),
       pageTitle: requireElement(this.root, "#mobile-page-title"),
       pageBlocks: requireElement(this.root, "[data-page-blocks]"),
-    pageRename: requireElement(this.root, "[data-page-rename]"),
       sectionChip: requireElement(this.root, ".mobile-section-chip"),
       sectionChipName: requireElement(this.root, "[data-section-chip-name]"),
       sectionChipStatus: requireElement(this.root, "[data-section-chip-status]"),
@@ -1095,16 +1099,6 @@ class MobileReviewApp {
     // WebView < 140 el script de inicio puede correr antes de que Android
     // entregue los valores reales.
     installAndroidSafeArea(window as unknown as AndroidSafeAreaWindow);
-    // Paridad con escritorio: revisar periódicamente si hay tarjetas vencidas
-    // (p. ej. «Otra vez» con paso de 1 min) y reañadirlas SIN reordenar ni
-    // duplicar; con el `isDue` preciso no se reañade antes del momento.
-    if (this.dueRecheckTimer === null) {
-      this.dueRecheckTimer = window.setInterval(() => {
-        try {
-          if (this.manager.appendDueCards() > 0) this.render();
-        } catch { /* no romper el repaso por un rechequeo */ }
-      }, 30_000);
-    }
     // Fallback de seguridad: ocultar splash tras 15 segundos si algo se cuelga
     const splashTimeout = window.setTimeout(() => {
       try {
@@ -1252,8 +1246,6 @@ class MobileReviewApp {
         void this.saveEditor();
       } else if (action === "close-page") {
         this.closePageEditor();
-      } else if (action === "save-page-blocks") {
-        void this.savePageEditor();
       } else if (action === "reload-app") {
         this.closeSettings();
         this.closeDrawer();
@@ -1294,11 +1286,6 @@ class MobileReviewApp {
     });
     this.refs.editor.addEventListener("click", (event) => {
       if (event.target === this.refs.editor) this.closeEditor();
-    });
-    this.pageRenameInput = this.refs.pageRename;
-    this.root.querySelectorAll<HTMLButtonElement>("[data-page-format]").forEach((button) => {
-      button.addEventListener("mousedown", (event) => event.preventDefault()); // no perder foco/selección
-      button.addEventListener("click", () => this.applyPageFormat((button.dataset.pageFormat || "bold") as "bold" | "italic" | "underline" | "strike"));
     });
     this.refs.pageSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.pageSheet) this.closePageEditor();
@@ -1442,6 +1429,7 @@ class MobileReviewApp {
     successMessage?: string,
     initial = false
   ): Promise<void> {
+    this.clearDueRecheck();
     this.setBusy(true);
     try {
       const previousRoot = this.vault.getActiveRootPath();
@@ -1523,6 +1511,7 @@ class MobileReviewApp {
       const activeCardId = this.manager.getCurrentCard()?.id || null;
       const wasRevealed = this.manager.isRevealed();
       await this.reviewProgress.load(true);
+      this.clearDueRecheck();
       await this.applySnapshot(snapshot);
       if (activeCardId) {
         const refreshed = this.manager.refreshCard(
@@ -1534,7 +1523,7 @@ class MobileReviewApp {
         if (!refreshed) this.manager.scanVault(this.pages, "new-first");
       }
       this.render();
-      this.showToast("Bóveda actualizada con los últimos cambios.");
+      this.showToast(translate("Bóveda actualizada con los últimos cambios."));
     } catch (error) {
       console.warn("No se pudo sincronizar la bóveda móvil desde disco:", error);
     } finally {
@@ -1653,6 +1642,7 @@ class MobileReviewApp {
       const current = this.manager.getPageFilter() ?? [];
       const resolved = resolveFlashcardDeckPageTitles(deck, pages);
       if (sameStringArray(current, resolved)) return;
+      this.clearDueRecheck();
       this.manager.setPageFilter(resolved);
       this.manager.scanVault(this.pages, "new-first");
       this.writeStoredPageFilter(resolved);
@@ -1675,6 +1665,7 @@ class MobileReviewApp {
     ];
     if (sameStringArray(current, valid)) return;
     const next = current.length > 0 && valid.length === 0 ? null : valid;
+    this.clearDueRecheck();
     this.manager.setPageFilter(next);
     this.manager.scanVault(this.pages, "new-first");
     this.writeStoredPageFilter(next);
@@ -1750,6 +1741,7 @@ class MobileReviewApp {
   private applyActiveDeckFilter(): void {
     const deck = this.activeDeck();
     const filter = deck ? this.deckPages(deck) : null;
+    this.clearDueRecheck();
     this.manager.setPageFilter(filter);
     // El motor del repaso usa los ajustes del mazo activo; sin mazo → los globales.
     this.manager.setFSRSParameters(
@@ -2044,7 +2036,7 @@ class MobileReviewApp {
         (deck) => normalizeDeckTitle(deck.name).toLowerCase() === normalizeDeckTitle(name).toLowerCase()
       );
     if (!saved) {
-      this.showToast("No se pudo guardar el mazo.");
+      this.showToast(translate("No se pudo guardar el mazo."));
       return;
     }
 
@@ -2065,7 +2057,7 @@ class MobileReviewApp {
     if (this.pendingDeckDeleteId !== deckId) {
       this.pendingDeckDeleteId = deckId;
       this.renderDecksList();
-      this.showToast("Pulsa «Confirmar» para eliminar el mazo.");
+      this.showToast(translate("Pulsa «Confirmar» para eliminar el mazo."));
       return;
     }
     this.pendingDeckDeleteId = null;
@@ -2270,7 +2262,7 @@ class MobileReviewApp {
 
   private async pickVault(): Promise<void> {
     if (!isTauri()) {
-      this.showToast("Abrir otra bóveda solo está disponible en la aplicación.");
+      this.showToast(translate("Abrir otra bóveda solo está disponible en la aplicación."));
       return;
     }
     this.setBusy(true);
@@ -2283,7 +2275,7 @@ class MobileReviewApp {
       await this.loadAndApply(picked, "Bóveda abierta");
     } catch (error) {
       console.error("No se pudo abrir el selector de bóvedas:", error);
-      this.showToast("No se pudo abrir otra bóveda. Selecciona una carpeta con permiso de acceso.");
+      this.showToast(translate("No se pudo abrir otra bóveda. Selecciona una carpeta con permiso de acceso."));
       this.setBusy(false);
     }
   }
@@ -2325,11 +2317,12 @@ class MobileReviewApp {
 
     const target = this.findReviewTarget(result.card);
     if (!target) {
-      this.showToast("No se encontró el bloque de la tarjeta en la nota.");
+      this.showToast(translate("No se encontró el bloque de la tarjeta en la nota."));
       this.render();
       return;
     }
     const { page, block } = target;
+    if (result.card.dueMs !== undefined) this.scheduleDueRecheck(result.card.dueMs);
     const previousContent = block.content;
     const before = FlashcardsManager.readScheduleSnapshot(previousContent);
     block.content = FlashcardsManager.updateBlockFSRS(
@@ -2360,6 +2353,7 @@ class MobileReviewApp {
       });
     } catch (error) {
       block.content = previousContent;
+      this.clearDueRecheck();
       this.history.clearPage(page.id);
       this.history.seed(page.id, page.blocks, page.title);
       this.manager.scanVault(this.pages, "new-first");
@@ -2371,11 +2365,11 @@ class MobileReviewApp {
         await this.vault.savePage(page, true);
       } catch (rollbackError) {
         console.error("No se pudo deshacer el repaso en la nota:", rollbackError);
-        this.showToast("No se pudo guardar el repaso. Revisa los permisos de la bóveda.");
+        this.showToast(translate("No se pudo guardar el repaso. Revisa los permisos de la bóveda."));
       }
       this.render();
       console.error("No se pudo guardar el repaso de la tarjeta:", error);
-      this.showToast("No se pudo guardar el repaso. Revisa los permisos de la bóveda.");
+      this.showToast(translate("No se pudo guardar el repaso. Revisa los permisos de la bóveda."));
     } finally {
       this.setBusy(false);
       this.updateHistoryButtons();
@@ -2561,12 +2555,8 @@ class MobileReviewApp {
       row.append(name, detail);
       card.appendChild(row);
     });
-    const description = document.createElement("p");
-    description.className = "mobile-editor-hint";
-    description.textContent = translate(
-      "SinNotas es un editor de notas jerárquico con repaso espaciado FSRS-7, flashcards, tablero de tareas y bóveda local para escritorio y Android."
-    );
-    panel.append(title, card, description);
+    // M11 — quitar la descripción de la app.
+    panel.append(title, card);
   }
 
   /* ==================== ENFOQUE Y REPASOS: ESTADÍSTICAS ==================== */
@@ -2787,33 +2777,43 @@ class MobileReviewApp {
     container.replaceChildren(calendar);
   }
 
-  /** Formato inline en el textarea con foco, conservando selección. */
-  private applyPageFormat(format: "bold" | "italic" | "underline" | "strike"): void {
-    const textarea = document.activeElement instanceof HTMLTextAreaElement && this.refs.pageBlocks.contains(document.activeElement)
-      ? document.activeElement
-      : this.refs.pageBlocks.querySelector<HTMLTextAreaElement>("textarea:not([hidden])");
-    if (!textarea) return;
+  /** Conserva los atajos de formato de Desktop sin una barra fija sobre la nota. */
+  private applyPageFormat(
+    textarea: HTMLTextAreaElement,
+    format: "bold" | "italic" | "underline" | "strike"
+  ): void {
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
     const next = applyFormatting(textarea.value, format, start, end);
     textarea.value = next;
-    textarea.focus();
+    const wrappers = {
+      bold: ["**", "**"],
+      italic: ["*", "*"],
+      underline: ["<u>", "</u>"],
+      strike: ["~~", "~~"],
+    } as const;
+    const [opening, closing] = wrappers[format];
+    const selectionStart = end > start ? start + opening.length : next.length - closing.length;
+    const selectionEnd = end > start ? selectionStart + end - start : selectionStart;
+    textarea.setSelectionRange(selectionStart, selectionEnd);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   /** Renombrar la nota actual (título = archivo). */
   private async renameCurrentPage(): Promise<void> {
-    const page = this.pages.find((candidate) => candidate.title === this.pageRenameOriginalTitle);
-    const newTitle = this.pageRenameInput.value.trim();
-    if (!page || !newTitle || newTitle === page.title) { this.pageRenameInput.value = page?.title ?? newTitle; return; }
+    const page = this.pages.find((candidate) => candidate.id === this.pageEditingId);
+    const newTitle = this.refs.pageTitle.value.trim();
+    if (!page || !newTitle || newTitle === page.title) {
+      this.refs.pageTitle.value = page?.title ?? newTitle;
+      return;
+    }
     const ok = await this.vault.renamePage(page.id, newTitle);
     if (ok) {
       this.pages = this.vault.getPages();
-      this.pageRenameOriginalTitle = newTitle;
-      this.pageRenameInput.value = newTitle;
-      this.refs.pageTitle.textContent = newTitle;
-      this.render();
+      this.refs.pageTitle.value = newTitle;
+      this.refreshCurrentSection();
     } else {
-      this.pageRenameInput.value = page.title; // revertir
+      this.refs.pageTitle.value = page.title;
     }
   }
 
@@ -2837,71 +2837,171 @@ class MobileReviewApp {
 
     const rendered = document.createElement("div");
     rendered.className = "mobile-page-block-render block-editor-rendered markdown-rendered";
-    const content = block.type === "image" && block.imageAlt
-      ? `![${block.imageAlt}](${block.content})`
-      : block.content;
-    const resolveImagesIn = (rootEl: HTMLElement): void => {
-      rootEl.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
-        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
-          if (url) image.src = url;
-        });
+    const parts = parseMobileNoteBlock(block);
+    const rememberImageSizes = (): void => {
+      rendered.querySelectorAll<HTMLImageElement>("img[data-image-source]").forEach((image) => {
+        if (image.naturalWidth && image.naturalHeight) {
+          this.pageImageSizes.set(image.dataset.imageSource || "", {
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+          });
+        }
       });
     };
-    if (block.type === "image") {
-      // renderBlocksTree hace `block-image-*` + `ImageBlock`, no `renderMarkdownToHtml`
-      // (que NO emite `<img>` y escapa raw HTML). Renderizar imagen explícito.
-      const visible = content.split(/\r?\n/);
-      const imageSource = (visible[0] || "").trim();
-      const imageText = visible.slice(1).join("\n").trim();
-      const img = document.createElement("img");
-      img.className = "mobile-page-image block-image-node max-w-full h-auto";
-      img.alt = block.imageAlt || "Imagen";
-      img.dataset.imageSource = imageSource;
-      img.loading = "lazy";
-      img.decoding = "async";
-      img.draggable = false;
-      rendered.replaceChildren(img);
-      if (imageText) {
-        const textEl = document.createElement("div");
-        textEl.className = "block-image-preview-text";
-        textEl.innerHTML = renderMarkdownToHtml(imageText);
-        rendered.appendChild(textEl);
+    const resolveImagesIn = (rootEl: HTMLElement): void => {
+      rootEl.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+        const source = image.dataset.imageSource || image.getAttribute("src") || undefined;
+        const knownSize = source ? this.pageImageSizes.get(source) : undefined;
+        if (knownSize) {
+          image.width = knownSize.width;
+          image.height = knownSize.height;
+        }
+        image.addEventListener("load", () => {
+          if (!image.naturalWidth || !image.naturalHeight) return;
+          this.pageImageSizes.set(source || "", {
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+          });
+          image.width = image.naturalWidth;
+          image.height = image.naturalHeight;
+        }, { once: true });
+        image.addEventListener("error", () => image.classList.add("image-block-failed"), { once: true });
+        void this.resolveImageUrl(source).then(
+          (url) => {
+            if (!image.isConnected) return;
+            if (url) image.src = url;
+            else image.classList.add("image-block-failed");
+          },
+          (error: unknown) => {
+            console.error("No se pudo resolver la imagen de la nota:", source, error);
+            if (image.isConnected) image.classList.add("image-block-failed");
+          }
+        );
+      });
+    };
+    // Un único draw() para el render inicial y para el blur del raw: así una
+    // imagen no vuelve a convertirse en `![…](…)` literal al salir de editar.
+    const draw = (text: string): void => {
+      rememberImageSizes();
+      const current = parseMobileNoteBlock({
+        content: text,
+        type: block.type,
+        imageAlt: block.imageAlt,
+      });
+      rendered.replaceChildren();
+      if (current.image) {
+        const img = document.createElement("img");
+        img.className = "mobile-page-image block-image-node max-w-full h-auto";
+        img.alt = current.image.alt || block.imageAlt || translate("Imagen");
+        img.dataset.imageSource = current.image.source;
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.draggable = false;
+        rendered.appendChild(img);
+        if (current.image.text) {
+          const textEl = document.createElement("div");
+          textEl.className = "block-image-preview-text";
+          textEl.innerHTML = sanitizeHtml(renderNoteBlockHtml(current.image.text, this.pages));
+          rendered.appendChild(textEl);
+        }
+      } else {
+        rendered.innerHTML = sanitizeHtml(renderNoteBlockHtml(current.visible, this.pages));
+        if (!current.visible.trim()) rendered.dataset.placeholder = translate("Escribe algo...");
+        else delete rendered.dataset.placeholder;
       }
-      void this.resolveImageUrl(imageSource).then((url) => { if (url) img.src = url; });
-    } else {
-      rendered.innerHTML = renderMarkdownToHtml(content);
       resolveImagesIn(rendered);
-    }
-    rendered.title = "Pulsar para editar este bloque";
+    };
+    draw(parts.raw);
+    rendered.title = translate("Pulsar para editar este bloque");
 
     // LIVE PREVIEW por bullet: rendered por defecto; activo raw; los demás renderizados; blur→render.
     rendered.hidden = false;
 
     const textarea = document.createElement("textarea");
     textarea.className = "mobile-page-block-input block-editor-raw";
-    textarea.rows = Math.max(2, content.split("\n").length);
-    textarea.value = content;
+    textarea.rows = Math.max(2, parts.visible.split("\n").length);
+    textarea.value = parts.visible;
     textarea.hidden = true;
     textarea.spellcheck = false;
+    textarea.placeholder = translate("Escribe algo...");
 
-    const reRender = (): void => {
-      rendered.innerHTML = renderMarkdownToHtml(textarea.value);
-      resolveImagesIn(rendered);
-    };
-    rendered.addEventListener("click", () => { rendered.hidden = true; textarea.hidden = false; textarea.focus(); autoGrow(); });
+    const reRender = (): void => draw(textarea.value);
+    rendered.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-query-page-title]")) return;
+      rendered.hidden = true;
+      textarea.hidden = false;
+      autoGrow();
+      textarea.focus({ preventScroll: true });
+    });
+    rendered.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLElement>("[data-query-page-title]");
+      if (!link) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const targetPage = this.pages.find((candidate) => candidate.title === link.dataset.queryPageTitle);
+      if (targetPage) this.openPageEditor(targetPage);
+    });
     // `<textarea>` trunca scrolleando; auto-grow (scrollHeight) para NO truncar en raw.
     const autoGrow = (): void => {
       textarea.style.height = "auto";
       textarea.style.height = `${textarea.scrollHeight}px`;
     };
     textarea.style.overflowY = "hidden";
-    textarea.addEventListener("input", () => { block.content = textarea.value; autoGrow(); });
+    textarea.addEventListener("input", () => {
+      replaceMobileNoteBlockText(block, textarea.value);
+      this.vault.scheduleSavePage(page);
+      autoGrow();
+    });
     autoGrow();
-    // Enter añade nuevo bullet después (como Desktop); Shift+Enter = nueva línea.
+    // Atajos de formato, indentación y Enter conservan el modelo del outliner Desktop.
     textarea.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const format = ({
+          b: "bold",
+          i: "italic",
+          u: "underline",
+          s: "strike",
+        } as const)[event.key.toLowerCase() as "b" | "i" | "u" | "s"];
+        if (format) {
+          event.preventDefault();
+          this.applyPageFormat(textarea, format);
+          return;
+        }
+      }
+
+      if (event.key === "Tab") {
+        event.preventDefault();
+        const caretStart = textarea.selectionStart ?? textarea.value.length;
+        const caretEnd = textarea.selectionEnd ?? caretStart;
+        replaceMobileNoteBlockText(block, textarea.value);
+        const nextTree = event.shiftKey
+          ? outdentBlock(page.blocks, block.id)
+          : indentBlock(page.blocks, block.id);
+        if (!nextTree) return;
+        page.blocks = nextTree;
+        this.vault.scheduleSavePage(page);
+        const scrollTop = this.refs.pageBlocks.scrollTop;
+        this.openPageEditor(page);
+        this.refs.pageBlocks.scrollTop = scrollTop;
+        const target = Array.from(this.refs.pageBlocks.querySelectorAll<HTMLElement>("[data-block-id]"))
+          .find((element) => element.dataset.blockId === block.id);
+        target?.querySelector<HTMLElement>(".block-editor-rendered")?.click();
+        const nextTextarea = target?.querySelector<HTMLTextAreaElement>("textarea:not([hidden])");
+        nextTextarea?.setSelectionRange(caretStart, caretEnd);
+        return;
+      }
+
       if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
-        void this.addBlockAfterBlock(page, block.id, textarea.value);
+        const start = textarea.selectionStart ?? textarea.value.length;
+        const end = textarea.selectionEnd ?? start;
+        void this.addBlockAfterBlock(
+          page,
+          block.id,
+          textarea.value.slice(0, start),
+          textarea.value.slice(end)
+        );
       }
     });
     textarea.addEventListener("blur", () => { reRender(); rendered.hidden = false; textarea.hidden = true; });
@@ -2919,11 +3019,16 @@ class MobileReviewApp {
     return wrapper;
   }
 
-  /** Enter: añade un bullet vacío después (`insertBlockAfter`) y persiste. */
-  private async addBlockAfterBlock(page: PageData, blockId: string, currentValue: string): Promise<void> {
+  /** Enter divide en el caret, inserta el resto en el siguiente bullet y persiste. */
+  private async addBlockAfterBlock(
+    page: PageData,
+    blockId: string,
+    currentValue: string,
+    nextValue: string
+  ): Promise<void> {
     const loc = findNodeLocation(page.blocks, blockId);
-    if (loc) loc.parentList[loc.index].content = currentValue;
-    const result = insertBlockAfter(page.blocks, blockId, "");
+    if (loc) replaceMobileNoteBlockText(loc.parentList[loc.index], currentValue);
+    const result = insertBlockAfter(page.blocks, blockId, nextValue);
     if (!result) return;
     page.blocks = result.newTree;
     try {
@@ -2931,26 +3036,38 @@ class MobileReviewApp {
       this.pages = this.vault.getPages();
     } catch (error) { console.error("No se pudo añadir el bullet:", error); }
     const focusId = result.newBlockId;
+    const scrollTop = this.refs.pageBlocks.scrollTop;
     this.openPageEditor(page);
-    this.refs.pageBlocks.querySelector<HTMLElement>(`[data-block-id="${focusId}"]`)?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+    this.refs.pageBlocks.scrollTop = scrollTop;
+    const freshBlock = Array.from(this.refs.pageBlocks.querySelectorAll<HTMLElement>("[data-block-id]"))
+      .find((element) => element.dataset.blockId === focusId);
+    freshBlock?.querySelector<HTMLElement>(".block-editor-rendered")?.click();
+    freshBlock?.querySelector<HTMLTextAreaElement>("textarea:not([hidden])")?.setSelectionRange(0, 0);
   }
 
-  /** Renderiza bullets anidados `<ul class="block-children">`. */
+  /** Renderiza bullets anidados `<ul class="block-children">` (un solo `<ul>` por nivel). */
   private renderNoteBlockTree(container: HTMLElement, blocks: BlockNode[], page: PageData, _depth: number): void {
-    const list = document.createElement("ul");
-    list.className = "blocks-tree block-children";
+    // `renderNoteBlock` ya crea el `<ul>` de los hijos: reutilizar el contenedor
+    // evita la doble anidación que desplazaba la sangría en Mobile.
+    const list = container.tagName === "UL" ? container : document.createElement("ul");
+    list.classList.add("blocks-tree", "block-children");
     for (const block of blocks) list.appendChild(this.renderNoteBlock(block, page));
     if (list.children.length === 0) return;
-    container.appendChild(list);
+    if (list !== container) container.appendChild(list);
   }
 
   private openPageEditor(page: PageData): void {
-    this.refs.pageTitle.textContent = page.title;
+    if (this.pageEditingId !== page.id) this.pageImageSizes.clear();
+    this.pageEditingId = page.id;
     // Renombrar nota (título = nombre de archivo; `vault.renamePage` valida).
-    this.pageRenameInput.value = page.title;
-    this.pageRenameOriginalTitle = page.title;
-    this.pageRenameInput.onchange = () => { void this.renameCurrentPage(); };
-    this.pageRenameInput.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); void this.renameCurrentPage(); } };
+    this.refs.pageTitle.value = page.title;
+    this.refs.pageTitle.onblur = () => { void this.renameCurrentPage(); };
+    this.refs.pageTitle.onkeydown = (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        this.refs.pageTitle.blur();
+      }
+    };
     this.refs.pageBlocks.replaceChildren();
     // OUTLINER en bullets con indentación: renderizar árbol ANIDADO `<ul>` +
     // `.block-row` + `.block-bullet`, no bloques planos. Cada bullet conserva
@@ -2961,27 +3078,12 @@ class MobileReviewApp {
   }
 
   private closePageEditor(): void {
+    this.refs.pageTitle.blur();
     this.refs.pageSheet.hidden = true;
-    this.syncOverlayState();
-  }
-
-  private async savePageEditor(): Promise<void> {
-    const page = this.pages.find((candidate) => candidate.title === this.refs.pageTitle.textContent);
-    if (!page) return;
-    const changes = [...this.refs.pageBlocks.querySelectorAll<HTMLElement>("[data-block-id]")]
-      .map((wrapper) => ({
-        id: wrapper.dataset.blockId || "",
-        value: wrapper.querySelector<HTMLTextAreaElement>("textarea")?.value ?? "",
-      }));
-    for (const change of changes) {
-      if (!change.id) continue;
-      const location = findNodeLocation(page.blocks, change.id);
-      if (!location || location.parentList[location.index].content === change.value) continue;
-      await this.vault.updateBlockContent(page.title, change.id, change.value);
-    }
-    this.closePageEditor();
+    this.pageEditingId = null;
+    this.pageImageSizes.clear();
     this.refreshCurrentSection();
-    this.showToast("Nota guardada");
+    this.syncOverlayState();
   }
 
   private syncOverlayState(): void {
@@ -2993,6 +3095,7 @@ class MobileReviewApp {
         !this.refs.notesSheet.hidden ||
         !this.refs.fsrsSheet.hidden ||
         !this.refs.decksSheet.hidden ||
+        !this.refs.pageSheet.hidden ||
         !this.refs.occlusionEditor.hidden
     );
   }
@@ -3009,18 +3112,18 @@ class MobileReviewApp {
       ? fields.question.trim()
       : FlashcardsManager.readEditableFields(editedBlock.content, "cloze").text.trim();
     if (!required) {
-      this.showToast(cardType === "basic" ? "La pregunta no puede estar vacía." : "El texto no puede estar vacío.");
+      this.showToast(cardType === "basic" ? translate("La pregunta no puede estar vacía.") : translate("El texto no puede estar vacío."));
       return;
     }
 
     const page = this.pages.find((candidate) => candidate.id === pageId);
     if (!page) {
-      this.showToast("La nota ya no está disponible.");
+      this.showToast(translate("La nota ya no está disponible."));
       return;
     }
     const location = findNodeLocation(page.blocks, blockId);
     if (!location) {
-      this.showToast("No se encontró el bloque de la tarjeta.");
+      this.showToast(translate("No se encontró el bloque de la tarjeta."));
       return;
     }
 
@@ -3036,15 +3139,16 @@ class MobileReviewApp {
       await this.vault.savePage(page, true);
       this.history.capture(page.id, page.blocks, page.title);
       const revealed = this.manager.isRevealed();
+      this.clearDueRecheck();
       this.manager.refreshCard(this.pages, cardId, "new-first", revealed);
       this.closeEditor();
       this.render();
-      this.showToast("Tarjeta guardada. Propiedades y nota intactas.");
+      this.showToast(translate("Tarjeta guardada. Propiedades y nota intactas."));
     } catch (error) {
       block.content = previousContent;
       block.children = previousChildren;
       console.error("No se pudo guardar la edición de la tarjeta:", error);
-      this.showToast("No se pudo guardar la tarjeta. Revisa los permisos de la bóveda.");
+      this.showToast(translate("No se pudo guardar la tarjeta. Revisa los permisos de la bóveda."));
     } finally {
       this.refs.saveEditor.disabled = false;
       this.setBusy(false);
@@ -3108,7 +3212,7 @@ class MobileReviewApp {
     const next = direction === "undo" ? event.before : event.after;
     const target = this.locateReviewBlock(event, expected);
     if (!target) {
-      this.showToast("No se encontró la tarjeta del último repaso.");
+      this.showToast(translate("No se encontró la tarjeta del último repaso."));
       return false;
     }
     const current = FlashcardsManager.readScheduleSnapshot(target.block.content);
@@ -3130,7 +3234,7 @@ class MobileReviewApp {
     } catch (error) {
       target.block.content = previousContent;
       console.error("No se pudo guardar el cambio de repaso:", error);
-      this.showToast("No se pudo guardar el cambio de repaso.");
+      this.showToast(translate("No se pudo guardar el cambio de repaso."));
       return false;
     }
   }
@@ -3175,21 +3279,32 @@ class MobileReviewApp {
       this.updateHistoryButtons();
       return false;
     }
-    const applied = await this.applyReviewSnapshot(event, "undo");
-    if (!applied) {
+    let transitioned: boolean;
+    try {
+      transitioned = await persistReviewSnapshotTransition(
+        () => this.applyReviewSnapshot(event, "undo"),
+        () => this.reviewProgress.commitUndo(event),
+        () => this.applyReviewSnapshot(event, "redo")
+      );
+    } catch (error) {
+      console.error("No se pudo guardar el diario al deshacer el repaso:", error);
+      this.showToast(translate("No se pudo guardar el historial de repasos."));
+      return true;
+    }
+    if (!transitioned) {
       this.reviewProgress.restoreUndo(event);
       this.updateHistoryButtons();
       return true;
     }
-    await this.reviewProgress.commitUndo(event);
     const target = this.locateReviewBlock(event, event.after);
     if (target) {
       const currentCardId = reviewCardIdForBlock(event.cardId, event.blockId, target.block.id);
       this.manager.updateCardInSession(currentCardId, target.block.content, currentCardId, false);
     }
+    this.clearDueRecheck();
     this.render();
     this.updateHistoryButtons();
-    this.showToast("Último repaso deshecho.");
+    this.showToast(translate("Último repaso deshecho."));
     return true;
   }
 
@@ -3199,21 +3314,32 @@ class MobileReviewApp {
       this.updateHistoryButtons();
       return false;
     }
-    const applied = await this.applyReviewSnapshot(event, "redo");
-    if (!applied) {
+    let transitioned: boolean;
+    try {
+      transitioned = await persistReviewSnapshotTransition(
+        () => this.applyReviewSnapshot(event, "redo"),
+        () => this.reviewProgress.commitRedo(event),
+        () => this.applyReviewSnapshot(event, "undo")
+      );
+    } catch (error) {
+      console.error("No se pudo guardar el diario al rehacer el repaso:", error);
+      this.showToast(translate("No se pudo guardar el historial de repasos."));
+      return true;
+    }
+    if (!transitioned) {
       this.reviewProgress.restoreRedo(event);
       this.updateHistoryButtons();
       return true;
     }
-    await this.reviewProgress.commitRedo(event);
     const target = this.locateReviewBlock(event, event.before);
     if (target) {
       const currentCardId = reviewCardIdForBlock(event.cardId, event.blockId, target.block.id);
       this.manager.updateCardInSession(currentCardId, target.block.content, currentCardId, false);
     }
+    this.clearDueRecheck();
     this.render();
     this.updateHistoryButtons();
-    this.showToast("Repaso rehecho.");
+    this.showToast(translate("Repaso rehecho."));
     return true;
   }
 
@@ -3234,6 +3360,7 @@ class MobileReviewApp {
     try {
       await this.vault.savePage(page, true);
       this.history.markApplied(page.id, page.blocks, page.title);
+      this.clearDueRecheck();
       if (cardId) {
         this.manager.refreshCard(this.pages, cardId, "new-first", revealed);
       } else {
@@ -3249,7 +3376,7 @@ class MobileReviewApp {
       this.history.clearPage(page.id);
       this.history.seed(page.id, page.blocks, page.title);
       console.error("No se pudo restaurar el historial de la nota:", error);
-      this.showToast("No se pudo guardar el cambio en la bóveda.");
+      this.showToast(translate("No se pudo guardar el cambio en la bóveda."));
     } finally {
       this.setBusy(false);
     }
@@ -3994,7 +4121,7 @@ class MobileReviewApp {
           this.closeTaskMenu();
           refresh();
         } else {
-          this.showToast("No se pudo guardar la tarea.");
+          this.showToast(translate("No se pudo guardar la tarea."));
         }
       });
     });
@@ -4013,7 +4140,7 @@ class MobileReviewApp {
       Date.now()
     );
     if (candidates.length === 0) {
-      this.showToast("No hay tareas completadas hace más de ese tiempo");
+      this.showToast(translate("No hay tareas completadas hace más de ese tiempo"));
       return;
     }
     if (!window.confirm(`¿Borrar ${candidates.length} tareas completadas hace más de ${days} días?`)) return;
@@ -4033,7 +4160,7 @@ class MobileReviewApp {
         page.blocks = removeBlocks(page.blocks, new Set(ids));
         await this.vault.savePage(page, true);
       }
-      this.showToast("Tareas completadas borradas");
+      this.showToast(translate("Tareas completadas borradas"));
       this.refreshVisibleTasks();
     } finally {
       this.taskCleanInFlight = false;
@@ -4174,13 +4301,15 @@ class MobileReviewApp {
       diariesToggle.addEventListener("click", () => {
         diariesContainer.hidden = !diariesContainer.hidden;
         diariesToggle.classList.toggle("active", !diariesContainer.hidden);
+        // M4 — con el calendario abierto no se muestran las notas: solo el calendario.
+        pagesContainer.hidden = !diariesContainer.hidden;
         if (!diariesContainer.hidden) this.renderMobileJournalCalendar(diariesContainer);
       });
 
       const search = document.createElement("input");
       search.type = "search";
       search.className = "mobile-section-search";
-      search.placeholder = "Buscar páginas...";
+      search.placeholder = translate("Buscar páginas...");
       const list = document.createElement("div");
       list.className = "mobile-pages-grid";
       const pagination = document.createElement("div");
@@ -4200,7 +4329,7 @@ class MobileReviewApp {
           const title = document.createElement("strong");
           title.textContent = page.title;
           const meta = document.createElement("small");
-          meta.textContent = `${page.blockCount ?? page.blocks.length} bloques`;
+          meta.textContent = `${page.blockCount ?? page.blocks.length} ${translate("bloques")}`;
           item.append(title, meta);
           item.addEventListener("click", () => this.openPageEditor(page));
           list.appendChild(item);
@@ -4246,7 +4375,7 @@ class MobileReviewApp {
       this.renderAboutSection(panel);
       return;
     } else {
-      info.textContent = `${this.pages.length} páginas en la bóveda. El historial de snapshots se gestiona en Desktop.`;
+      info.textContent = `${this.pages.length} ${translate("páginas en la bóveda. El historial de snapshots se gestiona en Desktop.")}`;
     }
     panel.appendChild(info);
   }
@@ -4329,6 +4458,9 @@ class MobileReviewApp {
     this.refs.fsrsLearningSteps.value = formatLearningSteps(parameters.learningSteps);
     this.refs.fsrsRelearningSteps.value = formatLearningSteps(parameters.relearningSteps);
     this.refs.fsrsWeights.value = parameters.w.join(", ");
+    this.refs.fsrsStatus.textContent = parameters.legacyWeights
+      ? translate("Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.")
+      : "";
   }
 
   /** El ancla solo se muestra al reprogramar; el resto no la usa. */
@@ -4339,8 +4471,8 @@ class MobileReviewApp {
 
   private openFSRSSettings(): void {
     if (this.busy) return;
-    this.renderFSRSSettings();
     this.refs.fsrsStatus.textContent = "";
+    this.renderFSRSSettings();
     this.refs.fsrsRecalcStatus.textContent = "";
     this.updateFSRSRecalcControls();
     this.mountSheetInSection(this.refs.fsrsSheet, "Retención", "retention");
@@ -4388,6 +4520,7 @@ class MobileReviewApp {
       const parameters = normalizeFSRSParameters({
         ...current,
         w: weights,
+        legacyWeights: undefined,
         requestRetention: useDefaults
           ? defaultFSRSParams.requestRetention
           : this.refs.fsrsRetention.valueAsNumber,
@@ -4501,6 +4634,7 @@ class MobileReviewApp {
 
       if (result.updatedCards > 0) {
         // Conserva la tarjeta activa si sigue existiendo tras el reescaneo.
+        this.clearDueRecheck();
         this.manager.scanVault(this.pages, "new-first", preserve);
         this.render();
       }
@@ -4541,12 +4675,12 @@ class MobileReviewApp {
 
   private openOcclusionEditor(card: Flashcard): void {
     if (!card.imageOcclusion) {
-      this.showToast("Esta tarjeta de imagen no tiene una oclusión editable.");
+      this.showToast(translate("Esta tarjeta de imagen no tiene una oclusión editable."));
       return;
     }
     const target = this.findReviewTarget(card);
     if (!target) {
-      this.showToast("No se encontró el bloque de la tarjeta.");
+      this.showToast(translate("No se encontró el bloque de la tarjeta."));
       return;
     }
     const { page } = target;
@@ -4592,12 +4726,12 @@ class MobileReviewApp {
     if (!context || !editor) return;
     const page = this.pages.find((candidate) => candidate.id === context.pageId);
     if (!page) {
-      this.showToast("La nota ya no está disponible.");
+      this.showToast(translate("La nota ya no está disponible."));
       return;
     }
     const location = findNodeLocation(page.blocks, context.blockId);
     if (!location) {
-      this.showToast("No se encontró el bloque de la tarjeta.");
+      this.showToast(translate("No se encontró el bloque de la tarjeta."));
       return;
     }
 
@@ -4608,7 +4742,7 @@ class MobileReviewApp {
     const updatedContent = setOcclusionModeInContent(withRegions, editor.getMode());
     if (updatedContent === block.content) {
       this.closeOcclusionEditor();
-      this.showToast("La oclusión no cambió.");
+      this.showToast(translate("La oclusión no cambió."));
       return;
     }
     block.content = updatedContent;
@@ -4619,14 +4753,15 @@ class MobileReviewApp {
       await this.vault.savePage(page, true);
       this.history.capture(page.id, page.blocks, page.title);
       const revealed = this.manager.isRevealed();
+      this.clearDueRecheck();
       this.manager.refreshCard(this.pages, context.cardId, "new-first", revealed);
       this.closeOcclusionEditor();
       this.render();
-      this.showToast("Oclusión guardada. Propiedades y nota intactas.");
+      this.showToast(translate("Oclusión guardada. Propiedades y nota intactas."));
     } catch (error) {
       block.content = previousContent;
       console.error("No se pudo guardar la oclusión:", error);
-      this.showToast("No se pudo guardar la oclusión. Revisa los permisos de la bóveda.");
+      this.showToast(translate("No se pudo guardar la oclusión. Revisa los permisos de la bóveda."));
     } finally {
       this.refs.saveOcclusion.disabled = false;
       this.setBusy(false);
@@ -4640,6 +4775,51 @@ class MobileReviewApp {
     this.refs.occlusionEditor.hidden = true;
     this.refs.occlusionHost.replaceChildren();
     this.syncOverlayState();
+  }
+
+  private clearDueRecheck(): void {
+    if (this.dueRecheckTimer !== null) {
+      window.clearTimeout(this.dueRecheckTimer);
+      this.dueRecheckTimer = null;
+    }
+    this.dueRecheckAt = null;
+    this.dueScheduleChecked = false;
+  }
+
+  private scheduleDueRecheck(dueAtHint?: number): void {
+    if (dueAtHint !== undefined) {
+      if (
+        this.dueRecheckTimer !== null &&
+        this.dueRecheckAt !== null &&
+        this.dueRecheckAt <= dueAtHint
+      ) return;
+      this.clearDueRecheck();
+      this.dueRecheckAt = dueAtHint;
+    } else {
+      if (this.dueRecheckTimer !== null || this.dueScheduleChecked) return;
+      this.dueScheduleChecked = true;
+      const nextDueMs = this.manager.getNextDueMs();
+      if (nextDueMs === null) return;
+      this.dueRecheckAt = nextDueMs;
+    }
+
+    const dueAt = this.dueRecheckAt;
+    if (dueAt === null) return;
+    const delay = Math.min(2_147_483_647, Math.max(0, dueAt - Date.now()));
+    this.dueRecheckTimer = window.setTimeout(() => {
+      this.dueRecheckTimer = null;
+      this.dueRecheckAt = null;
+      this.dueScheduleChecked = false;
+      if (this.busy) {
+        this.scheduleDueRecheck(Date.now() + 1000);
+        return;
+      }
+      if (this.manager.appendDueCards() > 0) {
+        this.render();
+        return;
+      }
+      this.scheduleDueRecheck();
+    }, delay);
   }
 
   private render(): void {
@@ -4684,12 +4864,16 @@ class MobileReviewApp {
 
     if (!card) {
       // T23: si la cola terminó pero ya venció alguna tarjeta programada, se
-      // reconstruye y se sigue repasando sin pulsar "Actualizar".
-      if (this.manager.countDueCards() > 0) {
-        this.manager.refreshDueQueue("new-first");
+      // reincorpora y se sigue repasando sin pulsar "Actualizar".
+      if (
+        this.dueRecheckTimer === null &&
+        !this.dueScheduleChecked &&
+        this.manager.appendDueCards() > 0
+      ) {
         this.render();
         return;
       }
+      this.scheduleDueRecheck();
       const filter = this.manager.getPageFilter();
       if (filter && filter.length === 0) {
         this.showEmpty(
@@ -4707,6 +4891,7 @@ class MobileReviewApp {
       return;
     }
 
+    this.scheduleDueRecheck();
     const progress = total > 0 ? ((index) / total) * 100 : 0;
     this.refs.counter.textContent = `${index + 1} / ${total}`;
     this.refs.progress.style.width = `${progress}%`;

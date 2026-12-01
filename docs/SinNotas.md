@@ -576,7 +576,7 @@ Correcciones de solo CSS en `src/style.css`; no cambian HTML ni TypeScript.
 
 ## Cache de metadatos y watcher
 
-Las bóvedas locales guardan un índice binario (`.sinnotas_cache.bin`) para que
+Las bóvedas locales guardan un índice binario (`.sinnotas/incremental/.sinnotas_cache.bin`) para que
 un arranque caliente solo procese notas nuevas o modificadas. Un watcher nativo
 aplica cambios externos de forma incremental. El benchmark crea 5.000 notas y
 compara arranque frío/caliente:
@@ -626,7 +626,7 @@ Los resultados registrados están en [BENCHMARK-2026-10-29.md](BENCHMARK-2026-10
 
 ## Rendimiento
 
-- Caché binaria de metadatos (`.sinnotas_cache.bin`) para arranques calientes.
+- Caché binaria de metadatos (`.sinnotas/incremental/.sinnotas_cache.bin`) para arranques calientes.
 - Watcher nativo para cambios externos.
 - Escaneo de flashcards por lotes con caché y cancelación.
 - Listas virtuales para grandes volúmenes.

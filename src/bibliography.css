@@ -230,6 +230,13 @@
   font-size: calc(12.5px * var(--ls-font-scale, 1));
 }
 
+.bib-search,
+.bib-search:focus-within,
+.bib-filter-tabs,
+.bib-toolbar > .custom-select {
+  border-color: var(--ls-accent);
+}
+
 .bib-field > .custom-select,
 .bib-lookup-row > .custom-select {
   width: 100%;

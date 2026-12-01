@@ -54,6 +54,14 @@ npm run dev
 # http://localhost:1420
 ```
 
+To test the UI with a real vault from a user folder, a **dev-only, read-only loader** is available at
+`http://localhost:1421/dev/vault-loader.html` (start that server with `npm run dev -- --port 1421 --strictPort`).
+It reads `.md` files from a folder chosen in Chromium/Edge (`showDirectoryPicker`) or via a folder input,
+converts them to `PageData`, and stores them in `sinnotas-vault-v4` for that origin. It never writes back
+to the folder, skips `.sinnotas/`, `assets/` and hidden directories, and caps imports at 3000 notes / 2 MB
+per file. Download the existing vault JSON first; "Restaurar bóveda demo" clears the keys. This page lives
+under `dev/`, is not imported by `index.html` and is not part of `npm run build`.
+
 Full desktop app:
 
 ```bash
@@ -360,7 +368,7 @@ Subsystems:
 
 | File | Responsibility |
 | --- | --- |
-| `metadata_cache.rs` | Persistent per-note cache in `<vault>/.sinnotas_cache.bin` (bincode). Validates every entry as untrusted input, re-parses only notes whose size/mtime changed, never follows symlinks and writes atomically. |
+| `metadata_cache.rs` | Persistent per-note cache in `<vault>/.sinnotas/incremental/.sinnotas_cache.bin` (bincode), with its watcher journal alongside it. Validates every entry as untrusted input, re-parses only notes whose size/mtime changed, migrates legacy root-level cache files and rejects symlinks. |
 | `bibliography_lookup.rs` | Server-side DOI/ISBN/keyword lookup. Network requests happen in Rust, never in the WebView; responses are sanitized before reaching the frontend. |
 | `pdf/mod.rs` | Public PDF API. The UI receives metadata and PNG pages, never the PDF or raw RGBA. |
 | `pdf/engine.rs` | Lazy PDFium loading from `resources/pdfium/<os>-<arch>/`, page inspection, PNG rendering and text extraction. |
@@ -374,7 +382,8 @@ Everything user-authored stays in the vault. Internal state is namespaced:
 | Path | Contents |
 | --- | --- |
 | `<vault>/<note>.md` | Notes. The only user-facing source of truth. |
-| `<vault>/.sinnotas_cache.bin` | Binary metadata cache (blocks, frontmatter, links, card summary). Safe to delete; it is rebuilt. |
+| `<vault>/.sinnotas/incremental/.sinnotas_cache.bin` | Binary metadata cache (blocks, frontmatter, links, card summary). Safe to delete; it is rebuilt. |
+| `<vault>/.sinnotas/incremental/.sinnotas_cache_delta.log` | Incremental watcher journal, replayed and compacted into the binary cache. |
 | `<vault>/.sinnotas/progress/reviews.json` | Review journal (FSRS events, undoable). |
 | `<vault>/.sinnotas/flashcards/decks.json` | Custom decks and tombstones. |
 | `<vault>/.sinnotas/revisions/<relative-path>.json` | Per-note edit history. |

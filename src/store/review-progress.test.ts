@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   mergeReviewProgress,
   parseReviewProgress,
+  persistReviewSnapshotTransition,
   ReviewProgressStore,
   type ReviewProgressEvent,
   type ReviewProgressFile,
@@ -374,17 +375,73 @@ describe("ReviewProgressStore - deshacer tras una recarga", () => {
       after: { reps: 1, intervalDays: 1 },
     });
 
+    const taken = store.takeUndo();
+    expect(taken?.id).toBe(event.id);
     const originalSetItem = fakeLocalStorage.setItem;
     fakeLocalStorage.setItem = () => {
       throw new Error("disco lleno");
     };
     try {
-      await expect(store.commitUndo(event)).rejects.toThrow("disco lleno");
+      await expect(store.commitUndo(taken!)).rejects.toThrow("disco lleno");
     } finally {
       fakeLocalStorage.setItem = originalSetItem;
     }
 
     expect(store.getEntries().find((entry) => entry.id === event.id)?.state).toBe("applied");
+    expect(store.canUndo()).toBe(true);
     expect(store.canRedo()).toBe(false);
+  });
+
+  it("restaura la pila de rehacer si falla su persistencia", async () => {
+    const store = new ReviewProgressStore();
+    const event = await store.record({
+      pagePath: "pages/Nota.md",
+      pageTitle: "Nota",
+      blockId: "b-1",
+      cardId: "fc-basic-p1-b-1",
+      cardType: "basic",
+      rating: 3,
+      before: {},
+      after: { reps: 1, intervalDays: 1 },
+    });
+    const undo = store.takeUndo()!;
+    await store.commitUndo(undo);
+    const redo = store.takeRedo()!;
+    const originalSetItem = fakeLocalStorage.setItem;
+    fakeLocalStorage.setItem = () => {
+      throw new Error("disco lleno");
+    };
+    try {
+      await expect(store.commitRedo(redo)).rejects.toThrow("disco lleno");
+    } finally {
+      fakeLocalStorage.setItem = originalSetItem;
+    }
+
+    expect(store.getEntries().find((entry) => entry.id === event.id)?.state).toBe("undone");
+    expect(store.canUndo()).toBe(false);
+    expect(store.canRedo()).toBe(true);
+  });
+
+  it("compensa el snapshot Markdown si no se puede persistir la transición del diario", async () => {
+    const calls: string[] = [];
+    const failure = new Error("diario no disponible");
+
+    await expect(
+      persistReviewSnapshotTransition(
+        async () => {
+          calls.push("apply");
+          return true;
+        },
+        async () => {
+          calls.push("persist");
+          throw failure;
+        },
+        async () => {
+          calls.push("rollback");
+          return true;
+        }
+      )
+    ).rejects.toBe(failure);
+    expect(calls).toEqual(["apply", "persist", "rollback"]);
   });
 });

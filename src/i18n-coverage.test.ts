@@ -88,6 +88,51 @@ describe("cobertura de traducciones", () => {
     }
   });
 
+  it("el estado vacío de notas fijadas está traducido", () => {
+    expect(english.has("No hay notas fijadas.")).toBe(true);
+    expect(chinese.has("No hay notas fijadas.")).toBe(true);
+  });
+
+  it("los textos dinámicos de propiedades y filtros están en los tres idiomas", () => {
+    const dynamic = [
+      "Filtrar por propiedades", "Columnas", "Propiedades",
+      "Coincidir condiciones",
+      "Todas las condiciones (AND)", "Cualquiera de las condiciones (OR)", "Propiedad",
+      "Operador", "Valor", "Es igual a", "No es igual a", "Contiene", "No contiene",
+      "Está vacío", "No está vacío", "Añadir filtro",
+      "Selecciona una propiedad y un valor para el filtro.", "Quitar filtro", "Limpiar filtros",
+      "Listo",
+      "Añadir propiedad", "Arrastra para mover la propiedad",
+      "Busca una propiedad o escribe un nombre nuevo.", "Buscar o crear propiedad",
+      "Nombre de la propiedad",
+      "Escribe el nombre de la propiedad", "Escribe un nombre de propiedad válido.",
+      "Esta propiedad ya está en la tabla.", "Quitar columna de la vista",
+      "Añadir valor", "Editar valor", "Redimensionar columna",
+      "No hay propiedades YAML en esta bóveda.",
+      "Las propiedades deben ser un objeto YAML.", "No se pudieron guardar las propiedades YAML.",
+    ];
+    for (const text of dynamic) {
+      expect(english.has(text), `falta en inglés: ${text}`).toBe(true);
+      expect(chinese.has(text), `falta en chino: ${text}`).toBe(true);
+    }
+  });
+
+  it("los textos del editor de nota Mobile y las consultas están en los tres idiomas", () => {
+    const dynamic = [
+      "Renombrar nota",
+      "Nombre de la nota",
+      "Cerrar nota",
+      "Pulsar para editar este bloque",
+      "Escribe algo...",
+      "Consulta:",
+      "No se encontraron resultados",
+    ];
+    for (const text of dynamic) {
+      expect(english.has(text), `falta en inglés: ${text}`).toBe(true);
+      expect(chinese.has(text), `falta en chino: ${text}`).toBe(true);
+    }
+  });
+
   it("los avisos de flashcards y restauración están en los tres idiomas", () => {
     const toasts = [
       "El bloque principal ya es una tarjeta o está vacío.",
@@ -96,6 +141,8 @@ describe("cobertura de traducciones", () => {
       "No se encontró la nota de la tarjeta.",
       "No se encontró el bullet de la tarjeta.",
       "Abrir Repaso",
+      "Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.",
+      "No se pudo guardar el historial de repasos.",
     ];
     for (const text of toasts) {
       expect(english.has(text), `falta en inglés: ${text}`).toBe(true);

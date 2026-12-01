@@ -136,4 +136,21 @@ describe("índice derivado web/Mobile", () => {
     expect(localStorage.getItem(CARD_INDEX_STORAGE_KEY)).toContain("pages/b.md");
     expect(store.getIndex().vault_fingerprint).toBe(fingerprint);
   });
+
+  it("due conserva minutos/ms y `due_before` es `due <= before`", () => {
+    const base = Date.parse("2026-11-30T00:00:00.000Z");
+    expect(entriesFromPage(page("A #card\ndue-date:: 2026-11-30"))[0].due).toBe(base);
+    expect(entriesFromPage(page("A #card\ndue-date:: 2026-11-30T00:01:00.000Z"))[0].due).toBe(base + 60_000);
+    expect(entriesFromPage(page("A #card\ndue-date:: no-date"))[0].due).toBe(0);
+
+    const store = new FlashcardIndexStore();
+    store.load();
+    store.refreshPage(page("A #card\ndue-date:: 2026-11-30T00:00:00.000Z", "pages/a.md"));
+    store.refreshPage(page("B #card\ndue-date:: 2026-11-30T00:01:00.000Z", "pages/b.md"));
+    const atBase = store.query({ deck_id: null, due_before: base, limit: 50, offset: 0, order: "due" });
+    expect(atBase.ids).toContain("ci-pages/a.md::b-1"); // due == before
+    expect(atBase.ids).not.toContain("ci-pages/b.md::b-1"); // +1 min no vencida
+    const atPlus1 = store.query({ deck_id: null, due_before: base + 60_000, limit: 50, offset: 0, order: "due" });
+    expect(atPlus1.ids).toContain("ci-pages/b.md::b-1");
+  });
 });

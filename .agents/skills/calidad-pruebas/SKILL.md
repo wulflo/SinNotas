@@ -13,10 +13,10 @@ Propósito: que cada cambio tenga una prueba que guarde una invariante real y qu
 
 ```bash
 npx tsc --noEmit
-npm test                 # 836 pruebas / 102 archivos en la última verificación (2026-11-30)
+npm test                 # 846 pruebas / 103 archivos en la última verificación (2026-12-01)
 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 128 definidos; 2 smoke de perf condicionados a SINNOTAS_PERF_VAULT
-cargo fmt -- --check                                            # limpio desde 0.6.2
+cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 129 pasadas + 1 ignorada; 2 smoke de perf condicionados a SINNOTAS_PERF_VAULT
+cargo fmt --all -- --check                                        # limpio; `cargo fmt --all` para reordenar
 git diff --check
 ```
 
@@ -84,7 +84,7 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 
 | Tema | Dónde |
 | :--- | :--- |
-| Índice técnico | skill `estructure` → `references/Estructure.md` §15 |
+| Índice técnico | skill `estructure` → `references/Estructure.md` §15; desvío docs/código: `node scripts/check-doc-drift.mjs` |
 | Matriz de tarjetas | `src/views/flashcard-test-matrix.ts`, `flashcard-image-layout.test.ts` |
 | CSS por regex | `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts` |
-| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md`, `~/Descargas/Checklist-Fusion-2026-11-30.md` |
+| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md` |

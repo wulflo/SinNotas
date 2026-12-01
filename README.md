@@ -69,7 +69,7 @@
 - **All pages:** browse every note in the vault and open its version history.
 - **Pinned notes:** pin from a note's context menu; pinned notes stay at the top of the sidebar and survive restarts (stored as `pinned::` / `pinned-at::` frontmatter in the `.md` file).
 - **External vaults:** open any Markdown folder through the directory picker and navigate its pages and subfolders.
-- **Fast startup:** local vaults keep a persistent binary metadata cache (`.sinnotas_cache.bin`) so only new or modified notes are parsed on launch. A native filesystem watcher applies external edits incrementally.
+- **Fast startup:** local vaults keep a persistent binary metadata cache (`.sinnotas/incremental/.sinnotas_cache.bin`) so only new or modified notes are parsed on launch. A native filesystem watcher applies external edits incrementally.
 - **Sync your way:** use any file-sync service you trust to keep notes up to date across devices. SinNotas does not impose a cloud provider.
 
 ### 🧠 Flashcards and spaced repetition

@@ -72,6 +72,8 @@
   --ls-accent-subtle: color-mix(in srgb, var(--mobile-accent) 16%, transparent);
   --ls-accent-hue-1: oklch(from var(--mobile-accent) l c calc(h + 26));
   --ls-border-color: var(--mobile-border);
+  /* M13 — separadores entre subsecciones (réplica móvil de Ajustes Desktop). */
+  --ls-settings-card-border-color: color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
   --ls-bg-hover: color-mix(in srgb, var(--mobile-accent) 10%, transparent);
   --ls-icon-size-sm: 16px;
   --ls-icon-size-md: 18px;
@@ -1759,6 +1761,8 @@ body.mobile-review-body {
   color: var(--mobile-text);
   font: inherit;
 }
+/* M3 — cuadro de búsqueda de páginas con `border-color` del color de acento. */
+.mobile-section-search { border-color: var(--ls-accent); }
 
 .mobile-section-list {
   display: flex;
@@ -2583,6 +2587,10 @@ body.mobile-review-body {
   border-radius: 10px;
   background: var(--mobile-bg-elevated);
 }
+/* M12 — `border-color` del acento en «Acerca de». */
+.mobile-about-card { border-color: var(--ls-accent); }
+/* M13 — separadores entre subsecciones, réplica móvil de Ajustes de Desktop. */
+.mobile-about-row + .mobile-about-row { border-top: 1px solid var(--ls-settings-card-border-color); padding-top: 10px; }
 
 .mobile-about-row {
   display: flex;
@@ -2711,6 +2719,8 @@ body.mobile-review-body {
   text-align: left;
   cursor: pointer;
 }
+/* M2 — boxes de las notas con `border-color` del color de acento. */
+.mobile-page-item { border-color: var(--ls-accent); }
 
 .mobile-page-item strong {
   color: var(--mobile-title);
@@ -4435,10 +4445,20 @@ body.mobile-full-editor .workspace {
    Sección «Páginas y diarios» Mobile: acciones + diarios por calendario
    portado de Desktop (journals-view). Mismas clases `.journal-calendar-*`,
    tokens Mobile. ====================================================== */
-.mobile-pages-actions { display: flex; gap: 8px; margin-bottom: 12px; }
-.mobile-pages-actions .mobile-primary, .mobile-pages-actions .mobile-secondary { flex: 1 1 auto; min-height: var(--ls-control-height-sm, 32px); }
+/* M1 — botones «Nueva nota» / «Diarios»: más pequeños y centrados. */
+.mobile-pages-actions { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.mobile-pages-actions .mobile-primary,
+.mobile-pages-actions .mobile-secondary {
+  flex: 0 0 auto;
+  min-height: var(--ls-control-height-sm, 32px);
+  padding: 6px 14px;
+  border-radius: var(--ls-radius-sm, 10px);
+  font-size: var(--ls-font-size-control, 13px);
+}
 .mobile-pages-actions .mobile-secondary.active { border-color: var(--ls-accent); color: var(--ls-accent); background: var(--ls-accent-subtle); }
+/* M4 — con el calendario abierto no se muestran las notas: solo el calendario. */
 .mobile-pages-container { min-height: 0; }
+.mobile-pages-container[hidden] { display: none; }
 .mobile-diaries-container { margin-top: 12px; }
 .mobile-diaries-container[hidden] { display: none; }
 
@@ -4453,8 +4473,12 @@ body.mobile-full-editor .workspace {
   border-radius: 12px;
   box-shadow: none;
 }
+/* M6 — calendario con `border-color` del color de acento. */
+.journal-calendar { border-color: var(--ls-accent); }
 .journal-calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; color: var(--mobile-text-primary); }
 .journal-calendar-navigation .btn-icon { width: var(--ls-control-height-md); height: var(--ls-control-height-md); min-width: var(--ls-control-height-md); min-height: var(--ls-control-height-md); border-radius: var(--ls-radius-sm); font-size: calc(18px * var(--mobile-font-scale, 1)); line-height: 1; }
+/* M7 — botones del calendario sin sombra ni fondo; borde y texto de acento. */
+.journal-calendar-navigation .btn-icon { box-shadow: none; background-color: transparent; border: 1px solid var(--ls-accent); color: var(--ls-accent); }
 .journal-calendar-header h2 { font-size: calc(14px * var(--mobile-font-scale, 1)); font-weight: 650; text-transform: capitalize; }
 .journal-calendar-navigation { display: flex; gap: 6px; }
 .journal-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -4473,12 +4497,25 @@ body.mobile-full-editor .workspace {
 .journal-calendar-day.is-today.has-journal { background: var(--ls-accent); color: var(--mobile-bg); }
 .journal-calendar-marker { position: absolute; bottom: 6%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 
-/* Editor de nota Mobile: renombrar + formato inline + bloques. */
-.mobile-page-title-heading { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.mobile-page-rename-row { padding: 0 14px 8px; }
-.mobile-page-rename { width: 100%; min-height: var(--ls-control-height-sm,32px); padding: 6px 10px; border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; font-size: var(--ls-font-size-control,13px); }
-.mobile-page-format { display: flex; gap: 6px; padding: 0 14px 8px; }
-.mobile-page-format button { min-width: 32px; min-height: var(--ls-control-height-sm,32px); border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; cursor: pointer; }
+/* El título editable ocupa una sola línea visual; no hay encabezado duplicado. */
+.mobile-page-title-input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--ls-control-height-md,40px);
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ls-radius-sm,10px);
+  outline: none;
+  background: transparent;
+  color: var(--mobile-title);
+  font: inherit;
+  font-size: calc(19px * var(--mobile-font-scale,1));
+  font-weight: 700;
+}
+.mobile-page-title-input:hover,
+.mobile-page-title-input:focus-visible { background: var(--mobile-bg-soft); }
+.mobile-page-title-input:focus-visible { border-color: var(--ls-accent); }
 .mobile-page-block-render[hidden] { display: none; }
 .mobile-page-block-input[hidden] { display: none; }
 
@@ -4529,3 +4566,90 @@ body.mobile-full-editor .workspace {
 
 /* raw `<textarea>` no truncar scrolleando: auto-grow + no overflow vertical. */
 .mobile-page-editor .mobile-page-block-input { overflow-y: hidden; resize: none; min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+
+/* Paridad con el editor Desktop (F6.2): chips, wikilinks y preview de imagen.
+   Mobile no carga `style.css`, así que estas clases necesitan regla propia. */
+.mobile-page-editor .editor-tag {
+  display: inline;
+  padding: 1px 7px;
+  margin: 0 1px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--ls-accent) 14%, transparent);
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--mobile-text-primary));
+  font-size: 0.92em;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  box-decoration-break: clone;
+}
+.mobile-page-editor .markdown-wikilink {
+  color: var(--ls-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ls-accent) 45%, transparent);
+  text-underline-offset: 2px;
+}
+.mobile-page-editor .mobile-page-image { display: block; max-width: 100%; height: auto; margin: 4px 0; border-radius: var(--ls-radius-sm,10px); }
+.mobile-page-editor .block-image-preview-text { margin-top: 4px; overflow-wrap: anywhere; word-break: break-word; }
+.mobile-page-editor .block-editor-rendered[data-placeholder]:empty::before,
+.mobile-page-editor .block-editor-rendered[data-placeholder] > div:empty::before { content: attr(data-placeholder); color: var(--mobile-muted); }
+
+.mobile-page-editor .mobile-page-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.mobile-page-editor .markdown-table {
+  width: max-content;
+  max-width: 100%;
+  margin: 0.5em 0;
+  border-collapse: collapse;
+  color: var(--mobile-text-primary);
+}
+.mobile-page-editor .markdown-table th,
+.mobile-page-editor .markdown-table td {
+  min-width: 4.5em;
+  padding: 0.35em 0.55em;
+  border: 1px solid var(--mobile-border);
+  vertical-align: top;
+}
+.mobile-page-editor .markdown-table th {
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-title);
+  font-weight: 650;
+}
+.mobile-page-editor .query-result-container {
+  margin: 0.5em 0;
+  padding: 0.55em 0.7em;
+  border: 1px solid var(--mobile-border);
+  border-radius: var(--ls-radius-sm,10px);
+  background: var(--mobile-bg-soft);
+}
+.mobile-page-editor .query-label {
+  margin-bottom: 0.35em;
+  color: var(--ls-accent);
+  font-size: 0.85em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.mobile-page-editor .query-result-item + .query-result-item {
+  margin-top: 0.35em;
+  padding-top: 0.35em;
+  border-top: 1px solid var(--mobile-border);
+}
+.mobile-page-editor .query-result-link {
+  color: var(--ls-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mobile-page-editor .query-result-snippet,
+.mobile-page-editor .query-no-results {
+  color: var(--mobile-muted);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.mobile-page-editor .mobile-page-image.image-block-failed {
+  min-height: 2rem;
+  background: var(--mobile-bg-soft);
+  outline: 1px dashed var(--mobile-border);
+}

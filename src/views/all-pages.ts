@@ -5,7 +5,7 @@ import { fold } from "../store/content-search";
  * Claves de ordenación de la vista "Todas las páginas". Se guardan como
  * `clave-dirección` para que el valor pueda venir directamente del `<select>`.
  */
-export type AllPagesSortKey = "updated" | "created" | "title";
+export type AllPagesSortKey = "updated" | "title";
 export type AllPagesSortDirection = "asc" | "desc";
 export type AllPagesSort = `${AllPagesSortKey}-${AllPagesSortDirection}`;
 
@@ -14,8 +14,6 @@ export const ALL_PAGES_SORT_VALUES: readonly AllPagesSort[] = [
   "updated-asc",
   "title-asc",
   "title-desc",
-  "created-desc",
-  "created-asc",
 ];
 
 export function isAllPagesSort(value: unknown): value is AllPagesSort {
@@ -147,20 +145,12 @@ function compareAllPages(
   right: PageData,
   sort: AllPagesSort,
   displayTitle: AllPagesTitleResolver,
-  createdAtOf: (page: PageData) => number | null,
   collator: Intl.Collator
 ): number {
   const { key, direction } = parseAllPagesSort(sort);
   if (key === "title") {
     const result = collator.compare(displayTitle(left), displayTitle(right));
     return direction === "desc" ? -result : result;
-  }
-  if (key === "created") {
-    return compareOptionalNumbers(
-      pageCreatedMs(left, createdAtOf),
-      pageCreatedMs(right, createdAtOf),
-      direction
-    );
   }
   return compareOptionalNumbers(pageUpdatedMs(left), pageUpdatedMs(right), direction);
 }
@@ -170,7 +160,7 @@ export function sortAllPagesMulti(
   pages: readonly PageData[],
   sorts: readonly AllPagesSort[],
   displayTitle: AllPagesTitleResolver,
-  createdAtOf: (page: PageData) => number | null
+  _createdAtOf: (page: PageData) => number | null
 ): PageData[] {
   const keys = sorts.length > 0 ? sorts : (["updated-desc"] as const);
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -178,7 +168,7 @@ export function sortAllPagesMulti(
   return [...pages].sort((left, right) => {
     if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
     for (const sort of keys) {
-      const result = compareAllPages(left, right, sort, displayTitle, createdAtOf, collator);
+      const result = compareAllPages(left, right, sort, displayTitle, collator);
       if (result !== 0) return result;
     }
     // Desempate estable: nombre y luego id, sin importar la dirección.

@@ -17,6 +17,12 @@ function validSteps(value: unknown): value is number[] {
   );
 }
 
+function validLegacyWeights(value: unknown): value is number[] {
+  return Array.isArray(value) &&
+    value.length === 17 &&
+    value.every((weight) => finiteNumber(weight) && weight >= 0);
+}
+
 /** Copia profunda de los valores por defecto: ningún array se comparte. */
 function defaultParameters(): FSRSParameters {
   return {
@@ -31,12 +37,18 @@ function defaultParameters(): FSRSParameters {
 export function normalizeFSRSParameters(value: unknown): FSRSParameters {
   if (!value || typeof value !== "object") return defaultParameters();
   const candidate = value as Partial<FSRSParameters>;
+  const legacyWeights = validLegacyWeights(candidate.legacyWeights)
+    ? [...candidate.legacyWeights]
+    : validLegacyWeights(candidate.w)
+      ? [...candidate.w]
+      : undefined;
   const weights = Array.isArray(candidate.w) && candidate.w.length === FSRS7_WEIGHT_COUNT &&
       candidate.w.every((weight) => finiteNumber(weight) && weight >= 0)
     ? clipFSRS7Parameters(candidate.w)
     : [...defaultFSRSParams.w];
   return {
     w: weights,
+    ...(legacyWeights ? { legacyWeights } : {}),
     requestRetention: finiteNumber(candidate.requestRetention)
       ? Math.min(0.97, Math.max(0.7, candidate.requestRetention))
       : defaultFSRSParams.requestRetention,

@@ -480,8 +480,8 @@ export class ReviewProgressStore {
     return event;
   }
 
-  /** Saca el repaso más reciente aplicado. Si la escritura falla, el llamador
-   * debe devolverlo con `restoreUndo`. */
+  /** Saca el repaso más reciente aplicado. Restaura el llamador si no aplicó
+   * el snapshot; `commitUndo` repone la pila si falla su persistencia. */
   public takeUndo(): ReviewProgressEvent | null {
     while (this.undoStack.length > 0) {
       // `record()` es asíncrono: con varias calificaciones seguidas los
@@ -520,6 +520,10 @@ export class ReviewProgressStore {
       current.state = previousState;
       current.updatedAt = previousUpdatedAt;
       this.redoStack = previousRedoStack;
+      if (!this.undoStack.some((item) => item.id === current.id)) {
+        this.undoStack.push(current);
+        this.undoStack = this.undoStack.slice(-MAX_HISTORY_STACK);
+      }
       if (previousPending) this.pendingChanges.set(current.id, previousPending);
       else this.pendingChanges.delete(current.id);
       throw error;
@@ -563,6 +567,10 @@ export class ReviewProgressStore {
       current.state = previousState;
       current.updatedAt = previousUpdatedAt;
       this.undoStack = previousUndoStack;
+      if (!this.redoStack.some((item) => item.id === current.id)) {
+        this.redoStack.push(current);
+        this.redoStack = this.redoStack.slice(-MAX_HISTORY_STACK);
+      }
       if (previousPending) this.pendingChanges.set(current.id, previousPending);
       else this.pendingChanges.delete(current.id);
       throw error;
@@ -627,6 +635,28 @@ export class ReviewProgressStore {
       // guardar el repaso aunque reviews.json no se hubiera escrito.
       throw error;
     }
+  }
+}
+
+/** Persiste una transición del diario y compensa la nota si el diario falla. */
+export async function persistReviewSnapshotTransition(
+  applySnapshot: () => Promise<boolean>,
+  persistHistory: () => Promise<void>,
+  rollbackSnapshot: () => Promise<boolean>
+): Promise<boolean> {
+  if (!(await applySnapshot())) return false;
+  try {
+    await persistHistory();
+    return true;
+  } catch (error) {
+    try {
+      if (!(await rollbackSnapshot())) {
+        console.error("No se pudo restaurar la nota tras fallar el diario de repasos.");
+      }
+    } catch (rollbackError) {
+      console.error("No se pudo restaurar la nota tras fallar el diario de repasos:", rollbackError);
+    }
+    throw error;
   }
 }
 

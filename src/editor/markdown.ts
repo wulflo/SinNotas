@@ -319,6 +319,14 @@ function renderTableHtml(model: MarkdownTableModel, options: MarkdownRenderOptio
   return `<table class="markdown-table"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
+export function renderMarkdownTableToHtml(
+  model: MarkdownTableModel,
+  options: MarkdownRenderOptions = {}
+): string {
+  const sanitized = sanitizeHtml(`<div>${renderTableHtml(model, options)}</div>`);
+  return sanitized.replace(/^<div>/, "").replace(/<\/div>$/, "");
+}
+
 /** Bloques de código cercados, matemáticas en bloque (`$$...$$`) y tablas. */
 function renderBlockContent(text: string, options: MarkdownRenderOptions): string {
   // Límite para bloques (código y math display): 50,000 chars

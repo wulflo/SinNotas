@@ -9,15 +9,14 @@ const DAY_MS = 86_400_000;
 export interface AllPagesQuickFilter {
   id: AllPagesQuickFilterId;
   label: string;
-  tone: string;
 }
 
 export const ALL_PAGES_QUICK_FILTERS: readonly AllPagesQuickFilter[] = [
-  { id: "journals", label: "Solo diarios", tone: "var(--ls-accent)" },
-  { id: "pinned", label: "Solo fijadas", tone: "var(--ls-todo-color, var(--ls-accent))" },
-  { id: "created-7d", label: "Creadas en 7 días", tone: "var(--ls-doing-color, var(--ls-accent))" },
-  { id: "updated-7d", label: "Actualizadas en 7 días", tone: "var(--ls-done-color, var(--ls-accent))" },
-  { id: "with-blocks", label: "Con bloques", tone: "var(--ls-accent)" },
+  { id: "journals", label: "Solo diarios" },
+  { id: "pinned", label: "Solo fijadas" },
+  { id: "created-7d", label: "Creadas en 7 días" },
+  { id: "updated-7d", label: "Actualizadas en 7 días" },
+  { id: "with-blocks", label: "Con bloques" },
 ];
 
 export function pageBlockCount(page: PageData): number {

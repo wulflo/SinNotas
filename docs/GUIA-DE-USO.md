@@ -214,8 +214,14 @@ convertirlas en tarjetas.
 
 ### Todas las páginas
 
-Lista todas las notas con fecha de creación y modificación. Permite ordenar,
-filtrar y abrir el historial de cada nota.
+Lista todas las notas con título y última modificación; ambas cabeceras permiten
+ordenar. Los filtros rápidos se muestran como iconos con texto accesible al pasar
+el cursor. Para añadir una columna YAML, pulsa **+** y selecciona una propiedad
+existente o escribe el nombre de una nueva. Edita los valores desde las celdas;
+se guardan en el frontmatter de cada nota. Quitar una columna solo la elimina de
+la vista, no borra los datos. El icono de propiedades de cada fila sigue
+permitiendo editar el YAML completo. Los filtros y columnas quedan guardados en
+la configuración local de la vista.
 
 ### Grafo y mapa conceptual
 
@@ -558,8 +564,9 @@ sistema siempre pide confirmación.
 
 - Tus notas son archivos `.md`. Copia la carpeta completa para respaldar la
   bóveda.
-- La caché de metadatos (`.sinnotas_cache.bin`) acelera el arranque; se puede
-  borrar desde **Ajustes › Avanzado › Mantenimiento** y se reconstruye sola.
+- La caché interna de metadatos (`.sinnotas/incremental/.sinnotas_cache.bin`)
+  acelera el arranque y se reconstruye si falta. Las cachés antiguas ubicadas en
+  la raíz se trasladan automáticamente al abrir la bóveda.
 - Para sincronizar entre dispositivos, usa cualquier servicio que sincronice
   archivos. Evita editar la misma nota en dos dispositivos a la vez.
 - Los mazos, snapshots, historial de repasos y enlaces de documentos viven en

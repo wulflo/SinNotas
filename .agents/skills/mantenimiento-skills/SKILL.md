@@ -51,7 +51,8 @@ Clasificación: `error` (la skill lleva a un resultado erróneo, fallo o brecha 
 - Probar el disparo con frases reales del usuario en español, no solo con la ejecución: una skill perfecta que nunca se activa no aporta nada.
 - Si la skill se origina en un pack descargado, conservar atribución y licencia (`LICENSE.txt` cuando corresponda) en un apartado «Origen».
 - **Antes de actualizar el índice, verificar que no esté marcado como obsoleto** (aviso ⚠️ al inicio de `references/Estructure.md`). Si lo está, reconstruirlo por fases siguiendo la checklist vigente antes de añadir entradas encima de datos falsos.
-- Actualizar la skill `estructure` (índice técnico en `references/Estructure.md`) con los módulos, símbolos, tests y clave de commit nuevos. El índice **no usa números de línea**: buscar por símbolo. Registrar el cambio en `~/Descargas/Checklist-Fusion-2026-11-30.md` (o la checklist vigente en ese momento) con el commit y el diff. Si un helper desaparece, borrar también su entrada del índice y de las skills que lo citen; si una ruta externa citada ya no existe, sustituirla por una real.
+- Actualizar la skill `estructure` (índice técnico en `references/Estructure.md`) con los módulos, símbolos, tests y clave de commit nuevos. El índice **no usa números de línea**: buscar por símbolo. Registrar el cambio en `docs/CHECKLIST-CONSOLIDADO.md` (o la checklist vigente en ese momento) con el commit y el diff. Si un helper desaparece, borrar también su entrada del índice y de las skills que lo citen; si una ruta externa citada ya no existe, sustituirla por una real.
+- **Procedimiento completo y detector:** ver `references/SINCRONIZACION.md` y ejecutar `node scripts/check-doc-drift.mjs` antes de cerrar. Comprueba referencias rotas en docs y símbolos nuevos de `src/`/`src-tauri/` que aún no están documentados. Es la forma de que un cambio de código arrastre `Estructure` y las skills en el mismo cambio.
 - Verificar con `git diff --check` y `grep -RIn` que no queden referencias a la ruta antigua.
 - Las sesiones ya abiertas necesitan `/reload`; las nuevas descubren la skill sola.
 
@@ -61,4 +62,4 @@ Clasificación: `error` (la skill lleva a un resultado erróneo, fallo o brecha 
 
 ## Referencias
 
-Documentación oficial: <https://opencode.ai/docs/skills> (descubrimiento, precedencia, IDs y frontmatter). Índice local: skill `estructure`.
+Documentación oficial: <https://opencode.ai/docs/skills> (descubrimiento, precedencia, IDs y frontmatter). Índice local: skill `estructure`. Procedimiento de sincronización: `references/SINCRONIZACION.md` + `scripts/check-doc-drift.mjs`.

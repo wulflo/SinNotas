@@ -44,8 +44,15 @@ function cardTypeOf(content: string, visible: string): FlashcardType | null {
 }
 
 function dateKeyToMillis(value: string | undefined): number {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 0;
-  const time = Date.parse(`${value}T00:00:00.000Z`);
+  if (!value) return 0;
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+  // Fecha sola `YYYY-MM-DD` → medianoche UTC; ISO `due-date` (`toISOString`) conserva minutos/ms.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const time = Date.parse(`${trimmed}T00:00:00.000Z`);
+    return Number.isFinite(time) ? time : 0;
+  }
+  const time = Date.parse(trimmed);
   return Number.isFinite(time) ? time : 0;
 }
 
@@ -150,7 +157,7 @@ export class FlashcardIndexStore {
     const selected: Array<[string, number]> = [];
     for (const [id, entry] of Object.entries(this.index.entries)) {
       if (query.deck_id && allowedTitles && !allowedTitles.has(entry.page_title)) continue;
-      if (query.due_before !== null && (entry.due <= 0 || entry.due >= query.due_before)) continue;
+      if (query.due_before !== null && (entry.due <= 0 || entry.due > query.due_before)) continue;
       selected.push([id, entry.due]);
     }
     selected.sort(([idA, dueA], [idB, dueB]) =>

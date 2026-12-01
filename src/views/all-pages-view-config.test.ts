@@ -7,6 +7,8 @@ import {
   normalizeAllPagesViewConfig,
   persistAllPagesViewConfig,
   readAllPagesViewConfig,
+  reorderAllPagesPropertyColumns,
+  setAllPagesColumnVisibility,
 } from "./all-pages-view-config";
 
 describe("all-pages-view-config", () => {
@@ -14,11 +16,14 @@ describe("all-pages-view-config", () => {
     localStorage.clear();
   });
 
-  it("los defaults tienen las 6 columnas y un único orden", () => {
+  it("los defaults muestran título y actualización, con acciones al final", () => {
     const config = defaultAllPagesViewConfig();
     expect(config.columnOrder).toEqual([...ALL_PAGES_COLUMN_IDS]);
     expect(config.hidden).toEqual([]);
     expect(config.sort).toEqual(["updated-desc"]);
+    expect(config.propertyColumns).toEqual([]);
+    expect(config.propertyFilters).toEqual([]);
+    expect(config.propertyFilterLogic).toBe("and");
   });
 
   it("normaliza columnas duplicadas/desconocidas y anchos fuera de rango", () => {
@@ -28,13 +33,64 @@ describe("all-pages-view-config", () => {
       hidden: ["kind", "kind", "nope"],
       widths: { title: 5, blocks: 99999, kind: "x" },
       sort: ["title-asc", "mala", "created-desc"],
+      propertyFilters: [
+        { key: "status", operator: "equals", value: "active" },
+        { key: "tags", operator: "invalid", value: "work" },
+      ],
+      propertyFilterLogic: "or",
     });
-    expect(config.columnOrder).toEqual(["title", "blocks", "kind", "created", "updated", "actions"]);
-    expect(config.hidden).toEqual(["kind"]);
+    expect(config.columnOrder).toEqual(["title", "updated", "actions"]);
+    expect(config.hidden).toEqual([]);
     expect(config.widths.title).toBe(80);
-    expect(config.widths.blocks).toBe(1200);
-    expect(config.widths.kind).toBe(110);
-    expect(config.sort).toEqual(["title-asc", "created-desc"]);
+    expect(config.sort).toEqual(["title-asc"]);
+    expect(config.propertyFilters).toEqual([
+      { key: "status", operator: "equals", value: "active" },
+    ]);
+    expect(config.propertyFilterLogic).toBe("or");
+  });
+
+  it("normaliza columnas YAML personalizadas y conserva su orden y ancho", () => {
+    const config = normalizeAllPagesViewConfig({
+      version: 1,
+      propertyColumns: ["status", "topic", "status", ""],
+      columnOrder: ["title", "property:topic", "updated", "property:unknown"],
+      widths: { "property:topic": 260, "property:unknown": 300 },
+    });
+
+    expect(config.propertyColumns).toEqual(["status", "topic"]);
+    expect(config.columnOrder).toEqual([
+      "title", "property:topic", "updated", "actions", "property:status",
+    ]);
+    expect(config.widths["property:topic"]).toBe(260);
+    expect(config.widths["property:status"]).toBe(180);
+    expect(config.widths["property:unknown"]).toBeUndefined();
+  });
+
+  it("reordena solo las columnas YAML sin mover las columnas fijas", () => {
+    const config = defaultAllPagesViewConfig();
+    config.propertyColumns = ["status", "topic", "owner"];
+    config.columnOrder = [
+      "title", "property:status", "property:topic", "property:owner", "updated", "actions",
+    ];
+
+    expect(reorderAllPagesPropertyColumns(config, "owner", "status")).toBe(true);
+    expect(config.propertyColumns).toEqual(["owner", "status", "topic"]);
+    expect(config.columnOrder).toEqual([
+      "title", "property:owner", "property:status", "property:topic", "updated", "actions",
+    ]);
+    expect(reorderAllPagesPropertyColumns(config, "missing", "status")).toBe(false);
+  });
+
+  it("permite ocultar y volver a mostrar las columnas fijas configurables", () => {
+    const config = defaultAllPagesViewConfig();
+
+    expect(setAllPagesColumnVisibility(config, "updated", false)).toBe(true);
+    expect(setAllPagesColumnVisibility(config, "actions", false)).toBe(true);
+    expect(config.hidden).toEqual(["updated", "actions"]);
+    expect(setAllPagesColumnVisibility(config, "actions", false)).toBe(false);
+
+    expect(setAllPagesColumnVisibility(config, "updated", true)).toBe(true);
+    expect(config.hidden).toEqual(["actions"]);
   });
 
   it("descarta versiones desconocidas y JSON roto", () => {
@@ -53,8 +109,13 @@ describe("all-pages-view-config", () => {
 
   it("round-trip por localStorage", () => {
     const config = defaultAllPagesViewConfig();
-    config.hidden = ["blocks"];
+    config.hidden = [];
+    config.propertyColumns = ["status"];
+    config.columnOrder.splice(config.columnOrder.indexOf("updated"), 0, "property:status");
+    config.widths["property:status"] = 220;
     config.sort = ["title-asc", "updated-desc"];
+    config.propertyFilters = [{ key: "status", operator: "equals", value: "active" }];
+    config.propertyFilterLogic = "or";
     persistAllPagesViewConfig(config);
     expect(readAllPagesViewConfig()).toEqual(config);
   });

@@ -70,4 +70,4 @@ Si se tocó Rust: `cargo test --manifest-path src-tauri/Cargo.toml --lib`.
 
 ## Referencias
 
-`docs/CHECKLIST-CONSOLIDADO.md` (bloque B), `~/Descargas/Auditoria-Recoleccion-Flashcards.md` (auditoría F15), skill `calidad-pruebas`.
+`docs/CHECKLIST-CONSOLIDADO.md` (bloque B), `docs/CHECKLIST-RECOLECCION-DUE.md` (recolector due-time y F25), `docs/CHECKLIST-CONSOLIDADO.md` (hoja de ruta vigente), skill `calidad-pruebas`.

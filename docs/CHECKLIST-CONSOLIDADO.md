@@ -6434,7 +6434,7 @@ Síntoma de corte a mitad de F1: `tsc` falla en `flashcard-loader.ts`/`vault.ts`
 Decisiones de diseño (desviaciones razonadas del texto original del plan):
 
 - **2.1 → diario de deltas** (`metadata_cache.rs`): el nuevo archivo
-  `<vault>/.sinnotas_cache_delta.log` (magic `SND1`, versión 1) recibe los
+  `<vault>/.sinnotas/incremental/.sinnotas_cache_delta.log` (magic `SND1`, versión 1) recibe los
   registros enmarcados (upsert `Option<CachedNote>` / delete con marca de
   tiempo) de cada `update_paths`; el hilo de persistencia solo rebincodea el
   delta y fsynca (O(delta), no O(bóveda)). `cache.clone()` global eliminado:
@@ -6445,10 +6445,12 @@ Decisiones de diseño (desviaciones razonadas del texto original del plan):
   Reglas de rejugada convergentes: upsert gana solo si `modified_ns` es
   mayor que la entrada cacheada; delete aplica salvo recreación posterior
   (sobrevive a un crash entre write_cache_file y truncate).
-- **Cambio de formato NO rompe la caché existente**: `.sinnotas_cache.bin`
-  mantiene `SNC1` v2; el diario es un archivo aparte con su propia cabecera y
-  el fallback de escaneo completo (`load_or_scan_vault`) sigue intacto —a
-  además, un cold scan trunca el diario para no replegar registros viejos.
+- **Cambio de formato NO rompe la caché existente**: `.sinnotas/incremental/.sinnotas_cache.bin`
+  mantiene el formato versionado `SNC1`; el diario es un archivo aparte con su
+  propia cabecera. La ruta anterior en la raíz se migra al cargar la bóveda y
+  los formatos incompatibles usan el fallback de escaneo completo
+  (`load_or_scan_vault`); además, un cold scan trunca el diario para no
+  replegar registros viejos.
 - **Dedupe 2.2**: ya existía en `update_paths` por `content_hash`; ahora las
   escrituras sin cambio ni siquiera tocan el diario.
 - **2.3 → comando `vault_sync_state`** (fingerprint O(entradas) sin IO +

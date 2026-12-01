@@ -54,6 +54,13 @@ describe("seguridad de innerHTML", () => {
             TRUSTED.some((trusted) => expression.includes(trusted));
           if (!safe) violations.push(`${file}:${index + 1} -> ${expression}`);
         });
+
+    // Otros sinks XSS además de innerHTML (no hay insertAdjacentHTML/outerHTML hoy;
+    // el test evita regresiones; document.write sólo en print escapado).
+    const source = readFileSync(file, "utf8");
+    if (/\.insertAdjacentHTML\s*\(/.test(source)) violations.push(`${file} -> insertAdjacentHTML`);
+    if (/\.outerHTML\s*=/.test(source)) violations.push(`${file} -> outerHTML=`);
+    if (/\.setHTMLUnsafe\s*\(/.test(source)) violations.push(`${file} -> setHTMLUnsafe`);
     }
     expect(violations).toEqual([]);
   });

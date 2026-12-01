@@ -68,7 +68,7 @@ La evidencia original (`09-seguridad.md` / `10-seguridad-cerrada.md`) fue extern
 
 1. **W1 — redirects del updater Android.** `tauri.conf.json` activa `plugins.http.scopeRedirects`, `capabilities/android.json` incluye los hosts de assets de GitHub y `src/services/updater.ts` → `androidFetchInit()` fija `maxRedirections` (`ANDROID_MAX_REDIRECTS = 5`). Sin `scopeRedirects`, un 3xx podía salir del allowlist.
 2. **W2 — `write_file_atomically`.** Usa `write_new_file()` (`OpenOptions::create_new(true)` + `write_all`) para el temporal; conserva `remove_file` y `rename`. Test con symlink existente.
-3. **W3 — lecturas IPC sin cota.** `read_image_bytes_bounded()` (metadata + `take`) y `check_byte_limit()` acotan imágenes a `MAX_IMAGE_FILE_BYTES` y notas a `NOTE_MAX_BYTES`, también en SAF. Tests de límite exacto y sobredimensión.
+3. **W3 — lecturas IPC sin cota.** `read_image_bytes_bounded()` (metadata + `take`) y `check_byte_limit()` acotan imágenes a `MAX_IMAGE_FILE_BYTES` y notas a `NOTE_MAX_BYTES`, también en SAF. Tests de límite exacto y sobredimensión. `read_image_data` rechaza SVG activo (`svg_has_active_content`).
 4. **W4 — portapapeles en la vista PDF.** `PdfReaderHost.copyText()` delega en `desktop.ts writeClipboardText()`; `pdf-view.test.ts` verifica que no se usa `navigator.clipboard.writeText` directamente.
 
 Notas de riesgo aceptado (sin cambios): CSP con la única excepción de `covers.openlibrary.org`; D4 restringe rutas absolutas a PDFs; `gen/schemas/` es generado y CI valida el manifiesto Android.

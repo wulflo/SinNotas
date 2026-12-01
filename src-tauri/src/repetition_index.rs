@@ -12,11 +12,11 @@ use crate::BlockNode;
 use bincode::Options;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::sync::LazyLock;
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
+use std::sync::LazyLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Debe coincidir con `CARD_INDEX_SCHEMA_VERSION` del contrato TS.
@@ -118,7 +118,7 @@ impl CardIndexFile {
                     }
                 }
                 if let Some(before) = query.due_before {
-                    if entry.due <= 0 || entry.due >= before {
+                    if entry.due <= 0 || entry.due > before {
                         return false;
                     }
                 }
@@ -131,7 +131,7 @@ impl CardIndexFile {
             "due" => selected.sort_by(|left, right| {
                 (left.1 == 0, left.1, &left.0).cmp(&(right.1 == 0, right.1, &right.0))
             }),
-            _ => selected.sort_by(|left, right| left.0.cmp(&right.0)),
+            _ => selected.sort_by(|left, right| left.0.cmp(right.0)),
         }
 
         let total = selected.len() as u64;
@@ -173,7 +173,9 @@ impl CardIndexFile {
         if bytes.len() as u64 > MAX_INDEX_BYTES {
             return Err("cards-index.bin excede el tamaño máximo".to_string());
         }
-        let parent = path.parent().ok_or_else(|| "ruta sin directorio".to_string())?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| "ruta sin directorio".to_string())?;
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         let temporary = path.with_extension("bin.tmp");
         {
@@ -186,15 +188,12 @@ impl CardIndexFile {
     }
 }
 
-static CLOZE_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"==[^=\n]{1,500}==").expect("cloze regex")
-});
-static PROPERTY_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?im)^[\t ]*([a-z0-9-]+)::[\t ]*(.*)$").expect("property regex")
-});
-static STATUS_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^\s*(TODO|LATER|DOING|NOW|DONE)\s+").expect("status regex")
-});
+static CLOZE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"==[^=\n]{1,500}==").expect("cloze regex"));
+static PROPERTY_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?im)^[\t ]*([a-z0-9-]+)::[\t ]*(.*)$").expect("property regex"));
+static STATUS_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^\s*(TODO|LATER|DOING|NOW|DONE)\s+").expect("status regex"));
 
 /// ID estable, espejo de `cardId()` en el contrato TS.
 pub fn card_id(page_path: &str, block_id: &str) -> String {
@@ -213,7 +212,16 @@ pub fn fingerprint(text: &str) -> u64 {
 
 /// Convierte `YYYY-MM-DD` a milisegundos epoch (medianoche UTC).
 fn date_key_to_millis(value: &str) -> i64 {
-    let parts: Vec<i64> = value.split('-').filter_map(|part| part.parse().ok()).collect();
+    let value = value.trim();
+    // Fecha sola `YYYY-MM-DD` o ISO `YYYY-MM-DD[T ]HH:MM[:SS[.sss]][Z|±hh:mm]`.
+    let (date_part, rest) = value
+        .split_once('T')
+        .or_else(|| value.split_once(' '))
+        .unwrap_or((value, ""));
+    let parts: Vec<i64> = date_part
+        .split('-')
+        .filter_map(|part| part.parse().ok())
+        .collect();
     if parts.len() != 3 {
         return 0;
     }
@@ -222,12 +230,68 @@ fn date_key_to_millis(value: &str) -> i64 {
         return 0;
     }
     // Days from civil (Howard Hinnant), sin dependencia de chrono.
-    let year = year - if month <= 2 { 1 } else { 0 };
-    let era = if year >= 0 { year } else { year - 399 } / 400;
-    let yoe = year - era * 400;
+    let civil_year = year - if month <= 2 { 1 } else { 0 };
+    let era = if civil_year >= 0 {
+        civil_year
+    } else {
+        civil_year - 399
+    } / 400;
+    let yoe = civil_year - era * 400;
     let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    (era * 146_097 + doe - 719_468) * 86_400_000
+    let mut millis = (era * 146_097 + doe - 719_468) * 86_400_000;
+    let mut time_part = rest.trim();
+    // `due-date` `computeDueDate().toISOString()` usa `Z`; también aceptar offset.
+    let mut offset_minutes: i64 = 0;
+    if time_part.ends_with('Z') || time_part.ends_with('z') {
+        time_part = &time_part[..time_part.len() - 1];
+    } else if let Some(pos) = time_part.find('+') {
+        offset_minutes = parse_offset_minutes(&time_part[pos + 1..]).unwrap_or(0);
+        time_part = &time_part[..pos];
+    } else if let Some(pos) = time_part.rfind('-') {
+        offset_minutes = -parse_offset_minutes(&time_part[pos + 1..]).unwrap_or(0);
+        time_part = &time_part[..pos];
+    }
+    if !time_part.is_empty() {
+        let mut seg = time_part.splitn(2, '.');
+        let hms = seg.next().unwrap_or("");
+        let frac = seg.next().unwrap_or("");
+        let hms_parts: Vec<i64> = hms.split(':').filter_map(|p| p.parse().ok()).collect();
+        let hour = hms_parts.first().copied().unwrap_or(0);
+        let minute = hms_parts.get(1).copied().unwrap_or(0);
+        let second = hms_parts.get(2).copied().unwrap_or(0);
+        let ms = if frac.is_empty() {
+            0
+        } else {
+            let mut digits = frac
+                .chars()
+                .filter(|c| c.is_ascii_digit())
+                .collect::<String>();
+            digits.truncate(3);
+            while digits.len() < 3 {
+                digits.push('0');
+            }
+            digits.parse::<i64>().unwrap_or(0)
+        };
+        millis += ((hour * 3600 + minute * 60 + second) * 1000) + ms;
+    }
+    millis -= offset_minutes * 60_000;
+    millis
+}
+
+fn parse_offset_minutes(value: &str) -> Option<i64> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Some(0);
+    }
+    let (hh, mm) = if let Some((h, m)) = value.split_once(':') {
+        (h, m)
+    } else if value.len() <= 2 {
+        (value, "0")
+    } else {
+        (&value[..2], &value[2..])
+    };
+    Some(hh.parse::<i64>().ok()? * 60 + mm.parse::<i64>().ok()?)
 }
 
 /// Extrae las entradas de tarjeta de una nota ya parseada.
@@ -423,7 +487,10 @@ mod tests {
             collapsed: false,
         };
         let blocks = vec![
-            block("b-1", "Pregunta :: Respuesta #card\ncard-s:: 4.8\ndue-date:: 2026-11-30"),
+            block(
+                "b-1",
+                "Pregunta :: Respuesta #card\ncard-s:: 4.8\ndue-date:: 2026-11-30",
+            ),
             block("b-2", "La ==estabilidad== crece #card"),
             block("b-3", "![img](assets/x.png)\nimage-occlusions:: []"),
             block("b-4", "Texto sin tarjeta"),
@@ -481,7 +548,10 @@ mod tests {
         };
         let window = index.query_window(&query, Some(&allowed));
         assert_eq!(window.total, 1);
-        assert_eq!(window.ids, vec![card_id("pages/Modelos de memoria.md", "b-1")]);
+        assert_eq!(
+            window.ids,
+            vec![card_id("pages/Modelos de memoria.md", "b-1")]
+        );
     }
 
     #[test]
@@ -531,7 +601,10 @@ mod tests {
         // En debug el sort es ~10× más lento; el criterio de 50 ms aplica al
         // binario de producción (medido ~7 ms en --release).
         if !cfg!(debug_assertions) {
-            assert!(elapsed.as_millis() < 50, "consulta demasiado lenta: {elapsed:?}");
+            assert!(
+                elapsed.as_millis() < 50,
+                "consulta demasiado lenta: {elapsed:?}"
+            );
         }
         // Las IDs llevan el índice al final: el orden debe ser creciente.
         let numbers: Vec<u32> = window
@@ -548,6 +621,28 @@ mod tests {
         let a = fingerprint_for(&[("a.md".into(), 1), ("b.md".into(), 2)]);
         let b = fingerprint_for(&[("b.md".into(), 2), ("a.md".into(), 1)]);
         assert_eq!(a, b);
-        assert_ne!(a, fingerprint_for(&[("a.md".into(), 9), ("b.md".into(), 2)]));
+        assert_ne!(
+            a,
+            fingerprint_for(&[("a.md".into(), 9), ("b.md".into(), 2)])
+        );
+    }
+
+    #[test]
+    fn due_date_to_millis_keeps_minutes_and_seconds() {
+        let day = date_key_to_millis("2026-11-30");
+        assert!(day > 0);
+        assert_eq!(day, date_key_to_millis("2026-11-30T00:00:00.000Z"));
+        let base = date_key_to_millis("2026-11-30T00:00:00.000Z");
+        assert_eq!(
+            base + 60_000,
+            date_key_to_millis("2026-11-30T00:01:00.000Z")
+        );
+        assert_eq!(
+            base + 61_500,
+            date_key_to_millis("2026-11-30T00:01:01.500Z")
+        );
+        assert_eq!(base, date_key_to_millis("2026-11-30T01:00:00.000+01:00"));
+        assert_eq!(0, date_key_to_millis("no-date"));
+        assert_eq!(0, date_key_to_millis("2026-13-01"));
     }
 }

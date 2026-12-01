@@ -51,6 +51,15 @@ describe("FSRS settings", () => {
     expect(normalized.w).toEqual(defaultFSRSParams.w);
   });
 
+  it("preserva explícitamente los 17 pesos FSRS-4.5 sin aplicarlos a FSRS-7", () => {
+    const legacy = Array.from({ length: 17 }, (_, index) => index + 0.5);
+    const normalized = normalizeFSRSParameters({ ...defaultFSRSParams, w: legacy });
+
+    expect(normalized.w).toEqual(defaultFSRSParams.w);
+    expect(normalized.legacyWeights).toEqual(legacy);
+    expect(normalizeFSRSParameters(normalized).legacyWeights).toEqual(legacy);
+  });
+
   it("parses and formats minute, hour, day and empty learning steps", () => {
     expect(parseLearningSteps("1m 10m 2h")).toEqual([1 / 1440, 10 / 1440, 1 / 12]);
     expect(parseLearningSteps("1m 10m 2h 1d")).toBeNull();
