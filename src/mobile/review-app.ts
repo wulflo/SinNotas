@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { join } from "@tauri-apps/api/path";
 import "katex/dist/katex.min.css";
 import { FSRS7_WEIGHT_COUNT, defaultFSRSParams, type FSRSRating } from "../editor/fsrs";
@@ -74,7 +74,6 @@ import {
 import {
   createImageBlobUrl,
   decodeImageSource,
-  imageUrlLoads as probeImageUrl,
 } from "../views/image-source";
 import {
   buildDeckTree,
@@ -431,7 +430,6 @@ class MobileReviewApp {
   private toastTimer: number | null = null;
   private busy = false;
   private learningMode = false;
-  private imageRequest = 0;
   private updateUiReady = false;
   private lastUpdateStatus: UpdateState["status"] = "idle";
 
@@ -4662,10 +4660,6 @@ class MobileReviewApp {
    * sí devuelva la ruta canónica; en ese caso hay que caer a la lectura nativa
    * por IPC (igual que hace `resolveDisplayImageUrl` en escritorio).
    */
-  private imageUrlLoads(url: string): Promise<boolean> {
-    return probeImageUrl(url);
-  }
-
   private async resolveImageUrl(source?: string): Promise<string | null> {
     if (!source) return null;
     const remoteUrl = resolveAllowedRemoteImageUrl(source);
@@ -4713,27 +4707,16 @@ class MobileReviewApp {
       }
     }
 
-    const requestId = ++this.imageRequest;
     const absolute = /^(?:\/|[a-z]:[\\/])/i.test(decoded)
       ? decoded
       : root
         ? await join(root, decoded.replace(/^\.\//, "").replace(/\\/g, "/"))
         : decoded;
 
-    try {
-      const canonical = await invoke<string>("resolve_image_path", { source: absolute });
-      const url = convertFileSrc(canonical);
-      // La ruta canónica puede ser válida y aun así no cargar por el protocolo
-      // de assets; se comprueba antes de darla por buena.
-      if (await this.imageUrlLoads(url)) {
-        if (requestId === this.imageRequest) this.imageUrls.set(source, url);
-        return url;
-      }
-      console.warn("La URL de recurso no cargó; se intentará leer la imagen por IPC:", url);
-    } catch (error) {
-      console.warn("La URL de recurso falló; se intentará leer la imagen por IPC:", error);
-    }
-
+    // Tauri (p. ej. Linux/WebKitGTK) puede responder 403 a `asset://`. El
+    // probe `<img>` (`imageUrlLoads`) dispara un `[Error] 403` nativo en
+    // consola y siempre cae al fallback; se omite el ruido. `read_image_data`
+    // (Rust, `resolve_vault_path`) siempre lee el archivo → `blob:` fiable.
     try {
       const bytes = await invoke<number[]>("read_image_data", { source: absolute });
       const extension = decoded.split(/[?#]/, 1)[0].split(".").pop()?.toLowerCase() || "png";
