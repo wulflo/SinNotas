@@ -2823,7 +2823,6 @@ class MobileReviewApp {
     const content = block.type === "image" && block.imageAlt
       ? `![${block.imageAlt}](${block.content})`
       : block.content;
-    rendered.innerHTML = renderMarkdownToHtml(content);
     const resolveImagesIn = (rootEl: HTMLElement): void => {
       rootEl.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
         void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
@@ -2831,7 +2830,31 @@ class MobileReviewApp {
         });
       });
     };
-    resolveImagesIn(rendered);
+    if (block.type === "image") {
+      // renderBlocksTree hace `block-image-*` + `ImageBlock`, no `renderMarkdownToHtml`
+      // (que NO emite `<img>` y escapa raw HTML). Renderizar imagen explícito.
+      const visible = content.split(/\r?\n/);
+      const imageSource = (visible[0] || "").trim();
+      const imageText = visible.slice(1).join("\n").trim();
+      const img = document.createElement("img");
+      img.className = "mobile-page-image block-image-node max-w-full h-auto";
+      img.alt = block.imageAlt || "Imagen";
+      img.dataset.imageSource = imageSource;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.draggable = false;
+      rendered.replaceChildren(img);
+      if (imageText) {
+        const textEl = document.createElement("div");
+        textEl.className = "block-image-preview-text";
+        textEl.innerHTML = renderMarkdownToHtml(imageText);
+        rendered.appendChild(textEl);
+      }
+      void this.resolveImageUrl(imageSource).then((url) => { if (url) img.src = url; });
+    } else {
+      rendered.innerHTML = renderMarkdownToHtml(content);
+      resolveImagesIn(rendered);
+    }
     rendered.title = "Pulsar para editar este bloque";
 
     // LIVE PREVIEW por bullet: rendered por defecto; activo raw; los demás renderizados; blur→render.
