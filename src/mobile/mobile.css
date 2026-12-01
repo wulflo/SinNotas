@@ -2727,7 +2727,7 @@ body.mobile-review-body {
 
 .mobile-page-block {
   padding: 8px 0;
-  border-bottom: 1px solid var(--mobile-border);
+  border: 0;
 }
 
 .mobile-page-block-render {
@@ -2741,14 +2741,15 @@ body.mobile-review-body {
 
 .mobile-page-block-input {
   width: 100%;
-  min-height: 64px;
-  padding: 8px 10px;
-  border: 1px solid var(--mobile-border);
-  border-radius: 10px;
-  background: var(--mobile-bg-soft);
-  color: var(--mobile-text);
-  font-family: var(--mobile-mono);
-  font-size: calc(13px * var(--mobile-font-scale, 1));
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  accent-color: inherit;
+  resize: none;
 }
 
 /* Retención y Mazos ocupan toda la pantalla (con márgenes), no una ventana
