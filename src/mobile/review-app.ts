@@ -36,7 +36,7 @@ import { MobileOcclusionEditor } from "./occlusion-editor";
 import { isRemoteImageSource, resolveAllowedRemoteImageUrl } from "../editor/url-safety";
 import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
 import { renderMarkdownToHtml, sanitizeHtml } from "../editor/markdown";
-import { applyFormatting, findNodeLocation, getAllBlocksFlat, insertBlockAfter, removeBlocks } from "../editor/tree-engine";
+import { applyFormatting, findNodeLocation, getAllBlocksFlat, removeBlocks } from "../editor/tree-engine";
 import { splitBlockProperties } from "../editor/flashcard-markers";
 import { initialVaultPages, isSafVaultRoot, VaultStore } from "../store/vault";
 import { ReviewProgressStore, type ReviewProgressEvent } from "../store/review-progress";
@@ -2774,7 +2774,7 @@ class MobileReviewApp {
   private applyPageFormat(format: "bold" | "italic" | "underline" | "strike"): void {
     const textarea = document.activeElement instanceof HTMLTextAreaElement && this.refs.pageBlocks.contains(document.activeElement)
       ? document.activeElement
-      : this.refs.pageBlocks.querySelector<HTMLTextAreaElement>("textarea");
+      : this.refs.pageBlocks.querySelector<HTMLTextAreaElement>("textarea:not([hidden])");
     if (!textarea) return;
     const start = textarea.selectionStart ?? 0;
     const end = textarea.selectionEnd ?? 0;
@@ -2800,30 +2800,6 @@ class MobileReviewApp {
     }
   }
 
-  private pageRenderedSource: PageData | null = null;
-
-  /** Enter: añade un bullet vacío después (tree-engine insertBlockAfter) y persiste. */
-  private async addBlockAfterBlock(blockId: string, currentValue: string): Promise<void> {
-    const page = this.pageRenderedSource ?? this.pages.find((candidate) => candidate.title === this.refs.pageTitle.textContent);
-    if (!page) return;
-    const block = getAllBlocksFlat(page.blocks).find((candidate) => candidate.id === blockId);
-    if (block) block.content = currentValue;
-    const result = insertBlockAfter(page.blocks, blockId, "");
-    if (!result) return;
-    page.blocks = result.newTree;
-    try {
-      await this.vault.savePage(page);
-      this.pages = this.vault.getPages();
-    } catch (error) {
-      console.error("No se pudo añadir el bullet:", error);
-    }
-    const focusId = result.newBlockId;
-    this.openPageEditor(page);
-    // enfocar el nuevo bullet
-    const newArea = this.refs.pageBlocks.querySelector<HTMLTextAreaElement>(`[data-block-id="${focusId}"] textarea`);
-    newArea?.focus();
-  }
-
   private openPageEditor(page: PageData): void {
     this.refs.pageTitle.textContent = page.title;
     // Renombrar nota (título = nombre de archivo; `vault.renamePage` valida).
@@ -2831,17 +2807,7 @@ class MobileReviewApp {
     this.pageRenameOriginalTitle = page.title;
     this.pageRenameInput.onchange = () => { void this.renameCurrentPage(); };
     this.pageRenameInput.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); void this.renameCurrentPage(); } };
-    // Editor de nota en LIVE PREVIEW (sin toggle, no solo campos): viñetas
-    // visibles + renderizado saneado + editar en vivo + Enter añade bullet como Desktop.
-    this.pageRenderedSource = page;
     this.refs.pageBlocks.replaceChildren();
-    const resolveImagesIn = (rootEl: HTMLElement): void => {
-      rootEl.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
-        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
-          if (url) image.src = url;
-        });
-      });
-    };
     for (const block of getAllBlocksFlat(page.blocks)) {
       const wrapper = document.createElement("div");
       wrapper.className = "mobile-page-block";
@@ -2853,28 +2819,26 @@ class MobileReviewApp {
         ? `![${block.imageAlt}](${block.content})`
         : block.content;
       rendered.innerHTML = renderMarkdownToHtml(content);
-      resolveImagesIn(rendered);
+      // Las imágenes se resuelven con el mismo mecanismo que el repaso.
+      rendered.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
+          if (url) image.src = url;
+        });
+      });
+      rendered.title = "Pulsar para editar este bloque";
 
       const textarea = document.createElement("textarea");
       textarea.className = "mobile-page-block-input";
       textarea.rows = Math.max(2, content.split("\n").length);
       textarea.value = content;
+      textarea.hidden = true;
       textarea.spellcheck = false;
 
-      // live preview: el renderizado del bloque se actualiza mientras escribes.
-      textarea.addEventListener("input", () => {
-        block.content = textarea.value;
-        rendered.innerHTML = renderMarkdownToHtml(textarea.value);
-        resolveImagesIn(rendered);
+      rendered.addEventListener("click", () => {
+        rendered.hidden = true;
+        textarea.hidden = false;
+        textarea.focus();
       });
-      // Enter añade un nuevo bullet después (como Desktop). Shift+Enter = nueva línea.
-      textarea.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-          event.preventDefault();
-          void this.addBlockAfterBlock(block.id, textarea.value);
-        }
-      });
-
       wrapper.append(rendered, textarea);
       this.refs.pageBlocks.appendChild(wrapper);
     }
