@@ -36,7 +36,7 @@ import { MobileOcclusionEditor } from "./occlusion-editor";
 import { isRemoteImageSource, resolveAllowedRemoteImageUrl } from "../editor/url-safety";
 import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
 import { renderMarkdownToHtml, sanitizeHtml } from "../editor/markdown";
-import { findNodeLocation, getAllBlocksFlat, removeBlocks } from "../editor/tree-engine";
+import { applyFormatting, findNodeLocation, getAllBlocksFlat, removeBlocks } from "../editor/tree-engine";
 import { splitBlockProperties } from "../editor/flashcard-markers";
 import { initialVaultPages, isSafVaultRoot, VaultStore } from "../store/vault";
 import { ReviewProgressStore, type ReviewProgressEvent } from "../store/review-progress";
@@ -411,6 +411,8 @@ class MobileReviewApp {
   private cardEditRows: CardMiniEditorRow[] = [];
   private occlusionEditing: OcclusionEditingContext | null = null;
   private mobileOcclusionEditor: MobileOcclusionEditor | null = null;
+  private pageRenameInput!: HTMLInputElement;
+  private pageRenameOriginalTitle = "";
   private journalCalendarMonth: Date = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   private accent: AccentColor = DEFAULT_ACCENT;
   private notesSearch = "";
@@ -465,6 +467,7 @@ class MobileReviewApp {
     activeDeckName: HTMLElement;
     pageSheet: HTMLElement;
     pageTitle: HTMLElement;
+    pageRename: HTMLInputElement;
     pageBlocks: HTMLElement;
     sectionChip: HTMLElement;
     sectionChipName: HTMLElement;
@@ -655,9 +658,18 @@ class MobileReviewApp {
       <div class="mobile-editor-scrim" data-page-sheet hidden>
         <section class="mobile-editor mobile-page-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-page-title">
           <header class="mobile-editor-header">
-            <h2 id="mobile-page-title"></h2>
+            <h2 id="mobile-page-title" class="mobile-page-title-heading"></h2>
             <button class="mobile-icon-button" type="button" data-action="close-page" aria-label="Cerrar nota">${MOBILE_ICONS.close}</button>
           </header>
+          <div class="mobile-page-rename-row">
+            <input type="text" class="mobile-page-rename" data-page-rename aria-label="Renombrar nota" placeholder="Nombre de la nota" />
+          </div>
+          <div class="mobile-page-format" role="toolbar" aria-label="Formato">
+            <button type="button" data-page-format="bold" title="Negrita" aria-label="Negrita"><strong>B</strong></button>
+            <button type="button" data-page-format="italic" title="Cursiva" aria-label="Cursiva"><em>I</em></button>
+            <button type="button" data-page-format="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button>
+            <button type="button" data-page-format="strike" title="Tachado" aria-label="Tachado"><s>S</s></button>
+          </div>
           <div class="mobile-editor-scroll" data-page-blocks></div>
           <footer class="mobile-editor-actions">
             <button class="mobile-secondary" type="button" data-action="close-page">Cancelar</button>
@@ -965,6 +977,7 @@ class MobileReviewApp {
       pageSheet: requireElement(this.root, "[data-page-sheet]"),
       pageTitle: requireElement(this.root, "#mobile-page-title"),
       pageBlocks: requireElement(this.root, "[data-page-blocks]"),
+    pageRename: requireElement(this.root, "[data-page-rename]"),
       sectionChip: requireElement(this.root, ".mobile-section-chip"),
       sectionChipName: requireElement(this.root, "[data-section-chip-name]"),
       sectionChipStatus: requireElement(this.root, "[data-section-chip-status]"),
@@ -1264,6 +1277,11 @@ class MobileReviewApp {
     });
     this.refs.editor.addEventListener("click", (event) => {
       if (event.target === this.refs.editor) this.closeEditor();
+    });
+    this.pageRenameInput = this.refs.pageRename;
+    this.root.querySelectorAll<HTMLButtonElement>("[data-page-format]").forEach((button) => {
+      button.addEventListener("mousedown", (event) => event.preventDefault()); // no perder foco/selección
+      button.addEventListener("click", () => this.applyPageFormat((button.dataset.pageFormat || "bold") as "bold" | "italic" | "underline" | "strike"));
     });
     this.refs.pageSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.pageSheet) this.closePageEditor();
@@ -2752,8 +2770,43 @@ class MobileReviewApp {
     container.replaceChildren(calendar);
   }
 
+  /** Formato inline en el textarea con foco, conservando selección. */
+  private applyPageFormat(format: "bold" | "italic" | "underline" | "strike"): void {
+    const textarea = document.activeElement instanceof HTMLTextAreaElement && this.refs.pageBlocks.contains(document.activeElement)
+      ? document.activeElement
+      : this.refs.pageBlocks.querySelector<HTMLTextAreaElement>("textarea:not([hidden])");
+    if (!textarea) return;
+    const start = textarea.selectionStart ?? 0;
+    const end = textarea.selectionEnd ?? 0;
+    const next = applyFormatting(textarea.value, format, start, end);
+    textarea.value = next;
+    textarea.focus();
+  }
+
+  /** Renombrar la nota actual (título = archivo). */
+  private async renameCurrentPage(): Promise<void> {
+    const page = this.pages.find((candidate) => candidate.title === this.pageRenameOriginalTitle);
+    const newTitle = this.pageRenameInput.value.trim();
+    if (!page || !newTitle || newTitle === page.title) { this.pageRenameInput.value = page?.title ?? newTitle; return; }
+    const ok = await this.vault.renamePage(page.id, newTitle);
+    if (ok) {
+      this.pages = this.vault.getPages();
+      this.pageRenameOriginalTitle = newTitle;
+      this.pageRenameInput.value = newTitle;
+      this.refs.pageTitle.textContent = newTitle;
+      this.render();
+    } else {
+      this.pageRenameInput.value = page.title; // revertir
+    }
+  }
+
   private openPageEditor(page: PageData): void {
     this.refs.pageTitle.textContent = page.title;
+    // Renombrar nota (título = nombre de archivo; `vault.renamePage` valida).
+    this.pageRenameInput.value = page.title;
+    this.pageRenameOriginalTitle = page.title;
+    this.pageRenameInput.onchange = () => { void this.renameCurrentPage(); };
+    this.pageRenameInput.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); void this.renameCurrentPage(); } };
     this.refs.pageBlocks.replaceChildren();
     for (const block of getAllBlocksFlat(page.blocks)) {
       const wrapper = document.createElement("div");

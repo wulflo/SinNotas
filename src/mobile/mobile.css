@@ -4466,3 +4466,12 @@ body.mobile-full-editor .workspace {
 .journal-calendar-day.has-journal { background: color-mix(in srgb, var(--ls-accent) 18%, transparent); color: var(--ls-accent); font-weight: 700; }
 .journal-calendar-day.is-today.has-journal { background: var(--ls-accent); color: var(--mobile-bg); }
 .journal-calendar-marker { position: absolute; bottom: 6%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+
+/* Editor de nota Mobile: renombrar + formato inline + bloques. */
+.mobile-page-title-heading { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.mobile-page-rename-row { padding: 0 14px 8px; }
+.mobile-page-rename { width: 100%; min-height: var(--ls-control-height-sm,32px); padding: 6px 10px; border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; font-size: var(--ls-font-size-control,13px); }
+.mobile-page-format { display: flex; gap: 6px; padding: 0 14px 8px; }
+.mobile-page-format button { min-width: 32px; min-height: var(--ls-control-height-sm,32px); border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; cursor: pointer; }
+.mobile-page-block-render[hidden] { display: none; }
+.mobile-page-block-input[hidden] { display: none; }
