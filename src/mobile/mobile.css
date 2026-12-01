@@ -4406,3 +4406,21 @@ body.mobile-full-editor .workspace {
 .mobile-occlusion-editor .image-occlusion-selection { touch-action: none; }
 .mobile-occlusion-editor .image-occlusion-marquee { touch-action: none; }
 .mobile-occlusion-editor .image-occlusion-viewport { overscroll-behavior: contain; }
+
+/* Mobile: misma viñeta centrada para bullets con imagen (básica + cloze). */
+.mobile-question li.flashcard-image-item,
+.mobile-answer li.flashcard-image-item {
+  position: relative;
+  list-style: none;
+  padding-left: 1.2em;
+}
+.mobile-question li.flashcard-image-item::before,
+.mobile-answer li.flashcard-image-item::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 1;
+  color: inherit;
+}

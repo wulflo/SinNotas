@@ -12241,3 +12241,29 @@ sin superficies grises apiladas ni sombras de acento. */
   color: var(--ls-text-muted);
   font-size: var(--ls-font-size-control);
 }
+
+/* =====================================================================
+   Bullet con imagen en tarjetas (básica + cloze): viñeta centrada
+   verticalmente, igual que el editor (`.block-image-line` `align-items:center`).
+   `::marker` no centra sobre `<img display:block>`. Funciona Repasar + explorador.
+   ===================================================================== */
+.card-question li.flashcard-image-item,
+.card-answer li.flashcard-image-item,
+.flashcard-explorer-answer li.flashcard-image-item,
+.cloze-children-notes li.flashcard-image-item {
+  position: relative;
+  list-style: none;
+  padding-left: 1.2em;
+}
+.card-question li.flashcard-image-item::before,
+.card-answer li.flashcard-image-item::before,
+.flashcard-explorer-answer li.flashcard-image-item::before,
+.cloze-children-notes li.flashcard-image-item::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 1;
+  color: inherit;
+}

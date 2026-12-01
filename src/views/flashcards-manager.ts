@@ -729,6 +729,7 @@ export class FlashcardsManager {
     const items: string[] = [];
     for (const block of blocks) {
       let content: string;
+      let imageHtml = "";
       if (block.type === "image") {
         // El bloque imagen guarda la ruta cruda en la primera línea y puede
         // llevar texto en las siguientes (Logseq/Obsidian). `renderInline` no
@@ -737,7 +738,7 @@ export class FlashcardsManager {
         const lines = this.getCardText(block).split(/\r?\n/);
         const source = (lines[0] || "").trim();
         const text = lines.slice(1).join("\n").trim();
-        const imageHtml = source
+        imageHtml = source
           ? `<img class="flashcard-child-image" data-image-source="${escapeHtml(source)}" alt="${escapeHtml(block.imageAlt || source)}">`
           : "";
         content = `${imageHtml}${text ? ` ${renderMarkdownToHtml(text)}` : ""}`;
@@ -747,7 +748,10 @@ export class FlashcardsManager {
       }
       const children = this.formatChildAnswerList(block.children || []);
       if (!content && !children) continue;
-      items.push(`<li>${content}${children}</li>`);
+      // `<li>` con imagen: marcarlo para centrar la viñeta verticalmente como
+      // en el editor (`::marker` no centra sobre un `<img display:block>`).
+      const itemClass = block.type === "image" && imageHtml ? ' class="flashcard-image-item"' : "";
+      items.push(`<li${itemClass}>${content}${children}</li>`);
     }
     return items.length > 0
       ? `<ul class="flashcard-answer-list">${items.join("")}</ul>`
