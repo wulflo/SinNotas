@@ -2848,7 +2848,7 @@ class MobileReviewApp {
       rendered.innerHTML = renderMarkdownToHtml(textarea.value);
       resolveImagesIn(rendered);
     };
-    rendered.addEventListener("click", () => { rendered.hidden = true; textarea.hidden = false; textarea.focus(); });
+    rendered.addEventListener("click", () => { rendered.hidden = true; textarea.hidden = false; textarea.focus(); autoGrow(); });
     // `<textarea>` trunca scrolleando; auto-grow (scrollHeight) para NO truncar en raw.
     const autoGrow = (): void => {
       textarea.style.height = "auto";
