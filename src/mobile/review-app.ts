@@ -88,6 +88,7 @@ import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
 import packageInfo from "../../package.json";
 import { hideAppSplash } from "../splash";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
+import { requestDesktopMode } from "../app-mode";
 import {
   currentLanguage,
   currentLanguagePreference,
@@ -2655,6 +2656,12 @@ class MobileReviewApp {
    * generado (no `window.prompt`, no fiable en WebView Android); renombrar en
    * el editor. `this.pages` (Mobile) se sincroniza con `vault.getPages()`.
    */
+  /** Re-activa el editor completo (`mobile-full-editor`) con `src/desktop.ts`. */
+  private openFullEditor(): void {
+    requestDesktopMode();
+    window.location.reload();
+  }
+
   private createNewPageNote(): void {
     const base = translate("Nueva nota");
     let title = base;
@@ -4049,7 +4056,12 @@ class MobileReviewApp {
       diariesToggle.type = "button";
       diariesToggle.className = "mobile-secondary";
       diariesToggle.textContent = translate("Diarios");
-      actions.append(newNote, diariesToggle);
+      const fullEditor = document.createElement("button");
+      fullEditor.type = "button";
+      fullEditor.className = "mobile-secondary";
+      fullEditor.textContent = translate("Abrir páginas y editor");
+      fullEditor.addEventListener("click", () => this.openFullEditor());
+      actions.append(newNote, diariesToggle, fullEditor);
 
       const pagesContainer = document.createElement("div");
       pagesContainer.className = "mobile-pages-container";
