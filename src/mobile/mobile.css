@@ -1753,7 +1753,7 @@ body.mobile-review-body {
   margin-bottom: 8px;
   padding: 6px 10px;
   border: 1px solid var(--mobile-border);
-  border-radius: 8px;
+  border-radius: var(--ls-radius-sm, 10px);
   background: var(--mobile-bg-soft);
   color: var(--mobile-text);
   font: inherit;
@@ -2702,7 +2702,7 @@ body.mobile-review-body {
   min-height: 72px;
   padding: 12px;
   border: 1px solid var(--mobile-border);
-  border-radius: 10px;
+  border-radius: var(--ls-radius-sm, 10px);
   background: var(--mobile-bg-elevated);
   color: var(--mobile-text);
   font-family: var(--mobile-font);
