@@ -4477,11 +4477,3 @@ body.mobile-full-editor .workspace {
 .mobile-page-format button { min-width: 32px; min-height: var(--ls-control-height-sm,32px); border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; cursor: pointer; }
 .mobile-page-block-render[hidden] { display: none; }
 .mobile-page-block-input[hidden] { display: none; }
-
-/* Editor de nota Mobile: modo Renderizado vs Live + panel renderizado. */
-.mobile-page-mode { display: flex; gap: 6px; padding: 0 14px 8px; }
-.mobile-page-mode button { min-height: var(--ls-control-height-sm,32px); padding: 4px 12px; border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; font-size: var(--ls-font-size-control,13px); cursor: pointer; }
-.mobile-page-mode button.active { border-color: var(--ls-accent); color: var(--ls-accent); background: var(--ls-accent-subtle); }
-.mobile-page-rendered { padding: 14px; }
-.mobile-page-rendered[hidden] { display: none; }
-.mobile-page-blocks[hidden], [data-page-blocks][hidden] { display: none; }
