@@ -4477,3 +4477,12 @@ body.mobile-full-editor .workspace {
 .mobile-page-format button { min-width: 32px; min-height: var(--ls-control-height-sm,32px); border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; cursor: pointer; }
 .mobile-page-block-render[hidden] { display: none; }
 .mobile-page-block-input[hidden] { display: none; }
+
+/* Editor de nota Mobile en LIVE PREVIEW: viñetas visibles + render + source + Enter. */
+.mobile-page-block { padding: 8px 0; border-bottom: 1px solid var(--mobile-border); }
+.mobile-page-block-render { margin-bottom: 6px; }
+.mobile-page-block-render ul, .mobile-page-block-render ol { margin: 0.25em 0; padding-left: 1.4em; }
+.mobile-page-block-render ul { list-style-type: disc; }
+.mobile-page-block-render ol { list-style-type: decimal; }
+.mobile-page-block-render li { margin: 0.2em 0; }
+.mobile-page-block-input { display: block; width: 100%; box-sizing: border-box; }
