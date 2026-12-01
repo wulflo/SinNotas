@@ -1754,6 +1754,7 @@ body.mobile-review-body {
   padding: 6px 10px;
   border: 1px solid var(--mobile-border);
   border-radius: var(--ls-radius-sm, 10px);
+  accent-color: var(--ls-accent);
   background: var(--mobile-bg-soft);
   color: var(--mobile-text);
   font: inherit;
@@ -2703,6 +2704,7 @@ body.mobile-review-body {
   padding: 12px;
   border: 1px solid var(--mobile-border);
   border-radius: var(--ls-radius-sm, 10px);
+  accent-color: var(--ls-accent);
   background: var(--mobile-bg-elevated);
   color: var(--mobile-text);
   font-family: var(--mobile-font);
