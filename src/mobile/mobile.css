@@ -4338,3 +4338,55 @@ body.mobile-full-editor .workspace {
 /* Estructura del toolbar: fila + grupos sin solaparse. */
 .mobile-occlusion-editor .image-occlusion-toolbar { align-items: flex-end; }
 .mobile-occlusion-editor .oc-icon-btn { flex: 0 0 auto; }
+
+/* Portado de escritorio: la imagen ocupa todo el tamaño disponible y las
+   herramientas van en una SIDEBAR A LA DERECHA (grid 2 columnas, min-height:0,
+   scroll propio), igual que `.image-occlusion-dialog` de style.css. */
+.mobile-occlusion-editor {
+  width: min(1400px, 100%);
+  max-height: none;
+  height: min(96dvh, 1000px);
+}
+.mobile-occlusion-editor .mobile-occlusion-host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 32vw, 320px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+/* imagen: ocupa todo el alto, centrada, scroll interno, margen para no tocar borde */
+.mobile-occlusion-editor .image-occlusion-viewport {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 55%, var(--ls-border-color));
+  border-radius: 12px;
+  background: var(--mobile-bg-soft);
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+  align-items: center;
+  justify-content: center;
+}
+/* sidebar derecha: una sola superficie, herramientas + áreas, scroll propio */
+.mobile-occlusion-editor .image-occlusion-sidebar {
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 55%, var(--ls-border-color));
+  border-radius: 12px;
+  background: var(--mobile-bg-soft);
+}
+/* Android estrecho en vertical: no romper; sidebar derecha sigue, más angosta */
+@media (max-width: 520px) {
+  .mobile-occlusion-editor .mobile-occlusion-host {
+    grid-template-columns: minmax(0, 1fr) clamp(150px, 38vw, 200px);
+    gap: 8px;
+  }
+  .mobile-occlusion-editor .image-occlusion-viewport { padding: 10px; }
+  .mobile-occlusion-editor .image-occlusion-sidebar { padding: 8px; }
+}

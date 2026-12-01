@@ -360,14 +360,21 @@ export class MobileOcclusionEditor {
     });
 
     document.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("resize", this.onResize);
     migrateSelect(this.modeSelect);
     migrateSelect(this.shapeSelect);
   }
 
   destroy(): void {
     document.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("resize", this.onResize);
     this.cancelPointer();
   }
+
+  private readonly onResize = (): void => {
+    this.fitImageToViewport();
+    this.render();
+  };
 
   getRegions(): ImageOcclusionRegion[] { return this.regions.map(cloneRegion); }
   getMode(): OcclusionMode { return this.mode; }
@@ -836,7 +843,11 @@ export class MobileOcclusionEditor {
     this.stage.classList.remove("has-error");
     this.stage.style.removeProperty("width");
     this.stage.style.removeProperty("height");
-    image.onload = () => { this.fitImageToViewport(); this.render(); };
+    image.onload = () => {
+      this.fitImageToViewport(); this.render();
+      // Re-fit tras aplicar el layout de grid/dvh en Android.
+      requestAnimationFrame(() => { this.fitImageToViewport(); this.render(); });
+    };
     image.onerror = () => { this.stage.classList.add("has-error"); this.onError(translate("No se pudo cargar la imagen para editar la oclusión.")); };
     void this.resolveImageUrl(this.source).then((url) => {
       if (!url) { this.stage.classList.add("has-error"); this.onError(translate("No se pudo cargar la imagen para editar la oclusión.")); return; }
