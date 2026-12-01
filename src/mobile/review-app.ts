@@ -36,7 +36,7 @@ import { MobileOcclusionEditor } from "./occlusion-editor";
 import { isRemoteImageSource, resolveAllowedRemoteImageUrl } from "../editor/url-safety";
 import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
 import { renderMarkdownToHtml, sanitizeHtml } from "../editor/markdown";
-import { applyFormatting, findNodeLocation, getAllBlocksFlat, removeBlocks } from "../editor/tree-engine";
+import { applyFormatting, findNodeLocation, insertBlockAfter, removeBlocks } from "../editor/tree-engine";
 import { splitBlockProperties } from "../editor/flashcard-markers";
 import { initialVaultPages, isSafVaultRoot, VaultStore } from "../store/vault";
 import { ReviewProgressStore, type ReviewProgressEvent } from "../store/review-progress";
@@ -2800,6 +2800,103 @@ class MobileReviewApp {
     }
   }
 
+  /** Renderiza un bullet (rendered + raw + live-preview) y sus hijos anidados. */
+  private renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
+    const wrapper = document.createElement("div");
+    wrapper.className = "block-item mobile-page-block";
+    wrapper.dataset.id = block.id;
+    wrapper.dataset.blockId = block.id;
+
+    const row = document.createElement("div");
+    row.className = "block-row";
+
+    // viñeta + sangria
+    const handle = document.createElement("div");
+    handle.className = "block-bullet-handle";
+    const bullet = document.createElement("div");
+    bullet.className = `block-bullet bullet-dot${block.children?.length && block.collapsed ? " has-collapsed-children" : ""}`;
+    handle.appendChild(bullet);
+    row.appendChild(handle);
+
+    const rendered = document.createElement("div");
+    rendered.className = "mobile-page-block-render block-editor-rendered markdown-rendered";
+    const content = block.type === "image" && block.imageAlt
+      ? `![${block.imageAlt}](${block.content})`
+      : block.content;
+    rendered.innerHTML = renderMarkdownToHtml(content);
+    const resolveImagesIn = (rootEl: HTMLElement): void => {
+      rootEl.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
+          if (url) image.src = url;
+        });
+      });
+    };
+    resolveImagesIn(rendered);
+    rendered.title = "Pulsar para editar este bloque";
+
+    // LIVE PREVIEW por bullet: rendered por defecto; activo raw; los demás renderizados; blur→render.
+    rendered.hidden = false;
+
+    const textarea = document.createElement("textarea");
+    textarea.className = "mobile-page-block-input block-editor-raw";
+    textarea.rows = Math.max(2, content.split("\n").length);
+    textarea.value = content;
+    textarea.hidden = true;
+    textarea.spellcheck = false;
+
+    const reRender = (): void => {
+      rendered.innerHTML = renderMarkdownToHtml(textarea.value);
+      resolveImagesIn(rendered);
+    };
+    rendered.addEventListener("click", () => { rendered.hidden = true; textarea.hidden = false; textarea.focus(); });
+    textarea.addEventListener("input", () => { block.content = textarea.value; });
+    // Enter añade nuevo bullet después (como Desktop); Shift+Enter = nueva línea.
+    textarea.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        void this.addBlockAfterBlock(page, block.id, textarea.value);
+      }
+    });
+    textarea.addEventListener("blur", () => { reRender(); rendered.hidden = false; textarea.hidden = true; });
+
+    row.append(rendered, textarea);
+    wrapper.appendChild(row);
+
+    // hijos: <ul> anidado con sangria
+    if (block.children?.length && !block.collapsed) {
+      const childList = document.createElement("ul");
+      childList.className = "block-children";
+      this.renderNoteBlockTree(childList, block.children, page, 1);
+      wrapper.appendChild(childList);
+    }
+    return wrapper;
+  }
+
+  /** Enter: añade un bullet vacío después (`insertBlockAfter`) y persiste. */
+  private async addBlockAfterBlock(page: PageData, blockId: string, currentValue: string): Promise<void> {
+    const loc = findNodeLocation(page.blocks, blockId);
+    if (loc) loc.parentList[loc.index].content = currentValue;
+    const result = insertBlockAfter(page.blocks, blockId, "");
+    if (!result) return;
+    page.blocks = result.newTree;
+    try {
+      await this.vault.savePage(page);
+      this.pages = this.vault.getPages();
+    } catch (error) { console.error("No se pudo añadir el bullet:", error); }
+    const focusId = result.newBlockId;
+    this.openPageEditor(page);
+    this.refs.pageBlocks.querySelector<HTMLElement>(`[data-block-id="${focusId}"]`)?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+  }
+
+  /** Renderiza bullets anidados `<ul class="block-children">`. */
+  private renderNoteBlockTree(container: HTMLElement, blocks: BlockNode[], page: PageData, _depth: number): void {
+    const list = document.createElement("ul");
+    list.className = "blocks-tree block-children";
+    for (const block of blocks) list.appendChild(this.renderNoteBlock(block, page));
+    if (list.children.length === 0) return;
+    container.appendChild(list);
+  }
+
   private openPageEditor(page: PageData): void {
     this.refs.pageTitle.textContent = page.title;
     // Renombrar nota (título = nombre de archivo; `vault.renamePage` valida).
@@ -2808,61 +2905,10 @@ class MobileReviewApp {
     this.pageRenameInput.onchange = () => { void this.renameCurrentPage(); };
     this.pageRenameInput.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); void this.renameCurrentPage(); } };
     this.refs.pageBlocks.replaceChildren();
-    for (const block of getAllBlocksFlat(page.blocks)) {
-      const wrapper = document.createElement("div");
-      wrapper.className = "mobile-page-block";
-      wrapper.dataset.blockId = block.id;
-
-      const rendered = document.createElement("div");
-      rendered.className = "mobile-page-block-render markdown-rendered";
-      const content = block.type === "image" && block.imageAlt
-        ? `![${block.imageAlt}](${block.content})`
-        : block.content;
-      rendered.innerHTML = renderMarkdownToHtml(content);
-      // Las imágenes se resuelven con el mismo mecanismo que el repaso.
-      rendered.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
-        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
-          if (url) image.src = url;
-        });
-      });
-      rendered.title = "Pulsar para editar este bloque";
-
-      // LIVE PREVIEW por bullet: por defecto RENDERIZADO; el bullet que estás
-      // editando se muestra SIN renderizar (raw); los demás renderizados; al
-      // salir del bullet (blur) o ir a otro → se vuelve a renderizar.
-      rendered.hidden = false;
-
-      const textarea = document.createElement("textarea");
-      textarea.className = "mobile-page-block-input";
-      textarea.rows = Math.max(2, content.split("\n").length);
-      textarea.value = content;
-      textarea.hidden = true;
-      textarea.spellcheck = false;
-
-      const reRender = (): void => {
-        rendered.innerHTML = renderMarkdownToHtml(textarea.value);
-        rendered.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
-          void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
-            if (url) image.src = url;
-          });
-        });
-      };
-      const showRaw = (): void => {
-        rendered.hidden = true;
-        textarea.hidden = false;
-        textarea.focus();
-      };
-      const showRendered = (): void => {
-        reRender();
-        rendered.hidden = false;
-        textarea.hidden = true;
-      };
-      rendered.addEventListener("click", showRaw);
-      // al salir del bullet o ir a otro → re-renderizar
-      textarea.addEventListener("blur", showRendered);
-      wrapper.append(rendered, textarea);
-      this.refs.pageBlocks.appendChild(wrapper);
-    }
+    // OUTLINER en bullets con indentación: renderizar árbol ANIDADO `<ul>` +
+    // `.block-row` + `.block-bullet`, no bloques planos. Cada bullet conserva
+    // rendered→raw + live-preview.
+    this.renderNoteBlockTree(this.refs.pageBlocks, page.blocks, page, 0);
     this.refs.pageSheet.hidden = false;
     this.syncOverlayState();
   }

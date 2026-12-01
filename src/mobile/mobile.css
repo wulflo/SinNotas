@@ -4481,3 +4481,13 @@ body.mobile-full-editor .workspace {
 .mobile-page-format button { min-width: 32px; min-height: var(--ls-control-height-sm,32px); border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm,10px); background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font: inherit; cursor: pointer; }
 .mobile-page-block-render[hidden] { display: none; }
 .mobile-page-block-input[hidden] { display: none; }
+
+/* Outliner en bullets con indentación (paridad renderBlocksTree) — Mobile. */
+.mobile-page-editor .blocks-tree, .mobile-page-editor .block-children { list-style: none; margin: 0; padding-left: 0; }
+.mobile-page-editor .block-children { padding-left: 1.4em; margin-left: 0.2em; border-left: 1px solid var(--mobile-border); }
+.mobile-page-editor .block-item { margin: 0; padding: 0; border: 0; }
+.mobile-page-editor .block-row { display: flex; align-items: flex-start; gap: 6px; }
+.mobile-page-editor .block-bullet-handle { flex: 0 0 auto; padding-top: 0.45em; }
+.mobile-page-editor .block-bullet, .mobile-page-editor .bullet-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: block; }
+.mobile-page-editor .mobile-page-block-render { flex: 1 1 auto; min-width: 0; }
+.mobile-page-editor .mobile-page-block-input { flex: 1 1 auto; min-width: 0; }
