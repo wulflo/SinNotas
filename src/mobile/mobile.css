@@ -4491,3 +4491,18 @@ body.mobile-full-editor .workspace {
 .mobile-page-editor .block-bullet, .mobile-page-editor .bullet-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: block; }
 .mobile-page-editor .mobile-page-block-render { flex: 1 1 auto; min-width: 0; }
 .mobile-page-editor .mobile-page-block-input { flex: 1 1 auto; min-width: 0; }
+
+/* Editor de nota Mobile: usar más pantalla, no ventana pequeña. */
+.mobile-editor-scrim[data-page-sheet] { padding: 8px; padding-bottom: max(8px, var(--mobile-safe-area-bottom)); align-items: stretch; }
+.mobile-editor-scrim[data-page-sheet] .mobile-page-editor {
+  width: 100%;
+  max-width: min(1100px, 100%);
+  margin: 0 auto;
+  max-height: calc(100dvh - 16px - max(8px, var(--mobile-safe-area-bottom)));
+  height: calc(100dvh - 16px - max(8px, var(--mobile-safe-area-bottom)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mobile-page-editor .mobile-editor-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.mobile-page-editor .mobile-editor-header, .mobile-page-editor .mobile-editor-actions { flex: 0 0 auto; }
