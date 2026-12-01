@@ -22,6 +22,28 @@ describe("image-attachment", () => {
     });
   });
 
+  it("parsea texto en la misma línea del Markdown sin perder la imagen", () => {
+    expect(parseImageAttachment("![foto](assets/foto.png) texto junto a la imagen")).toEqual({
+      source: "assets/foto.png",
+      alt: "foto",
+      text: "texto junto a la imagen",
+    });
+    expect(
+      resolveEditedAttachment("![foto](assets/foto.png) texto")
+    ).toEqual({
+      kind: "image",
+      attachment: { source: "assets/foto.png", alt: "foto", text: "texto" },
+    });
+  });
+
+  it("combina texto en la misma línea con líneas continuadas", () => {
+    expect(parseImageAttachment("![foto](assets/foto.png) primera\nsegunda")).toEqual({
+      source: "assets/foto.png",
+      alt: "foto",
+      text: "primera\nsegunda",
+    });
+  });
+
   it("no revela un link falso para data: (modo web)", () => {
     const source = "data:image/png;base64,AAAA";
     expect(isInlineImageSource(source)).toBe(true);

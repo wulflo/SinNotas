@@ -14,7 +14,7 @@ import {
   stripSystemProperties,
   stripTaskStatus,
 } from "../editor/markdown";
-import { parseImageOcclusions } from "../editor/image-occlusion";
+import { occlusionGroupKey, parseImageOcclusions, parseOcclusionMode } from "../editor/image-occlusion";
 import { escapeHtml } from "../editor/html";
 
 export type FlashcardReviewOrder = "new-first" | "reviews-first" | "mixed";
@@ -38,8 +38,7 @@ function normalizeCardSearchText(value: string): string {
 /** Campos editables de una tarjeta, separados de sus propiedades y prefijo. */
 export interface EditableCardFields {
   question: string;
-  answer: string;
-  /** Para cloze: el texto completo (pregunta y respuesta comparten fuente). */
+  /** Texto completo del bullet (la respuesta son los bullets hijos). */
   text: string;
 }
 
@@ -81,12 +80,44 @@ function scheduleNumbersEqual(left: number | undefined, right: number | undefine
   return Math.abs(left - right) <= 1e-9 * scale;
 }
 
+/**
+ * Parsea fechas ISO/`YYYY-MM-DD` sin `Date.parse`: ese coste aparecía una vez
+ * por tarjeta al abrir la bóveda. `Date.UTC` sobre componentes es mucho más
+ * barato y cubre los formatos que escribe el propio motor (`2026-11-30`,
+ * `2026-11-30T10:00:00.000Z`, con offset). Para formatos exóticos se mantiene
+ * el fallback.
+ */
+const ISO_DATE_RE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+export function parseIsoMs(value: string): number {
+  const match = ISO_DATE_RE.exec(value.trim());
+  if (!match) return Date.parse(value);
+  const [, year, month, day, hour, minute, second, millis, zone] = match;
+  let time = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour ?? 0),
+    Number(minute ?? 0),
+    Number(second ?? 0),
+    Number((millis ?? "0").padEnd(3, "0"))
+  );
+  if (zone && zone !== "Z") {
+    const sign = zone[0] === "-" ? -1 : 1;
+    const digits = zone.slice(1).replace(":", "");
+    const offsetMinutes = Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2));
+    time -= sign * offsetMinutes * 60_000;
+  }
+  return time;
+}
+
 /** Compara fechas ISO aunque difieran en la representación de la zona horaria. */
 function scheduleDatesEqual(left: string | undefined, right: string | undefined): boolean {
   if (left === right) return true;
   if (!left || !right) return false;
-  const leftTime = Date.parse(left);
-  const rightTime = Date.parse(right);
+  const leftTime = parseIsoMs(left);
+  const rightTime = parseIsoMs(right);
   return Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime === rightTime;
 }
 
@@ -409,15 +440,36 @@ export class FlashcardsManager {
     return FlashcardsManager.readProperty(content, "created-at");
   }
 
+  /** Sincroniza las fechas numéricas con las propiedades textuales. */
+  private syncNumericDates(card: Flashcard): void {
+    card.dueMs = card.dueDate ? parseIsoMs(card.dueDate) : undefined;
+    if (card.dueMs !== undefined && !Number.isFinite(card.dueMs)) card.dueMs = undefined;
+    const lastReviewed = card.fsrs.lastReviewDate;
+    card.lastReviewedMs = lastReviewed ? parseIsoMs(lastReviewed) : undefined;
+    if (card.lastReviewedMs !== undefined && !Number.isFinite(card.lastReviewedMs)) {
+      card.lastReviewedMs = undefined;
+    }
+  }
+
   private isDue(card: Flashcard, now: Date): boolean {
+    // Una `due-date` explícita es la única verdad: vencida si ya pasó o es justo
+    // ahora (`due <= now`, precisión de milisegundos, no «hoy vs ahora»). Una
+    // tarjeta programada a +1/+2/+5 min no aparece hasta ese momento y una
+    // calificación que pospone (p. ej. 1 min) no la vence antes. Un
+    // `interval-days` a 0/ausente NO puede convertirla en siempre vencida.
+    // `due-date` (fuente de verdad) tiene prioridad sobre `dueMs` (derivado,
+    // puede quedar obsoleto si se muta `due-date` sin re-sincronizar).
+    const dueDateMs = card.dueDate ? parseIsoMs(card.dueDate) : Number.NaN;
+    const dueMs = card.dueMs ?? Number.NaN;
+    const explicitDue = Number.isFinite(dueDateMs) ? dueDateMs : (Number.isFinite(dueMs) ? dueMs : Number.NaN);
+    if (Number.isFinite(explicitDue)) return explicitDue <= now.getTime();
+
+    // Sin `due-date` finita: tarjeta nueva o legacy sin vencimiento explícito.
     const lastReviewed = card.fsrs.lastReviewDate;
     if (!lastReviewed) return true;
 
-    const reviewedAt = Date.parse(lastReviewed);
+    const reviewedAt = card.lastReviewedMs ?? parseIsoMs(lastReviewed);
     if (!Number.isFinite(reviewedAt)) return true;
-
-    const dueDate = card.dueDate ? Date.parse(card.dueDate) : Number.NaN;
-    if (Number.isFinite(dueDate) && dueDate <= now.getTime()) return true;
 
     const elapsedDays = (now.getTime() - reviewedAt) / 86_400_000;
     return elapsedDays >= card.lastIntervalDays;
@@ -440,7 +492,7 @@ export class FlashcardsManager {
     const intervalMatch = content.match(/(?:interval-days|card-last-interval)::\s*([\d.]+)/i);
     if (!lastReviewedMatch || !intervalMatch) return null;
 
-    const reviewedAt = Date.parse(lastReviewedMatch[1]);
+    const reviewedAt = parseIsoMs(lastReviewedMatch[1]);
     const intervalDays = Number(intervalMatch[1]);
     if (!Number.isFinite(reviewedAt) || !Number.isFinite(intervalDays) || intervalDays < 0) {
       return null;
@@ -448,7 +500,7 @@ export class FlashcardsManager {
 
     const dueDate = computeDueDate(reviewedAt, intervalDays);
     const existingDueDate = content.match(/(?:^|\n)due-date::\s*(\S+)/i)?.[1];
-    if (existingDueDate && Date.parse(existingDueDate) === Date.parse(dueDate)) return null;
+    if (existingDueDate && parseIsoMs(existingDueDate) === parseIsoMs(dueDate)) return null;
 
     const withoutDueDate = content.replace(/\n?due-date::[^\n]*/gi, "").trimEnd();
     return `${withoutDueDate}\ndue-date:: ${dueDate}`;
@@ -481,7 +533,7 @@ export class FlashcardsManager {
       Number.isFinite(parsedStabilityFast) && parsedStabilityFast > 0
         ? parsedStabilityFast
         : stability * 0.8;
-    const reviewedAt = Date.parse(reviewedMatch[1]);
+    const reviewedAt = parseIsoMs(reviewedMatch[1]);
     if (!Number.isFinite(stability) || stability <= 0 || !Number.isFinite(reviewedAt)) return null;
 
     const intervalDays = new FSRSEngine(parameters).nextInterval({
@@ -541,7 +593,7 @@ export class FlashcardsManager {
     if (!stabilityMatch || !lastReviewedMatch) return null;
 
     const stability = Number(stabilityMatch[1]);
-    const reviewedAt = Date.parse(lastReviewedMatch[1]);
+    const reviewedAt = parseIsoMs(lastReviewedMatch[1]);
     if (!Number.isFinite(stability) || stability <= 0 || !Number.isFinite(reviewedAt)) {
       return null;
     }
@@ -653,8 +705,8 @@ export class FlashcardsManager {
 
     const isNew = (card: Flashcard) => !card.fsrs.lastReviewDate || card.fsrs.reps === 0;
     const byDueDate = (left: Flashcard, right: Flashcard) => {
-      const leftTime = left.dueDate ? Date.parse(left.dueDate) : Number.POSITIVE_INFINITY;
-      const rightTime = right.dueDate ? Date.parse(right.dueDate) : Number.POSITIVE_INFINITY;
+      const leftTime = left.dueMs ?? (left.dueDate ? parseIsoMs(left.dueDate) : Number.POSITIVE_INFINITY);
+      const rightTime = right.dueMs ?? (right.dueDate ? parseIsoMs(right.dueDate) : Number.POSITIVE_INFINITY);
       const safeLeft = Number.isFinite(leftTime) ? leftTime : Number.POSITIVE_INFINITY;
       const safeRight = Number.isFinite(rightTime) ? rightTime : Number.POSITIVE_INFINITY;
       return safeLeft - safeRight || left.pageTitle.localeCompare(right.pageTitle);
@@ -785,13 +837,13 @@ export class FlashcardsManager {
    * referencia que sobreviva a esos cambios para no aplicar un repaso a la
    * tarjeta equivocada. Se guarda solo un hash, nunca el texto de la nota.
    */
-  public static cardFingerprint(content: string, cardType: FlashcardType): string {
+  public static cardFingerprint(content: string, cardType: FlashcardType, discriminator = ""): string {
     const visible = stripSystemProperties(content)
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
     let hash = 2166136261; // FNV-1a de 32 bits
-    const input = `${cardType}|${visible}`;
+    const input = `${cardType}|${visible}|${discriminator}`;
     for (let index = 0; index < input.length; index += 1) {
       hash ^= input.charCodeAt(index);
       hash = Math.imul(hash, 16777619);
@@ -859,22 +911,72 @@ export class FlashcardsManager {
    * ambas se generan desde los marcadores `==...==` o `{{c1::...}}`, por lo que
    * se expone un único texto editable.
    */
-  public static readEditableFields(content: string, cardType: FlashcardType): EditableCardFields {
+  /**
+   * Materializa el HTML de una tarjeta solo cuando va a mostrarse. El scan
+   * guarda Markdown plano; aquí se paga DOMPurify por la tarjeta visible y no
+   * por las 10.000 de la bóveda.
+   */
+  /**
+   * Define `question`/`answer` como getters diferidos: el HTML se genera la
+   * primera vez que alguien los lee, no durante el escaneo. Así el código que
+   * ya usaba `card.question` sigue funcionando sin cambios.
+   */
+  private deferRender(card: Flashcard): void {
+    const source = card.renderSource;
+    if (!source) return;
+    let questionHtml: string | undefined;
+    let answerHtml: string | undefined;
+    Object.defineProperty(card, "question", {
+      configurable: true,
+      enumerable: true,
+      get: () => {
+        if (questionHtml === undefined) {
+          questionHtml = renderMarkdownToHtml(
+            source.question,
+            source.cloze ? { cloze: "gap" } : undefined
+          );
+        }
+        return questionHtml;
+      },
+      set: (value: string) => {
+        questionHtml = value;
+      },
+    });
+    Object.defineProperty(card, "answer", {
+      configurable: true,
+      enumerable: true,
+      get: () => {
+        if (answerHtml === undefined) {
+          answerHtml = source.answerIsHtml
+            ? source.answer
+            : renderMarkdownToHtml(
+                source.answer,
+                source.cloze ? { cloze: "reveal" } : undefined
+              );
+          if (source.extraHtml) answerHtml += source.extraHtml;
+          if (!answerHtml && source.fallback) answerHtml = renderMarkdownToHtml(source.fallback);
+        }
+        return answerHtml;
+      },
+      set: (value: string) => {
+        answerHtml = value;
+      },
+    });
+  }
+
+  public materializeCard(card: Flashcard): Flashcard {
+    if (!card.renderSource) return card;
+    // Leerlos dispara los getters diferidos una sola vez.
+    void card.question;
+    void card.answer;
+    delete card.renderSource;
+    return card;
+  }
+
+  public static readEditableFields(content: string, _cardType: FlashcardType): EditableCardFields {
     const { body } = splitCardSource(content);
     const clean = stripCardTag(body).trim();
-    if (cardType !== "basic") {
-      return { question: clean, answer: "", text: clean };
-    }
-
-    const delimiter = clean.indexOf("::");
-    if (delimiter < 0) {
-      return { question: clean, answer: "", text: clean };
-    }
-    return {
-      question: clean.slice(0, delimiter).trim(),
-      answer: clean.slice(delimiter + 2).trim(),
-      text: clean,
-    };
+    return { question: clean, text: clean };
   }
 
   /**
@@ -888,26 +990,14 @@ export class FlashcardsManager {
    */
   public static applyCardEdit(
     content: string,
-    cardType: FlashcardType,
-    fields: Pick<EditableCardFields, "question" | "answer" | "text">
+    _cardType: FlashcardType,
+    fields: Pick<EditableCardFields, "question" | "text">
   ): string {
     const { prefix, body, properties, hadCardTag } = splitCardSource(content);
     const cardTag = hadCardTag ? " #card" : "";
     const cleanText = stripCardTag(body).trim();
-
-    if (cardType !== "basic") {
-      const text = stripCardTag(fields.text || fields.question || cleanText).trim();
-      return joinCardSource(prefix, `${text}${cardTag}`, properties);
-    }
-
-    const existingDelimiter = cleanText.indexOf("::");
-    const existingAnswer = existingDelimiter >= 0
-      ? cleanText.slice(existingDelimiter + 2).trim()
-      : "";
-    const question = stripCardTag(fields.question || "").trim();
-    const answer = fields.answer === undefined ? existingAnswer : stripCardTag(fields.answer).trim();
-    const visible = answer ? `${question} :: ${answer}${cardTag}` : `${question}${cardTag}`;
-    return joinCardSource(prefix, visible, properties);
+    const text = stripCardTag(fields.text || fields.question || cleanText).trim();
+    return joinCardSource(prefix, `${text}${cardTag}`, properties);
   }
 
   /**
@@ -950,6 +1040,7 @@ export class FlashcardsManager {
     card.easeFactor = this.parseEaseFactor(blockContent);
     card.createdAt = this.parseCreatedAt(blockContent);
     card.dueDate = this.parseDueDate(blockContent);
+    this.syncNumericDates(card);
 
     this.applyPageFilter(order);
     const keepId = activeCardId ?? cardId;
@@ -987,6 +1078,7 @@ export class FlashcardsManager {
     card.easeFactor = this.parseEaseFactor(blockContent);
     card.createdAt = this.parseCreatedAt(blockContent);
     card.dueDate = this.parseDueDate(blockContent);
+    this.syncNumericDates(card);
 
     const activeId = activeCardId ?? cardId;
     const index = this.reviewCards.findIndex((candidate) => candidate.id === activeId);
@@ -1008,14 +1100,14 @@ export class FlashcardsManager {
     const walk = (nodes: BlockNode[]): void => {
       for (const block of nodes) {
         const raw = stripSystemProperties(block.content).trim();
+        const occlusions = this.parseImageOcclusions(block.content);
+        const occlusionGroups = new Set(occlusions.map((region) => occlusionGroupKey(region))).size;
         if (
-          this.parseImageOcclusions(block.content).length > 0 ||
+          occlusionGroups > 0 ||
           /#card\b/i.test(raw) ||
-          raw.includes("::") ||
-          /\{\{(?:c\d+::|cloze\s+)?[^}\n]{1,500}\}\}/i.test(raw) ||
           /==[^=\n]{1,500}==/.test(raw)
         ) {
-          total += 1;
+          total += Math.max(1, occlusionGroups);
         }
         walk(block.children || []);
       }
@@ -1050,22 +1142,36 @@ export class FlashcardsManager {
 
         const imageOcclusions = this.parseImageOcclusions(block.content);
         const hasCardTag = /#card\b/i.test(rawContent);
-        const hasDoubleColon = rawContent.includes("::");
-        // Cotas iguales a las del renderer (markdown.ts:MAX_INLINE_CAPTURE):
-        // `(.*?)` sin cota hace backtracking cuadrático con `{{` repetido.
-        const hasAnkiCloze = /\{\{(?:c\d+::|cloze\s+)?[^}\n]{1,500}\}\}/i.test(rawContent);
+        // Solo cloze `==…==`; el formato inline `::` ya no genera tarjeta.
         const hasMdCloze = /==[^=\n]{1,500}==/.test(rawContent);
         const createdAt = this.parseCreatedAt(block.content);
         const parentContent = this.describeParentBlock(parent);
 
         const occlusionChildren = this.formatChildAnswerList(block.children || []);
-        imageOcclusions.forEach((region, index) => {
+        const occlusionMode = parseOcclusionMode(block.content);
+        // Una tarjeta por cId: las regiones agrupadas se preguntan juntas como
+        // en Anki/IO Enhanced, en vez de generar una tarjeta por región.
+        const groups = new Map<string, typeof imageOcclusions>();
+        imageOcclusions.forEach((region) => {
+          const key = occlusionGroupKey(region);
+          const group = groups.get(key);
+          if (group) group.push(region);
+          else groups.set(key, [region]);
+        });
+        Array.from(groups.entries()).forEach(([key, group], index) => {
+          const region = group[0];
           detected.push({
             id: `fc-image-${page.id}-${block.id}-${index + 1}`,
             pageTitle: page.title,
             blockId: block.id,
             cardType: "image-occlusion",
-            fingerprint: FlashcardsManager.cardFingerprint(block.content, "image-occlusion"),
+            // Con una sola región se conserva la huella histórica; al agrupar
+            // aparece un discriminador por cId para no mezclar progresos.
+            fingerprint: FlashcardsManager.cardFingerprint(
+              block.content,
+              "image-occlusion",
+              groups.size > 1 ? key : ""
+            ),
             question: "",
             answer: occlusionChildren,
             fsrs: this.parseBlockFSRS(block.content),
@@ -1075,7 +1181,9 @@ export class FlashcardsManager {
             dueDate: this.parseDueDate(block.content),
             imageSource: region.source,
             imageOcclusion: region,
-            imageOcclusions,
+            imageOcclusions: group,
+            occlusionAllRegions: imageOcclusions,
+            occlusionMode,
             parentContent,
           });
         });
@@ -1085,14 +1193,15 @@ export class FlashcardsManager {
         const cardContent = stripCardTag(stripTaskStatus(rawContent)).trim();
 
         // A. CLOZE DELETION CARD
-        if (hasAnkiCloze || hasMdCloze || (hasCardTag && (hasAnkiCloze || hasMdCloze))) {
-          let questionHtml = renderMarkdownToHtml(cardContent, { cloze: "gap" });
-          let answerHtml = renderMarkdownToHtml(cardContent, { cloze: "reveal" });
-
+        if (hasMdCloze) {
+          // Render bajo demanda: el scan guarda solo el Markdown; el HTML se
+          // produce al mostrar la tarjeta (o la fila visible del explorador).
+          let extraHtml = "";
           if (block.children && block.children.length > 0) {
             const childNotes = this.formatChildAnswerList(block.children);
             if (childNotes) {
-              answerHtml += `\n\n<div class="cloze-children-notes">${childNotes}</div>`;
+              // Mismo marcado que los bullets hijos de una básica.
+              extraHtml = childNotes;
             }
           }
 
@@ -1102,8 +1211,14 @@ export class FlashcardsManager {
             blockId: block.id,
             cardType: "cloze",
             fingerprint: FlashcardsManager.cardFingerprint(block.content, "cloze"),
-            question: questionHtml,
-            answer: answerHtml,
+            question: "",
+            answer: "",
+            renderSource: {
+              question: cardContent,
+              answer: cardContent,
+              cloze: true,
+              extraHtml: extraHtml || undefined,
+            },
             fsrs: this.parseBlockFSRS(block.content),
             lastIntervalDays: this.parseIntervalDays(block.content),
             easeFactor: this.parseEaseFactor(block.content),
@@ -1113,29 +1228,24 @@ export class FlashcardsManager {
           });
         }
         // B. BASIC CARD (:: or #card)
-        else if (hasDoubleColon || hasCardTag) {
+        else if (hasCardTag) {
           let question = "";
           let answer = "";
+          let extraHtml = "";
+          let answerIsHtml = false;
+
+          const childAnswers = this.formatChildAnswerList(block.children || []);
+          if (childAnswers) {
+            // Ya es HTML (lista anidada); no debe volver a renderizarse.
+            extraHtml = childAnswers;
+            answerIsHtml = true;
+          }
 
           if (hasCardTag) {
-            question = cardContent.split("::", 1)[0].trim();
-            const childAnswers = this.formatChildAnswerList(block.children || []);
-            if (childAnswers) {
-              // `answer` ya es HTML (lista anidada); no debe volver a renderizarse.
-              answer = childAnswers;
-            } else if (hasDoubleColon) {
-              answer = renderMarkdownToHtml(
-                cardContent.split("::").slice(1).join("::").trim()
-              );
-            } else {
-              answer = renderMarkdownToHtml(`Consulta los detalles en la página [[${page.title}]].`);
+            question = cardContent;
+            if (!childAnswers) {
+              answer = `Consulta los detalles en la página [[${page.title}]].`;
             }
-          } else if (hasDoubleColon) {
-            const parts = cardContent.split("::");
-            question = parts[0].trim();
-            answer = renderMarkdownToHtml(parts.slice(1).join("::").trim());
-            const childAnswers = this.formatChildAnswerList(block.children || []);
-            if (childAnswers) answer += childAnswers;
           }
 
           if (question) {
@@ -1145,8 +1255,15 @@ export class FlashcardsManager {
               blockId: block.id,
               cardType: "basic",
               fingerprint: FlashcardsManager.cardFingerprint(block.content, "basic"),
-              question: renderMarkdownToHtml(question),
-              answer: answer || renderMarkdownToHtml("Sin respuesta explícita."),
+              question: "",
+              answer: "",
+              renderSource: {
+                question,
+                answer,
+                answerIsHtml,
+                extraHtml: extraHtml || undefined,
+                fallback: "Sin respuesta explícita.",
+              },
               fsrs: this.parseBlockFSRS(block.content),
               lastIntervalDays: this.parseIntervalDays(block.content),
               easeFactor: this.parseEaseFactor(block.content),
@@ -1168,7 +1285,15 @@ export class FlashcardsManager {
     // Índice de búsqueda listo para el explorador: evita crear un nodo DOM por
     // tarjeta en cada pulsación. Se calcula una vez por tarjeta detectada.
     detected.forEach((card) => {
-      const plain = `${card.pageTitle} ${card.question} ${card.answer}`.replace(/<[^>]*>/g, " ");
+      this.syncNumericDates(card);
+      this.deferRender(card);
+    });
+    detected.forEach((card) => {
+      const source = card.renderSource;
+      const raw = source
+        ? `${source.question} ${source.answerIsHtml ? "" : source.answer}`
+        : `${card.question} ${card.answer}`;
+      const plain = `${card.pageTitle} ${raw}`.replace(/<[^>]*>/g, " ");
       card.searchText = normalizeCardSearchText(plain);
     });
 
@@ -1378,6 +1503,7 @@ export class FlashcardsManager {
         chosen.item.lastReviewDate || new Date().toISOString(),
         chosen.intervalDays
       );
+      this.syncNumericDates(card);
       // Un bloque con varias regiones de oclusión tiene UNA sola línea de
       // programación en Markdown. Sincronizar las tarjetas hermanas en memoria
       // evita que la región 2 calcule desde un estado obsoleto y sobrescriba
@@ -1389,6 +1515,7 @@ export class FlashcardsManager {
           sibling.fsrs = chosen.item;
           sibling.lastIntervalDays = chosen.intervalDays;
           sibling.dueDate = card.dueDate;
+          this.syncNumericDates(sibling);
         }
       }
     }
@@ -1406,7 +1533,7 @@ export class FlashcardsManager {
 
   private elapsedDays(card: Flashcard): number {
     if (!card.fsrs.lastReviewDate) return 0;
-    const reviewedAt = Date.parse(card.fsrs.lastReviewDate);
+    const reviewedAt = parseIsoMs(card.fsrs.lastReviewDate);
     if (!Number.isFinite(reviewedAt)) return 0;
     return Math.max(0, (Date.now() - reviewedAt) / 86_400_000);
   }

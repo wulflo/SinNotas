@@ -1,7 +1,34 @@
+import { occlusionGroupKey, parseImageOcclusions } from "../editor/image-occlusion";
 import { findNodeLocation, getAllBlocksFlat } from "../editor/tree-engine";
 import type { ReviewProgressEvent } from "../store/review-progress";
 import type { BlockNode, Flashcard, PageData } from "../types";
 import { FlashcardsManager, type CardScheduleSnapshot } from "./flashcards-manager";
+
+/**
+ * Discriminador de huella de oclusión, idéntico a `scanPages`: cuando hay más
+ * de un grupo (`groups.size > 1`), la huella incluye la clave del grupo
+ * (`occlusionGroupKey`); con un solo grupo, cadena vacía. `card.imageOcclusion`
+ * es la primera región del grupo, igual que `group[0]` en `scanPages`.
+ */
+function occlusionFingerprintDiscriminator(card: Flashcard, block: BlockNode): string {
+  if (card.cardType !== "image-occlusion") return "";
+  const regions = parseImageOcclusions(block.content);
+  const groups = new Set(regions.map((region) => occlusionGroupKey(region)));
+  if (groups.size <= 1) return "";
+  const key = card.imageOcclusion ? occlusionGroupKey(card.imageOcclusion) : "";
+  // Si la región activa no está en el bloque (defensivo), recaer en la primera clave.
+  return groups.has(key) ? key : (groups.values().next().value ?? "");
+}
+
+/** Coincide la huella con discriminador; fallback sin discriminador por compatibilidad. */
+function cardFingerprintMatches(block: BlockNode, card: Flashcard): boolean {
+  if (!card.fingerprint) return true;
+  const type = card.cardType;
+  const discriminator = occlusionFingerprintDiscriminator(card, block);
+  if (FlashcardsManager.cardFingerprint(block.content, type, discriminator) === card.fingerprint) return true;
+  // Compatibilidad con tarjetas persistidas sin discriminador de grupo.
+  return FlashcardsManager.cardFingerprint(block.content, type) === card.fingerprint;
+}
 
 export interface ReviewCardTarget {
   page: PageData;
@@ -34,20 +61,13 @@ export function findReviewCardTarget(
 
   const location = findNodeLocation(page.blocks, card.blockId);
   const block = location?.parentList[location.index];
-  if (
-    block &&
-    (!card.fingerprint ||
-      FlashcardsManager.cardFingerprint(block.content, card.cardType) === card.fingerprint)
-  ) {
+  if (block && cardFingerprintMatches(block, card)) {
     return { page, block };
   }
   if (!location && !lookup.fallbackWhenBlockMissing) return null;
   if (!card.fingerprint) return null;
 
-  const fallback = getAllBlocksFlat(page.blocks).find(
-    (candidate) =>
-      FlashcardsManager.cardFingerprint(candidate.content, card.cardType) === card.fingerprint
-  );
+  const fallback = getAllBlocksFlat(page.blocks).find((candidate) => cardFingerprintMatches(candidate, card));
   return fallback ? { page, block: fallback } : null;
 }
 

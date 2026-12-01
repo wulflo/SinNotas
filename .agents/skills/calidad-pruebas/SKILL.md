@@ -13,15 +13,14 @@ Propósito: que cada cambio tenga una prueba que guarde una invariante real y qu
 
 ```bash
 npx tsc --noEmit
-npm test                 # 689 pruebas / 76 archivos en la última verificación (2026-11-29)
+npm test                 # 836 pruebas / 102 archivos en la última verificación (2026-11-30)
 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 114 pasan, 1 smoke de red ignorado (2026-11-29)
+cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 128 definidos; 2 smoke de perf condicionados a SINNOTAS_PERF_VAULT
 cargo fmt -- --check                                            # limpio desde 0.6.2
 git diff --check
 ```
 
-Nota: `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala Rust
-1.100.0; reproduce el clippy del CI con `cargo clippy --locked -- -D warnings`.
+Los recuentos cambian con cada fase: **`npm test` es la fuente autorizada**, no un número copiado en una skill. Si difiere, ejecútalo y actualiza la cifra aquí y en la checklist de la fase. Nota: `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala Rust 1.100.0; reproduce el clippy del CI con `cargo clippy --locked -- -D warnings`.
 
 ## 2. Vitest en este repo
 
@@ -33,8 +32,9 @@ Nota: `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala Rust
 - Cubrir el caso normal **y** el límite: vacío, duplicado, nota con `::` sin espacios, selección con padre e hijo, orden de ramas disjuntas, error de guardado con rollback.
 - Invariantes de arranque: si el estado persistido puede estar vacío, probar el constructor con `localStorage.setItem(..., "[]")` además del dato corrupto (caso real: `VaultStore` + `currentPage.title` en `desktop.ts`). El test debe fallar antes del arreglo y verificar la invariante, no solo que no lance.
 - La misma invariante aplica **después** de cargar: `replaceVault([])` seguido de `ensureNonEmpty()` debe dejar una nota, y una bóveda no vacía no debe provocar escrituras. Probar ambos lados.
-- Si el cambio es en i18n, comprobar las tres claves (es/en/zh) con `translate()` tras `setLanguagePreference()`.
-- **Tarjetas y modos:** todo cambio en flashcards, imágenes en bullets, tablas o CSS de repaso se prueba con la matriz `src/views/flashcard-test-matrix.ts` desde `src/views/flashcard-image-layout.test.ts`: 4 tipos (`basic #card`, `basic ::`, `cloze`, `oclusión`) y 2 superficies (desktop `style.css`, review `mobile.css`). Añadir la nueva aserción a esa matriz, no un test suelto de un solo caso. Los cambios de comportamiento visual sin motor de layout se cubren comprobando la regla CSS con regex sobre el archivo, como ya hace `security-innerhtml.test.ts`.
+- Si el cambio es en i18n, comprobar las tres claves (es/en/zh) con `translate()` tras `setLanguagePreference()` (`src/i18n-coverage.test.ts` vigila la cobertura).
+- **Tarjetas y modos:** todo cambio en flashcards, imágenes en bullets, tablas o CSS de repaso se prueba con la matriz `src/views/flashcard-test-matrix.ts` desde `src/views/flashcard-image-layout.test.ts`: 3 tipos (`basic #card`, `cloze ==…==`, `oclusión`) y 2 superficies (**Desktop** = `src/desktop.ts` + `src/style.css`, **Mobile** = `src/mobile/review-app.ts` + `src/mobile/mobile.css`). Añadir la nueva aserción a esa matriz, no un test suelto de un solo caso. El formato inline `Pregunta :: Respuesta` ya no genera tarjeta.
+- Los cambios de comportamiento visual sin motor de layout se cubren comprobando la regla CSS con regex sobre el archivo, como hacen `src/settings-layout.test.ts`, `src/headbar-layout.test.ts` y `src/kanban-layout.test.ts` (no `security-innerhtml.test.ts`, que revisa asignaciones `innerHTML`).
 - **No inducir el bug con el propio test:** para medir scroll/foco usar `focus({preventScroll:true})`; un `focus()` normal mueve el scroll y hace creer que hay una regresión.
 
 ## 3. Rust (`src-tauri`)
@@ -48,7 +48,7 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 
 - Comparar el objeto completo, no solo `is_ok()`; comprobar también el mensaje de error y que no se escribió fuera del vault.
 - Tests de symlink bajo `#[cfg(unix)]`; en Windows se omiten si no hay privilegios.
-- `cargo test --manifest-path src-tauri/Cargo.toml --lib` y `rustfmt --check`.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` y `rustfmt --check`. Los dos tests de `perf_e2e_tests.rs` necesitan `SINNOTAS_PERF_VAULT`.
 
 ## 4. Depuración dirigida por hipótesis
 
@@ -58,6 +58,9 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 4. Búsqueda binaria sobre el código (comentar/aislar bloques) y logging estratégico de entradas/salidas.
 5. Confirmar la causa con un test que falle; arreglar; volver a ejecutar la suite completa.
 6. No dejar `console.log` de depuración ni rutas absolutas de esta máquina en el código.
+7. **No dar por válida una prueba UI hecha justo después de editar código**: Vite recarga la pestaña (HMR) y un render fresco oculta los estados pegados del WebView. Termina todos los cambios, espera a que el servidor sirva el código nuevo y ejecuta la secuencia completa en una sola sesión, sin editar nada en medio.
+8. **No fuerces el blur con clics en otro editor para simular al usuario**: eso dispara `renderBlocksTree()` y enmascara fallos de foco. Prueba también clics en zonas no enfocables (título, fondo) y comprueba `document.activeElement` antes de dar por bueno el desenlace.
+9. Si el síntoma aparece solo en Tauri, recuerda que el WebView no repinta ni blurea igual que Chromium: verifica el valor guardado en disco/IndexedDB y el `hidden` del DOM, no solo la captura. `closeActiveImageEditor()` existe para ese caso.
 
 ## 5. Simplificar y refactorizar sin romper
 
@@ -76,3 +79,12 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 - [ ] ¿Se reproduce el bug y se confirmó la causa con un test que fallaba?
 - [ ] ¿El diff conserva errores, firmas y efectos secundarios?
 - [ ] ¿Suite completa y `git diff --check` en verde?
+
+## Referencias
+
+| Tema | Dónde |
+| :--- | :--- |
+| Índice técnico | skill `estructure` → `references/Estructure.md` §15 |
+| Matriz de tarjetas | `src/views/flashcard-test-matrix.ts`, `flashcard-image-layout.test.ts` |
+| CSS por regex | `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts` |
+| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md`, `~/Descargas/Checklist-Fusion-2026-11-30.md` |

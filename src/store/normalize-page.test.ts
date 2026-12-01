@@ -29,6 +29,15 @@ describe("normalizePage", () => {
     expect(data.blocks[1].imageAlt).toBe("foto");
   });
 
+  it("conserva el texto escrito en la misma línea del Markdown de la imagen", () => {
+    const data = page({
+      blocks: [legacyBlock("b-1", "![foto](assets/foto.png) texto junto a la imagen")],
+    });
+    normalizePage(data, null, { blockTypes: true });
+    expect(data.blocks[0].type).toBe("image");
+    expect(data.blocks[0].content).toBe("assets/foto.png\ntexto junto a la imagen");
+  });
+
   it("no reescribe tipos del payload de Rust si blockTypes es false", () => {
     const data = page({ blocks: [legacyBlock("b-1", "texto")] });
     normalizePage(data, null, { blockTypes: false });

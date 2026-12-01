@@ -119,16 +119,35 @@ export interface Flashcard {
   easeFactor: number;
   createdAt?: string;
   dueDate?: string;
+  /** `dueDate` como epoch ms; evita `Date.parse` al ordenar la cola. */
+  dueMs?: number;
+  /** `last-review` como epoch ms; evita `Date.parse` en `isDue`. */
+  lastReviewedMs?: number;
   imageSource?: string;
   imageOcclusion?: ImageOcclusionRegion;
+  /** Regiones del grupo preguntado (mismo `cId`). */
   imageOcclusions?: ImageOcclusionRegion[];
+  /** Todas las regiones del bloque, necesarias para el modo «ocultar todos». */
+  occlusionAllRegions?: ImageOcclusionRegion[];
+  occlusionMode?: OcclusionMode;
   /** Texto del bullet padre, solo como contexto visual de la tarjeta. */
   parentContent?: string;
   /** Texto plano normalizado para la búsqueda del explorador (no se persiste). */
   searchText?: string;
   /** Huella del texto sin FSRS; identifica la tarjeta aunque cambie el `b-N`. */
   fingerprint?: string;
+  /** Markdown sin renderizar: se materializa solo para la tarjeta visible. */
+  renderSource?: {
+    question: string;
+    answer: string;
+    answerIsHtml?: boolean;
+    cloze?: boolean;
+    extraHtml?: string;
+    fallback?: string;
+  };
 }
+
+export type OcclusionMode = "hide-one" | "hide-all";
 
 export interface ImageOcclusionRegion {
   source: string;
@@ -136,6 +155,8 @@ export interface ImageOcclusionRegion {
   y: number;
   width: number;
   height: number;
+  /** Cloze de Anki: las regiones con el mismo cId se preguntan juntas. */
+  cId?: number;
   shape?: "rect" | "ellipse" | "polygon";
   points?: Array<{ x: number; y: number }>;
   rotation?: number;

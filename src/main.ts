@@ -24,9 +24,14 @@ async function bootstrap(): Promise<void> {
   try {
     const {
       readSurfaceRequest,
+      readMobileModules,
+      requestDesktopMode,
+      requestMobileMode,
       resolveAppMode,
+      setMobileModule,
       resolveSurfaceMode,
       shouldUseMobileFullEditor,
+      SURFACE_LABELS,
     } = await import("./app-mode");
     // En la build de escritorio se conserva la detección por plataforma/UA;
     // en la APK el modo de compilación ya es definitivo.
@@ -34,6 +39,51 @@ async function bootstrap(): Promise<void> {
     const request = readSurfaceRequest();
     const surfaceMode = resolveSurfaceMode(platformMode, request);
     document.documentElement.dataset.appMode = surfaceMode;
+
+    // API de consola, inspirada en `app.emulateMobile()` de Obsidian.
+    // Permite forzar la superficie sin depender de los botones de la UI.
+    const currentMode = (): "desktop" | "flashcards" =>
+      document.documentElement.dataset.appMode === "flashcards" ? "flashcards" : "desktop";
+    const switchTo = (mode: "desktop" | "flashcards"): void => {
+      if (mode === currentMode()) return;
+      if (mode === "flashcards") requestMobileMode();
+      else requestDesktopMode();
+      window.location.reload();
+    };
+    const consoleApi = {
+      get mode(): string {
+        return SURFACE_LABELS[currentMode()];
+      },
+      get isMobile(): boolean {
+        return currentMode() === "flashcards";
+      },
+      get isDesktop(): boolean {
+        return currentMode() === "desktop";
+      },
+      emulateMobile(emulate = true): void {
+        switchTo(emulate ? "flashcards" : "desktop");
+      },
+      emulateDesktop(emulate = true): void {
+        switchTo(emulate ? "desktop" : "flashcards");
+      },
+      toggleMode(): void {
+        switchTo(currentMode() === "desktop" ? "flashcards" : "desktop");
+      },
+      get modules(): Record<string, boolean> {
+        return readMobileModules();
+      },
+      setMobileModule(name: Parameters<typeof setMobileModule>[0], enabled: boolean): void {
+        setMobileModule(name, enabled);
+        window.location.reload();
+      },
+    };
+    Object.assign(window, { sinNotas: consoleApi, emulateMobile: consoleApi.emulateMobile });
+    console.info(
+      `%cSin Notas %c${SURFACE_LABELS[surfaceMode]}%c · consola: sinNotas.emulateMobile(true|false), sinNotas.toggleMode()`,
+      "color:#2563eb;font-weight:bold",
+      "color:inherit",
+      "color:inherit"
+    );
 
     if (surfaceMode === "desktop") {
       if (shouldUseMobileFullEditor(platformMode, request)) {

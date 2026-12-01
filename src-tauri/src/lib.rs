@@ -48,6 +48,7 @@ use snapshots::{
 };
 
 pub mod metadata_cache;
+pub mod repetition_index;
 pub mod pdf;
 #[cfg(test)]
 mod perf_e2e_tests;
@@ -714,13 +715,17 @@ fn read_page_revisions_from_disk(path: &Path) -> Vec<PageRevision> {
     }
 }
 
-fn markdown_image_parts(content: &str) -> Option<(String, String)> {
+/// Devuelve (alt, ruta, texto). El texto puede ir en la misma línea del
+/// Markdown de la imagen (Logseq), p. ej. `![foto](assets/foto.png) nota`.
+fn markdown_image_parts(content: &str) -> Option<(String, String, String)> {
     let content = content.trim();
-    let (alt, source) = if let Some(inner) = content.strip_prefix("![") {
-        let (alt, source) = inner.split_once("](")?;
+    let (alt, source, inline_text) = if let Some(inner) = content.strip_prefix("![") {
+        let (alt, rest) = inner.split_once("](")?;
+        let close = rest.find(')')?;
         (
             alt.to_string(),
-            source.strip_suffix(')')?.trim().to_string(),
+            rest[..close].trim().to_string(),
+            rest[close + 1..].trim().to_string(),
         )
     } else {
         let file_name = Path::new(content)
@@ -731,7 +736,7 @@ fn markdown_image_parts(content: &str) -> Option<(String, String)> {
             .file_stem()
             .and_then(|value| value.to_str())
             .unwrap_or("imagen");
-        (alt.to_string(), content.to_string())
+        (alt.to_string(), content.to_string(), String::new())
     };
     if source.is_empty()
         || source.contains('(')
@@ -750,7 +755,7 @@ fn markdown_image_parts(content: &str) -> Option<(String, String)> {
     {
         return None;
     }
-    Some((alt, source))
+    Some((alt, source, inline_text))
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -1223,7 +1228,15 @@ pub(crate) fn parse_markdown_with_frontmatter(content: &str) -> (Vec<String>, Ve
 
         id_counter += 1;
         let (block_type, image_alt, node_content) = match markdown_image_parts(raw_text) {
-            Some((alt, source)) => ("image".to_string(), Some(alt), source),
+            Some((alt, source, inline_text)) => (
+                "image".to_string(),
+                Some(alt),
+                if inline_text.is_empty() {
+                    source
+                } else {
+                    format!("{}\n{}", source, inline_text)
+                },
+            ),
             None => ("text".to_string(), None, raw_text.to_string()),
         };
         let node = BlockNode {
@@ -1719,6 +1732,23 @@ struct VaultCacheRuntime {
 }
 
 impl VaultCacheRuntime {
+    /// Huella estable para el índice: usa los hashes de contenido de la caché
+    /// de metadatos, no los mtimes. Así guardar sin cambiar el contenido no
+    /// provoca reescrituras del cards-index.bin.
+    fn index_fingerprint(&self) -> u64 {
+        match self.cache.lock() {
+            Ok(cache) => {
+                let files: Vec<(String, u64)> = cache
+                    .entries
+                    .iter()
+                    .map(|(path, note)| (path.clone(), repetition_index::fingerprint(&note.content_hash)))
+                    .collect();
+                repetition_index::fingerprint_for(&files)
+            }
+            Err(_) => repetition_index::fingerprint_for_vault(&self.root),
+        }
+    }
+
     fn note_path(&self, file_path: &str) -> Option<PathBuf> {
         resolve_note_path(&self.root, file_path).ok()
     }
@@ -1817,6 +1847,47 @@ impl VaultCacheRuntime {
                     revision,
                 },
             );
+        }
+    }
+
+    /// Actualiza el índice derivado de flashcards tras un evento externo del
+    /// watcher. Solo toca las notas del lote; si el fingerprint del vault ya
+    /// coincide, no hace nada.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn refresh_repetition_index(&self, paths: &[PathBuf]) {
+        use repetition_index::{CardIndexFile, RELATIVE_PATH};
+        let index_path = self.root.join(RELATIVE_PATH);
+        let mut index = CardIndexFile::load(&index_path).unwrap_or_default();
+        let fingerprint = self.index_fingerprint();
+        if index.is_usable() && index.vault_fingerprint == fingerprint {
+            return;
+        }
+        if !index.is_usable() {
+            index = CardIndexFile::default();
+        }
+        index.vault_fingerprint = fingerprint;
+        for path in paths {
+            let Some(relative) = metadata_cache::relative_note_path(&self.root, path) else {
+                continue;
+            };
+            let prefix = format!("ci-{relative}::");
+            index.entries.retain(|id, _| !id.starts_with(&prefix));
+            match metadata_cache::read_cached_note(&self.root, &relative) {
+                Ok(Some(note)) => {
+                    for (id, entry) in repetition_index::entries_from_blocks(
+                        &relative,
+                        &note.title,
+                        &note.blocks,
+                    ) {
+                        index.entries.insert(id, entry);
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => eprintln!("No se pudo indexar {relative}: {error}"),
+            }
+        }
+        if let Err(error) = index.save_atomic(&index_path) {
+            eprintln!("No se pudo actualizar cards-index.bin: {error}");
         }
     }
 
@@ -2096,6 +2167,7 @@ impl VaultCacheRuntime {
                     Err(_) => break,
                 };
                 runtime.update_paths(&paths, true);
+                runtime.refresh_repetition_index(&paths);
             })
             .map_err(|error| error.to_string())?;
         Ok(())
@@ -3242,6 +3314,58 @@ pub(crate) fn write_file_atomically(path: &Path, contents: &str) -> Result<(), S
     result
 }
 
+/// Refresca solo las entradas de la nota guardada en el índice derivado.
+/// No escribe el binario si ni las entradas ni la huella cambiaron.
+fn update_repetition_index_after_save(
+    root: &std::path::Path,
+    page_path: &str,
+    blocks: &[BlockNode],
+    fingerprint: u64,
+) {
+    use repetition_index::{CardIndexFile, RELATIVE_PATH};
+    let path = root.join(RELATIVE_PATH);
+    let mut index = CardIndexFile::load(&path).unwrap_or_default();
+    if !index.is_usable() {
+        index = CardIndexFile::default();
+    }
+
+    let prefix = format!("ci-{page_path}::");
+    let old_entries: Vec<(String, repetition_index::CardIndexEntry)> = index
+        .entries
+        .iter()
+        .filter(|(id, _)| id.starts_with(&prefix))
+        .map(|(id, entry)| (id.clone(), entry.clone()))
+        .collect();
+    let page_title = std::path::Path::new(page_path)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or(page_path);
+    let new_entries = repetition_index::entries_from_blocks(page_path, page_title, blocks);
+
+    if index.vault_fingerprint == fingerprint && old_entries == new_entries {
+        if cfg!(debug_assertions) {
+            eprintln!("[chasqui] índice sin cambios, no se escribe ({page_path})");
+        }
+        return;
+    }
+
+    index.vault_fingerprint = fingerprint;
+    index.entries.retain(|id, _| !id.starts_with(&prefix));
+    for (id, entry) in new_entries {
+        index.entries.insert(id, entry);
+    }
+    if let Err(error) = index.save_atomic(&path) {
+        eprintln!("No se pudo actualizar cards-index.bin: {error}");
+    } else if cfg!(debug_assertions) {
+        eprintln!(
+            "[chasqui] índice actualizado: {:?}; entradas={}; fingerprint={}",
+            path,
+            index.entries.len(),
+            index.vault_fingerprint
+        );
+    }
+}
+
 /// Guarda una nota. Asíncrono para no bloquear el hilo principal con el IO.
 #[tauri::command(async)]
 async fn save_page(
@@ -3254,13 +3378,21 @@ async fn save_page(
     let storage = active_storage(&state)?;
     let markdown = serialize_page_to_markdown(&frontmatter.unwrap_or_default(), &blocks);
     storage.write_note(&file_path, &markdown).await?;
-    if let Some(runtime) = cache_state.current() {
-        if let Some(path) = runtime.note_path(&file_path) {
-            // Own writes must not generate a frontend delta: the editor already
-            // has this content. The watcher will see an identical cache entry.
-            runtime.update_paths(&[path], false);
-        }
+    let runtime = cache_state.current();
+    let note_path = runtime.as_ref().and_then(|runtime| runtime.note_path(&file_path));
+    if let (Some(runtime), Some(path)) = (runtime.as_ref(), note_path.as_ref()) {
+        // Own writes must not generate a frontend delta: the editor already
+        // has this content. The watcher will see an identical cache entry.
+        runtime.update_paths(std::slice::from_ref(path), false);
     }
+    // El índice derivado se actualiza aquí, nunca al abrir Flashcards. La
+    // huella sale del hash de contenido de la caché (estable si el texto no
+    // cambia), así que guardar sin cambios deja el binario intacto.
+    let fingerprint = runtime
+        .as_ref()
+        .map(|runtime| runtime.index_fingerprint())
+        .unwrap_or_else(|| repetition_index::fingerprint_for_vault(storage.root_path()));
+    update_repetition_index_after_save(storage.root_path(), &file_path, &blocks, fingerprint);
     Ok(())
 }
 
@@ -3795,6 +3927,75 @@ async fn write_flashcard_decks(
     storage
         .write_progress_file(FLASHCARD_DECKS_PATH, &contents)
         .await
+}
+
+/// Consulta paginada del índice derivado: devuelve solo IDs y el total,
+/// nunca las tarjetas completas. Equivalente a `for_each_due_card_in_active_decks`
+/// de Anki, con el filtrado y la ordenación en backend.
+#[tauri::command]
+async fn query_repetition_cards(
+    query: repetition_index::RepetitionQuery,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<repetition_index::CardIdWindow, String> {
+    use repetition_index::{CardIndexFile, RELATIVE_PATH};
+    let storage = active_storage(&state)?;
+    let index = CardIndexFile::load(&storage.root_path().join(RELATIVE_PATH))
+        .filter(|index| index.is_usable())
+        .unwrap_or_default();
+
+    let allowed_titles: Option<std::collections::HashSet<String>> = match query.deck_id.as_deref() {
+        None | Some("") => None,
+        Some(deck_id) => {
+            let raw = storage.read_progress_file(FLASHCARD_DECKS_PATH).await?;
+            Some(deck_page_titles(raw.as_deref(), deck_id))
+        }
+    };
+
+    let allowed = allowed_titles.as_ref();
+    let window = index.query_window(&query, allowed);
+    if cfg!(debug_assertions) {
+        eprintln!(
+            "[chasqui] query: total={}; ids={:?}; deck={:?}",
+            window.total,
+            window.ids.len(),
+            query.deck_id
+        );
+    }
+    Ok(window)
+}
+
+/// Títulos de notas de un mazo y de sus submazos (`Nombre → Hijo`).
+fn deck_page_titles(raw: Option<&str>, deck_id: &str) -> std::collections::HashSet<String> {
+    let mut titles = std::collections::HashSet::new();
+    let Some(raw) = raw else { return titles };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return titles;
+    };
+    let Some(decks) = value.get("decks").and_then(|decks| decks.as_array()) else {
+        return titles;
+    };
+    let target = decks
+        .iter()
+        .find(|deck| deck.get("id").and_then(|id| id.as_str()) == Some(deck_id));
+    let Some(target) = target else { return titles };
+    let Some(name) = target.get("name").and_then(|name| name.as_str()) else {
+        return titles;
+    };
+    for deck in decks {
+        let deck_name = deck.get("name").and_then(|name| name.as_str()).unwrap_or("");
+        let is_child = deck_name == name
+            || deck_name.starts_with(&format!("{name} → "))
+            || deck_name.starts_with(&format!("{name}::"));
+        if !is_child {
+            continue;
+        }
+        if let Some(page_titles) = deck.get("pageTitles").and_then(|titles| titles.as_array()) {
+            for title in page_titles.iter().filter_map(|title| title.as_str()) {
+                titles.insert(title.to_string());
+            }
+        }
+    }
+    titles
 }
 
 /// Devuelve las revisiones guardadas en disco de una nota.
@@ -5221,6 +5422,7 @@ pub fn run() {
             clear_focus_log_scope,
             read_flashcard_decks,
             write_flashcard_decks,
+            query_repetition_cards,
             read_page_revisions,
             write_page_revisions,
             get_snapshot_state,
@@ -5373,6 +5575,24 @@ mod tests {
             serialized,
             "- ![corazon](assets/corazon.png)\nimage-occlusions:: []\n"
         );
+        let (_, parsed) = parse_markdown_with_frontmatter(&serialized);
+        assert_eq!(parsed[0].block_type, "image");
+        assert_eq!(parsed[0].content, blocks[0].content);
+    }
+
+    #[test]
+    fn image_with_inline_text_round_trips_as_image_block() {
+        let input = "- ![corazon](assets/corazon.png) texto junto a la imagen\n";
+        let (_, blocks) = parse_markdown_with_frontmatter(input);
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].block_type, "image");
+        assert_eq!(blocks[0].image_alt.as_deref(), Some("corazon"));
+        assert_eq!(
+            blocks[0].content,
+            "assets/corazon.png\ntexto junto a la imagen"
+        );
+
+        let serialized = serialize_page_to_markdown(&[], &blocks);
         let (_, parsed) = parse_markdown_with_frontmatter(&serialized);
         assert_eq!(parsed[0].block_type, "image");
         assert_eq!(parsed[0].content, blocks[0].content);

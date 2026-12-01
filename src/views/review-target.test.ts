@@ -110,3 +110,26 @@ describe("reviewCardIdForBlock", () => {
     expect(reviewCardIdForBlock("fc-cloze-p-a-b-3", "b-4", "b-9")).toBe("fc-cloze-p-a-b-3");
   });
 });
+
+describe("findReviewCardTarget — huella de oclusión agrupada", () => {
+  it("encuentra el bloque de una tarjeta de oclusión agrupada (discriminador de grupo)", () => {
+    const regs = [
+      { source: "assets/x.png", x: 0.1, y: 0.1, width: 0.2, height: 0.2, cId: 1 },
+      { source: "assets/x.png", x: 0.4, y: 0.1, width: 0.2, height: 0.2, cId: 1 },
+      { source: "assets/x.png", x: 0.7, y: 0.1, width: 0.2, height: 0.2, cId: 2 },
+    ];
+    const content = `![[assets/x.png]]\nimage-occlusions:: ${JSON.stringify(regs)}\nocclusion-mode:: hide-all`;
+    const page: PageData = {
+      id: "p-occ", title: "Occ", path: "pages/Occ.md", updatedAt: "", revisions: [],
+      blocks: [{ id: "b-occ", type: "image", content, children: [], collapsed: false }],
+    };
+    const manager = new FlashcardsManager();
+    manager.scanVault([page], "new-first");
+    const cards = manager.getAllCards().filter((c) => c.cardType === "image-occlusion");
+    expect(cards.length).toBe(2); // una por grupo
+    for (const card of cards) {
+      const target = findReviewCardTarget(card, [page], { findPageByTitle: () => page, fallbackWhenBlockMissing: true });
+      expect(target?.block.id).toBe("b-occ");
+    }
+  });
+});

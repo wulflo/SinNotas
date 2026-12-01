@@ -271,7 +271,13 @@ A card is born from a bullet. There are three main ways:
 3. **Cloze:** text highlighted with `==...==` or the `{{c1::text}}` syntax is
    hidden and asked. Add `#card` so the bullet becomes a card.
 4. **Image occlusion:** insert an image and draw rectangular, elliptical or
-   polygonal areas to hide parts of it. Each area can have a hint.
+   polygonal areas to hide parts of it. Each area can have a hint. Select several
+   drag from outside the image (or, with the **Select** tool, from anywhere on
+   the canvas) to pick several areas. A click sets the anchor, **Shift + click**
+   selects the consecutive range and **Ctrl + click** toggles one area; **Ctrl+A**
+   selects all and **G** groups. Then choose **Group selection** to ask them
+   together as one card (**Ungroup** to split them). In **Mode** choose *hide one,
+   guess one* or *hide all, guess one* (Anki's *Hide One / Hide All, Guess One*).
 
 You can also use the shortcuts **Alt + R** (create basic card) and
 **Alt + T** (remove markers) with the cursor in a bullet or with
@@ -313,6 +319,13 @@ entering the review cycle. This avoids misleading initial intervals.
 2. Press **Show answer** (or the space bar).
 3. Grade it with **Again**, **Hard**, **Good** or **Easy**.
 4. The card is rescheduled and the next one appears.
+
+Cards appear **exactly when they are due**, with minute-level precision (not
+per day): a card scheduled in 2 or 5 minutes does not show up before that
+time. If a grade postpones it (for example **Again** with a 1-minute step),
+it only returns to the queue after that time elapses; desktop and mobile
+recheck automatically every 30 seconds. New cards go through short learning
+steps (1 and 10 minutes by default), so their first due time is exact.
 
 You can undo and redo the last review with the header buttons or the configured
 shortcuts. The counter and the progress ring show how many cards are left in the
@@ -429,7 +442,6 @@ the sharded `.sinnotas/progress/reviews/` journal. Focus minutes are logged per 
   with the window; the control is relative to the interface width.
 - **Interface language:** automatic, Spanish, English or Chinese.
 - **Theme:** light or dark.
-- **Visual style:** Aero, Simple or Dracula.
 - **Interface color:** eleven accents.
 - **Typography:** Sans, Serif, Mono, Dyslexic or an installed font.
 - **Text size:** interface, editor, headings and cards separately.

@@ -18,12 +18,8 @@ import {
 import "katex/dist/katex.min.css";
 import DOMPurify from "dompurify";
 import "./style.css";
-import "./material-aero.css";
-import "./theme-lino.css";
-import "./theme-dracula.css";
 import "./pdf.css";
 import { hideAppSplash } from "./splash";
-import { requestReviewMode } from "./app-mode";
 import {
   insertBlockAfter,
   insertBlocksAfter,
@@ -222,10 +218,16 @@ import {
 } from "./views/flashcard-maintenance";
 import {
   CONTROLLER_TYPE_OPTIONS,
-  buttonLabelsFor,
-  firstConnectedGamepad,
   GamepadListener,
+  buttonLabelsFor,
+  conflictingGamepadBindings,
+  firstConnectedGamepad,
+  legacyGamepadBinding,
+  parseGamepadProfile,
+  serializeGamepadProfile,
   type ControllerType,
+  type GamepadActionId,
+  type GamepadProfile,
 } from "./gamepad";
 import { renderMarkdownToHtml, sanitizeHtml, stripCardTag, stripSystemProperties } from "./editor/markdown";
 import {
@@ -239,6 +241,7 @@ import {
   parseImageAttachment,
   resolveEditedAttachment,
 } from "./editor/image-attachment";
+import { isUserScrollKey } from "./editor/scroll-restore";
 import { sanitizePastedHtmlToMarkdown } from "./editor/paste-sanitizer";
 import { insertPlainTextAtSelection } from "./editor/plain-text-paste";
 import { normalizeRasterImageFile } from "./editor/image-bytes";
@@ -262,15 +265,27 @@ import {
 } from "./editor/markdown-table";
 import {
   appendOcclusionMasks,
-  clampImageOcclusionRegion,
   normalizeImageOcclusionRegion,
   occlusionFitScale,
   occlusionRegionsMatch,
+  groupOcclusionRegions,
+  nextOcclusionGroupId as nextOcclusionGroupIdFor,
+  occlusionGroupFrames,
+  occlusionHandleIndices,
+  ungroupOcclusionRegions,
   parseImageOcclusions,
+  parseOcclusionMode,
+  saveBlockImageOcclusionsInContent,
+  selectOcclusionMasks,
+  setOcclusionModeInContent,
+  assignOcclusionGroupIds,
 } from "./editor/image-occlusion";
 import { renderMathToHtml } from "./editor/math";
 import { buildReviewAnalytics } from "./views/review-analytics";
 import { buildFocusAnalytics } from "./views/focus-analytics";
+import { renderStatsChart } from "./views/stats-chart";
+import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
+import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
 import {
   getFocusEntries,
   loadFocusLog,
@@ -300,6 +315,7 @@ import {
 } from "./services/updater";
 import { formatBytes } from "./services/update-utils";
 import {
+  DEFAULT_FONT_SIZES,
   FONT_SIZE_DEFINITIONS,
   applyFontSizes,
   clampFontSize,
@@ -635,6 +651,82 @@ let imageOcclusionRegions: ImageOcclusionRegion[] = [];
 let imageOcclusionDraft: ImageOcclusionRegion | null = null;
 let imageOcclusionPolygonPoints: Array<{ x: number; y: number }> = [];
 let imageOcclusionShape: NonNullable<ImageOcclusionRegion["shape"]> = "rect";
+let imageOcclusionTool: "draw" | "select" = "draw";
+let imageOcclusionMarquee: { x: number; y: number; width: number; height: number } | null = null;
+/** Rectángulo en píxeles del viewport: permite dibujar el marquee también
+ *  fuera de la imagen, donde las coordenadas normalizadas se acotan a 0..1. */
+let imageOcclusionMarqueePx: { x: number; y: number; width: number; height: number } | null = null;
+let imageOcclusionMarqueeStartPx: { x: number; y: number } | null = null;
+
+const IMAGE_OCCLUSION_HISTORY_LIMIT = 60;
+let imageOcclusionUndoStack: ImageOcclusionRegion[][] = [];
+let imageOcclusionRedoStack: ImageOcclusionRegion[][] = [];
+
+function captureOcclusionHistory(): void {
+  imageOcclusionUndoStack.push(imageOcclusionRegions.map(cloneImageOcclusionRegion));
+  if (imageOcclusionUndoStack.length > IMAGE_OCCLUSION_HISTORY_LIMIT) imageOcclusionUndoStack.shift();
+  imageOcclusionRedoStack = [];
+}
+
+function resetOcclusionHistory(): void {
+  imageOcclusionUndoStack = [];
+  imageOcclusionRedoStack = [];
+}
+
+function applyOcclusionHistory(regions: ImageOcclusionRegion[]): void {
+  imageOcclusionRegions = regions.map(cloneImageOcclusionRegion);
+  selectedImageOcclusionIndices = new Set(
+    Array.from(selectedImageOcclusionIndices).filter((index) => index < imageOcclusionRegions.length)
+  );
+  if (selectedImageOcclusionIndex !== null && selectedImageOcclusionIndex >= imageOcclusionRegions.length) {
+    selectedImageOcclusionIndex = imageOcclusionRegions.length > 0 ? imageOcclusionRegions.length - 1 : null;
+  }
+  occlusionSelectionAnchor = null;
+  renderImageOcclusionEditor();
+}
+
+function undoOcclusionHistory(): void {
+  const previous = imageOcclusionUndoStack.pop();
+  if (!previous) {
+    showToast(translate("No hay cambios que deshacer."));
+    return;
+  }
+  imageOcclusionRedoStack.push(imageOcclusionRegions.map(cloneImageOcclusionRegion));
+  applyOcclusionHistory(previous);
+}
+
+function redoOcclusionHistory(): void {
+  const next = imageOcclusionRedoStack.pop();
+  if (!next) {
+    showToast(translate("No hay cambios que rehacer."));
+    return;
+  }
+  imageOcclusionUndoStack.push(imageOcclusionRegions.map(cloneImageOcclusionRegion));
+  applyOcclusionHistory(next);
+}
+
+function deleteSelectedOcclusionRegions(): void {
+  const indices = editedOcclusionIndices();
+  if (indices.length === 0) return;
+  captureOcclusionHistory();
+  const removed = new Set(indices);
+  imageOcclusionRegions = imageOcclusionRegions.filter((_region, index) => !removed.has(index));
+  selectedImageOcclusionIndices = new Set(
+    Array.from(selectedImageOcclusionIndices)
+      .filter((index) => !removed.has(index))
+      .map((index) => indices.filter((removedIndex) => removedIndex < index).length
+        ? index - indices.filter((removedIndex) => removedIndex < index).length
+        : index)
+  );
+  if (selectedImageOcclusionIndex !== null) {
+    const currentIndex = selectedImageOcclusionIndex;
+    if (removed.has(currentIndex)) selectedImageOcclusionIndex = null;
+    else selectedImageOcclusionIndex -= indices.filter((index) => index < currentIndex).length;
+  }
+  occlusionSelectionAnchor = null;
+  renderImageOcclusionEditor();
+  showToast(translate("Área(s) de oclusión eliminada(s)."));
+}
 const resolvedImagePaths = new Map<string, string>();
 const resolvedImageFallbackUrls = new Map<string, string>();
 const accentColors = [
@@ -651,15 +743,10 @@ const accentColors = [
   "gray",
 ] as const;
 type AccentColor = (typeof accentColors)[number];
-/**
- * Estilos visuales de la app. `aero` es el tema de origen; `lino` (mostrado
- * como "Simple") y `dracula` son capas de tokens sobre aero (ver
- * `theme-lino.css` y
- * `theme-dracula.css`). El activo se guarda en `sinnotas-visual`.
- */
-const visualThemes = ["aero", "lino", "dracula"] as const;
-type VisualTheme = (typeof visualThemes)[number];
 let selectedImageOcclusionIndex: number | null = null;
+/** Selección múltiple para agrupar regiones con el mismo `cId`. */
+let selectedImageOcclusionIndices = new Set<number>();
+let occlusionSelectionAnchor: number | null = null;
 let pomodoroMode: "focus" | "break" = "focus";
 let pomodoroRemainingSeconds = 25 * 60;
 let pomodoroInterval: number | null = null;
@@ -723,9 +810,11 @@ let flashcardProgressStats: FlashcardProgressStats = {
 };
 let imageOcclusionPointerAction: {
   pointerId: number;
-  mode: "draw" | "move" | "resize";
+  mode: "draw" | "move" | "resize" | "marquee";
   start: { x: number; y: number };
   originalRegion?: ImageOcclusionRegion;
+  originalRegions?: ImageOcclusionRegion[];
+  moveIndices?: number[];
   regionIndex?: number;
   edge?: string;
 } | null = null;
@@ -831,9 +920,16 @@ const appDialogScopeLabel = document.getElementById("app-dialog-scope-label") as
 const appDialogScope = document.getElementById("app-dialog-scope") as HTMLSelectElement | null;
 const imageOcclusionOverlay = document.getElementById("image-occlusion-overlay") as HTMLDivElement;
 const imageOcclusionImage = document.getElementById("image-occlusion-source") as HTMLImageElement;
+const imageOcclusionViewport = document.getElementById("image-occlusion-viewport") as HTMLDivElement;
 const imageOcclusionLayer = document.getElementById("image-occlusion-layer") as HTMLDivElement;
+const imageOcclusionMarqueeEl = document.getElementById("image-occlusion-marquee") as HTMLDivElement;
 const imageOcclusionList = document.getElementById("image-occlusion-list") as HTMLDivElement;
+const imageOcclusionSelectTool = document.getElementById("image-occlusion-tool-select") as HTMLButtonElement;
+const imageOcclusionDrawTool = document.getElementById("image-occlusion-tool-draw") as HTMLButtonElement;
 const imageOcclusionShapeSelect = document.getElementById("image-occlusion-shape") as HTMLSelectElement;
+const imageOcclusionModeSelect = document.getElementById("image-occlusion-mode") as HTMLSelectElement;
+const imageOcclusionGroupButton = document.getElementById("image-occlusion-group") as HTMLButtonElement;
+const imageOcclusionUngroupButton = document.getElementById("image-occlusion-ungroup") as HTMLButtonElement;
 const imageOcclusionColorInput = document.getElementById("image-occlusion-color") as HTMLInputElement;
 const imageOcclusionHintInput = document.getElementById("image-occlusion-hint") as HTMLInputElement;
 const imageOcclusionFinishPolygon = document.getElementById("image-occlusion-finish-polygon") as HTMLButtonElement;
@@ -864,8 +960,12 @@ const flashcardReviewLayout = document.getElementById("flashcard-review-layout")
 const flashcardProductivityStorageKey = "sinnotas-flashcard-productivity-panel-hidden";
 let flashcardProductivityVisible = localStorage.getItem(flashcardProductivityStorageKey) !== "true";
 const pomodoroClock = document.getElementById("pomodoro-clock") as HTMLDivElement;
+const pomodoroBeads = document.getElementById("pomodoro-beads") as HTMLDivElement;
+buildPomodoroBeads(pomodoroBeads);
 const pomodoroModeLabel = document.getElementById("pomodoro-mode") as HTMLSpanElement;
 const pomodoroToggle = document.getElementById("btn-pomodoro-toggle") as HTMLButtonElement;
+const pomodoroSkipButton = document.getElementById("btn-pomodoro-skip") as HTMLButtonElement;
+const pomodoroFocusButton = document.getElementById("btn-pomodoro-focus") as HTMLButtonElement;
 const pomodoroReset = document.getElementById("btn-pomodoro-reset") as HTMLButtonElement;
 const pomodoroShortBreak = document.getElementById("btn-pomodoro-short-break") as HTMLButtonElement | null;
 const pomodoroLongBreak = document.getElementById("btn-pomodoro-long-break") as HTMLButtonElement | null;
@@ -918,6 +1018,7 @@ const flashcardGrowthTree = document.querySelector<SVGSVGElement>("#flashcard-gr
 const flashcardPointsBadge = document.getElementById("flashcard-points-badge") as HTMLSpanElement;
 const pageExportToggle = document.getElementById("btn-open-page-export") as HTMLButtonElement;
 const pageExportDropdown = document.getElementById("page-export-dropdown") as HTMLDivElement;
+const btnOpenCurrentWithApp = document.getElementById("btn-open-current-with-app") as HTMLButtonElement | null;
 
 // Settings & Actions Elements
 const btnSettingsToggle = document.getElementById("btn-settings-toggle") as HTMLButtonElement;
@@ -929,12 +1030,6 @@ const pageWidthSlider = document.getElementById("page-width-slider") as HTMLInpu
 const pageWidthValue = document.getElementById("page-width-value") as HTMLOutputElement;
 const typographyControls = document.getElementById("typography-controls") as HTMLDivElement | null;
 const btnResetTypography = document.getElementById("btn-reset-typography") as HTMLButtonElement | null;
-const btnMobileBackToReview = document.getElementById(
-  "btn-mobile-back-to-review"
-) as HTMLButtonElement | null;
-const btnEnterReviewMode = document.getElementById(
-  "btn-enter-review-mode"
-) as HTMLButtonElement | null;
 const btnDeletePage = document.getElementById("btn-delete-page") as HTMLButtonElement;
 const btnPageHistory = document.getElementById("btn-page-history") as HTMLButtonElement;
 const btnClearBulletProperties = document.getElementById("btn-clear-bullet-properties") as HTMLButtonElement;
@@ -1555,13 +1650,14 @@ function setupPomodoroSelect(
 }
 
 function initThemeAndTypography() {
-  // Una instalación nueva arranca en claro y con el estilo visual Simple;
-  // las preferencias ya guardadas por el usuario se respetan.
+  // Una instalación nueva arranca en claro; las preferencias ya guardadas
+  // por el usuario se respetan.
   const savedTheme = localStorage.getItem("sinnotas-theme") || "light";
   setTheme(savedTheme === "light");
 
-  const savedVisual = localStorage.getItem("sinnotas-visual");
-  setVisual(visualThemes.includes(savedVisual as VisualTheme) ? (savedVisual as VisualTheme) : "lino");
+  // Preferencia obsoleta retirada: se limpia el valor heredado.
+  localStorage.removeItem("sinnotas-visual");
+  document.documentElement.removeAttribute("data-visual");
 
   const savedAccent = localStorage.getItem("sinnotas-accent");
   setAccent(accentColors.includes(savedAccent as AccentColor) ? savedAccent as AccentColor : "blue");
@@ -1587,8 +1683,8 @@ function initThemeAndTypography() {
 
   initTypographySettings();
 
-  // El control de intensidad del estilo Aero se retiró: se limpia el valor
-  // guardado para que el glow vuelva a su intensidad por defecto (1).
+  // El control de intensidad del resplandor se retiró: se limpia el valor
+  // guardado para que vuelva a su intensidad por defecto (1).
   localStorage.removeItem("sinnotas-glow-intensity");
 
   const savedFocusMinutes = Number(localStorage.getItem("sinnotas-pomodoro-focus")) || 25;
@@ -1757,7 +1853,7 @@ let nativeScrollbarFrame = 0;
  * `scrollbar-color`/`::-webkit-scrollbar` en varias versiones (Snap/Flatpak
  * incluidos). Este comando traslada el acento activo al slider nativo; en el
  * navegador no hace nada. Se agrupa en un frame para que encadenar
- * tema + visual + acento no dispare tres invocaciones.
+ * tema + acento no dispare dos invocaciones.
  */
 function syncNativeScrollbarTheme(): void {
   if (!isTauri() || nativeScrollbarFrame !== 0) return;
@@ -1785,22 +1881,6 @@ function setTheme(isLight: boolean) {
     btnThemeSwitch.innerText = "Modo Oscuro Activo";
     localStorage.setItem("sinnotas-theme", "dark");
   }
-  syncNativeScrollbarTheme();
-}
-
-/**
- * Cambia el estilo visual activo solamente con el atributo `data-visual`:
- * las hojas de los temas están tokenizadas, así que no hace falta mover
- * nodos ni recargar. Espeja el estado en los botones del selector.
- */
-function setVisual(visual: VisualTheme): void {
-  document.documentElement.setAttribute("data-visual", visual);
-  localStorage.setItem("sinnotas-visual", visual);
-  settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-visual-option]").forEach((button) => {
-    const selected = button.dataset.visualOption === visual;
-    button.setAttribute("aria-pressed", String(selected));
-    button.classList.toggle("active", selected);
-  });
   syncNativeScrollbarTheme();
 }
 
@@ -1859,6 +1939,22 @@ function migrateLegacyPageWidth(saved: number): number {
 
 let currentFontSizes = readFontSizes();
 
+/** Cada tamaño muestra su propio botón de restaurar cuando difiere del default. */
+function syncResetTypographyVisibility(): void {
+  const keys = Object.keys(DEFAULT_FONT_SIZES) as FontSizeKey[];
+  typographyControls
+    ?.querySelectorAll<HTMLButtonElement>("[data-font-size-reset]")
+    .forEach((button) => {
+      const key = button.dataset.fontSizeReset as FontSizeKey;
+      button.hidden = currentFontSizes[key] === DEFAULT_FONT_SIZES[key];
+    });
+  if (btnResetTypography) {
+    btnResetTypography.hidden = !keys.some(
+      (key) => currentFontSizes[key] !== DEFAULT_FONT_SIZES[key]
+    );
+  }
+}
+
 function renderFontSizeControls(): void {
   if (!typographyControls) return;
   const fragment = document.createDocumentFragment();
@@ -1884,6 +1980,26 @@ function renderFontSizeControls(): void {
     output.dataset.fontSizeOutput = definition.key;
     output.value = `${currentFontSizes[definition.key]} ${unitLabel}`;
 
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "btn-icon font-size-reset";
+    reset.dataset.fontSizeReset = definition.key;
+    reset.title = `Restaurar ${translate(definition.label)}`;
+    reset.setAttribute("aria-label", reset.title);
+    reset.innerHTML =
+      '<svg class="shortcut-reset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>';
+    reset.addEventListener("click", (event) => {
+      event.preventDefault();
+      writeFontSize(definition.key, DEFAULT_FONT_SIZES[definition.key]);
+      currentFontSizes[definition.key] = DEFAULT_FONT_SIZES[definition.key];
+      refreshFontSizeControls();
+      showToast(translate("Tamaños de texto restaurados"));
+    });
+
+    const valueWrap = document.createElement("span");
+    valueWrap.className = "typography-control-value";
+    valueWrap.append(output, reset);
+
     input.addEventListener("input", () => {
       currentFontSizes[definition.key] = writeFontSize(
         definition.key,
@@ -1904,14 +2020,16 @@ function renderFontSizeControls(): void {
         document.documentElement.style.setProperty("--mobile-font-scale", String(scale));
       }
       output.value = `${currentFontSizes[definition.key]} ${unitLabel}`;
+      syncResetTypographyVisibility();
     });
 
-    row.append(name, input, output);
+    row.append(name, input, valueWrap);
     fragment.appendChild(row);
   });
 
   typographyControls.replaceChildren(fragment);
   applyFontSizes(currentFontSizes);
+  syncResetTypographyVisibility();
 }
 
 function refreshFontSizeControls(): void {
@@ -1936,6 +2054,7 @@ function refreshFontSizeControls(): void {
     flashcardTextSizeInput.value = String(value);
     flashcardTextSizeValue.value = `${value} em`;
   }
+  syncResetTypographyVisibility();
 }
 
 function initTypographySettings(): void {
@@ -2081,36 +2200,6 @@ statsYearNext?.addEventListener("click", () => {
   statsYear = Math.min(new Date().getFullYear(), statsYear + 1);
   void loadStatsYear(statsYear);
 });
-
-function renderStatsChart(
-  host: HTMLElement | null,
-  values: number[],
-  labels: string[],
-  formatValue: (value: number) => string
-): void {
-  if (!host) return;
-  const max = Math.max(1, ...values);
-  host.replaceChildren();
-  values.forEach((value, index) => {
-    const row = document.createElement("div");
-    row.className = "stats-bar-row";
-    const label = document.createElement("span");
-    label.className = "stats-bar-label";
-    label.textContent = labels[index] ?? String(index);
-    const track = document.createElement("span");
-    track.className = "stats-bar-track";
-    const fill = document.createElement("span");
-    fill.className = "stats-bar-fill";
-    fill.style.width = `${(value / max) * 100}%`;
-    track.appendChild(fill);
-    const amount = document.createElement("span");
-    amount.className = "stats-bar-value";
-    amount.textContent = formatValue(value);
-    row.title = `${label.textContent}: ${amount.textContent}`;
-    row.append(label, track, amount);
-    host.appendChild(row);
-  });
-}
 
 function renderFocusStatistics(): void {
   const review = buildReviewAnalytics(statsReviewEntries);
@@ -2525,6 +2614,7 @@ function applyActiveFlashcardDeckFilter(options: {
   restartSession: boolean;
   renderTree: boolean;
 }): void {
+  invalidateChasquiIndex();
   const deck = activeFlashcardDeck();
   // `flashcardDeckPages` resuelve alias antiguos (`::`) y descarta notas que ya
   // no existen. Si el manager aún no ha escaneado, cae a los títulos guardados.
@@ -3675,6 +3765,37 @@ const gamepadMappingActionKeys = [
   "sinnotas-gamepad-btn-redo-review",
 ] as const;
 
+/** Mismo orden que los selects y que `gamepadMappingActionKeys`. */
+const gamepadProfileActions: readonly GamepadActionId[] = [
+  "again", "hard", "good", "easy", "showAnswer", "focusMode", "undo", "redo",
+];
+const GAMEPAD_PROFILE_KEY = "sinnotas-gamepad-profile-v1";
+
+/** Perfil versionado y validado, con migración única de las claves antiguas. */
+function loadGamepadProfile(): GamepadProfile {
+  let profile = parseGamepadProfile(localStorage.getItem(GAMEPAD_PROFILE_KEY));
+  if (!localStorage.getItem(GAMEPAD_PROFILE_KEY)) {
+    const storedType = localStorage.getItem("sinnotas-gamepad-controller-type") || "";
+    profile.controllerType = CONTROLLER_TYPE_OPTIONS.some((option) => option.value === storedType)
+      ? (storedType as ControllerType | "")
+      : "";
+    profile.enabled = localStorage.getItem("sinnotas-gamepad-enabled") === "true";
+    gamepadProfileActions.forEach((id, index) => {
+      profile.bindings[id] = legacyGamepadBinding(
+        localStorage.getItem(gamepadMappingActionKeys[index])
+      );
+    });
+    localStorage.setItem(GAMEPAD_PROFILE_KEY, serializeGamepadProfile(profile));
+  }
+  return profile;
+}
+
+function persistGamepadProfile(): void {
+  localStorage.setItem(GAMEPAD_PROFILE_KEY, serializeGamepadProfile(gamepadProfile));
+}
+
+const gamepadProfile = loadGamepadProfile();
+
 /** Rellena el selector de tipo de mando. */
 CONTROLLER_TYPE_OPTIONS.forEach((option) => {
   const el = document.createElement("option");
@@ -3687,16 +3808,21 @@ CONTROLLER_TYPE_OPTIONS.forEach((option) => {
  * conservando el valor guardado si sigue siendo válido. */
 function populateGamepadMappingSelects(): void {
   const connectedButtonCount = firstConnectedGamepad()?.buttons.length ?? 16;
-  const savedButtonCount = gamepadMappingActionKeys.reduce((count, key) => {
-    const storedIndex = Number(localStorage.getItem(key));
-    return Number.isInteger(storedIndex) && storedIndex >= 0 ? Math.max(count, storedIndex + 1) : count;
+  const savedButtonCount = gamepadProfileActions.reduce((count, id) => {
+    const storedIndex = gamepadProfile.bindings[id];
+    return storedIndex !== null ? Math.max(count, storedIndex + 1) : count;
   }, 16);
   const labels = buttonLabelsFor(
     gamepadControllerTypeSelect.value as ControllerType | "",
     Math.max(connectedButtonCount, savedButtonCount)
   );
   gamepadMappingSelects.forEach((select) => {
-    const previous = select.value || localStorage.getItem(gamepadMappingActionKeys[gamepadMappingSelects.indexOf(select)]) || "";
+    const index = gamepadMappingSelects.indexOf(select);
+    const previous = select.value ||
+      (() => {
+        const binding = gamepadProfile.bindings[gamepadProfileActions[index]];
+        return binding === null ? "" : String(binding);
+      })();
     select.replaceChildren();
     const none = document.createElement("option");
     none.value = "";
@@ -3713,31 +3839,32 @@ function populateGamepadMappingSelects(): void {
   });
 }
 
-// Cargar valores guardados del tipo de mando y mapeos.
-const storedControllerType = localStorage.getItem("sinnotas-gamepad-controller-type");
-gamepadControllerTypeSelect.value =
-  storedControllerType && CONTROLLER_TYPE_OPTIONS.some((o) => o.value === storedControllerType)
-    ? storedControllerType
-    : "";
+// Cargar el perfil validado (migra las claves antiguas la primera vez).
+gamepadControllerTypeSelect.value = gamepadProfile.controllerType;
 syncCustomSelect(gamepadControllerTypeSelect);
 populateGamepadMappingSelects();
 gamepadMappingSelects.forEach((select, index) => {
-  select.value = localStorage.getItem(gamepadMappingActionKeys[index]) || "";
+  const binding = gamepadProfile.bindings[gamepadProfileActions[index]];
+  select.value = binding === null ? "" : String(binding);
 });
 gamepadMappingSelects.forEach((select) => syncCustomSelect(select));
-gamepadEnabledCheckbox.checked = localStorage.getItem("sinnotas-gamepad-enabled") === "true";
+gamepadEnabledCheckbox.checked = gamepadProfile.enabled;
 
 function updateGamepadStatus(): void {
+  const conflicts = conflictingGamepadBindings(gamepadProfile);
+  const warning = conflicts.length > 0
+    ? ` · ${translate("Mando con mapeo duplicado")} (${conflicts.map((entry) => entry.index).join(", ")})`
+    : "";
   if (!gamepadEnabledCheckbox.checked) {
-    gamepadStatusIndicator.textContent = translate("Mando desactivado");
+    gamepadStatusIndicator.textContent = `${translate("Mando desactivado")}${warning}`;
     gamepadStatusIndicator.style.color = "var(--ls-text-muted)";
     return;
   }
   const gp = firstConnectedGamepad();
   if (gp) {
-    gamepadStatusIndicator.textContent = `${translate("Mando conectado")}: ${gp.id}`;
+    gamepadStatusIndicator.textContent = `${translate("Mando conectado")}: ${gp.id}${warning}`;
   } else {
-    gamepadStatusIndicator.textContent = translate("Mando no detectado");
+    gamepadStatusIndicator.textContent = `${translate("Mando no detectado")}${warning}`;
   }
   gamepadStatusIndicator.style.color = gp
     ? "var(--ls-bullet-color)"
@@ -3748,6 +3875,9 @@ function updateGamepadStatus(): void {
  * para calificar, únicamente tras haber revelado la respuesta. */
 function handleGamepadButton(index: number): void {
   if (currentView !== "flashcards" || flashcardExplorerActive) return;
+  // Un índice duplicado no dispara ninguna acción: antes ganaba el primer
+  // `if` y el usuario no tenía forma de saber qué se estaba ejecutando.
+  if (conflictingGamepadBindings(gamepadProfile).some((entry) => entry.index === index)) return;
   const idx = String(index);
   if (idx === gamepadBtnShowAnswer.value) {
     if (!flashcardsManager.isRevealed()) handleRevealAnswer();
@@ -3819,19 +3949,27 @@ function stopGamepadPolling(): void {
 }
 
 gamepadEnabledCheckbox.addEventListener("change", () => {
-  localStorage.setItem("sinnotas-gamepad-enabled", String(gamepadEnabledCheckbox.checked));
+  gamepadProfile.enabled = gamepadEnabledCheckbox.checked;
+  persistGamepadProfile();
   if (gamepadEnabledCheckbox.checked) startGamepadPolling();
   else stopGamepadPolling();
 });
 
 gamepadMappingSelects.forEach((select, index) => {
   select.addEventListener("change", () => {
-    localStorage.setItem(gamepadMappingActionKeys[index], select.value);
+    const id = gamepadProfileActions[index];
+    const parsed = Number(select.value);
+    gamepadProfile.bindings[id] = select.value !== "" && Number.isInteger(parsed) && parsed >= 0
+      ? parsed
+      : null;
+    persistGamepadProfile();
+    updateGamepadStatus();
   });
 });
 
 gamepadControllerTypeSelect.addEventListener("change", () => {
-  localStorage.setItem("sinnotas-gamepad-controller-type", gamepadControllerTypeSelect.value);
+  gamepadProfile.controllerType = gamepadControllerTypeSelect.value as ControllerType | "";
+  persistGamepadProfile();
   populateGamepadMappingSelects();
 });
 
@@ -3848,7 +3986,8 @@ btnGamepadDetect.addEventListener("click", () => {
       clearInterval(probe);
       if (!gamepadEnabledCheckbox.checked) {
         gamepadEnabledCheckbox.checked = true;
-        localStorage.setItem("sinnotas-gamepad-enabled", "true");
+        gamepadProfile.enabled = true;
+        persistGamepadProfile();
         startGamepadPolling();
       } else {
         updateGamepadStatus();
@@ -3861,7 +4000,8 @@ window.addEventListener("gamepadconnected", () => {
   populateGamepadMappingSelects();
   if (!gamepadEnabledCheckbox.checked) {
     gamepadEnabledCheckbox.checked = true;
-    localStorage.setItem("sinnotas-gamepad-enabled", "true");
+    gamepadProfile.enabled = true;
+    persistGamepadProfile();
     startGamepadPolling();
   } else {
     updateGamepadStatus();
@@ -4468,6 +4608,7 @@ btnClearFsrsProperties.addEventListener("click", async () => {
       return;
     }
     if (result.updatedCards > 0) {
+      invalidateChasquiIndex();
       flashcardsManager.scanVault(vault.getPages(), flashcardReviewOrder);
       if (currentView === "flashcards") startFlashcardsSession();
       renderFlashcardExplorer();
@@ -4655,13 +4796,6 @@ settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-accent-option]")
   button.addEventListener("click", () => {
     const accent = button.dataset.accentOption;
     if (accent && accentColors.includes(accent as AccentColor)) setAccent(accent as AccentColor);
-  });
-});
-
-settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-visual-option]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const visual = button.dataset.visualOption as VisualTheme | undefined;
-    if (visual && visualThemes.includes(visual)) setVisual(visual);
   });
 });
 
@@ -4883,6 +5017,7 @@ function setPageExportMenuOpen(open: boolean): void {
     }
     pageExportDropdown.classList.remove("is-menu-closing");
     pageExportDropdown.hidden = false;
+    if (btnOpenCurrentWithApp) btnOpenCurrentWithApp.hidden = !isTauri();
     pageExportToggle.setAttribute("aria-expanded", "true");
     replayAnimation(pageExportDropdown, "is-menu-opening");
     return;
@@ -4943,6 +5078,20 @@ document.getElementById("btn-export-current-text")?.addEventListener("click", as
   } catch (error) {
     console.error("No se pudo exportar la página como texto plano:", error);
     showToast("No se pudo exportar la página. Revisa la consola para más detalles.");
+  }
+});
+
+btnOpenCurrentWithApp?.addEventListener("click", async () => {
+  setPageExportMenuOpen(false);
+  if (!isTauri()) return;
+  const page = vault.getPages().find((item) => item.id === currentPage.id);
+  if (!page) return;
+  try {
+    await vault.flushPendingSaves();
+    await invoke("open_note_with_default_app", { filePath: page.path });
+  } catch (error) {
+    console.error("No se pudo abrir la nota con la aplicación predeterminada:", error);
+    showToast("No se pudo abrir la nota con la aplicación predeterminada.");
   }
 });
 
@@ -5096,22 +5245,6 @@ document.addEventListener("pointerdown", (event) => {
   if (sidebarLeft.contains(target) || btnToggleSidebar.contains(target)) return;
   closeMobileSidebar();
 });
-
-btnMobileBackToReview?.addEventListener("click", () => {
-  requestReviewMode();
-  window.location.reload();
-});
-
-btnEnterReviewMode?.addEventListener("click", async () => {
-  const confirmed = await confirmAction(
-    translate("Vas a abrir el modo Repaso. La aplicación se recargará; podrás volver al editor desde el modo repaso."),
-    translate("Abrir Repaso")
-  );
-  if (!confirmed) return;
-  requestReviewMode();
-  window.location.reload();
-});
-
 
 /* ==================== NAVIGATION & VIEWS ==================== */
 function switchView(view: ViewType) {
@@ -5583,22 +5716,27 @@ function isSupportedMarkdownImageSource(source: string): boolean {
   return IMAGE_EXTENSION_PATTERN.test(source.split(/[?#]/, 1)[0]);
 }
 
-function getStandaloneMarkdownImage(content: string): { source: string; alt: string } | null {
+function getStandaloneMarkdownImage(content: string): { source: string; alt: string; text: string } | null {
   const trimmed = content.trim();
-  const match = trimmed.match(/^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)$/);
+  const match = trimmed.match(/^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)\s*([\s\S]*)$/);
   const source = match?.[2].trim() || trimmed;
   if (!isSupportedMarkdownImageSource(source)) return null;
   const fileName = source.split(/[\\/]/).pop()?.split(/[?#]/, 1)[0] || "imagen";
   return {
     source,
     alt: match?.[1] || fileName.replace(/\.[^.]+$/, "") || "imagen",
+    text: match?.[3].trim() || "",
   };
+}
+
+function imageBlockContent(image: { source: string; text: string }): string {
+  return [image.source, ...(image.text ? [image.text] : [])].join("\n");
 }
 
 function ImageBlock(source: string, alt: string, blockId: string): HTMLImageElement {
   const image = document.createElement("img");
   image.className = "max-w-full h-auto rounded-lg block my-2 cursor-pointer shadow-sm hover:ring-2 hover:ring-blue-400";
-  image.alt = "Imagen";
+  image.alt = alt || "Imagen";
   image.dataset.imageSource = source;
   image.loading = "lazy";
   image.decoding = "async";
@@ -5627,7 +5765,13 @@ function ImageBlock(source: string, alt: string, blockId: string): HTMLImageElem
     });
   };
   const loadVaultBytes = async (): Promise<void> => {
-    if (!isTauri() || fallbackStarted) return;
+    if (!isTauri()) {
+      // Sin backend no hay lectura de bytes: avisar en la propia imagen en
+      // vez de dejar un <img> sin src y sin ninguna pista visual.
+      showLoadError(image.currentSrc || image.src || "URL vacía");
+      return;
+    }
+    if (fallbackStarted) return;
     fallbackStarted = true;
     try {
       const bytes = await invoke<number[]>("read_image_data", { source });
@@ -5666,6 +5810,15 @@ function ImageBlock(source: string, alt: string, blockId: string): HTMLImageElem
     }
     void loadVaultBytes();
   });
+  image.addEventListener("load", () => {
+    // Obsidian evita los saltos fijando el tamaño del embed: reservar las
+    // dimensiones naturales impide que el contenido de abajo se desplace
+    // cuando la imagen termina de cargar.
+    if (image.naturalWidth && image.naturalHeight) {
+      image.width = image.naturalWidth;
+      image.height = image.naturalHeight;
+    }
+  }, { once: true });
   void resolveImageUrl(source).then((url) => {
     if (!url) throw new Error("No se pudo resolver la ruta de la imagen.");
     image.src = url;
@@ -5707,14 +5860,35 @@ document.addEventListener(
 function leaveEditorSourceView(): void {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !active.matches(".block-editor")) return;
+  // El editor de imagen contiene Markdown *literal* (ruta con guiones bajos,
+  // texto junto a la imagen). Renderizarlo aquí lo convertiría enHTML con
+  // <em> y perdería los "_" del nombre del archivo al volver a guardar.
+  if (active.matches(".block-image-editor")) return;
   renderMarkdownText(active, serializeEditorContent(active), false);
+}
+
+/**
+ * El WebView de Tauri no siempre saca el foco de un contenteditable al hacer
+ * clic en un elemento no enfocable (p. ej. el título o el fondo). Cerrar el
+ * editor de imagen de forma explícita evita que se quede mostrando el Markdown
+ * y que la vista previa siga oculta hasta cambiar de nota.
+ */
+function closeActiveImageEditor(target: EventTarget | null): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !active.matches(".block-image-editor")) return;
+  if (target instanceof Element && target.closest(".block-image-editor") === active) return;
+  active.blur();
 }
 
 document.addEventListener("pointerdown", (event) => {
   if (event.target instanceof Element && event.target.closest(".block-editor")) return;
   leaveEditorSourceView();
+  closeActiveImageEditor(event.target);
 }, true);
-window.addEventListener("blur", leaveEditorSourceView);
+window.addEventListener("blur", () => {
+  leaveEditorSourceView();
+  closeActiveImageEditor(null);
+});
 
 function createEditorTableCell(
   cell: HTMLTableCellElement,
@@ -6613,19 +6787,7 @@ function saveBlockImageOcclusions(
   source: string,
   regions: ImageOcclusionRegion[]
 ): void {
-  const { text, properties } = splitBlockProperties(node.content);
-  const { prefix, text: visibleText } = splitTaskPrefix(text);
-  const retained = properties.filter((property) => !/^image-occlusions::/i.test(property));
-  const merged = [
-    ...parseImageOcclusions(node.content)
-      .filter((region) => region.source !== source)
-      .map(cloneImageOcclusionRegion),
-    ...regions.map((region) =>
-      cloneImageOcclusionRegion(clampImageOcclusionRegion({ ...region, source }))
-    ),
-  ];
-  if (merged.length > 0) retained.push(`image-occlusions:: ${JSON.stringify(merged)}`);
-  node.content = `${prefix}${visibleText}${retained.length ? `\n${retained.join("\n")}` : ""}`;
+  node.content = saveBlockImageOcclusionsInContent(node.content, source, regions);
 }
 
 function imageAbsolutePath(source: string): string | null {
@@ -6677,7 +6839,7 @@ function imageSourceUrl(source: string): string | null {
 }
 
 async function resolveImageUrl(source: string): Promise<string | null> {
-  if (isWebAttachmentSource(source)) return getWebAttachmentUrl(source);
+  if (!isTauri() && isWebAttachmentSource(source)) return getWebAttachmentUrl(source);
   const remote = resolveAllowedRemoteImageUrl(source, window.location.href);
   if (remote) return remote;
   if (isRemoteImageSource(source)) return null;
@@ -7772,7 +7934,7 @@ function parseBulletClipboard(markdown: string): BlockNode[] {
     const block: BlockNode = {
       id: generateId(),
       type: image ? "image" : "text",
-      content: image?.source || content,
+      content: image ? imageBlockContent(image) : content,
       ...(image ? { imageAlt: image.alt } : {}),
       children: [],
       collapsed: false,
@@ -8039,6 +8201,7 @@ function deleteFlashcardsInSelection(page: PageData = getSelectionPage()): boole
     return false;
   }
   void vault.savePage(page);
+  invalidateChasquiIndex();
   renderBlocksTree();
   refreshBulletSelection();
   showToast(translate("Flashcards eliminadas; el contenido se conservó."));
@@ -8073,6 +8236,8 @@ function createBasicCardFromSelection(page: PageData = getSelectionPage()): bool
   setVisibleBlockContent(target, `${visible.trim()} #card`);
   ensureBlockCreatedAt(target);
   void vault.savePage(page);
+  // El índice debe recalcularse: una tarjeta nueva cambia la ventana de IDs.
+  invalidateChasquiIndex();
   renderBlocksTree();
   refreshBulletSelection();
   showToast(translate("Tarjeta básica creada en el bloque principal."));
@@ -8288,17 +8453,21 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
     const imageLine = document.createElement("div");
     imageLine.className = "block-image-line";
     imageLine.appendChild(handle);
-    const image = ImageBlock(source, alt, node.id);
-    image.classList.add("block-image-node");
-    image.addEventListener("contextmenu", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      contextTargetBlockId = node.id;
-      contextTargetPage = page;
-      contextImageSource = source;
-      contextSelectionRange = { start: 0, end: 0 };
-      showBlockContextMenu(event.clientX, event.clientY);
-    });
+    const createBlockImage = (imgSource: string, imgAlt: string): HTMLImageElement => {
+      const element = ImageBlock(imgSource, imgAlt, node.id);
+      element.classList.add("block-image-node");
+      element.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        contextTargetBlockId = node.id;
+        contextTargetPage = page;
+        contextImageSource = imgSource;
+        contextSelectionRange = { start: 0, end: 0 };
+        showBlockContextMenu(event.clientX, event.clientY);
+      });
+      return element;
+    };
+    let image = createBlockImage(source, alt);
     imageLine.appendChild(image);
     preview.appendChild(imageLine);
     const previewText = document.createElement("div");
@@ -8316,21 +8485,45 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
     editor.dataset.id = node.id;
     editor.textContent = buildAttachmentMarkdown({ source, alt, text });
 
+    // El tirador/bullet se comparte entre la vista previa y el editor: se
+    // mueve al renglón que esté visible para que la viñeta no desaparezca
+    // mientras se edita el Markdown del bloque.
+    const editLine = document.createElement("div");
+    editLine.className = "block-image-line block-image-edit-line";
+    editLine.appendChild(editor);
+
+    // Logseq PR #9404: guardar scrollTop, mutar, restaurar scrollTop en el
+    // mismo tick. Fijar la altura del renglón es antiestético y no evita el
+    // salto del contenedor; lo que importa es no perder la posición de scroll.
+    const scrollRoot = row.closest<HTMLElement>(".content-scroll");
+    const withPreservedScroll = (change: () => void): void => {
+      const savedTop = scrollRoot?.scrollTop ?? 0;
+      change();
+      if (scrollRoot) scrollRoot.scrollTop = savedTop;
+    };
+
     const startEditing = (): void => {
-      editingImageBlocks.add(node.id);
-      preview.hidden = true;
-      editor.hidden = false;
-      editor.textContent = buildAttachmentMarkdown({ source, alt, text });
-      editor.focus();
+      withPreservedScroll(() => {
+        editingImageBlocks.add(node.id);
+        editLine.prepend(handle);
+        preview.hidden = true;
+        editor.hidden = false;
+        editor.textContent = buildAttachmentMarkdown({ source, alt, text });
+      });
+      editor.focus({ preventScroll: true });
       setCaretOffset(editor, editor.textContent?.length ?? 0);
     };
     const stopEditing = (): void => {
-      editingImageBlocks.delete(node.id);
-      preview.hidden = false;
-      editor.hidden = true;
+      withPreservedScroll(() => {
+        editingImageBlocks.delete(node.id);
+        imageLine.prepend(handle);
+        preview.hidden = false;
+        editor.hidden = true;
+      });
     };
     editor.hidden = !editingImageBlocks.has(node.id);
     preview.hidden = editingImageBlocks.has(node.id);
+    if (editingImageBlocks.has(node.id)) editLine.prepend(handle);
 
     // El tirador tiene su propio pointerdown: listener directo y en captura.
     handle.addEventListener("click", (event) => {
@@ -8369,9 +8562,12 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
         ({ source, alt, text } = edited.attachment);
         currentNode.imageAlt = alt;
         setVisibleBlockContent(currentNode, `${source}${text ? `\n${text}` : ""}`);
-        image.alt = alt;
-        image.title = alt || "Clic para editar oclusiones";
-        void resolveImageUrl(source).then((url) => { if (url) image.src = url; });
+        // Tauri no repinta un <img> cuyo src falló antes. Sustituir solo ese
+        // elemento fuerza una carga nueva sin reconstruir el árbol (que
+        // reiniciaba el scroll) ni comerse el clic sobre otro bullet.
+        const fresh = createBlockImage(source, alt);
+        image.replaceWith(fresh);
+        image = fresh;
         renderMarkdownText(previewText, text);
         previewText.hidden = !text;
         stopEditing();
@@ -8384,7 +8580,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
         void vault.savePage(page).then(() => renderBlocksTree());
       }
     });
-    row.append(preview, editor);
+    row.append(preview, editLine);
   } else {
     const editorWrap = document.createElement("div");
     editorWrap.className = "block-editor-wrap";
@@ -8442,7 +8638,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
         const previousAlt = currentNode.imageAlt;
         currentNode.type = "image";
         currentNode.imageAlt = standaloneImage.alt;
-        setVisibleBlockContent(currentNode, standaloneImage.source);
+        setVisibleBlockContent(currentNode, imageBlockContent(standaloneImage));
         cursorState = null;
         void vault.savePage(page).then(() => renderBlocksTree()).catch((error: unknown) => {
           console.error("No se pudo convertir el bullet en imagen:", error);
@@ -8701,12 +8897,13 @@ let scrollRestoreToken = 0;
 /** Bloques imagen que deben abrirse en modo edición tras un re-render. */
 const editingImageBlocks = new Set<string>();
 
-function renderBlocksTree() {
+function renderBlocksTree(forcedScrollTop?: number) {
   // Vaciar el árbol colapsa el contenido y reinicia el scroll del contenedor.
   // Guardamos y restauramos la posición para que acciones como crear una
-  // flashcard no lleven al usuario al inicio de la página.
+  // flashcard no lleven al usuario al inicio de la página. El editor de imagen
+  // pasa explícitamente el scroll que tenía antes del blur.
   const scrollRoot = blocksContainer.closest<HTMLElement>(".content-scroll");
-  const previousScrollTop = scrollRoot?.scrollTop ?? 0;
+  const previousScrollTop = forcedScrollTop ?? scrollRoot?.scrollTop ?? 0;
   // Las imágenes nuevas no tienen dimensiones hasta que cargan: sin reservar
   // su tamaño, el layout cambia después de restaurar el scroll y la vista da
   // un salto (visible al indentar bullets con imágenes).
@@ -8745,17 +8942,40 @@ function renderBlocksTree() {
 
   if (scrollRoot) {
     const token = ++scrollRestoreToken;
+    // Solo restauramos el scroll que nosotros mismos pusimos. Si el usuario
+    // desplaza la nota mientras tanto (rueda, barra o teclado), el valor actual
+    // deja de coincidir y no se debe pisar: hacerlo produce el "tirón" al
+    // editar una imagen que no está al principio de la nota.
+    let userScrolled = false;
+    const markUserScroll = (event?: Event): void => {
+      if (token !== scrollRestoreToken) return;
+      // Tab/Shift+Tab al indentar y la escritura no desplazan la nota: si se
+      // cuentan como scroll se cancela la restauración y el bullet situado
+      // bajo una imagen da un salto.
+      if (event instanceof KeyboardEvent && !isUserScrollKey(event)) return;
+      userScrolled = true;
+    };
+    scrollRoot.addEventListener("wheel", markUserScroll, { passive: true });
+    scrollRoot.addEventListener("touchmove", markUserScroll, { passive: true });
+    scrollRoot.addEventListener("keydown", markUserScroll);
     const restore = (): void => {
-      if (token === scrollRestoreToken && scrollRoot.isConnected) {
-        scrollRoot.scrollTop = previousScrollTop;
-      }
+      if (token !== scrollRestoreToken || !scrollRoot.isConnected || userScrolled) return;
+      // Tras `innerHTML=""` el contenedor no tiene altura y asignar scrollTop
+      // se recorta a 0; por eso se reintenta en frames posteriores. No basta
+      // con comparar el valor actual: ese 0 lo puso el navegador, no el usuario.
+      scrollRoot.scrollTop = previousScrollTop;
     };
     restore();
     // El foco con caret y la carga de imágenes pueden mover el scroll justo
     // después de este restore; repetir en los dos siguientes frames evita el
     // salto al principio de la nota al indentar con imágenes.
     requestAnimationFrame(() => requestAnimationFrame(restore));
-    setTimeout(restore, 250);
+    setTimeout(() => {
+      scrollRoot.removeEventListener("wheel", markUserScroll);
+      scrollRoot.removeEventListener("touchmove", markUserScroll);
+      scrollRoot.removeEventListener("keydown", markUserScroll);
+      restore();
+    }, 250);
   }
 
   // Cuando la vista de Diarios está activa, los bloques visibles se muestran
@@ -9112,6 +9332,7 @@ document.addEventListener("selectstart", (event) => {
 });
 
 document.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (!imageOcclusionOverlay.hidden) return;
   if (selectedBulletIds.length === 0) return;
   const target = event.target;
   if (target instanceof HTMLElement && (
@@ -9237,6 +9458,7 @@ function performRedo(): void {
 }
 
 document.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (!imageOcclusionOverlay.hidden) return;
   const mod = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
   const isUndo = matchesShortcut(event, "undo");
@@ -11214,8 +11436,8 @@ function renderKanbanBoard() {
 }
 
 /**
- * Borra las tareas DONE completadas dentro del periodo elegido. Se agrupa por
- * nota, se guarda una vez por página y se revierte el árbol en memoria si
+ * Borra las tareas DONE completadas hace más de los días elegidos. Se agrupa
+ * por nota, se guarda una vez por página y se revierte el árbol en memoria si
  * falla la escritura. Las tareas sin `done-at::` no se tocan.
  */
 async function cleanCompletedKanbanTasks(days: 7 | 30): Promise<void> {
@@ -11226,11 +11448,11 @@ async function cleanCompletedKanbanTasks(days: 7 | 30): Promise<void> {
     Date.now()
   );
   if (candidates.length === 0) {
-    showToast(translate("No hay tareas completadas en ese periodo"));
+    showToast(translate("No hay tareas completadas hace más de ese tiempo"));
     return;
   }
   const confirmed = await confirmAction(
-    translate("¿Borrar las tareas completadas del periodo elegido? Solo se quitan las tareas DONE con fecha en ese rango. El deshacer es por nota."),
+    translate("¿Borrar las tareas completadas hace más de los días elegidos? Solo se quitan las tareas DONE con fecha anterior al límite. El deshacer es por nota."),
     translate("Confirmar acción")
   );
   if (!confirmed) return;
@@ -12350,9 +12572,38 @@ function renderImageOcclusionEditor(): void {
   }
 
 
+  imageOcclusionSelectTool.classList.toggle("active", imageOcclusionTool === "select");
+  imageOcclusionDrawTool.classList.toggle("active", imageOcclusionTool === "draw");
+  imageOcclusionViewport.classList.toggle("is-selecting", imageOcclusionTool === "select");
+
+  if (imageOcclusionMarqueePx) {
+    imageOcclusionMarqueeEl.hidden = false;
+    imageOcclusionMarqueeEl.style.left = `${imageOcclusionMarqueePx.x}px`;
+    imageOcclusionMarqueeEl.style.top = `${imageOcclusionMarqueePx.y}px`;
+    imageOcclusionMarqueeEl.style.width = `${imageOcclusionMarqueePx.width}px`;
+    imageOcclusionMarqueeEl.style.height = `${imageOcclusionMarqueePx.height}px`;
+  } else {
+    imageOcclusionMarqueeEl.hidden = true;
+  }
+
+  occlusionGroupFrames(imageOcclusionRegions).forEach((frame) => {
+    const box = document.createElement("div");
+    box.className = "image-occlusion-group-frame";
+    box.dataset.occlusionGroup = String(frame.cId);
+    box.style.left = `${frame.x * 100}%`;
+    box.style.top = `${frame.y * 100}%`;
+    box.style.width = `${frame.width * 100}%`;
+    box.style.height = `${frame.height * 100}%`;
+    box.setAttribute("aria-hidden", "true");
+    imageOcclusionLayer.appendChild(box);
+  });
+
+  const handleIndices = new Set(
+    occlusionHandleIndices(selectedImageOcclusionIndices, selectedImageOcclusionIndex)
+  );
   imageOcclusionRegions.forEach((region, index) => {
     const selection = document.createElement("div");
-    selection.className = `image-occlusion-selection${selectedImageOcclusionIndex === index ? " selected" : ""}`;
+    selection.className = `image-occlusion-selection${selectedImageOcclusionIndices.has(index) ? " selected" : ""}`;
     selection.dataset.occlusionIndex = String(index);
     selection.style.left = `${region.x * 100}%`;
     selection.style.top = `${region.y * 100}%`;
@@ -12361,7 +12612,7 @@ function renderImageOcclusionEditor(): void {
     selection.style.transform = `rotate(${region.rotation || 0}deg)`;
     selection.setAttribute("aria-label", `${translate("Área")} ${index + 1}`);
 
-    if (selectedImageOcclusionIndex === index) {
+    if (handleIndices.has(index)) {
       ["n", "ne", "e", "se", "s", "sw", "w", "nw"].forEach((edge) => {
         const handle = document.createElement("span");
         handle.className = `image-occlusion-resize-handle handle-${edge}`;
@@ -12405,14 +12656,23 @@ function renderImageOcclusionEditor(): void {
     return;
   }
 
-  imageOcclusionRegions.forEach((_, index) => {
+  imageOcclusionGroupButton.disabled = selectedImageOcclusionIndices.size < 2;
+  imageOcclusionUngroupButton.disabled = !Array.from(selectedImageOcclusionIndices).some(
+    (index) => typeof imageOcclusionRegions[index]?.cId === "number"
+  );
+
+  imageOcclusionRegions.forEach((region, index) => {
     const row = document.createElement("div");
-    row.className = `image-occlusion-list-item${selectedImageOcclusionIndex === index ? " selected" : ""}`;
+    row.className = `image-occlusion-list-item${selectedImageOcclusionIndices.has(index) ? " selected" : ""}`;
     row.dataset.regionIndex = String(index);
     const label = document.createElement("span");
-    label.innerText = `Área ${index + 1}`;
-    label.addEventListener("click", () => {
-      selectedImageOcclusionIndex = index;
+    const groupSuffix = typeof region.cId === "number" ? ` · c${region.cId}` : "";
+    label.innerText = `Área ${index + 1}${groupSuffix}`;
+    // Clic en cualquier parte de la fila (no solo en el texto) para poder
+    // seleccionar con Shift/Ctrl sin acertar justo en la etiqueta.
+    row.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("button")) return;
+      selectOcclusionRegion(index, event);
       renderImageOcclusionEditor();
     });
     const remove = document.createElement("button");
@@ -12420,6 +12680,8 @@ function renderImageOcclusionEditor(): void {
     remove.className = "btn-icon";
     remove.title = `Eliminar área ${index + 1}`;
     remove.innerText = "×";
+    // La eliminación se gestiona en el delegado del overlay para que la X
+    // borre solo su fila, nunca toda la selección actual.
     row.append(label, remove);
     imageOcclusionList.appendChild(row);
   });
@@ -12438,13 +12700,22 @@ function openImageOcclusionEditor(blockId: string, source: string): void {
     imageOcclusionRegions = parseImageOcclusions(node.content)
       .filter((region) => region.source === source)
       .map(cloneImageOcclusionRegion);
+    resetOcclusionHistory();
     imageOcclusionDraft = null;
     imageOcclusionPolygonPoints = [];
     imageOcclusionPointerAction = null;
     selectedImageOcclusionIndex = null;
+    selectedImageOcclusionIndices = new Set();
+    occlusionSelectionAnchor = null;
     imageOcclusionShape = "rect";
+    imageOcclusionTool = "draw";
+    imageOcclusionMarquee = null;
+  imageOcclusionMarqueePx = null;
+  imageOcclusionMarqueeStartPx = null;
     imageOcclusionShapeSelect.value = "rect";
     syncCustomSelect(imageOcclusionShapeSelect);
+    imageOcclusionModeSelect.value = parseOcclusionMode(node.content);
+    syncCustomSelect(imageOcclusionModeSelect);
     imageOcclusionHintInput.value = "";
     imageOcclusionImage.removeAttribute("src");
     imageOcclusionOverlay.classList.add("image-block-loading");
@@ -12489,14 +12760,18 @@ async function saveImageOcclusionEditor(): Promise<void> {
   }
 
   const saveButton = document.getElementById("btn-save-image-occlusion") as HTMLButtonElement;
+  const saveLabel = document.getElementById("image-occlusion-save-label") as HTMLElement | null;
   const wasFromReview = imageOcclusionFromReview !== null;
-  const originalLabel = saveButton.innerText;
+  const originalLabel = saveLabel?.textContent ?? translate("Guardar");
   saveButton.disabled = true;
-  saveButton.innerText = "Guardando...";
+  if (saveLabel) saveLabel.textContent = translate("Guardando...");
   try {
     const node = location.parentList[location.index];
-    saveBlockImageOcclusions(node, imageOcclusionTarget.source, imageOcclusionRegions);
-    if (imageOcclusionRegions.length > 0) ensureBlockCreatedAt(node);
+    const regionsToSave = assignOcclusionGroupIds(imageOcclusionRegions.map(cloneImageOcclusionRegion));
+    saveBlockImageOcclusions(node, imageOcclusionTarget.source, regionsToSave);
+    const mode = imageOcclusionModeSelect.value === "hide-all" ? "hide-all" : "hide-one";
+    node.content = setOcclusionModeInContent(node.content, mode);
+    if (regionsToSave.length > 0) ensureBlockCreatedAt(node);
     await vault.savePage(targetPage, true);
     if (wasFromReview) {
       documentHistory.capture(targetPage.id, targetPage.blocks, targetPage.title);
@@ -12514,7 +12789,7 @@ async function saveImageOcclusionEditor(): Promise<void> {
     showToast("No se pudieron guardar las oclusiones. Revisa los permisos de escritura del vault e inténtalo de nuevo.");
   } finally {
     saveButton.disabled = false;
-    saveButton.innerText = originalLabel;
+    if (saveLabel) saveLabel.textContent = originalLabel;
   }
 }
 
@@ -12522,13 +12797,19 @@ function closeImageOcclusionEditor(): void {
   unmountOverlay(imageOcclusionOverlay);
   imageOcclusionOverlay.classList.remove("is-review-occlusion");
   imageOcclusionFromReview = null;
-  const saveOcclusionButton = document.getElementById("btn-save-image-occlusion") as HTMLButtonElement | null;
-  if (saveOcclusionButton) saveOcclusionButton.innerText = "Guardar oclusiones";
+  const saveOcclusionLabel = document.getElementById("image-occlusion-save-label") as HTMLElement | null;
+  if (saveOcclusionLabel) saveOcclusionLabel.textContent = translate("Guardar");
   imageOcclusionTarget = null;
   imageOcclusionRegions = [];
+  resetOcclusionHistory();
   imageOcclusionDraft = null;
+  imageOcclusionMarquee = null;
+  imageOcclusionMarqueePx = null;
+  imageOcclusionMarqueeStartPx = null;
   imageOcclusionPointerAction = null;
   selectedImageOcclusionIndex = null;
+  selectedImageOcclusionIndices = new Set();
+  occlusionSelectionAnchor = null;
   imageOcclusionImage.onload = null;
   imageOcclusionImage.onerror = null;
   imageOcclusionImage.removeAttribute("src");
@@ -12542,6 +12823,14 @@ function imagePoint(event: PointerEvent): { x: number; y: number } | null {
     x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
     y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)),
   };
+}
+
+/** Punto sin acotar, relativo al viewport; sirve para pintar el marquee fuera
+ *  de la imagen sin cambiar la selección de regiones (que sí usa 0..1). */
+function occlusionViewportPoint(event: PointerEvent): { x: number; y: number } | null {
+  const bounds = imageOcclusionViewport.getBoundingClientRect();
+  if (bounds.width === 0 || bounds.height === 0) return null;
+  return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
 }
 
 function regionWithPolygonBounds(
@@ -12567,15 +12856,114 @@ function regionWithPolygonBounds(
   };
 }
 
+function nextOcclusionGroupId(): number {
+  return nextOcclusionGroupIdFor(imageOcclusionRegions);
+}
+
+type OcclusionSelectionModifiers = { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };
+
+/** Selección tipo explorador: clic fija el ancla, Shift selecciona el rango
+ *  consecutivo desde el ancla y Ctrl alterna una región suelta. */
+function selectOcclusionRegion(index: number, modifiers?: OcclusionSelectionModifiers): void {
+  const shift = Boolean(modifiers?.shiftKey);
+  const ctrl = Boolean(modifiers?.ctrlKey || modifiers?.metaKey);
+  if (shift && occlusionSelectionAnchor !== null) {
+    const start = Math.min(occlusionSelectionAnchor, index);
+    const end = Math.max(occlusionSelectionAnchor, index);
+    const next = new Set(ctrl ? selectedImageOcclusionIndices : [] as number[]);
+    for (let current = start; current <= end; current += 1) next.add(current);
+    selectedImageOcclusionIndices = next;
+  } else if (ctrl) {
+    if (selectedImageOcclusionIndices.has(index)) selectedImageOcclusionIndices.delete(index);
+    else selectedImageOcclusionIndices.add(index);
+    occlusionSelectionAnchor = index;
+  } else {
+    selectedImageOcclusionIndices = new Set([index]);
+    occlusionSelectionAnchor = index;
+  }
+  // Las regiones agrupadas se seleccionan como una unidad (Anki/fabric).
+  const anchorRegion = imageOcclusionRegions[index];
+  if (typeof anchorRegion?.cId === "number") {
+    imageOcclusionRegions.forEach((region, current) => {
+      if (region.cId === anchorRegion.cId) selectedImageOcclusionIndices.add(current);
+    });
+  }
+  const ordered = Array.from(selectedImageOcclusionIndices).sort((a, b) => a - b);
+  selectedImageOcclusionIndex = ordered.length > 0 ? ordered[ordered.length - 1] : null;
+}
+
+/** Índices sobre los que actúan las herramientas: toda la selección (un
+ *  grupo se selecciona completo) o la región principal si no hay selección. */
+function editedOcclusionIndices(): number[] {
+  if (selectedImageOcclusionIndices.size > 0) {
+    return Array.from(selectedImageOcclusionIndices).sort((a, b) => a - b);
+  }
+  return selectedImageOcclusionIndex === null ? [] : [selectedImageOcclusionIndex];
+}
+
+function regionIntersectsMarquee(
+  region: ImageOcclusionRegion,
+  marquee: { x: number; y: number; width: number; height: number }
+): boolean {
+  return !(
+    region.x + region.width < marquee.x ||
+    region.x > marquee.x + marquee.width ||
+    region.y + region.height < marquee.y ||
+    region.y > marquee.y + marquee.height
+  );
+}
+
+/** Selecciona las regiones que intersecan el marquee; Shift añade, Ctrl no
+ *  se usa aquí (el marquee ya define el conjunto). */
+function finishOcclusionMarquee(event: PointerEvent): void {
+  if (!imageOcclusionMarquee) return;
+  const matches = imageOcclusionRegions
+    .map((region, index) => ({ region, index }))
+    .filter(({ region }) => regionIntersectsMarquee(region, imageOcclusionMarquee!))
+    .map(({ index }) => index);
+  if (!event.shiftKey) {
+    selectedImageOcclusionIndices = new Set();
+    occlusionSelectionAnchor = null;
+  }
+  matches.forEach((index) => selectedImageOcclusionIndices.add(index));
+  const ordered = Array.from(selectedImageOcclusionIndices).sort((a, b) => a - b);
+  selectedImageOcclusionIndex = ordered.length > 0 ? ordered[ordered.length - 1] : null;
+  if (matches.length > 0) occlusionSelectionAnchor = matches[0];
+  imageOcclusionMarquee = null;
+  imageOcclusionMarqueePx = null;
+  imageOcclusionMarqueeStartPx = null;
+}
+
+function groupSelectedOcclusions(): void {
+  if (selectedImageOcclusionIndices.size < 2) return;
+  captureOcclusionHistory();
+  const indices = Array.from(selectedImageOcclusionIndices).sort((a, b) => a - b);
+  imageOcclusionRegions = groupOcclusionRegions(imageOcclusionRegions, indices);
+  renderImageOcclusionEditor();
+}
+
+function ungroupSelectedOcclusions(): void {
+  captureOcclusionHistory();
+  imageOcclusionRegions = ungroupOcclusionRegions(
+    imageOcclusionRegions,
+    Array.from(selectedImageOcclusionIndices)
+  );
+  renderImageOcclusionEditor();
+}
+
 function finishOcclusionPolygon(): void {
   if (imageOcclusionPolygonPoints.length < 3 || !imageOcclusionTarget) return;
-  imageOcclusionRegions.push(regionWithPolygonBounds(
-    imageOcclusionTarget.source,
-    imageOcclusionPolygonPoints,
-    imageOcclusionColorInput.value,
-    ""
-  ));
-  selectedImageOcclusionIndex = imageOcclusionRegions.length - 1;
+  captureOcclusionHistory();
+  imageOcclusionRegions.push({
+    ...regionWithPolygonBounds(
+      imageOcclusionTarget.source,
+      imageOcclusionPolygonPoints,
+      imageOcclusionColorInput.value,
+      ""
+    ),
+    cId: nextOcclusionGroupId(),
+  });
+  selectOcclusionRegion(imageOcclusionRegions.length - 1);
   imageOcclusionPolygonPoints = [];
   imageOcclusionDraft = null;
   renderImageOcclusionEditor();
@@ -12621,6 +13009,7 @@ function alignSelectedOcclusionRegion(alignment: ImageOcclusionAlignment): void 
   if (selectedImageOcclusionIndex === null) return;
   const region = imageOcclusionRegions[selectedImageOcclusionIndex];
   if (!region) return;
+  captureOcclusionHistory();
   let x = region.x;
   let y = region.y;
   if (alignment === "left") x = 0;
@@ -12638,6 +13027,7 @@ function distributeOcclusionRegions(axis: "horizontal" | "vertical"): void {
     showToast("Añade al menos tres áreas para poder distribuirlas.");
     return;
   }
+  captureOcclusionHistory();
 
   const entries = imageOcclusionRegions
     .map((region, index) => ({ region, index }))
@@ -12691,33 +13081,81 @@ imageOcclusionShapeSelect.addEventListener("change", () => {
 });
 
 imageOcclusionColorInput.addEventListener("input", () => {
-  if (selectedImageOcclusionIndex === null) return;
-  const region = imageOcclusionRegions[selectedImageOcclusionIndex];
-  if (!region) return;
-  region.color = imageOcclusionColorInput.value;
+  editedOcclusionIndices().forEach((index) => {
+    const region = imageOcclusionRegions[index];
+    if (region) region.color = imageOcclusionColorInput.value;
+  });
   renderImageOcclusionEditor();
 });
 
+imageOcclusionSelectTool.addEventListener("click", () => {
+  imageOcclusionTool = "select";
+  renderImageOcclusionEditor();
+});
+imageOcclusionDrawTool.addEventListener("click", () => {
+  imageOcclusionTool = "draw";
+  renderImageOcclusionEditor();
+});
+imageOcclusionGroupButton.addEventListener("click", groupSelectedOcclusions);
+imageOcclusionUngroupButton.addEventListener("click", ungroupSelectedOcclusions);
+
+// Atajos del editor tipo Anki/IO Enhanced: Ctrl+A selecciona todo, G agrupa.
+document.addEventListener("keydown", (event) => {
+  if (imageOcclusionOverlay.hidden) return;
+  if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select")) return;
+  const mod = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (mod && key === "z" && !event.shiftKey) {
+    event.preventDefault();
+    undoOcclusionHistory();
+    return;
+  }
+  if ((mod && key === "y") || (mod && key === "z" && event.shiftKey)) {
+    event.preventDefault();
+    redoOcclusionHistory();
+    return;
+  }
+  if (event.key === "Delete" || event.key === "Backspace") {
+    event.preventDefault();
+    deleteSelectedOcclusionRegions();
+    return;
+  }
+  if (mod && key === "a") {
+    event.preventDefault();
+    selectedImageOcclusionIndices = new Set(imageOcclusionRegions.map((_region, index) => index));
+    selectedImageOcclusionIndex = imageOcclusionRegions.length > 0 ? imageOcclusionRegions.length - 1 : null;
+    renderImageOcclusionEditor();
+    return;
+  }
+  if (event.key.toLowerCase() === "g" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    groupSelectedOcclusions();
+  }
+});
+
+imageOcclusionHintInput.addEventListener("focus", captureOcclusionHistory);
 imageOcclusionHintInput.addEventListener("input", () => {
-  if (selectedImageOcclusionIndex === null) return;
-  const region = imageOcclusionRegions[selectedImageOcclusionIndex];
-  if (!region) return;
-  region.hint = imageOcclusionHintInput.value;
+  editedOcclusionIndices().forEach((index) => {
+    const region = imageOcclusionRegions[index];
+    if (region) region.hint = imageOcclusionHintInput.value;
+  });
   renderImageOcclusionEditor();
 });
 
 imageOcclusionScaleDown.addEventListener("click", () => {
-  if (selectedImageOcclusionIndex === null) return;
-  const region = imageOcclusionRegions[selectedImageOcclusionIndex];
-  if (!region) return;
-  imageOcclusionRegions[selectedImageOcclusionIndex] = resizeOcclusionRegion(region, 0.9);
+  captureOcclusionHistory();
+  editedOcclusionIndices().forEach((index) => {
+    const region = imageOcclusionRegions[index];
+    if (region) imageOcclusionRegions[index] = resizeOcclusionRegion(region, 0.9);
+  });
   renderImageOcclusionEditor();
 });
 imageOcclusionScaleUp.addEventListener("click", () => {
-  if (selectedImageOcclusionIndex === null) return;
-  const region = imageOcclusionRegions[selectedImageOcclusionIndex];
-  if (!region) return;
-  imageOcclusionRegions[selectedImageOcclusionIndex] = resizeOcclusionRegion(region, 1.1);
+  captureOcclusionHistory();
+  editedOcclusionIndices().forEach((index) => {
+    const region = imageOcclusionRegions[index];
+    if (region) imageOcclusionRegions[index] = resizeOcclusionRegion(region, 1.1);
+  });
   renderImageOcclusionEditor();
 });
 const imageOcclusionRotationButtons = [
@@ -12726,10 +13164,11 @@ const imageOcclusionRotationButtons = [
 ] as const;
 imageOcclusionRotationButtons.forEach(([button, angle]) => {
   button.addEventListener("click", () => {
-    if (selectedImageOcclusionIndex === null) return;
-    const region = imageOcclusionRegions[selectedImageOcclusionIndex];
-    if (!region) return;
-    region.rotation = ((region.rotation || 0) + angle + 360) % 360;
+    captureOcclusionHistory();
+    editedOcclusionIndices().forEach((index) => {
+      const region = imageOcclusionRegions[index];
+      if (region) region.rotation = ((region.rotation || 0) + angle + 360) % 360;
+    });
     renderImageOcclusionEditor();
   });
 });
@@ -12770,14 +13209,41 @@ imageOcclusionLayer.addEventListener("pointerdown", (event) => {
   const regionIndex = target ? Number(target.dataset.occlusionIndex) : Number.NaN;
 
   if (Number.isInteger(regionIndex) && imageOcclusionRegions[regionIndex]) {
-    selectedImageOcclusionIndex = regionIndex;
-    const originalRegion = { ...imageOcclusionRegions[regionIndex] };
-    if (originalRegion.points) originalRegion.points = originalRegion.points.map((point) => ({ ...point }));
+    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+      selectOcclusionRegion(regionIndex, event);
+      renderImageOcclusionEditor();
+      return;
+    }
+    // Con la herramienta Seleccionar, arrastrar desde una región todavía no
+    // seleccionada debe iniciar el marquee (como en el editor de Anki), no
+    // moverla. Para mover, primero se selecciona y luego se arrastra.
+    if (imageOcclusionTool === "select" && !selectedImageOcclusionIndices.has(regionIndex)) {
+      imageOcclusionPointerAction = { pointerId: event.pointerId, mode: "marquee", start: point };
+      imageOcclusionMarquee = { x: point.x, y: point.y, width: 0, height: 0 };
+      imageOcclusionLayer.setPointerCapture(event.pointerId);
+      renderImageOcclusionEditor();
+      return;
+    }
+    selectOcclusionRegion(regionIndex);
+    const cloneRegion = (region: ImageOcclusionRegion): ImageOcclusionRegion => ({
+      ...region,
+      ...(region.points ? { points: region.points.map((vertex) => ({ ...vertex })) } : {}),
+    });
+    const originalRegion = cloneRegion(imageOcclusionRegions[regionIndex]);
+    const clickedCId = imageOcclusionRegions[regionIndex].cId;
+    const moveIndices = typeof clickedCId === "number"
+      ? imageOcclusionRegions.flatMap((region, index) => (region.cId === clickedCId ? [index] : []))
+      : selectedImageOcclusionIndices.has(regionIndex)
+        ? Array.from(selectedImageOcclusionIndices)
+        : [regionIndex];
+    captureOcclusionHistory();
     imageOcclusionPointerAction = {
       pointerId: event.pointerId,
       mode: handle ? "resize" : "move",
       start: point,
       originalRegion,
+      originalRegions: moveIndices.map((index) => cloneRegion(imageOcclusionRegions[index])),
+      moveIndices,
       regionIndex,
       edge: handle?.dataset.occlusionHandle,
     };
@@ -12787,6 +13253,17 @@ imageOcclusionLayer.addEventListener("pointerdown", (event) => {
   }
 
   selectedImageOcclusionIndex = null;
+  if (!event.shiftKey) selectedImageOcclusionIndices = new Set();
+  if (imageOcclusionTool === "select") {
+    imageOcclusionPointerAction = { pointerId: event.pointerId, mode: "marquee", start: point };
+    imageOcclusionMarquee = { x: point.x, y: point.y, width: 0, height: 0 };
+    const vpPoint = occlusionViewportPoint(event);
+    imageOcclusionMarqueeStartPx = vpPoint;
+    imageOcclusionMarqueePx = vpPoint ? { x: vpPoint.x, y: vpPoint.y, width: 0, height: 0 } : null;
+    imageOcclusionLayer.setPointerCapture(event.pointerId);
+    renderImageOcclusionEditor();
+    return;
+  }
   if (imageOcclusionShape === "polygon") {
     imageOcclusionPolygonPoints.push(point);
     imageOcclusionDraft = regionWithPolygonBounds(
@@ -12800,6 +13277,7 @@ imageOcclusionLayer.addEventListener("pointerdown", (event) => {
     return;
   }
 
+  captureOcclusionHistory();
   imageOcclusionPointerAction = { pointerId: event.pointerId, mode: "draw", start: point };
   imageOcclusionDraft = {
     source: imageOcclusionTarget?.source || "",
@@ -12821,7 +13299,23 @@ imageOcclusionLayer.addEventListener("pointermove", (event) => {
   const point = imagePoint(event);
   if (!point) return;
 
-  if (action.mode === "draw") {
+  if (action.mode === "marquee") {
+    imageOcclusionMarquee = {
+      x: Math.min(action.start.x, point.x),
+      y: Math.min(action.start.y, point.y),
+      width: Math.abs(point.x - action.start.x),
+      height: Math.abs(point.y - action.start.y),
+    };
+    const vpPoint = occlusionViewportPoint(event);
+    if (vpPoint && imageOcclusionMarqueeStartPx) {
+      imageOcclusionMarqueePx = {
+        x: Math.min(imageOcclusionMarqueeStartPx.x, vpPoint.x),
+        y: Math.min(imageOcclusionMarqueeStartPx.y, vpPoint.y),
+        width: Math.abs(vpPoint.x - imageOcclusionMarqueeStartPx.x),
+        height: Math.abs(vpPoint.y - imageOcclusionMarqueeStartPx.y),
+      };
+    }
+  } else if (action.mode === "draw") {
     imageOcclusionDraft = {
       source: imageOcclusionTarget?.source || "",
       x: Math.min(action.start.x, point.x),
@@ -12835,19 +13329,29 @@ imageOcclusionLayer.addEventListener("pointermove", (event) => {
   } else if (action.originalRegion && action.regionIndex !== undefined) {
     const original = action.originalRegion;
     if (action.mode === "move") {
-      const x = Math.max(0, Math.min(1 - original.width, original.x + point.x - action.start.x));
-      const y = Math.max(0, Math.min(1 - original.height, original.y + point.y - action.start.y));
-      const dx = x - original.x;
-      const dy = y - original.y;
-      imageOcclusionRegions[action.regionIndex] = {
-        ...original,
-        x,
-        y,
-        points: original.points?.map((vertex) => ({
-          x: Math.max(0, Math.min(1, vertex.x + dx)),
-          y: Math.max(0, Math.min(1, vertex.y + dy)),
-        })),
-      };
+      // Un grupo (mismo cId) o una selección múltiple se mueve como una sola
+      // unidad, con un único desplazamiento acotado a los límites de la imagen.
+      const originals = action.originalRegions ?? [original];
+      const indices = action.moveIndices ?? [action.regionIndex ?? 0];
+      const minX = Math.min(...originals.map((region) => region.x));
+      const minY = Math.min(...originals.map((region) => region.y));
+      const maxX = Math.max(...originals.map((region) => region.x + region.width));
+      const maxY = Math.max(...originals.map((region) => region.y + region.height));
+      const dx = Math.max(-minX, Math.min(1 - maxX, point.x - action.start.x));
+      const dy = Math.max(-minY, Math.min(1 - maxY, point.y - action.start.y));
+      originals.forEach((source, position) => {
+        const index = indices[position];
+        if (index === undefined) return;
+        imageOcclusionRegions[index] = {
+          ...source,
+          x: source.x + dx,
+          y: source.y + dy,
+          points: source.points?.map((vertex) => ({
+            x: Math.max(0, Math.min(1, vertex.x + dx)),
+            y: Math.max(0, Math.min(1, vertex.y + dy)),
+          })),
+        };
+      });
     } else {
       const edge = action.edge || "";
       const left = edge.includes("w")
@@ -12882,6 +13386,7 @@ imageOcclusionLayer.addEventListener("pointermove", (event) => {
 imageOcclusionLayer.addEventListener("pointerup", (event) => {
   const action = imageOcclusionPointerAction;
   if (!action || action.pointerId !== event.pointerId) return;
+  if (action.mode === "marquee") finishOcclusionMarquee(event);
   if (action.mode === "draw" && imageOcclusionDraft) {
     const point = imagePoint(event);
     if (point) {
@@ -12893,8 +13398,8 @@ imageOcclusionLayer.addEventListener("pointerup", (event) => {
         height: Math.abs(point.y - action.start.y),
       };
       if (region.width >= 0.01 && region.height >= 0.01) {
-        imageOcclusionRegions.push(region);
-        selectedImageOcclusionIndex = imageOcclusionRegions.length - 1;
+        imageOcclusionRegions.push({ ...region, cId: nextOcclusionGroupId() });
+        selectOcclusionRegion(imageOcclusionRegions.length - 1);
       }
     }
   }
@@ -12907,6 +13412,9 @@ imageOcclusionLayer.addEventListener("pointercancel", (event) => {
   if (imageOcclusionPointerAction?.pointerId !== event.pointerId) return;
   imageOcclusionPointerAction = null;
   imageOcclusionDraft = null;
+  imageOcclusionMarquee = null;
+  imageOcclusionMarqueePx = null;
+  imageOcclusionMarqueeStartPx = null;
   renderImageOcclusionEditor();
 });
 
@@ -12914,8 +13422,86 @@ imageOcclusionLayer.addEventListener("lostpointercapture", (event) => {
   if (imageOcclusionPointerAction?.pointerId !== event.pointerId) return;
   imageOcclusionPointerAction = null;
   imageOcclusionDraft = null;
+  imageOcclusionMarquee = null;
+  imageOcclusionMarqueePx = null;
+  imageOcclusionMarqueeStartPx = null;
   renderImageOcclusionEditor();
 });
+
+// El marquee puede empezar también en el padding del viewport (fuera de la
+// imagen), igual que el editor de Anki sobre el canvas completo. `imagePoint`
+// acota las coordenadas a 0..1, así que el arrastre entra en la imagen.
+imageOcclusionViewport.addEventListener("pointerdown", (event) => {
+  // Fuera de la imagen el gesto siempre es selección, incluso en modo Dibujar:
+  // es lo que hace el editor de Anki sobre el canvas y evita que el usuario
+  // tenga que acordarse de cambiar de herramienta para agrupar regiones.
+  if (event.button !== 0 || imageOcclusionOverlay.hidden) return;
+  // El manejador de `imageOcclusionLayer` ya procesó (y previno) los gestos
+  // que empiezan sobre la imagen. Tras reconstruir el DOM, `event.target`
+  // queda desconectado y `closest('#image-occlusion-layer')` ya no sirve: sin
+  // esta guarda el mismo pointerdown se convertía en marquee y rompía
+  // dibujar, mover y redimensionar.
+  if (event.defaultPrevented || imageOcclusionPointerAction) return;
+  event.preventDefault();
+  const point = imagePoint(event);
+  if (!point) return;
+  if (!event.shiftKey) {
+    selectedImageOcclusionIndices = new Set();
+    occlusionSelectionAnchor = null;
+  }
+  imageOcclusionPointerAction = { pointerId: event.pointerId, mode: "marquee", start: point };
+  imageOcclusionMarquee = { x: point.x, y: point.y, width: 0, height: 0 };
+  const vpPoint = occlusionViewportPoint(event);
+  imageOcclusionMarqueeStartPx = vpPoint;
+  imageOcclusionMarqueePx = vpPoint ? { x: vpPoint.x, y: vpPoint.y, width: 0, height: 0 } : null;
+  imageOcclusionViewport.setPointerCapture(event.pointerId);
+  renderImageOcclusionEditor();
+});
+
+imageOcclusionViewport.addEventListener("pointermove", (event) => {
+  const action = imageOcclusionPointerAction;
+  if (!action || action.pointerId !== event.pointerId || action.mode !== "marquee") return;
+  const point = imagePoint(event);
+  if (!point) return;
+  imageOcclusionMarquee = {
+    x: Math.min(action.start.x, point.x),
+    y: Math.min(action.start.y, point.y),
+    width: Math.abs(point.x - action.start.x),
+    height: Math.abs(point.y - action.start.y),
+  };
+  const vpPoint = occlusionViewportPoint(event);
+  if (vpPoint && imageOcclusionMarqueeStartPx) {
+    imageOcclusionMarqueePx = {
+      x: Math.min(imageOcclusionMarqueeStartPx.x, vpPoint.x),
+      y: Math.min(imageOcclusionMarqueeStartPx.y, vpPoint.y),
+      width: Math.abs(vpPoint.x - imageOcclusionMarqueeStartPx.x),
+      height: Math.abs(vpPoint.y - imageOcclusionMarqueeStartPx.y),
+    };
+  }
+  // El arrastre iniciado en el padding del viewport captura el puntero aquí,
+  // así que el handler del layer no pinta; sin este render el marquee queda
+  // invisible hasta que termina el gesto.
+  if (imageOcclusionViewport.hasPointerCapture(event.pointerId)) renderImageOcclusionEditor();
+});
+
+imageOcclusionViewport.addEventListener("pointerup", (event) => {
+  const action = imageOcclusionPointerAction;
+  if (!action || action.pointerId !== event.pointerId || action.mode !== "marquee") return;
+  finishOcclusionMarquee(event);
+  imageOcclusionPointerAction = null;
+  renderImageOcclusionEditor();
+});
+
+for (const type of ["pointercancel", "lostpointercapture"] as const) {
+  imageOcclusionViewport.addEventListener(type, (event) => {
+    if (imageOcclusionPointerAction?.pointerId !== event.pointerId) return;
+    imageOcclusionPointerAction = null;
+    imageOcclusionMarquee = null;
+  imageOcclusionMarqueePx = null;
+  imageOcclusionMarqueeStartPx = null;
+    renderImageOcclusionEditor();
+  });
+}
 
 document.getElementById("ctx-image-occlusion")?.addEventListener("click", () => {
   const targetBlockId = contextTargetBlockId;
@@ -12946,11 +13532,18 @@ imageOcclusionOverlay.addEventListener("click", (event) => {
     event.stopPropagation();
     const index = Number(removeButton.closest<HTMLElement>(".image-occlusion-list-item")?.dataset.regionIndex);
     if (!Number.isInteger(index) || !imageOcclusionRegions[index] || imageOcclusionPointerAction) return;
+    captureOcclusionHistory();
     imageOcclusionRegions.splice(index, 1);
+    selectedImageOcclusionIndices = new Set(
+      Array.from(selectedImageOcclusionIndices)
+        .filter((selected) => selected !== index)
+        .map((selected) => selected > index ? selected - 1 : selected)
+    );
     if (selectedImageOcclusionIndex === index) selectedImageOcclusionIndex = null;
     else if (selectedImageOcclusionIndex !== null && selectedImageOcclusionIndex > index) {
       selectedImageOcclusionIndex -= 1;
     }
+    occlusionSelectionAnchor = null;
     renderImageOcclusionEditor();
     showToast("Área de oclusión eliminada.");
   }
@@ -13776,6 +14369,13 @@ function renderPomodoro(): void {
   // El verdiado del borde sigue siempre al tiempo transcurrido: en regresivo
   // empieza rojo y se tiñe de verde, igual que en progresivo (azul → verde).
   pomodoroClock.style.setProperty("--pomodoro-progress", String(progress * 100));
+  renderPomodoroBeads(pomodoroBeads, progress);
+  const inFocus = pomodoroMode === "focus";
+  pomodoroFocusButton?.setAttribute("aria-pressed", String(inFocus));
+  pomodoroShortBreak?.setAttribute("aria-pressed", String(!inFocus && !pomodoroIsLongBreak));
+  pomodoroLongBreak?.setAttribute("aria-pressed", String(!inFocus && pomodoroIsLongBreak));
+  // El salto solo existe en el ciclo regresivo; en progresivo no hay fases.
+  if (pomodoroSkipButton) pomodoroSkipButton.disabled = pomodoroCountUp;
   pomodoroClock.classList.toggle("is-break", pomodoroMode === "break");
   pomodoroClock.classList.toggle("is-count-up", pomodoroCountUp);
   pomodoroClock.title = pomodoroCountUp
@@ -13783,7 +14383,7 @@ function renderPomodoro(): void {
     : `Tiempo restante de ${Math.round(totalSeconds / 60)} min`;
   pomodoroModeLabel.textContent = pomodoroMode === "focus"
     ? translate("Enfoque")
-    : translate(pomodoroIsLongBreak ? "Descanso largo" : "Descanso corto");
+    : translate(pomodoroIsLongBreak ? "D. largo" : "D. corto");
   // El botón es de icono: no reasignar textContent (borraría los SVG).
   const isRunning = pomodoroInterval !== null;
   const toggleLabel = translate(
@@ -13818,13 +14418,39 @@ function renderCardProgress(text: string, current: number, total: number): void 
 }
 
 /** Salta directamente a un descanso corto o largo y lo inicia. */
-function startPomodoroBreak(isLong: boolean): void {
+/** Deja una fase cargada en el reloj, sin arrancarla. Inicio/Pausa la arranca. */
+function preparePomodoroPhase(mode: "focus" | "break", isLong = false): void {
   stopPomodoro();
-  pomodoroMode = "break";
-  pomodoroIsLongBreak = isLong;
-  pomodoroRemainingSeconds =
-    (isLong ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
-  startPomodoro();
+  pomodoroMode = mode;
+  pomodoroIsLongBreak = mode === "break" && isLong;
+  pomodoroRemainingSeconds = mode === "focus"
+    ? pomodoroFocusMinutes * 60
+    : (isLong ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
+  pomodoroPaused = false;
+  renderPomodoro();
+}
+
+/**
+ * Salta a la siguiente fase del ciclo (solo en modo regresivo). Un enfoque
+ * saltado antes de tiempo no cuenta como Pomodoro, pero `stopPomodoro()` ya
+ * registró los minutos trabajados. Si el reloj había llegado a cero, sí suma
+ * una sesión y elige corto/largo según la configuración.
+ */
+function skipPomodoro(): void {
+  if (pomodoroCountUp) return;
+  const finished = pomodoroRemainingSeconds <= 0;
+  if (pomodoroMode === "focus") {
+    if (finished) {
+      pomodoroCompletedFocusSessions += 1;
+      pomodoroTotalSessions += 1;
+      localStorage.setItem("sinnotas-pomodoro-total-sessions", String(pomodoroTotalSessions));
+    }
+    const long = finished
+      && pomodoroCompletedFocusSessions % pomodoroSessionsBeforeLongBreak === 0;
+    preparePomodoroPhase("break", long);
+  } else {
+    preparePomodoroPhase("focus", false);
+  }
 }
 
 function stopPomodoro(): void {
@@ -13945,8 +14571,10 @@ pomodoroReset.addEventListener("click", () => {
   renderPomodoro();
 });
 
-pomodoroShortBreak?.addEventListener("click", () => startPomodoroBreak(false));
-pomodoroLongBreak?.addEventListener("click", () => startPomodoroBreak(true));
+pomodoroShortBreak?.addEventListener("click", () => preparePomodoroPhase("break", false));
+pomodoroLongBreak?.addEventListener("click", () => preparePomodoroPhase("break", true));
+pomodoroFocusButton?.addEventListener("click", () => preparePomodoroPhase("focus", false));
+pomodoroSkipButton?.addEventListener("click", () => skipPomodoro());
 
 function setFlashcardFocusMode(enabled: boolean): void {
   if (flashcardExplorerActive && enabled) return;
@@ -14009,8 +14637,57 @@ function flashcardScanPages(pages: PageData[]): PageData[] {
   return filter ? pages.filter((page) => filter.includes(page.title)) : pages;
 }
 
+let chasquiLoadInFlight = false;
+let lastChasquiLoadAt = 0;
+/** El índice ya entregó tarjetas: el explorador no debe pedir otro escaneo. */
+let chasquiCardsReady = false;
+
+/** invalidate tras crear/borrar tarjetas para que la ventana de IDs se recalcule. */
+function invalidateChasquiIndex(): void {
+  chasquiCardsReady = false;
+  chasquiLoadInFlight = false;
+  lastChasquiLoadAt = 0;
+}
+
 function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
   if (!desktopReady) return;
+  // El explorador vuelve a pedir un escaneo al terminar; sin esta guarda, la
+  // consulta al índice se repetía en bucle.
+  if (chasquiLoadInFlight || Date.now() - lastChasquiLoadAt < 1000) {
+    options.onDone?.(flashcardsManager.getAllCards());
+    return;
+  }
+  // chaski (índice derivado): si el índice está listo, construimos la cola solo
+  // con las notas de la ventana de IDs. Si no, seguimos con el escaneo clásico.
+  chasquiLoadInFlight = true;
+  lastChasquiLoadAt = Date.now();
+  void loadFlashcardsFromIndex(
+    vault,
+    flashcardsManager,
+    flashcardPageFilter ?? [],
+    options.order ?? flashcardReviewOrder,
+    options.preserve
+  ).then((cards) => {
+    chasquiLoadInFlight = false;
+    if (!cards) {
+      chasquiCardsReady = false;
+      if (import.meta.env.DEV) console.info("[chasqui] Desktop: índice vacío, fallback a scanPages");
+      legacyEnsureFlashcardScan(options);
+      return;
+    }
+    chasquiCardsReady = true;
+    if (import.meta.env.DEV) console.info(`[chasqui] Desktop: ${cards.length} tarjetas desde índice`);
+    flashcardLoading = false;
+    options.onDone?.(cards);
+    if (currentView === "flashcards" && !flashcardExplorerActive) updateFlashcardUI();
+  }).catch((error: unknown) => {
+    chasquiLoadInFlight = false;
+    console.error("[chasqui] Desktop: falló la carga desde índice", error);
+    legacyEnsureFlashcardScan(options);
+  });
+}
+
+function legacyEnsureFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
   const pages = flashcardScanPages(vault.getPages());
   const version = vault.getVersionView();
   const cached = flashcardLoader.getCachedCards(pages, version, flashcardPageFilter);
@@ -14303,12 +14980,21 @@ function createImageOcclusionPreview(card: Flashcard, revealed: boolean): HTMLDi
     });
   }
   if (card.imageOcclusion) {
-    const regions = card.imageOcclusions?.length
-      ? card.imageOcclusions
-      : [card.imageOcclusion];
-    // En la respuesta se muestra únicamente la imagen limpia, sin máscaras ni
-    // contornos: la oclusión solo tiene sentido durante la pregunta.
-    const visibleMasks = revealed ? [] : regions;
+    const allRegions = card.occlusionAllRegions?.length
+      ? card.occlusionAllRegions
+      : card.imageOcclusions?.length
+        ? card.imageOcclusions
+        : card.imageOcclusion
+          ? [card.imageOcclusion]
+          : [];
+    // «Ocultar uno» destapa todo al responder; «ocultar todos» deja ocultos
+    // los grupos distintos al preguntado (modo de Anki Hide All, Guess One).
+    const visibleMasks = selectOcclusionMasks(
+      allRegions,
+      card.imageOcclusion,
+      card.occlusionMode ?? "hide-one",
+      revealed
+    );
     if (visibleMasks.length === 0) {
       viewport.appendChild(zoomWrap);
       return viewport;
@@ -14321,7 +15007,7 @@ function createImageOcclusionPreview(card: Flashcard, revealed: boolean): HTMLDi
         visibleMasks,
         image,
         "image-occlusion-mask",
-        revealed ? undefined : card.imageOcclusion,
+        revealed ? undefined : (card.imageOcclusions?.length ? card.imageOcclusions : card.imageOcclusion),
         // La capa se estira con la imagen: el zoom y los cambios de ventana
         // mantienen las máscaras alineadas con su zona.
         true
@@ -14368,11 +15054,14 @@ function createImageOcclusionPreview(card: Flashcard, revealed: boolean): HTMLDi
 }
 
 function flashcardExplorerSortTime(card: Flashcard): number {
-  const value = flashcardExplorerSortBy === "due-date"
-    ? card.dueDate
-    : flashcardExplorerSortBy === "last-reviewed"
-      ? card.fsrs.lastReviewDate
-      : card.createdAt;
+  if (flashcardExplorerSortBy === "due-date") {
+    return card.dueMs ?? (card.dueDate ? Date.parse(card.dueDate) : Number.POSITIVE_INFINITY);
+  }
+  if (flashcardExplorerSortBy === "last-reviewed") {
+    return card.lastReviewedMs
+      ?? (card.fsrs.lastReviewDate ? Date.parse(card.fsrs.lastReviewDate) : Number.POSITIVE_INFINITY);
+  }
+  const value = card.createdAt;
   const time = value ? Date.parse(value) : Number.NaN;
   return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
 }
@@ -14403,7 +15092,12 @@ async function deleteFlashcardFromExplorer(card: Flashcard): Promise<void> {
   try {
     await vault.savePage(page, true);
     flashcardLoader.invalidate();
-    renderFlashcardExplorer();
+    invalidateChasquiIndex();
+    ensureFlashcardScan({
+      onDone: () => {
+        if (currentView === "flashcards") renderFlashcardExplorer();
+      },
+    });
     showToast(translate("Tarjeta eliminada; el contenido se conservó."));
   } catch (error) {
     console.error("No se pudo eliminar la tarjeta:", error);
@@ -14435,6 +15129,7 @@ async function openFlashcardBlock(card: Flashcard): Promise<void> {
 }
 
 function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
+  flashcardsManager.materializeCard(card);
   const item = document.createElement("article");
   item.className = "flashcard-explorer-item";
 
@@ -14541,8 +15236,12 @@ function renderFlashcardExplorer(): void {
   const fresh = flashcardLoader.isFresh(pages, version, flashcardPageFilter);
   const cached = fresh ? flashcardLoader.getCachedCards(pages, version, flashcardPageFilter) : null;
   const loading = flashcardLoader.isLoading();
-  const willStartScan = desktopReady && !cached && !loading && !fresh;
-  const sourceCards = cached ?? (loading ? flashcardLoader.getCardsForDisplay() : []);
+  const willStartScan = desktopReady && !cached && !loading && !fresh && !chasquiCardsReady;
+  // Cuando la cola salió del índice, el loader clásico no tiene caché: las
+  // tarjetas viven en el manager y son la fuente del explorador.
+  const sourceCards = chasquiCardsReady
+    ? flashcardsManager.getAllCards()
+    : cached ?? (loading ? flashcardLoader.getCardsForDisplay() : []);
   const searchToken = normalizeDeckSearchText(flashcardExplorerSearchText);
   const filtered = searchToken
     ? sourceCards.filter((card) => flashcardSearchHaystack(card).includes(searchToken))
@@ -14671,6 +15370,7 @@ function updateFlashcardUI() {
   const total = flashcardsManager.getCardsCount();
   const current = flashcardsManager.getCurrentIndex();
   const card = flashcardsManager.getCurrentCard();
+  if (card) flashcardsManager.materializeCard(card);
   // updateFlashcardUI siempre deja la respuesta oculta hasta pulsar "Mostrar".
   syncClozeRevealLayout(card, false);
 
@@ -14767,10 +15467,32 @@ function handleRevealAnswer() {
   if (card?.cardType === "image-occlusion") {
     const preview = cardQuestionEl.querySelector(".flashcard-image-preview") as HTMLDivElement;
     const layer = preview?.querySelector(".flashcard-image-mask-layer") as HTMLDivElement;
-    // Al revelar se retiran las máscaras: la respuesta muestra solo la imagen
-    // limpia. Antes se volvían a dibujar los contornos de las demás regiones,
-    // un remanente de cuando se mostraban ambas versiones a la vez.
+    const allRegions = card.occlusionAllRegions?.length
+      ? card.occlusionAllRegions
+      : card.imageOcclusions?.length
+        ? card.imageOcclusions
+        : card.imageOcclusion
+          ? [card.imageOcclusion]
+          : [];
+    const visibleMasks = selectOcclusionMasks(
+      allRegions,
+      card.imageOcclusion,
+      card.occlusionMode ?? "hide-one",
+      true
+    );
+    // «Ocultar uno» destapa todo al responder; «ocultar todos, pedir uno»
+    // destapa solo el grupo preguntado y deja las demás zonas ocultas.
     layer?.replaceChildren();
+    if (layer && visibleMasks.length > 0) {
+      appendOcclusionMasks(
+        layer,
+        visibleMasks,
+        preview.querySelector("img") ?? undefined,
+        "image-occlusion-mask",
+        undefined,
+        true
+      );
+    }
   }
   syncClozeRevealLayout(card, true);
   cardAnswerEl.classList.add("visible");
@@ -17613,6 +18335,7 @@ function migrateDesktopSelects(): void {
   migrateSelect(fsrsClearTargetSelect);
   migrateSelect(flashcardClearTargetSelect);
   migrateSelect(imageOcclusionShapeSelect);
+  migrateSelect(imageOcclusionModeSelect);
   migrateSelect(gamepadControllerTypeSelect);
   gamepadMappingSelects.forEach((select) => migrateSelect(select));
   migrateSelect(pomodoroFocusDurationInput);

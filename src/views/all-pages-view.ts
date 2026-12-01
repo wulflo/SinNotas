@@ -9,10 +9,24 @@ import {
   nextAllPagesSort,
   pageCreatedMs,
   pageUpdatedMs,
-  sortAllPages,
+  sortAllPagesMulti,
   type AllPagesSort,
   type AllPagesSortKey,
 } from "./all-pages";
+import {
+  ALL_PAGES_QUICK_FILTERS,
+  applyAllPagesQuickFilters,
+  pageBlockCount,
+} from "./all-pages-filters";
+import {
+  ALL_PAGES_COLUMNS,
+  ALL_PAGES_COLUMN_IDS,
+  ALL_PAGES_TITLE_FIT_MIN,
+  persistAllPagesViewConfig,
+  readAllPagesViewConfig,
+  type AllPagesColumnId,
+  type AllPagesViewConfig,
+} from "./all-pages-view-config";
 
 /** Funciones de desktop.ts que la tabla «Todas las páginas» necesita. */
 export interface AllPagesHost {
@@ -82,82 +96,88 @@ allPagesSearchInput?.addEventListener("input", () => {
 
 allPagesSortSelect?.addEventListener("change", () => {
   const selected = allPagesSortSelect.value;
-  allPagesSort = isAllPagesSort(selected) ? selected : "updated-desc";
-  try {
-    localStorage.setItem(ALL_PAGES_SORT_STORAGE_KEY, allPagesSort);
-  } catch {
-    // La ordenación sigue activa aunque no se pueda persistir.
-  }
-  allPagesCurrentPage = 1;
-  renderAllPagesView();
+  setAllPagesSort(isAllPagesSort(selected) ? selected : "updated-desc");
 });
 
 const ALL_PAGES_PER_PAGE = 20;
-const ALL_PAGES_SORT_STORAGE_KEY = "sinnotas-all-pages-sort";
 let allPagesCurrentPage = 1;
 let allPagesFiltered: PageData[] = [];
 let allPagesSearchQuery = "";
 let allPagesSearchTimer: number | null = null;
 
-function readAllPagesSort(): AllPagesSort {
-  try {
-    const stored = localStorage.getItem(ALL_PAGES_SORT_STORAGE_KEY);
-    return isAllPagesSort(stored) ? stored : "updated-desc";
-  } catch {
-    return "updated-desc";
-  }
-}
-
-let allPagesSort: AllPagesSort = readAllPagesSort();
-
-/* --- T2: anchos de columna persistentes --- */
-const ALL_PAGES_WIDTHS_STORAGE_KEY = "sinnotas-all-pages-widths";
-const ALL_PAGES_COLUMN_IDS = ["title", "blocks", "kind", "created", "updated", "actions"] as const;
-type AllPagesColumnId = (typeof ALL_PAGES_COLUMN_IDS)[number];
-const ALL_PAGES_DEFAULT_WIDTHS: Record<AllPagesColumnId, number> = {
-  title: 300,
-  blocks: 96,
-  kind: 110,
-  created: 165,
-  updated: 165,
-  actions: 96,
-};
-const ALL_PAGES_MIN_WIDTHS: Record<AllPagesColumnId, number> = {
-  title: 80,
-  blocks: 64,
-  kind: 100,
-  created: 110,
-  updated: 110,
-  actions: 50,
-};
-/* En el modo adaptativo el título conserva un mínimo más generoso que al
-   arrastrar: así se recorta con puntos suspensivos pero sigue siendo legible. */
-const ALL_PAGES_TITLE_FIT_MIN = 160;
+let allPagesViewConfig: AllPagesViewConfig = readAllPagesViewConfig();
+let allPagesColumnWidths: Record<AllPagesColumnId, number> = allPagesViewConfig.widths;
+let allPagesRenderedWidths: Record<AllPagesColumnId, number> = { ...allPagesColumnWidths };
 
 function isAllPagesColumnId(value: unknown): value is AllPagesColumnId {
   return typeof value === "string" && (ALL_PAGES_COLUMN_IDS as readonly string[]).includes(value);
 }
 
-function readAllPagesColumnWidths(): Record<AllPagesColumnId, number> {
-  const widths = { ...ALL_PAGES_DEFAULT_WIDTHS };
-  try {
-    const raw = localStorage.getItem(ALL_PAGES_WIDTHS_STORAGE_KEY);
-    if (!raw) return widths;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return widths;
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!isAllPagesColumnId(key)) continue;
-      if (typeof value !== "number" || !Number.isFinite(value)) continue;
-      widths[key] = Math.max(ALL_PAGES_MIN_WIDTHS[key], Math.min(1200, value));
-    }
-  } catch {
-    // Un localStorage corrupto no debe romper la tabla.
-  }
-  return widths;
+function visibleAllPagesColumns(): AllPagesColumnId[] {
+  return allPagesViewConfig.columnOrder.filter(
+    (id) => !allPagesViewConfig.hidden.includes(id)
+  );
 }
 
-let allPagesColumnWidths = readAllPagesColumnWidths();
-let allPagesRenderedWidths: Record<AllPagesColumnId, number> = { ...allPagesColumnWidths };
+function minAllPagesWidth(id: AllPagesColumnId): number {
+  return ALL_PAGES_COLUMNS.find((column) => column.id === id)?.minWidth ?? 80;
+}
+
+function primaryAllPagesSort(): AllPagesSort {
+  return allPagesViewConfig.sort[0] ?? "updated-desc";
+}
+
+/** Reordena cabeceras y columnas según la configuración guardada. */
+function applyAllPagesColumnLayout(): void {
+  const table = document.getElementById("all-pages-table") as HTMLTableElement | null;
+  if (!table) return;
+  const order = allPagesViewConfig.columnOrder;
+  const colgroup = table.querySelector("colgroup");
+  const headRow = table.querySelector("thead tr");
+  if (colgroup) {
+    order.forEach((id) => {
+      const col = colgroup.querySelector<HTMLTableColElement>(`col[data-col="${id}"]`);
+      if (!col) return;
+      col.style.display = allPagesViewConfig.hidden.includes(id) ? "none" : "";
+      colgroup.appendChild(col);
+    });
+  }
+  if (headRow) {
+    order.forEach((id) => {
+      const th = headRow.querySelector<HTMLTableCellElement>(`th[data-col="${id}"]`);
+      if (!th) return;
+      th.hidden = allPagesViewConfig.hidden.includes(id);
+      headRow.appendChild(th);
+    });
+  }
+}
+applyAllPagesColumnLayout();
+
+function renderAllPagesQuickFilters(): void {
+  const container = document.getElementById("all-pages-quick-filters");
+  if (!container) return;
+  container.replaceChildren();
+  ALL_PAGES_QUICK_FILTERS.forEach((filter) => {
+    const active = allPagesViewConfig.quickFilters.includes(filter.id);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `all-pages-quick-filter${active ? " active" : ""}`;
+    button.textContent = translate(filter.label);
+    button.setAttribute("aria-pressed", String(active));
+    button.addEventListener("click", () => {
+      const next = active
+        ? allPagesViewConfig.quickFilters.filter((id) => id !== filter.id)
+        : [...allPagesViewConfig.quickFilters, filter.id];
+      allPagesViewConfig.quickFilters = next;
+      persistAllPagesViewConfig(allPagesViewConfig);
+      allPagesCurrentPage = 1;
+      renderAllPagesQuickFilters();
+      renderAllPagesView();
+    });
+    container.appendChild(button);
+  });
+}
+renderAllPagesQuickFilters();
 function allPagesTableAvailableWidth(table: HTMLTableElement): number {
   const container = table.closest<HTMLElement>(".table-view-container");
   if (!container) return 0;
@@ -178,7 +198,7 @@ function fittedAllPagesWidths(
 ): Record<AllPagesColumnId, number> {
   const widths = { ...allPagesColumnWidths };
   if (available <= 0) return widths;
-  const ids = [...ALL_PAGES_COLUMN_IDS];
+  const ids = visibleAllPagesColumns();
   const total = ids.reduce((sum, id) => sum + widths[id], 0);
   if (total <= available) {
     const extra = available - total;
@@ -200,7 +220,7 @@ function fittedAllPagesWidths(
   let overflow = total - available;
   const titleShrink = Math.min(
     overflow,
-    widths.title - Math.max(ALL_PAGES_MIN_WIDTHS.title, ALL_PAGES_TITLE_FIT_MIN)
+    widths.title - Math.max(minAllPagesWidth("title"), ALL_PAGES_TITLE_FIT_MIN)
   );
   widths.title -= titleShrink;
   overflow -= titleShrink;
@@ -208,13 +228,13 @@ function fittedAllPagesWidths(
   if (overflow > 0) {
     const otherIds = ids.filter((id) => id !== "title");
     const flexible = otherIds.reduce(
-      (sum, id) => sum + (widths[id] - ALL_PAGES_MIN_WIDTHS[id]),
+      (sum, id) => sum + (widths[id] - minAllPagesWidth(id)),
       0
     );
     if (flexible > 0) {
       const ratio = Math.min(1, overflow / flexible);
       otherIds.forEach((id) => {
-        widths[id] -= (widths[id] - ALL_PAGES_MIN_WIDTHS[id]) * ratio;
+        widths[id] -= (widths[id] - minAllPagesWidth(id)) * ratio;
       });
     }
   }
@@ -222,7 +242,7 @@ function fittedAllPagesWidths(
   ids.forEach((id) => {
     // Redondeo hacia abajo para que la suma nunca supere el ancho disponible
     // por culpa de los decimales (evita una barra de scroll de 1px).
-    widths[id] = Math.max(ALL_PAGES_MIN_WIDTHS[id], Math.floor(widths[id]));
+    widths[id] = Math.max(minAllPagesWidth(id), Math.floor(widths[id]));
   });
   return widths;
 }
@@ -243,38 +263,35 @@ export function applyAllPagesColumnWidths(): void {
 }
 
 function persistAllPagesColumnWidths(): void {
-  try {
-    localStorage.setItem(ALL_PAGES_WIDTHS_STORAGE_KEY, JSON.stringify(allPagesColumnWidths));
-  } catch {
-    // El redimensionado sigue funcionando durante la sesión.
-  }
+  allPagesViewConfig.widths = { ...allPagesColumnWidths };
+  persistAllPagesViewConfig(allPagesViewConfig);
 }
 
 /** Actualiza `aria-sort` y el indicador visible de la cabecera activa. */
 function syncAllPagesSortHeaders(): void {
   const table = document.getElementById("all-pages-table") as HTMLTableElement | null;
   if (!table) return;
+  const primary = primaryAllPagesSort();
   const { key, direction } = {
-    key: allPagesSort.slice(0, allPagesSort.lastIndexOf("-")) as AllPagesSortKey,
-    direction: allPagesSort.endsWith("-asc") ? "asc" : "desc",
+    key: primary.slice(0, primary.lastIndexOf("-")) as AllPagesSortKey,
+    direction: primary.endsWith("-asc") ? "asc" : "desc",
   };
+  const priority = (sortKey: string): number =>
+    allPagesViewConfig.sort.findIndex((item) => item.startsWith(`${sortKey}-`));
   table.querySelectorAll<HTMLTableCellElement>("th[data-sort-key]").forEach((th) => {
     const active = th.dataset.sortKey === key;
     th.setAttribute("aria-sort", active ? (direction === "asc" ? "ascending" : "descending") : "none");
     const indicator = th.querySelector<HTMLElement>(".sort-indicator");
-    if (indicator) indicator.textContent = active ? (direction === "asc" ? "▲" : "▼") : "";
+    if (indicator) {
+      const rank = priority(th.dataset.sortKey || "");
+      indicator.textContent = !active ? "" : `${direction === "asc" ? "▲" : "▼"}${rank > 0 ? rank + 1 : ""}`;
+    }
   });
 }
 
-function setAllPagesSort(next: AllPagesSort, persist = true): void {
-  allPagesSort = next;
-  if (persist) {
-    try {
-      localStorage.setItem(ALL_PAGES_SORT_STORAGE_KEY, allPagesSort);
-    } catch {
-      // La ordenación sigue activa aunque no se pueda persistir.
-    }
-  }
+function setAllPagesSort(next: AllPagesSort): void {
+  allPagesViewConfig.sort = [next];
+  persistAllPagesViewConfig(allPagesViewConfig);
   allPagesCurrentPage = 1;
   renderAllPagesView();
 }
@@ -288,7 +305,7 @@ document.addEventListener("click", (event) => {
   if (!button) return;
   const key = button.dataset.sortKey;
   if (key !== "title" && key !== "created" && key !== "updated") return;
-  setAllPagesSort(nextAllPagesSort(allPagesSort, key));
+  setAllPagesSort(nextAllPagesSort(primaryAllPagesSort(), key));
 });
 
 document.addEventListener("keydown", (event) => {
@@ -300,7 +317,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   const delta = event.key === "ArrowRight" ? 20 : -20;
   allPagesColumnWidths[id] = Math.max(
-    ALL_PAGES_MIN_WIDTHS[id],
+    minAllPagesWidth(id),
     Math.min(1200, allPagesRenderedWidths[id] + delta)
   );
   applyAllPagesColumnWidths();
@@ -323,7 +340,7 @@ document.addEventListener("pointerdown", (event) => {
   const onMove = (moveEvent: PointerEvent): void => {
     const delta = moveEvent.clientX - startX;
     allPagesColumnWidths[id] = Math.max(
-      ALL_PAGES_MIN_WIDTHS[id],
+      minAllPagesWidth(id),
       Math.min(1200, startWidth + delta)
     );
     applyAllPagesColumnWidths();
@@ -357,16 +374,21 @@ export function renderAllPagesView() {
   const nextBtn = document.getElementById("all-pages-next") as HTMLButtonElement;
   const pageInfoEl = document.getElementById("all-pages-page-info") as HTMLSpanElement;
   const sortSelect = document.getElementById("all-pages-sort") as HTMLSelectElement | null;
-  if (sortSelect && sortSelect.value !== allPagesSort) sortSelect.value = allPagesSort;
+  if (sortSelect && sortSelect.value !== primaryAllPagesSort()) sortSelect.value = primaryAllPagesSort();
   tbody.innerHTML = "";
   applyAllPagesColumnWidths();
   syncAllPagesSortHeaders();
 
   const allPages = host.getPages();
-  const visiblePages = filterAllPages(allPages, allPagesSearchQuery, host.pageDisplayTitle);
-  allPagesFiltered = sortAllPages(
+  const searchedPages = filterAllPages(allPages, allPagesSearchQuery, host.pageDisplayTitle);
+  const visiblePages = applyAllPagesQuickFilters(
+    searchedPages,
+    allPagesViewConfig.quickFilters,
+    host.flashcardPageCreatedMs
+  );
+  allPagesFiltered = sortAllPagesMulti(
     visiblePages,
-    allPagesSort,
+    allPagesViewConfig.sort,
     host.pageDisplayTitle,
     host.flashcardPageCreatedMs
   );
@@ -384,6 +406,35 @@ export function renderAllPagesView() {
   }
 
   countEl.innerText = `${allPagesFiltered.length} páginas`;
+
+  const totalBlocks = allPagesFiltered.reduce((sum, item) => sum + pageBlockCount(item), 0);
+  const pinnedCount = allPagesFiltered.filter((item) => item.pinned).length;
+  const totalTitle = document.getElementById("all-pages-total-title");
+  if (totalTitle) totalTitle.textContent = `${pinnedCount} fijadas`;
+  const totalBlocksCell = document.getElementById("all-pages-total-blocks");
+  if (totalBlocksCell) totalBlocksCell.textContent = `${totalBlocks} bloques`;
+  const rangeText = (values: number[]): string => {
+    if (values.length === 0) return "—";
+    const min = values.reduce((low, value) => Math.min(low, value), values[0]);
+    const max = values.reduce((high, value) => Math.max(high, value), values[0]);
+    return `${formatPageDate(min, currentLanguage())} – ${formatPageDate(max, currentLanguage())}`;
+  };
+  const totalCreated = document.getElementById("all-pages-total-created");
+  if (totalCreated) {
+    totalCreated.textContent = rangeText(
+      allPagesFiltered
+        .map((item) => pageCreatedMs(item, host.flashcardPageCreatedMs))
+        .filter((value): value is number => typeof value === "number")
+    );
+  }
+  const totalUpdated = document.getElementById("all-pages-total-updated");
+  if (totalUpdated) {
+    totalUpdated.textContent = rangeText(
+      allPagesFiltered
+        .map((item) => pageUpdatedMs(item))
+        .filter((value): value is number => typeof value === "number")
+    );
+  }
 
   const totalPages = Math.max(1, Math.ceil(allPagesFiltered.length / ALL_PAGES_PER_PAGE));
   if (allPagesCurrentPage > totalPages) allPagesCurrentPage = totalPages;
@@ -405,11 +456,13 @@ export function renderAllPagesView() {
   if (pageSlice.length === 0) {
     const row = document.createElement("tr");
     const emptyCell = document.createElement("td");
-    emptyCell.colSpan = 6;
+    emptyCell.colSpan = Math.max(1, visibleAllPagesColumns().length);
     emptyCell.className = "all-pages-empty";
     emptyCell.textContent = allPages.length === 0
       ? translate("Todavía no hay páginas en esta bóveda.")
-      : translate("No hay notas cuyo título coincida con la búsqueda.");
+      : allPagesViewConfig.quickFilters.length > 0
+        ? translate("No hay páginas que coincidan con los filtros.")
+        : translate("No hay notas cuyo título coincida con la búsqueda.");
     row.appendChild(emptyCell);
     tbody.appendChild(row);
   }
@@ -474,7 +527,15 @@ export function renderAllPagesView() {
     deleteButton.textContent = "🗑️";
     actionsCell.appendChild(deleteButton);
 
-    row.append(nameCell, blocksCell, kindCell, createdCell, updatedCell, actionsCell);
+    const cells: Record<AllPagesColumnId, HTMLTableCellElement> = {
+      title: nameCell,
+      blocks: blocksCell,
+      kind: kindCell,
+      created: createdCell,
+      updated: updatedCell,
+      actions: actionsCell,
+    };
+    visibleAllPagesColumns().forEach((id) => row.appendChild(cells[id]));
 
     row.querySelector(".page-link-cell")?.addEventListener("click", () => {
       host.loadPage(p.title);

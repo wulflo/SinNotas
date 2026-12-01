@@ -251,6 +251,18 @@ function scheduleJournalsNextPagePrewarm(
   else window.setTimeout(run, 400);
 }
 
+/** Chevron de paginación en SVG, con la misma escala/acento que los demás iconos. */
+function paginationChevron(direction: "left" | "right"): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", direction === "left" ? "m15 5-7 7 7 7" : "m9 5 7 7-7 7");
+  svg.appendChild(path);
+  return svg;
+}
+
 export function renderJournalsView(): void {
   const container = document.getElementById("journals-container") as HTMLDivElement;
   const scrollRoot = container.closest<HTMLElement>(".content-scroll");
@@ -332,7 +344,7 @@ export function renderJournalsView(): void {
   previous.type = "button";
   previous.className = "btn-pagination";
   previous.id = "journals-prev";
-  previous.textContent = "<";
+  previous.appendChild(paginationChevron("left"));
   previous.title = translate("Página anterior");
   previous.setAttribute("aria-label", previous.title);
   previous.disabled = journalsPage === 1;
@@ -348,7 +360,7 @@ export function renderJournalsView(): void {
   next.type = "button";
   next.className = "btn-pagination";
   next.id = "journals-next";
-  next.textContent = ">";
+  next.appendChild(paginationChevron("right"));
   next.title = translate("Página siguiente");
   next.setAttribute("aria-label", next.title);
   next.disabled = journalsPage === totalPages;

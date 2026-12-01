@@ -13,6 +13,7 @@ Propósito: que las skills se activen cuando deben, sean ciertas y puedan usarla
 
 - Las skills del proyecto viven en `.agents/skills/<id>/SKILL.md`. OpenCode también descubre `.claude/skills` y `.opencode/skills`, pero este repo eligió `.agents` para que cualquier agente las lea; **no recrear `.opencode/skills`**.
 - El ID lo da la ruta, no el frontmatter: usar kebab-case en minúsculas que coincida con el directorio (`calidad-pruebas/`, `tauri-desktop/`).
+- **Nombres canónicos de superficie**: **Desktop** = editor completo (`src/desktop.ts`); **Mobile** = repaso compacto (`src/mobile/review-app.ts`). No usar «repaso», «APK» ni «flashcards» como sinónimos en documentación nueva; ver `Estructure` §0.3.
 - Un directorio con `SKILL.md` es una skill; OpenCode no busca más dentro. Los archivos de apoyo van junto a `SKILL.md` (`references/`, `scripts/`, `LICENSE.txt`).
 - No duplicar IDs entre orígenes: en caso de conflicto gana el origen de mayor precedencia y se cargaría una definición distinta de la esperada.
 
@@ -49,13 +50,14 @@ Clasificación: `error` (la skill lleva a un resultado erróneo, fallo o brecha 
 - Comprobar que no existe otra con el mismo ID ni dominio solapado (`ls .agents/skills`).
 - Probar el disparo con frases reales del usuario en español, no solo con la ejecución: una skill perfecta que nunca se activa no aporta nada.
 - Si la skill se origina en un pack descargado, conservar atribución y licencia (`LICENSE.txt` cuando corresponda) en un apartado «Origen».
-- Actualizar la skill `estructure` (índice técnico en `references/Estructure.md`) con los módulos, símbolos, tests y clave de commit nuevos, y la checklist de la fase en `~/Descargas/` con el commit y el diff. Si un helper desaparece, borrar también su entrada del índice y de las skills que lo citen.
+- **Antes de actualizar el índice, verificar que no esté marcado como obsoleto** (aviso ⚠️ al inicio de `references/Estructure.md`). Si lo está, reconstruirlo por fases siguiendo la checklist vigente antes de añadir entradas encima de datos falsos.
+- Actualizar la skill `estructure` (índice técnico en `references/Estructure.md`) con los módulos, símbolos, tests y clave de commit nuevos. El índice **no usa números de línea**: buscar por símbolo. Registrar el cambio en `~/Descargas/Checklist-Fusion-2026-11-30.md` (o la checklist vigente en ese momento) con el commit y el diff. Si un helper desaparece, borrar también su entrada del índice y de las skills que lo citen; si una ruta externa citada ya no existe, sustituirla por una real.
 - Verificar con `git diff --check` y `grep -RIn` que no queden referencias a la ruta antigua.
 - Las sesiones ya abiertas necesitan `/reload`; las nuevas descubren la skill sola.
 
 ## 5. Skills actuales en este repo
 
-`estructure` (índice técnico, con `references/Estructure.md`), `busqueda-incremental`, `estilo-ui`, `diseno-visual` (crítica visual con evidencia), `traducciones-ui`, `guia-de-uso`, `vault-performance-guard`, `fsrs7-audit`, `tauri-desktop`, `calidad-pruebas`, `verificacion-manual` y esta misma. Doce en total; revisar siempre esta lista al añadir o retirar una skill.
+`estructure` (índice técnico, con `references/Estructure.md`), `busqueda-incremental`, `estilo-ui`, `diseno-visual` (crítica visual con evidencia), `traducciones-ui`, `guia-de-uso`, `vault-performance-guard`, `fsrs7-audit`, `tauri-desktop`, `calidad-pruebas`, `verificacion-manual`, `investigacion-foros` (buscar el patrón en apps similares cuando la causa no se encuentra en código propio) y esta misma. Trece en total; revisar siempre esta lista al añadir o retirar una skill.
 
 ## Referencias
 

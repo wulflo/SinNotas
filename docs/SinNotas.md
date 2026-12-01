@@ -61,7 +61,7 @@ escritorio completa y una APK Android centrada en el repaso de flashcards.
 - **Arranque y repaso:** decisiones puras extraídas a `boot-invariants.ts` para
   evitar la nota vacía hasta pulsar «+»; confirmación antes de entrar en Repaso
   desde escritorio.
-- **Interfaz:** matriz de 6 estilos/temas verificada, píldora del Pomodoro con
+- **Interfaz:** matriz de claro/oscuro verificada, píldora del Pomodoro con
   fondo transparente, quipu con nudos rectangulares centrados y cordel
   segmentado; grafo centrado en el canvas con bóvedas pequeñas sin romper el
   zoom/pan del usuario.
@@ -171,7 +171,17 @@ antiguos se descartan para que el archivo no crezca indefinidamente.
   desplazar el bullet.
 - Markdown con negritas, cursivas, subrayado, resaltado, wikilinks, etiquetas,
   tablas, imágenes y tarjetas Cloze.
-- Flashcards básicas, Cloze y de oclusión de imagen con FSRS-7.
+- Flashcards básicas, Cloze y de oclusión de imagen con FSRS-7. Las oclusiones
+  admiten dos modos: **«Ocultar uno, pedir uno»** (solo se oculta la región
+  preguntada y se revela al responder) y **«Ocultar todos, pedir uno»** (se
+  ocultan todas y al responder solo se revela la región preguntada, dejando
+  ocultas las demás); las regiones se pueden **agrupar** (`cId`) para
+  preguntarse juntas. El vencimiento se evalúa con precisión de minutos (no
+  por día): una tarjeta programada dentro de 2 o 5 minutos no aparece hasta
+  ese momento y una calificación que la pospone (p. ej. «Otra vez» con paso de
+  1 minuto) no vuelve a la cola hasta que pasa ese tiempo; escritorio y móvil
+  rechequean cada 30 segundos. Las tarjetas nuevas usan pasos cortos de
+  aprendizaje (1 y 10 minutos).
 - Modo Aprendizaje de práctica: reinicia la cola con todas las tarjetas y no
   modifica el estado FSRS (`rate(..., persist=false)`).
 - Kanban de tareas, grafo/mapa conceptual, historial de versiones y exportación.

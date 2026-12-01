@@ -7,6 +7,7 @@ import {
   emptyFlashcardDeckFile,
   flashcardDeckContainsPageTitle,
   flashcardDeckNameKey,
+  flashcardDeckTitlesIncludingChildren,
   mergeFlashcardDeckFiles,
   mergeFlashcardDeckSelection,
   migrateLegacyFlashcardSelection,
@@ -120,6 +121,20 @@ describe("parseo y serialización", () => {
     expect(parseFlashcardDeckFile(null).decks).toEqual([]);
     expect(parseFlashcardDeckFile("no json").decks).toEqual([]);
     expect(parseFlashcardDeckFile('{"version":2,"decks":[]}').decks).toEqual([]);
+  });
+
+  it("reúne los títulos del mazo y de sus submazos para el índice", () => {
+    const file = {
+      ...emptyFlashcardDeckFile(),
+      decks: [
+        deck({ id: "padre", name: "Salud", pageTitles: ["Nota A"] }),
+        deck({ id: "hijo", name: "Salud → Ansiedad", pageTitles: ["Nota B"] }),
+        deck({ id: "otro", name: "Trabajo", pageTitles: ["Nota C"] }),
+      ],
+    };
+    expect(flashcardDeckTitlesIncludingChildren(file, "padre").sort()).toEqual(["Nota A", "Nota B"]);
+    expect(flashcardDeckTitlesIncludingChildren(file, "otro")).toEqual(["Nota C"]);
+    expect(flashcardDeckTitlesIncludingChildren(file, "inexistente")).toEqual([]);
   });
 
   it("aplica el límite de 1 MiB en bytes UTF-8, no en caracteres UTF-16", () => {

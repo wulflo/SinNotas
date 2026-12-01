@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FlashcardsManager } from "./flashcards-manager";
 import { BlockNode, PageData } from "../types";
 import { FSRS7_DEFAULT_WEIGHTS } from "ts-fsrs/models/fsrs-7";
@@ -30,14 +30,70 @@ function futureSchedule(intervalDays = 30): { lastReviewed: string; dueDate: str
 }
 
 const pages: PageData[] = [
-  makePage("p1", "Nota A", "Pregunta A :: Respuesta A"),
-  makePage("p2", "Nota B", "Pregunta B :: Respuesta B"),
+  makePage("p1", "Nota A", "Pregunta A #card"),
+  makePage("p2", "Nota B", "Pregunta B #card"),
 ];
+
+describe("apertura con bóveda grande", () => {
+  it("10.000 tarjetas se escanean sin llamar a Date.parse", () => {
+    const pages = Array.from({ length: 10_000 }, (_value, index) =>
+      makePage(
+        `p-${index}`,
+        `Nota ${index}`,
+        `Pregunta #card\ncard-s:: 5\ncard-d:: 5\ncard-reps:: 1\nlast-reviewed:: 2026-11-29T10:00:00.000Z\ndue-date:: 2026-12-01`
+      )
+    );
+    const spy = vi.spyOn(Date, "parse");
+    try {
+      const manager = new FlashcardsManager();
+      manager.scanVault(pages, "new-first");
+      expect(manager.getAllCards()).toHaveLength(10_000);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("fechas numéricas", () => {
+  it("guarda dueMs y lastReviewedMs al escanear y los mantiene al valorar", () => {
+    const schedule = futureSchedule(30);
+    const manager = new FlashcardsManager();
+    const cards = manager.scanPages([
+      makePage(
+        "p-numeric",
+        "Numerica",
+        `Pregunta #card\ncard-s:: 5\ncard-d:: 5\ncard-reps:: 1\nlast-reviewed:: ${schedule.lastReviewed}\ndue-date:: ${schedule.dueDate}`
+      ),
+    ]);
+    const card = cards[0];
+    expect(card.dueMs).toBe(Date.parse(schedule.dueDate));
+    expect(card.lastReviewedMs).toBe(Date.parse(schedule.lastReviewed));
+    expect(Number.isFinite(card.dueMs)).toBe(true);
+  });
+});
+
+describe("render bajo demanda", () => {
+  it("el scan guarda Markdown y materializa el HTML solo al leer/mostrar", () => {
+    const manager = new FlashcardsManager();
+    const cards = manager.scanPages([makePage("p-lazy", "Lazy", "Pregunta :: ==Respuesta==")]);
+    const card = cards[0];
+    expect(card.renderSource).toBeDefined();
+    expect(card.renderSource?.cloze).toBe(true);
+    expect(card.renderSource?.question).toContain("Pregunta");
+
+    // Leer la respuesta dispara el render una sola vez.
+    expect(card.answer).toContain("Respuesta");
+    manager.materializeCard(card);
+    expect(card.renderSource).toBeUndefined();
+    expect(card.answer).toContain("Respuesta");
+  });
+});
 
 describe("detección de cloze", () => {
   it("detecta {{texto}} sin prefijo de tipo", () => {
     const manager = new FlashcardsManager();
-    manager.scanVault([makePage("p-cloze", "Cloze", "{{Respuesta}}")], "new-first");
+    manager.scanVault([makePage("p-cloze", "Cloze", "==Respuesta==")], "new-first");
 
     expect(manager.getAllCards()).toHaveLength(1);
     expect(manager.getAllCards()[0].cardType).toBe("cloze");
@@ -112,7 +168,7 @@ describe("lectura de propiedades FSRS", () => {
         makePage(
           "p-sci",
           "Científica",
-          "Pregunta :: Respuesta\ncard-s:: 1.2e-7\ncard-d:: 1.3e-7\ninterval-days:: 1e-7"
+          "Pregunta #card\ncard-s:: 1.2e-7\ncard-d:: 1.3e-7\ninterval-days:: 1e-7"
         ),
       ],
       "new-first"
@@ -151,8 +207,8 @@ describe("programación compartida de oclusiones", () => {
 
 describe("FlashcardsManager - refresco incremental tras deshacer", () => {
   const pages: PageData[] = [
-    makePage("p1", "Nota A", "Pregunta A :: Respuesta A"),
-    makePage("p2", "Nota B", "Pregunta B :: Respuesta B"),
+    makePage("p1", "Nota A", "Pregunta A #card"),
+    makePage("p2", "Nota B", "Pregunta B #card"),
   ];
 
   it("actualiza solo la tarjeta indicada y conserva la tarjeta activa", () => {
@@ -165,7 +221,7 @@ describe("FlashcardsManager - refresco incremental tras deshacer", () => {
     expect(manager.getCurrentCard()?.id).toBe(second.id);
 
     const schedule = futureSchedule();
-    const content = `Pregunta A :: Respuesta A
+    const content = `Pregunta A #card
 last-reviewed:: ${schedule.lastReviewed}
 interval-days:: 30
 due-date:: ${schedule.dueDate}`;
@@ -189,8 +245,8 @@ due-date:: ${schedule.dueDate}`;
 
 describe("FlashcardsManager - identidad estable y cola de sesión", () => {
   it("la huella no cambia al reasignar el b-N ni al actualizar propiedades FSRS", () => {
-    const before = "Pregunta :: Respuesta #card\ncard-s:: 2.4\nlast-reviewed:: 2026-11-01T00:00:00.000Z";
-    const after = "Pregunta :: Respuesta #card\ncard-s:: 9.1\nlast-reviewed:: 2026-11-24T00:00:00.000Z";
+    const before = "Pregunta #card\ncard-s:: 2.4\nlast-reviewed:: 2026-11-01T00:00:00.000Z";
+    const after = "Pregunta #card\ncard-s:: 9.1\nlast-reviewed:: 2026-11-24T00:00:00.000Z";
     const other = "Otra pregunta :: Otra respuesta #card\ncard-s:: 2.4";
 
     expect(FlashcardsManager.cardFingerprint(before, "basic")).toBe(
@@ -214,7 +270,7 @@ describe("FlashcardsManager - identidad estable y cola de sesión", () => {
     const orderBefore = manager.getCards().map((card) => card.id);
 
     // Programación "futura" que sacaría la tarjeta de la cola de vencidas.
-    const content = `${first.question ? "Pregunta A :: Respuesta A" : ""}
+    const content = `${first.question ? "Pregunta A #card" : ""}
 last-reviewed:: ${new Date().toISOString()}
 interval-days:: 30
 due-date:: 2099-01-01T00:00:00.000Z`;
@@ -229,7 +285,7 @@ due-date:: 2099-01-01T00:00:00.000Z`;
 
 describe("FlashcardsManager - reprogramación FSRS", () => {
   it("recalcula intervalo y vencimiento de tarjetas en Review", () => {
-    const content = `Pregunta :: Respuesta
+    const content = `Pregunta #card
 card-s:: 30
 card-d:: 5
 card-state:: 2
@@ -250,7 +306,7 @@ due-date:: 2026-10-31T00:00:00.000Z`;
   });
 
   it("no modifica tarjetas Learning o Relearning", () => {
-    const content = "Pregunta :: Respuesta\ncard-s:: 5\ncard-state:: 1\nlast-reviewed:: 2026-10-01T00:00:00.000Z";
+    const content = "Pregunta #card\ncard-s:: 5\ncard-state:: 1\nlast-reviewed:: 2026-10-01T00:00:00.000Z";
     expect(FlashcardsManager.rescheduleFSRS(content, {
       w: [], requestRetention: 0.9, maximumInterval: 36500, learningSteps: [], relearningSteps: [],
     })).toBeNull();
@@ -258,7 +314,7 @@ due-date:: 2026-10-31T00:00:00.000Z`;
 
   it("no reprograma una tarjeta legacy de aprendizaje sin card-state", () => {
     const content = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 5",
       "card-learn-step:: 1",
       "last-reviewed:: 2026-10-01T00:00:00.000Z",
@@ -277,7 +333,7 @@ due-date:: 2026-10-31T00:00:00.000Z`;
 
   it("usa stabilityFast al reprogramar una tarjeta en Review", () => {
     const content = (stabilityFast: number) => [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 10",
       `card-s-fast:: ${stabilityFast}`,
       "card-d:: 5",
@@ -303,7 +359,7 @@ due-date:: 2026-10-31T00:00:00.000Z`;
 
   it("añade el rastro rápido 0.8 × estabilidad si la tarjeta no lo tiene", () => {
     const content = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 30",
       "card-d:: 5",
       "card-state:: 2",
@@ -326,7 +382,7 @@ due-date:: 2026-10-31T00:00:00.000Z`;
 
   it("reprograma desde hoy cuando el ancla es today", () => {
     const content = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 30",
       "card-d:: 5",
       "card-state:: 2",
@@ -355,7 +411,7 @@ due-date:: 2026-10-31T00:00:00.000Z`;
 
   it("mantiene el ancla last-reviewed por defecto y puede dar vencimiento pasado", () => {
     const content = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 30",
       "card-d:: 5",
       "card-state:: 2",
@@ -391,7 +447,7 @@ describe("FlashcardsManager - conversión FSRS-4.5 → FSRS-7", () => {
 
   it("convierte una tarjeta en Review y añade el rastro rápido", () => {
     const legacy = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 10",
       "card-d:: 5",
       "card-reps:: 6",
@@ -419,7 +475,7 @@ describe("FlashcardsManager - conversión FSRS-4.5 → FSRS-7", () => {
 
   it("convierte una tarjeta legacy en Learning conservando su paso", () => {
     const legacy = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 3.71",
       "card-d:: 5.16",
       "card-reps:: 1",
@@ -444,7 +500,7 @@ describe("FlashcardsManager - conversión FSRS-4.5 → FSRS-7", () => {
 
   it("convierte una tarjeta legacy en Relearning conservando su paso", () => {
     const legacy = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 2.4",
       "card-d:: 7.1",
       "card-reps:: 8",
@@ -467,7 +523,7 @@ describe("FlashcardsManager - conversión FSRS-4.5 → FSRS-7", () => {
 
   it("infiere Relearning al convertir una tarjeta sin card-state pero con lapsos", () => {
     const legacy = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 2.4",
       "card-d:: 7.1",
       "card-reps:: 8",
@@ -484,7 +540,7 @@ describe("FlashcardsManager - conversión FSRS-4.5 → FSRS-7", () => {
 
   it("convierte una tarjeta con card-state sin rastro rápido y es idempotente", () => {
     const legacy = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 10",
       "card-d:: 5",
       "card-reps:: 6",
@@ -501,11 +557,11 @@ describe("FlashcardsManager - conversión FSRS-4.5 → FSRS-7", () => {
 
   it("no toca tarjetas nuevas ni tarjetas sin datos FSRS", () => {
     expect(
-      FlashcardsManager.migrateLegacyFSRS("Pregunta :: Respuesta #card", parameters)
+      FlashcardsManager.migrateLegacyFSRS("Pregunta #card", parameters)
     ).toBeNull();
     expect(
       FlashcardsManager.migrateLegacyFSRS(
-        "Pregunta :: Respuesta\ncard-s:: 0\nlast-reviewed:: 2026-10-01T00:00:00.000Z",
+        "Pregunta #card\ncard-s:: 0\nlast-reviewed:: 2026-10-01T00:00:00.000Z",
         parameters
       )
     ).toBeNull();
@@ -514,8 +570,8 @@ describe("FlashcardsManager - conversión FSRS-4.5 → FSRS-7", () => {
 
 describe("FlashcardsManager - siguiente tarjeta e ida a la deshecha", () => {
   const pages: PageData[] = [
-    makePage("p1", "Nota A", "Pregunta A :: Respuesta A"),
-    makePage("p2", "Nota B", "Pregunta B :: Respuesta B"),
+    makePage("p1", "Nota A", "Pregunta A #card"),
+    makePage("p2", "Nota B", "Pregunta B #card"),
     makePage("p3", "Nota C", "Pregunta C :: Respuesta C"),
   ];
 
@@ -548,7 +604,7 @@ describe("FlashcardsManager - siguiente tarjeta e ida a la deshecha", () => {
 
     // Deshacer: el contenido vuelve al estado previo al repaso, así que A vuelve
     // a estar vencida; el refresco recibe la tarjeta deshecha como activa.
-    const undoneContent = "Pregunta A :: Respuesta A";
+    const undoneContent = "Pregunta A #card";
     manager.refreshCardSchedule(first.id, undoneContent, "new-first", first.id, false);
 
     expect(manager.getCurrentCard()?.id).toBe(first.id);
@@ -622,7 +678,7 @@ describe("FlashcardsManager.sumAllCardStats", () => {
 describe("FlashcardsManager - edición de tarjetas", () => {
   it("edita pregunta y respuesta conservando propiedades FSRS y la etiqueta #card", () => {
     const content = [
-      "TODO Pregunta original :: Respuesta original #card",
+      "TODO Pregunta original #card",
       "card-s:: 2.5",
       "card-d:: 4.1",
       "card-reps:: 7",
@@ -633,11 +689,10 @@ describe("FlashcardsManager - edición de tarjetas", () => {
 
     const updated = FlashcardsManager.applyCardEdit(content, "basic", {
       question: "  Pregunta nueva  ",
-      answer: "  Respuesta nueva  ",
       text: "",
     });
 
-    expect(updated.split("\n")[0]).toBe("TODO Pregunta nueva :: Respuesta nueva #card");
+    expect(updated.split("\n")[0]).toBe("TODO Pregunta nueva #card");
     expect(updated).toContain("card-s:: 2.5");
     expect(updated).toContain("card-d:: 4.1");
     expect(updated).toContain("card-reps:: 7");
@@ -649,14 +704,13 @@ describe("FlashcardsManager - edición de tarjetas", () => {
 
   it("conserva oclusiones y propiedades desconocidas al editar una tarjeta básica", () => {
     const content = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "image-occlusions:: [{\"source\":\"img.png\",\"x\":0.1,\"y\":0.2,\"width\":0.3,\"height\":0.4}]",
       "propiedad-personalizada:: valor",
     ].join("\n");
 
     const updated = FlashcardsManager.applyCardEdit(content, "basic", {
       question: "Nueva pregunta",
-      answer: "",
       text: "",
     });
 
@@ -679,7 +733,6 @@ describe("FlashcardsManager - edición de tarjetas", () => {
 
     const updated = FlashcardsManager.applyCardEdit(content, "cloze", {
       question: fields.text,
-      answer: "",
       text: "El algoritmo usa ==estabilidad==, ==dificultad== y ==lapsos==. #card",
     });
 
@@ -690,34 +743,31 @@ describe("FlashcardsManager - edición de tarjetas", () => {
     expect(updated).toContain("card-learn-step:: 0");
   });
 
-  it("readEditableFields separa la primera aparición de :: y respeta #card", () => {
+  it("readEditableFields devuelve el texto completo sin dividir por ::", () => {
     const fields = FlashcardsManager.readEditableFields(
       "¿Qué es A? :: B :: C #card\ncard-s:: 1",
       "basic"
     );
-    expect(fields.question).toBe("¿Qué es A?");
-    expect(fields.answer).toBe("B :: C");
+    expect(fields.question).toBe("¿Qué es A? :: B :: C");
   });
 
   it("no confunde una tarjeta sin espacios con una propiedad", () => {
     const content = "Pregunta::Respuesta #card\ncard-s:: 1.5";
     const fields = FlashcardsManager.readEditableFields(content, "basic");
-    expect(fields.question).toBe("Pregunta");
-    expect(fields.answer).toBe("Respuesta");
+    expect(fields.question).toBe("Pregunta::Respuesta");
 
     const updated = FlashcardsManager.applyCardEdit(content, "basic", {
       question: "Pregunta editada",
-      answer: "Respuesta editada",
       text: "",
     });
-    expect(updated.split("\n")[0]).toBe("Pregunta editada :: Respuesta editada #card");
+    expect(updated.split("\n")[0]).toBe("Pregunta editada #card");
     expect(updated).toContain("card-s:: 1.5");
   });
 
   it("refreshCard conserva la tarjeta activa tras una edición", () => {
     const editablePages: PageData[] = [
-      makePage("p1", "Nota A", "Pregunta A :: Respuesta A"),
-      makePage("p2", "Nota B", "Pregunta B :: Respuesta B"),
+      makePage("p1", "Nota A", "Pregunta A #card"),
+      makePage("p2", "Nota B", "Pregunta B #card"),
     ];
     const manager = new FlashcardsManager();
     manager.scanVault(editablePages, "new-first");
@@ -726,7 +776,7 @@ describe("FlashcardsManager - edición de tarjetas", () => {
     const active = manager.getCurrentCard();
     expect(active?.blockId).toBe("p2-b1");
 
-    editablePages[1].blocks[0].content = "Pregunta B editada :: Respuesta B";
+    editablePages[1].blocks[0].content = "Pregunta B editada #card B";
     manager.refreshCard(editablePages, active!.id, "new-first", true);
 
     expect(manager.getCurrentCard()?.blockId).toBe("p2-b1");
@@ -737,7 +787,7 @@ describe("FlashcardsManager - edición de tarjetas", () => {
 
 describe("FlashcardsManager - instantáneas FSRS para deshacer repasos", () => {
   const reviewedContent = [
-    "Pregunta :: Respuesta #card",
+    "Pregunta #card",
     "card-s:: 3.17",
     "card-d:: 5.28",
     "card-reps:: 1",
@@ -757,7 +807,7 @@ describe("FlashcardsManager - instantáneas FSRS para deshacer repasos", () => {
     expect(snapshot.intervalDays).toBeCloseTo(0.006944444444444444);
 
     const cleared = FlashcardsManager.applyScheduleSnapshot(reviewedContent, {});
-    expect(cleared).toContain("Pregunta :: Respuesta #card");
+    expect(cleared).toContain("Pregunta #card");
     expect(cleared).toContain("image-occlusions:: 0.1,0.1,0.2,0.2,#ff0000");
     expect(cleared).not.toContain("card-s::");
     expect(cleared).not.toContain("last-reviewed::");
@@ -814,7 +864,7 @@ describe("FlashcardsManager - instantáneas FSRS para deshacer repasos", () => {
   it("lee números en notación científica sin truncarlos", () => {
     const snapshot = FlashcardsManager.readScheduleSnapshot(
       [
-        "Pregunta :: Respuesta #card",
+        "Pregunta #card",
         "card-s:: 1.2e-7",
         "card-d:: 5",
         "card-s-fast:: 9.6e-8",
@@ -837,7 +887,7 @@ describe("FlashcardsManager - instantáneas FSRS para deshacer repasos", () => {
 
   it("restaura como Relearning una instantánea sin state con paso y lapsos", () => {
     const restored = FlashcardsManager.applyScheduleSnapshot(
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       {
         stability: 2.4,
         difficulty: 7.1,
@@ -855,7 +905,7 @@ describe("FlashcardsManager - instantáneas FSRS para deshacer repasos", () => {
 
   it("persiste stabilityFast y lo elimina al restablecer la tarjeta", () => {
     const updated = FlashcardsManager.updateBlockFSRS(
-      "Pregunta :: Respuesta #card",
+      "Pregunta #card",
       { stability: 10, difficulty: 5, stabilityFast: 8, reps: 3, lapses: 0, state: 2 },
       42.85,
       2.5
@@ -891,7 +941,7 @@ describe("FlashcardsManager - modo Aprendizaje", () => {
       "future",
       "Futura",
       [
-        "Pregunta futura :: Respuesta futura",
+        "Pregunta futura #card",
         "card-s:: 10",
         "card-d:: 5",
         "card-reps:: 3",
@@ -1014,13 +1064,11 @@ describe("FlashcardsManager - respuestas con jerarquía", () => {
 
     expect(card.cardType).toBe("cloze");
     expect(card.answer).toContain(
-      '<div class="cloze-children-notes">' +
-        '<ul class="flashcard-answer-list">' +
+      '<ul class="flashcard-answer-list">' +
         "<li>Nota hija" +
         '<ul class="flashcard-answer-list"><li>Nota nieta</li></ul>' +
         "</li>" +
-        "</ul>" +
-        "</div>"
+        "</ul>"
     );
   });
 
@@ -1033,7 +1081,7 @@ describe("FlashcardsManager - respuestas con jerarquía", () => {
         {
           id: "root",
           type: "text",
-          content: "Pregunta :: Respuesta #card",
+          content: "Pregunta #card",
           children: [
             {
               id: "img",
@@ -1083,7 +1131,7 @@ describe("FlashcardsManager - respuestas con jerarquía", () => {
     const [card] = manager.scanVault([page], "new-first");
 
     expect(card.cardType).toBe("cloze");
-    expect(card.answer).toContain('<div class="cloze-children-notes">');
+    expect(card.answer).toContain('<ul class="flashcard-answer-list">');
     expect(card.answer).toContain('data-image-source="assets/foto.png"');
     expect(card.answer).toContain("texto de la cloze");
   });
@@ -1091,7 +1139,7 @@ describe("FlashcardsManager - respuestas con jerarquía", () => {
 
 describe("FlashcardsManager - persistencia del estado FSRS", () => {
   const learningContent = [
-    "Pregunta :: Respuesta #card",
+    "Pregunta #card",
     "card-s:: 3.71",
     "card-d:: 5.16",
     "card-reps:: 1",
@@ -1139,7 +1187,7 @@ describe("FlashcardsManager - persistencia del estado FSRS", () => {
 
   it("escribe card-state al programar y lo elimina al borrar el progreso", () => {
     const updated = FlashcardsManager.updateBlockFSRS(
-      "Pregunta :: Respuesta #card",
+      "Pregunta #card",
       {
         stability: 3.71,
         difficulty: 5.16,
@@ -1160,7 +1208,7 @@ describe("FlashcardsManager - persistencia del estado FSRS", () => {
     const cleared = FlashcardsManager.clearFSRSProgress(updated);
     expect(cleared).not.toContain("card-state::");
     expect(cleared).not.toContain("card-learn-step::");
-    expect(cleared).toBe("Pregunta :: Respuesta #card");
+    expect(cleared).toBe("Pregunta #card");
   });
 });
 
@@ -1174,12 +1222,12 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
         {
           id: "parent",
           type: "text",
-          content: "Tema principal :: respuesta que no debe filtrarse",
+          content: "Tema principal #card",
           children: [
             {
               id: "child",
               type: "text",
-              content: "Pregunta hija :: Respuesta hija",
+              content: "Pregunta hija #card",
               children: [],
             },
           ],
@@ -1205,7 +1253,7 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
           id: "parent",
           type: "text",
           content: "Detalles de [[Rust Core]] y **atomicidad**",
-          children: [{ id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] }],
+          children: [{ id: "child", type: "text", content: "Pregunta #card", children: [] }],
         },
       ],
     };
@@ -1229,7 +1277,7 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
           id: "parent",
           type: "text",
           content: "Palabra ".repeat(40).trim(),
-          children: [{ id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] }],
+          children: [{ id: "child", type: "text", content: "Pregunta #card", children: [] }],
         },
       ],
     };
@@ -1253,7 +1301,7 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
           id: "parent",
           type: "text",
           content: "Una dos tres cuatro cinco seis siete ocho nueve diez",
-          children: [{ id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] }],
+          children: [{ id: "child", type: "text", content: "Pregunta #card", children: [] }],
         },
       ],
     };
@@ -1275,7 +1323,7 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
           type: "image",
           content: "![[foto.png]]",
           children: [
-            { id: "child", type: "text", content: "Pregunta :: Respuesta", children: [] },
+            { id: "child", type: "text", content: "Pregunta #card", children: [] },
           ],
         },
       ],
@@ -1289,7 +1337,7 @@ describe("FlashcardsManager - contexto del bullet padre (T16)", () => {
 
 describe("FlashcardsManager - rechequeo de tarjetas vencidas (T23)", () => {
   it("no muta la cola si no hay vencidas y la reconstruye cuando las hay", () => {
-    const page = makePage("p-due", "Vencidas", "Pregunta :: Respuesta");
+    const page = makePage("p-due", "Vencidas", "Pregunta #card");
     const manager = new FlashcardsManager();
     const detected = manager.scanPages([page]);
     manager.setDetectedCards(detected, "new-first");
@@ -1326,9 +1374,9 @@ describe("FlashcardsManager - rechequeo de tarjetas vencidas (T23)", () => {
   it("reincorpora una tarjeta vencida al final sin reordenar la cola ni duplicar pendientes", () => {
     const manager = new FlashcardsManager();
     manager.setDetectedCards(manager.scanPages([
-      makePage("p-a", "A", "A :: a"),
-      makePage("p-b", "B", "B :: b"),
-      makePage("p-c", "C", "C :: c"),
+      makePage("p-a", "A", "A #card"),
+      makePage("p-b", "B", "B #card"),
+      makePage("p-c", "C", "C #card"),
     ]), "new-first");
     const ids = manager.getAllCards().map((card) => card.id);
     expect(ids).toHaveLength(3);
@@ -1387,7 +1435,7 @@ describe("FlashcardsManager - ajustes globales sin mazo activo", () => {
     reviewed.setDate(reviewed.getDate() - 20);
     reviewed.setHours(12, 0, 0, 0);
     return [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 20",
       "card-d:: 5",
       "card-state:: 2",
@@ -1410,5 +1458,103 @@ describe("FlashcardsManager - ajustes globales sin mazo activo", () => {
     expect(manager.getFSRSParameters().requestRetention).toBe(0.7);
     expect(after?.[3].intervalDays).toBeLessThanOrEqual(5);
     expect(after?.[3].intervalDays).not.toBe(before?.[3].intervalDays);
+  });
+});
+
+describe("grupos de oclusión en tarjetas", () => {
+  const makeOcclusionPage = (regions: unknown[], mode = "hide-one") =>
+    makePage(
+      "p-groups",
+      "Grupos",
+      `![[assets/x.png]]\nimage-occlusions:: ${JSON.stringify(regions)}\nocclusion-mode:: ${mode}`
+    );
+
+  it("crea una tarjeta por cId, no por región", () => {
+    const regions = [
+      { source: "assets/x.png", x: 0.1, y: 0.1, width: 0.2, height: 0.2, cId: 1 },
+      { source: "assets/x.png", x: 0.4, y: 0.1, width: 0.2, height: 0.2, cId: 1 },
+      { source: "assets/x.png", x: 0.7, y: 0.1, width: 0.2, height: 0.2, cId: 2 },
+    ];
+    const manager = new FlashcardsManager();
+    manager.scanVault([makeOcclusionPage(regions)], "new-first");
+    const cards = manager.getAllCards().filter((card) => card.cardType === "image-occlusion");
+
+    expect(cards).toHaveLength(2);
+    expect(cards[0].imageOcclusions).toHaveLength(2);
+    expect(cards[0].occlusionAllRegions).toHaveLength(3);
+    expect(cards[0].fingerprint).not.toBe(cards[1].fingerprint);
+  });
+
+  it("conserva una tarjeta por región cuando no hay grupos", () => {
+    const regions = [
+      { source: "assets/x.png", x: 0.1, y: 0.1, width: 0.2, height: 0.2 },
+      { source: "assets/x.png", x: 0.6, y: 0.1, width: 0.2, height: 0.2 },
+    ];
+    const manager = new FlashcardsManager();
+    manager.scanVault([makeOcclusionPage(regions)], "new-first");
+    expect(manager.getAllCards()).toHaveLength(2);
+  });
+
+  it("propaga el modo de oclusión a la tarjeta", () => {
+    const regions = [{ source: "assets/x.png", x: 0.1, y: 0.1, width: 0.2, height: 0.2, cId: 1 }];
+    const manager = new FlashcardsManager();
+    manager.scanVault([makeOcclusionPage(regions, "hide-all")], "new-first");
+    expect(manager.getAllCards()[0].occlusionMode).toBe("hide-all");
+  });
+});
+
+describe("vencimiento con precisión de tiempo (due <= now)", () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  function dueManager(content: string): FlashcardsManager {
+    const page = makePage("p-due-time", "DueTime", content);
+    const manager = new FlashcardsManager();
+    manager.setDetectedCards(manager.scanPages([page]), "new-first");
+    return manager;
+  }
+
+  it("no vence una tarjeta programada a +1/+2/+5 minutos hasta ese momento", () => {
+    const now = Date.now();
+    for (const minutes of [1, 2, 5]) {
+      const manager = dueManager(
+        `T #card\nlast-reviewed:: ${iso(now)}\ninterval-days:: ${minutes / 1440}\ndue-date:: ${iso(now + minutes * 60_000)}`
+      );
+      expect(manager.countDueCards()).toBe(0);
+    }
+  });
+
+  it("vence justo ahora (due == now) y si ya pasó", () => {
+    const now = Date.now();
+    expect(
+      dueManager(`T #card\nlast-reviewed:: ${iso(now - 1000)}\ninterval-days:: ${1 / 1440}\ndue-date:: ${iso(now)}`).countDueCards()
+    ).toBe(1);
+    expect(
+      dueManager(`T #card\nlast-reviewed:: ${iso(now - 60_000)}\ninterval-days:: ${1 / 1440}\ndue-date:: ${iso(now - 1)}`).countDueCards()
+    ).toBe(1);
+  });
+
+  it("una tarjeta pospuesta 1 minuto no está vencida antes y reaparece pasado el tiempo", () => {
+    const manager = dueManager("Tarjeta real #card");
+    manager.reveal();
+    manager.rate(1); // «Otra vez» → +1 min
+    const now = Date.now();
+    const rated = manager.getAllCards()[0];
+    expect(rated.dueMs ?? 0).toBeGreaterThan(now);
+    // no vencida antes del momento
+    expect(manager.appendDueCards(new Date(now))).toBe(0);
+    // reaparece pasado el tiempo (una vez, sin duplicar)
+    expect(manager.appendDueCards(new Date((rated.dueMs ?? now) + 1000))).toBe(1);
+    expect(manager.getCards().filter((c) => c.id === rated.id)).toHaveLength(1);
+  });
+
+  it("interval-days:: 0 no convierte una tarjeta con due-date futuro en siempre vencida", () => {
+    const now = Date.now();
+    const manager = dueManager(
+      `T #card\nlast-reviewed:: ${iso(now)}\ninterval-days:: 0\ndue-date:: ${iso(now + 60_000)}`
+    );
+    expect(manager.countDueCards()).toBe(0);
+  });
+
+  it("sin due-date, una tarjeta nueva está vencida", () => {
+    expect(dueManager("T #card").countDueCards()).toBe(1);
   });
 });

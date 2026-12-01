@@ -19,7 +19,7 @@ se renombra un control o se modifica un flujo visible.
    - `docs/GUIA-DE-USO.md` (español) y `docs/USER-GUIDE.md` (inglés) en paralelo.
    - Si el texto es nuevo, revisar también la traducción al chino (skill `Traducciones UI`).
    - Revisar si el README también requiere actualizaciones.
-   - Mantener el mismo orden de secciones en ambos idiomas.
+   - Mantener el mismo orden de secciones en ambos idiomas. Si una sección solo existe en una guía, sincronizarla antes de dar por cerrado el cambio (caso actual: «Límites en bóvedas grandes» en ES frente a «Large vaults» en EN).
 
 3. **Qué documentar**
    - **Ajustes y mantenimiento:** nuevo parámetro, rango/unidades (porcentaje frente a píxeles),
@@ -27,7 +27,7 @@ se renombra un control o se modifica un flujo visible.
    - **Vistas (Editor, Diarios, Todas las páginas, Bibliografía, Flashcards, Grafo, Kanban, PDF):**
      cómo acceder, qué se ve y qué acciones tiene la vista.
    - **Editor de tablas:** selección de celda, toolbar, formato por celda, movimiento de filas/columnas.
-   - **Repaso/FSRS:** calificación, Undo/Redo, parámetros globales y por mazo, y confirmación al entrar en Repaso desde escritorio («Volver al repaso» en móvil no confirma).
+   - **Repaso/FSRS:** calificación, Undo/Redo, parámetros globales y por mazo, y entrada directa a Repaso (el texto heredado «Volver al repaso» ya no se usa: no hay confirmación al entrar desde Desktop ni desde Mobile).
    - **Avisos nuevos:** si se añade un toast visible, anotar el texto y verificar su traducción (skill `Traducciones UI`). Los retoques puramente visuales (radio del quipu, fondo de la píldora) no requieren cambiar la guía.
    - **Atajos de teclado:** `index.html` → shortcuts modal y `src/desktop.ts`.
 

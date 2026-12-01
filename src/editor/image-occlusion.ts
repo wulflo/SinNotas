@@ -1,4 +1,4 @@
-import type { ImageOcclusionRegion } from "../types";
+import type { ImageOcclusionRegion, OcclusionMode } from "../types";
 
 /**
  * Lógica compartida de oclusiones de imagen.
@@ -49,6 +49,9 @@ export function normalizeImageOcclusionRegion(
   if (typeof candidate.hint === "string") {
     normalized.hint = candidate.hint.slice(0, 200);
   }
+  if (Number.isInteger(candidate.cId) && (candidate.cId as number) >= 1 && (candidate.cId as number) <= 1000) {
+    normalized.cId = candidate.cId as number;
+  }
   if (
     Array.isArray(candidate.points) &&
     candidate.points.every((point) =>
@@ -78,6 +81,75 @@ export function parseImageOcclusions(content: string): ImageOcclusionRegion[] {
     console.error("No se pudieron leer las oclusiones de imagen de un bloque:", error);
     return [];
   }
+}
+
+/** Modo de la tarjeta: por defecto se oculta solo una región (Anki «Hide One»). */
+export function parseOcclusionMode(content: string): OcclusionMode {
+  const match = content.match(/(?:^|\n)[ \t]*occlusion-mode::[ \t]*(hide-one|hide-all)\b/i);
+  return match?.[1]?.toLowerCase() === "hide-all" ? "hide-all" : "hide-one";
+}
+
+/** Escribe `occlusion-mode::` junto a `image-occlusions::`, sin duplicarlo. */
+export function setOcclusionModeInContent(content: string, mode: OcclusionMode): string {
+  const line = `occlusion-mode:: ${mode}`;
+  const pattern = /(^|\n)([ \t]*)occlusion-mode::[^\n]*/i;
+  if (pattern.test(content)) return content.replace(pattern, (_all, nl: string, indent: string) => `${nl}${indent}${line}`);
+  const imageProperty = content.match(/(^|\n)([ \t]*)image-occlusions::[^\n]*/i);
+  if (imageProperty?.index !== undefined) {
+    const indent = imageProperty[2] || "";
+    return `${content.slice(0, imageProperty.index + imageProperty[1].length)}${indent}${line}\n${content.slice(imageProperty.index + imageProperty[1].length)}`;
+  }
+  return `${content.replace(/\n?$/, "")}\n${line}`;
+}
+
+/** Reemplaza toda la propiedad `image-occlusions::` por la lista dada. */
+export function replaceImageOcclusionsInContent(content: string, regions: readonly ImageOcclusionRegion[]): string {
+  const line = `image-occlusions:: ${JSON.stringify(regions)}`;
+  const pattern = /(^|\n)([ \t]*)image-occlusions::[^\n]*/i;
+  if (pattern.test(content)) {
+    return content.replace(pattern, (_all, nl: string, indent: string) => `${nl}${indent}${line}`);
+  }
+  return `${content.replace(/\n?$/, "")}\n${line}`;
+}
+
+/** Clave de grupo: `cId` compartido, o la geometría para regiones heredadas. */
+export function occlusionGroupKey(region: ImageOcclusionRegion): string {
+  if (typeof region.cId === "number") return `c${region.cId}`;
+  return `geom:${JSON.stringify([region.source, region.x, region.y, region.width, region.height, region.shape || "rect", region.rotation || 0])}`;
+}
+
+/**
+ * Máscaras que debe pintar la tarjeta en cada cara.
+ * - `hide-one`: solo el grupo preguntado en la pregunta; nada en la respuesta.
+ * - `hide-all`: todos en la pregunta; en la respuesta siguen ocultos los
+ *   grupos distintos al preguntado (Anki «Hide All, Guess One»).
+ */
+export function selectOcclusionMasks(
+  all: readonly ImageOcclusionRegion[],
+  active: ImageOcclusionRegion | undefined,
+  mode: OcclusionMode,
+  revealed: boolean
+): ImageOcclusionRegion[] {
+  if (!active) return revealed ? [] : [...all];
+  const activeKey = occlusionGroupKey(active);
+  if (mode === "hide-all") {
+    return revealed
+      ? all.filter((region) => occlusionGroupKey(region) !== activeKey)
+      : [...all];
+  }
+  return revealed ? [] : all.filter((region) => occlusionGroupKey(region) === activeKey);
+}
+
+/** Asigna cIds secuenciales a las regiones que aún no tienen grupo. */
+export function assignOcclusionGroupIds(regions: ImageOcclusionRegion[]): ImageOcclusionRegion[] {
+  const used = new Set(regions.map((region) => region.cId).filter((id): id is number => typeof id === "number"));
+  let next = 1;
+  return regions.map((region) => {
+    if (typeof region.cId === "number") return region;
+    while (used.has(next)) next += 1;
+    used.add(next);
+    return { ...region, cId: next };
+  });
 }
 
 function clampNumber(value: number, minimum: number, maximum: number): number {
@@ -210,7 +282,8 @@ export function occlusionRegionsMatch(
       // son regiones diferentes: sin esto se editaba/borraba la primera.
       JSON.stringify(left.points ?? []) === JSON.stringify(right.points ?? []) &&
       (left.color ?? "") === (right.color ?? "") &&
-      (left.hint ?? "") === (right.hint ?? "")
+      (left.hint ?? "") === (right.hint ?? "") &&
+      (left.cId ?? 0) === (right.cId ?? 0)
     )
   );
 }
@@ -230,7 +303,7 @@ export function appendOcclusionMasks(
   regions: ImageOcclusionRegion[],
   imageElement?: HTMLImageElement,
   className = "image-occlusion-mask",
-  highlightedRegion?: ImageOcclusionRegion,
+  highlightedRegion?: ImageOcclusionRegion | ImageOcclusionRegion[],
   fill = false
 ): void {
   const svgNamespace = "http://www.w3.org/2000/svg";
@@ -253,7 +326,10 @@ export function appendOcclusionMasks(
   }
 
   regions.forEach((region) => {
-    const isQuestionTarget = Boolean(highlightedRegion && occlusionRegionsMatch(region, highlightedRegion));
+    const highlighted = highlightedRegion
+      ? Array.isArray(highlightedRegion) ? highlightedRegion : [highlightedRegion]
+      : [];
+    const isQuestionTarget = highlighted.some((candidate) => occlusionRegionsMatch(candidate, region));
     const color = isQuestionTarget
       ? "#ef4444"
       : region.color && /^#[\da-f]{6}$/i.test(region.color)
@@ -311,4 +387,105 @@ export function appendOcclusionMasks(
   });
 
   layer.appendChild(svg);
+}
+
+/** Índices que muestran tiradores: toda la selección, incluidos los grupos. */
+export function occlusionHandleIndices(
+  selectedIndices: ReadonlySet<number>,
+  primaryIndex: number | null
+): number[] {
+  if (selectedIndices.size > 0) return Array.from(selectedIndices).sort((a, b) => a - b);
+  return primaryIndex === null ? [] : [primaryIndex];
+}
+
+/** Marco envolvente de cada grupo con 2 o más regiones (mismo `cId`). */
+export interface OcclusionGroupFrame {
+  cId: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function occlusionGroupFrames(
+  regions: readonly ImageOcclusionRegion[]
+): OcclusionGroupFrame[] {
+  const groups = new Map<number, ImageOcclusionRegion[]>();
+  regions.forEach((region) => {
+    if (typeof region.cId !== "number") return;
+    const group = groups.get(region.cId) ?? [];
+    group.push(region);
+    groups.set(region.cId, group);
+  });
+  return Array.from(groups.entries())
+    .filter(([, group]) => group.length >= 2)
+    .map(([cId, group]) => {
+      const x = Math.min(...group.map((region) => region.x));
+      const y = Math.min(...group.map((region) => region.y));
+      const right = Math.max(...group.map((region) => region.x + region.width));
+      const bottom = Math.max(...group.map((region) => region.y + region.height));
+      return { cId, x, y, width: right - x, height: bottom - y };
+    })
+    .sort((a, b) => a.cId - b.cId);
+}
+
+/** Siguiente `cId` libre: el mayor usado + 1. */
+export function nextOcclusionGroupId(regions: readonly ImageOcclusionRegion[]): number {
+  return regions.reduce((max, region) => Math.max(max, region.cId ?? 0), 0) + 1;
+}
+
+/** Agrupa las regiones indicadas bajo un mismo `cId` (el primero existente o uno nuevo). */
+export function groupOcclusionRegions(
+  regions: readonly ImageOcclusionRegion[],
+  indices: readonly number[]
+): ImageOcclusionRegion[] {
+  if (indices.length < 2) return regions.map((region) => ({ ...region }));
+  const chosen = new Set(indices);
+  const existing = indices
+    .map((index) => regions[index]?.cId)
+    .find((id): id is number => typeof id === "number");
+  const cId = existing ?? nextOcclusionGroupId(regions);
+  return regions.map((region, index) => chosen.has(index) ? { ...region, cId } : { ...region });
+}
+
+/** Quita el `cId` a las regiones indicadas sin alterar su geometría. */
+export function ungroupOcclusionRegions(
+  regions: readonly ImageOcclusionRegion[],
+  indices: readonly number[]
+): ImageOcclusionRegion[] {
+  const chosen = new Set(indices);
+  return regions.map((region, index) => {
+    if (!chosen.has(index) || typeof region.cId !== "number") return { ...region };
+    const { cId: _cId, ...ungrouped } = region;
+    return ungrouped as ImageOcclusionRegion;
+  });
+}
+
+/** Escribe las oclusiones de una imagen en el contenido Markdown del bloque.
+ * Conserva el texto visible (incluida la imagen y su texto) y las demás
+ * propiedades; solo reemplaza la línea `image-occlusions::` de esa imagen. */
+export function saveBlockImageOcclusionsInContent(
+  content: string,
+  source: string,
+  regions: readonly ImageOcclusionRegion[]
+): string {
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  const merged = [
+    ...parseImageOcclusions(content).filter((region) => region.source !== source),
+    ...regions.map((region) => clampImageOcclusionRegion({ ...region, source })),
+  ];
+  const index = lines.findIndex((line) => /^\s*image-occlusions::/i.test(line));
+  const property = merged.length > 0
+    ? `${index >= 0 ? (lines[index].match(/^\s*/)?.[0] ?? "") : ""}image-occlusions:: ${JSON.stringify(merged)}`
+    : null;
+  if (index >= 0) {
+    if (property === null) lines.splice(index, 1);
+    else lines[index] = property;
+  } else if (property !== null) {
+    lines.push(property);
+  }
+  // No reordenar nunca el contenido: la imagen y sus propiedades deben
+  // permanecer exactamente donde estaban para no parecer desaparecidas.
+  return lines.join(eol);
 }

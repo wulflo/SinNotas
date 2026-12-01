@@ -7,6 +7,16 @@ description: Revisar que los menúes desplegables, selectores de fecha y botones
 
 Propósito: evitar que aparezcan controles con el estilo del sistema operativo o desalineados con el resto de la app. **Revisa y reporta**; no cambies código de aplicación salvo que te lo pidan explícitamente.
 
+## Editor de oclusiones en Mobile (APK)
+
+El diálogo `[data-occlusion-editor]` de `src/mobile/review-app.ts` es la readaptación responsive del editor de **Desktop** (`src/desktop.ts`), no un menú distinto: mismas capacidades (herramientas, modo, agrupar/desagrupar, selección múltiple) y mismos tokens de altura/tipografía. El `<select data-occlusion-mode>` también pasa por `migrateSelect()`/`syncCustomSelect()`. Tanto el toolbar como el pie Cancelar/Guardar (`.oc-footer-btn`) usan `--ls-control-height-sm` (32 px) y `--ls-font-size-control`: no hay píldoras de 52 px en este editor. La paridad se comprueba con `src/editor/occlusion-editor-contract.test.ts`: al añadir una capacidad en un editor, el test falla hasta que exista en el otro.
+
+## Iconos tokenizados y color de acento
+
+Los iconos de barras y toolbars (editor de oclusiones, Flashcards, acciones de la nota y headbar) usan SVG en `currentColor` con los tokens `--ls-icon-size-sm/md/lg` y las alturas `--ls-control-height-sm/md/lg`. En **Desktop** (`style.css`) los tamaños son 14/17/20 px × `--ls-font-scale`; en **Mobile** (`mobile.css`) el puente los fija en 16/18/24 px sin escala. El reposo aplica `color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted))`; `:hover`/`:focus-visible`/`.active` pasan a `var(--ls-accent)` puro. No se definen colores hexadecimales nuevos; la delete-page conserva su rojo explícito por semántica. Reglas en `style.css`: `.oc-icon-btn`, `.oc-footer-btn` y el bloque «Iconos de las barras de Flashcards y de la nota».
+
+Al convertir un botón de glyph a icono: mantener `id`, `class`, `title`, `aria-label` y `data-i18n`; **no asignar `textContent`/`innerText` desde JS** (caso real: `btn-flashcard-focus`). Si el botón tiene texto cambiante, envolver el texto en un `<span id=...>` y actualizar solo ese span (caso: `#image-occlusion-save-label`).
+
 ## Checklist obligatorio
 
 1. **Selectores desplegables**
@@ -17,15 +27,16 @@ Propósito: evitar que aparezcan controles con el estilo del sistema operativo o
    - Revisar la lista de `migrateSelect(...)` en `desktop.ts` (bloque «selector personalizado») y los módulos con vistas propias (`bibliography-view.ts`, etc.).
 
 2. **Entradas de fecha y otros controles nativos**
-   - `input[type="date"]` y similares deben incluirse explícitamente en las reglas de `.settings-row input[type="..."]` de `src/style.css` y en la capa `material-aero.css`; si no, el navegador aplica su font/padding.
+   - `input[type="date"]` y similares deben incluirse explícitamente en las reglas de `.settings-row input[type="..."]` de `src/style.css`; si no, el navegador aplica su font/padding.
    - Ajustar también `::-webkit-calendar-picker-indicator` con `filter` por tema (el tema oscuro es el predeterminado, sin `data-theme`).
 
 3. **Variables y temas**
-   - Usar solo tokens `--ls-*` (y `--md-*`/`--ma-*` en la capa Aero). Prohibidos colores hexadecimales fijos en componentes nuevos.
+   - Usar solo tokens `--ls-*` (y `--md-*`/`--ma-*` en la capa tema). Prohibidos colores hexadecimales fijos en componentes nuevos.
+   - **Sidebar (Desktop)**: todas las líneas de borde en reposo —borde derecho del panel, divisoria del header, buscador, mosaico de navegación, pie, «Vault local» y enlaces de soporte— usan `--ls-border-color` en `style.css`. Los estados hover/foco sí pueden subir al acento (`--md-primary`), pero no los bordes base.
    - Verificar con `data-theme="light"` (tema claro) y sin atributo (tema oscuro).
-   - Verificar los estilos visuales `data-visual="lino"` y `data-visual="dracula"`: neutralizan Aero y pueden sobrescribir `background`, `border-radius` o `box-shadow`.
    - Si un tema redefine una superficie (p. ej. `--ls-kanban-card-bg`), la regla base debe leer la variable, no un color fijo.
-   - Los SVG generados (p. ej. los nudos del quipu) usan `color-mix(in srgb, var(--heatmap-ink) N%, transparent)` en vez de colores literales; el anillo lleva `stroke-width` y opacidad bajos para que el trazo se vea suave en los seis estilos/temas.
+   - Los SVG generados (p. ej. los nudos del quipu) usan `color-mix(in srgb, var(--heatmap-ink) N%, transparent)` en vez de colores literales; el anillo lleva `stroke-width` y opacidad bajos para que el trazo se vea suave en ambos modos (claro/oscuro).
+   - **Superficie Mobile**: `src/mobile/review-app.ts` importa `mobile.css` pero **no** `style.css` ni las hojas de tema, así que `--ls-*` / `--md-*` no existen en esa build. `mobile.css` define un **puente** en `:root` que deriva esos tokens de `--mobile-*` (`--md-primary: var(--mobile-accent)`, `--md-outline-variant: var(--mobile-border)`, `--ls-icon-size-sm/md/lg`, `--ls-control-height-sm/md`, `--ls-font-size-control`). Si aparece un borde `0px none` o un tamaño `auto` en Mobile, sospecha de un token sin puente: `var(--md-primary, var(--ls-accent))` sin `--ls-accent` definido es inválido y **no usa el fallback**. Caso real: «Editar tarjeta» perdió su borde hasta que se añadió el puente.
 
 4. **Tipografía, padding y foco**
    - Regla base en `style.css`: `button { font: inherit; font-size: var(--ls-font-size-control); line-height: 1.25 }`. Los `<button>` no heredan fuente del UA; sin esto caen en Arial 13,33 px mientras sus vecinos usan 15–18 px (medido: 29 botones de Flashcards pasaron a la familia del sistema y a un solo tamaño de 15 px). `--ls-font-size-control` = `calc(13px * var(--ls-font-scale, 1))`. Las reglas específicas pueden ampliar el tamaño, pero no dejar px sueltos por conjunto.
@@ -53,10 +64,9 @@ Propósito: evitar que aparezcan controles con el estilo del sistema operativo o
 | Escala de altura de controles | `src/style.css` `:root` (`--ls-control-height-sm/md/lg`) y su uso en `.btn-icon`, `.font-option-btn`, `.btn-primary`, `.flashcard-tab`, `.card-editor-*` y `.table-toolbar-button` |
 | Tipografía de controles | `src/style.css` `button { font: inherit; font-size: var(--ls-font-size-control) }` y token `--ls-font-size-control` en `:root` |
 | Implementación del dropdown | `src/views/custom-select.ts` (`CustomSelect`, `migrateSelect`, `syncCustomSelect`) |
-| Tokens y temas | `src/style.css` (`--ls-*`), `src/material-aero.css`, `src/theme-lino.css`, `src/theme-dracula.css` |
+| Tokens y temas | `src/style.css` (`--ls-*`, `--md-*`, `--ma-*`) |
 | Reglas de controles | `src/style.css` (SETTINGS DROPDOWN, CustomSelect, settings inputs) |
-| Flashcards | Los botones de `.flashcards-container` aclaran su fondo en tema claro y usan superficie de tema/borde de acento tenue en oscuro; el fondo de `#view-flashcards` depende de `data-visual` (Aero halo de acento, Lino transparente, Dracula `--md-tertiary`). |
-| Sidebar de Ajustes | La barra vertical se normaliza con tokens: superficie única con borde completo, pestañas sin borde, sin puntos de colores fijos ni `box-shadow: inset` tipo borde izquierdo; pestaña activa con `--ls-accent-subtle` y texto `--ls-accent`, contraste correcto en claro/oscuro y en los tres estilos visuales. Ideas: M3 Navigation Rail y shadcn/ui `SidebarMenuButton`. |
-| Quipu y Pomodoro | Los nudos son `<rect>` con `rx` pequeño (bordes suaves), ancho 15 × alto 9,6 y cordel dibujado solo en los huecos; el centro de `.pomodoro-clock` es `transparent` y lo define solo el aro de bolitas. El reloj del panel tiene ancho acotado `--pomodoro-clock-width: 220px` y `margin-inline:auto`; el `::before` usa el mismo ancho para que las bolitas no se estiren con el panel. El contorno es una **píldora ovalada** (`border-radius:999px`) con 34 cuentas repartidas por el perímetro mediante una máscara SVG embebida, sin mosaico ni esquinas duplicadas. Cada cuenta va **rellena con el degradado de modo/verde** del repaso; el centro de la píldora sigue transparente. El panel del Pomodoro conserva el `padding:16px` común (títulos alineados con Actividad y Progreso) y lo que se reparte es el espacio entre elementos: reloj con `margin:26px auto`. Los cuatro controles del Pomodoro son botones de icono de 32 px con `gap:6px` y el mismo estilo que los del panel superior de Flashcards. |
+| Sidebar de Ajustes | La barra vertical se normaliza con tokens: superficie única con borde completo, pestañas sin borde, sin puntos de colores fijos ni `box-shadow: inset` tipo borde izquierdo; pestaña activa con `--ls-accent-subtle` y texto `--ls-accent`, contraste correcto en claro/oscuro y en el estilo único. Ideas: M3 Navigation Rail y shadcn/ui `SidebarMenuButton`. |
+| Quipu y Pomodoro | Los nudos del quipu son `<rect>` con `rx` pequeño, ancho 15 × alto 9,6 y cordel solo en los huecos. La píldora del Pomodoro ya **no** usa `conic-gradient` ni máscara SVG: las 34 cuentas se generan en `src/views/pomodoro-beads.ts` (reparto por longitud de arco en cápsula 220×58) y se tiñen de forma **escalonada** con `renderPomodoroBeads()`. No mezclar rojo y verde en sRGB: daba marrón y parecía "más rojo". Paletas: enfoque rojo→verde, progresivo azul→verde, descanso verde→rojo. Los seis controles van en dos filas de 3 (acciones: Iniciar/Pausa, Reiniciar, Saltar; fases: Enfoque, D. corto, D. largo) y en una fila con panel ancho; los de fase solo **preparan** el bloque. Los SVG de `.pomodoro-actions .font-option-btn` usan `--ls-icon-size-md`, `currentColor` y acento en reposo (55 % mezclado con `--ls-text-muted`), hover/foco/activo; `Saltar` desactivado en modo progresivo. Los botones de `mobile-pomodoro-row` siguen la misma regla con los tokens puenteados de `mobile.css`, radio 10 px y altura `--ls-control-height-sm`; son **solo icono** con `--ls-icon-size-lg` (24 px) y conservan `aria-label`/`title` en los seis, con play/pausa intercambiándose por `hidden`. |
 | Ejemplo de toolbar agrupado | `desktop.ts` → `createTableToolbar` |
 | Mapa de estilos | skill `estructure` → `references/Estructure.md` §11.3 |

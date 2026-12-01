@@ -15,15 +15,29 @@ import {
   runFlashcardMaintenance,
   type FlashcardMaintenanceAction,
 } from "../views/flashcard-maintenance";
+import { KanbanManager } from "../views/kanban-view";
+import { completedTasksToRemove, groupTasksByPage } from "../views/kanban-cleanup";
+import { readMobileModules } from "../app-mode";
+import { getFocusEntries, loadFocusLog, recordFocusSession } from "../store/focus-log";
+import { buildFocusAnalytics } from "../views/focus-analytics";
+import { buildReviewAnalytics } from "../views/review-analytics";
+import { renderStatsChart } from "../views/stats-chart";
+import { loadFlashcardsFromIndex } from "../views/flashcard-index-loader";
+import { buildPomodoroBeads, renderPomodoroBeads } from "../views/pomodoro-beads";
 import {
   appendOcclusionMasks,
-  clampImageOcclusionRegion,
-  updateImageOcclusionInContent,
+  assignOcclusionGroupIds,
+  parseOcclusionMode,
+  replaceImageOcclusionsInContent,
+  selectOcclusionMasks,
+  setOcclusionModeInContent,
 } from "../editor/image-occlusion";
+import { MobileOcclusionEditor } from "./occlusion-editor";
 import { isRemoteImageSource, resolveAllowedRemoteImageUrl } from "../editor/url-safety";
 import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
-import { sanitizeHtml } from "../editor/markdown";
-import { findNodeLocation } from "../editor/tree-engine";
+import { renderMarkdownToHtml, sanitizeHtml } from "../editor/markdown";
+import { findNodeLocation, getAllBlocksFlat, removeBlocks } from "../editor/tree-engine";
+import { splitBlockProperties } from "../editor/flashcard-markers";
 import { initialVaultPages, isSafVaultRoot, VaultStore } from "../store/vault";
 import { ReviewProgressStore, type ReviewProgressEvent } from "../store/review-progress";
 import {
@@ -50,7 +64,7 @@ import {
   resizeCardMiniEditorTextarea,
   type CardMiniEditorRow,
 } from "../views/card-mini-editor";
-import type { BlockNode, Flashcard, FlashcardType, ImageOcclusionRegion, PageData } from "../types";
+import type { BlockNode, Flashcard, FlashcardType, ImageOcclusionRegion, KanbanStatus, KanbanTask, PageData } from "../types";
 import { FlashcardsManager, type FlashcardPageStats } from "../views/flashcards-manager";
 import {
   findReviewCardTarget,
@@ -72,9 +86,9 @@ import {
   type DeckNode,
 } from "../views/flashcard-decks";
 import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
+import packageInfo from "../../package.json";
 import { hideAppSplash } from "../splash";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
-import { requestDesktopEditor, requestReviewMode } from "../app-mode";
 import {
   currentLanguagePreference,
   initializeLocalization,
@@ -100,6 +114,7 @@ import {
   type UpdateState,
 } from "../services/updater";
 import { formatBytes } from "../services/update-utils";
+import { getWebAttachmentUrl } from "../services/web-attachments";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
 import { NOTES_RENDER_CHUNK, paginateNotes } from "./notes-pagination";
 import "./mobile.css";
@@ -130,20 +145,6 @@ interface OcclusionEditingContext {
   cardId: string;
   pageId: string;
   blockId: string;
-  regionIndex: number;
-  current: ImageOcclusionRegion;
-  draft: ImageOcclusionRegion;
-  regions: ImageOcclusionRegion[];
-}
-
-interface OcclusionDragState {
-  mode: "move" | "resize";
-  pointerId: number;
-  startX: number;
-  startY: number;
-  stageWidth: number;
-  stageHeight: number;
-  region: ImageOcclusionRegion;
 }
 
 const ACCENT_STORAGE_KEY = "sinnotas-accent";
@@ -190,7 +191,72 @@ const RATING_BUTTONS: Array<{ rating: FSRSRating; label: string; className: stri
   { rating: 4, label: "Fácil", className: "easy" },
 ];
 
+/** Hex → HSL para derivar matices sin depender de `oklch(from …)`. */
+function hexToHsl(hex: string): [number, number, number] {
+  const value = hex.replace("#", "");
+  const r = parseInt(value.slice(0, 2), 16) / 255;
+  const g = parseInt(value.slice(2, 4), 16) / 255;
+  const b = parseInt(value.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  let hue = 0;
+  if (delta > 0) {
+    if (max === r) hue = ((g - b) / delta) % 6;
+    else if (max === g) hue = (b - r) / delta + 2;
+    else hue = (r - g) / delta + 4;
+    hue = (hue * 60 + 360) % 360;
+  }
+  const lightness = (max + min) / 2;
+  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
+  return [hue, Math.round(saturation * 100), Math.round(lightness * 100)];
+}
+
 const MOBILE_ICONS = {
+  back: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m15 5-7 7 7 7"/>
+    </svg>`,
+  play: `
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5.5v13l11-6.5z"/>
+    </svg>`,
+  pause: `
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M7 5h4v14H7zM13 5h4v14h-4z"/>
+    </svg>`,
+  reset: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+    </svg>`,
+  skip: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m5 5 9 7-9 7z"/><path d="M19 5v14"/>
+    </svg>`,
+  focus: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>
+    </svg>`,
+  arrowLeft: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 12H4"/><path d="m10 6-6 6 6 6"/>
+    </svg>`,
+  note: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M14 3v6h6"/><path d="M8 13h6"/><path d="M8 17h4"/>
+    </svg>`,
+  calendar: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M3 10h18"/>
+    </svg>`,
+  arrowRight: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 12h16"/><path d="m14 6 6 6-6 6"/>
+    </svg>`,
+  minus: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 12h8"/>
+    </svg>`,
   cards: `
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3" y="7" width="14" height="12" rx="2.5"></rect>
@@ -315,13 +381,35 @@ class MobileReviewApp {
   private lastDiskSyncAt = 0;
   private diskSyncInFlight = false;
   private historyActionInFlight = false;
+  private pomodoroTimer: number | null = null;
+  /** Rechequeo periódico de tarjetas vencidas (paridad con escritorio). */
+  private dueRecheckTimer: number | null = null;
+  private pomodoroMode: "focus" | "break" = "focus";
+  private pomodoroLongBreak = false;
+  private pomodoroRemaining = 25 * 60;
+  private pomodoroSessionSeconds = 0;
+  private pomodoroFocusMinutes = Number(localStorage.getItem("sinnotas-pomodoro-focus")) || 25;
+  private pomodoroBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-break")) || 5;
+  private pomodoroLongBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-long-break")) || 15;
+  private pomodoroGlow = localStorage.getItem("sinnotas-pomodoro-glow") !== "false";
+  private pomodoroSoundEnabled = localStorage.getItem("sinnotas-pomodoro-sound") !== "false";
+  private pomodoroCountUp = localStorage.getItem("sinnotas-pomodoro-count-up") === "true";
+  private pomodoroCompletedFocusSessions = 0;
+  private pomodoroSessionsBeforeLongBreak = Number(localStorage.getItem("sinnotas-pomodoro-sessions")) || 4;
+  private currentSection = "review";
+  private taskStatus: KanbanStatus = "todo";
+  private taskPage = 0;
+  private taskCleanInFlight = false;
+  private taskMenu: HTMLElement | null = null;
+  private taskMenuOutside: ((event: PointerEvent) => void) | null = null;
+  private focusStatsYear = new Date().getFullYear();
 
   private pages: PageData[] = [];
   private editing: EditingContext | null = null;
   private cardEditBlock: BlockNode | null = null;
   private cardEditRows: CardMiniEditorRow[] = [];
   private occlusionEditing: OcclusionEditingContext | null = null;
-  private occlusionDrag: OcclusionDragState | null = null;
+  private mobileOcclusionEditor: MobileOcclusionEditor | null = null;
   private accent: AccentColor = DEFAULT_ACCENT;
   private notesSearch = "";
   private notesDraft = new Map<string, boolean>();
@@ -363,6 +451,7 @@ class MobileReviewApp {
     cardFontIncrease: HTMLButtonElement;
     cardFontValue: HTMLOutputElement;
     counter: HTMLElement;
+    ribbons: HTMLElement;
     progress: HTMLElement;
     reveal: HTMLButtonElement;
     ratings: HTMLElement;
@@ -373,6 +462,15 @@ class MobileReviewApp {
     vaultButton: HTMLButtonElement;
     refreshButton: HTMLButtonElement;
     activeDeckName: HTMLElement;
+    pageSheet: HTMLElement;
+    pageTitle: HTMLElement;
+    pageBlocks: HTMLElement;
+    sectionChip: HTMLElement;
+    sectionChipName: HTMLElement;
+    sectionChipStatus: HTMLElement;
+    sectionChipCycle: HTMLButtonElement;
+    drawerCleanup: HTMLElement;
+    reviewControls: HTMLElement;
     decksBadge: HTMLElement;
     decksSheet: HTMLElement;
     decksList: HTMLElement;
@@ -405,12 +503,10 @@ class MobileReviewApp {
     learningToggle: HTMLButtonElement;
     editor: HTMLElement;
     questionField: HTMLElement;
-    answerField: HTMLElement;
     textField: HTMLElement;
     childrenField: HTMLElement;
     cardEditorRows: HTMLElement;
     questionInput: HTMLTextAreaElement;
-    answerInput: HTMLTextAreaElement;
     textInput: HTMLTextAreaElement;
     saveEditor: HTMLButtonElement;
     settingsSheet: HTMLElement;
@@ -419,12 +515,7 @@ class MobileReviewApp {
     fontSizeInput: HTMLInputElement;
     fontSizeValue: HTMLOutputElement;
     occlusionEditor: HTMLElement;
-    occlusionStage: HTMLElement;
-    occlusionImage: HTMLImageElement;
-    occlusionMasks: HTMLElement;
-    occlusionHandle: HTMLElement;
-    occlusionGrip: HTMLElement;
-    occlusionCoords: HTMLElement;
+    occlusionHost: HTMLElement;
     saveOcclusion: HTMLButtonElement;
     updateSection: HTMLElement;
     updateBlock: HTMLElement;
@@ -452,10 +543,19 @@ class MobileReviewApp {
           <span class="mobile-logo" aria-hidden="true">Sn</span>
           <div class="mobile-brand-text">
             <strong>Sin Notas</strong>
-            <small data-vault-name>Repaso</small>
+            <small data-vault-name>Mobile</small>
           </div>
         </button>
-        <div class="mobile-header-actions">
+        <div class="mobile-section-chip" data-section-chip hidden>
+          <div class="mobile-section-chip-main">
+            <span data-section-chip-name></span>
+            <span class="mobile-section-chip-status" data-section-chip-status hidden></span>
+          </div>
+          <button class="mobile-section-chip-cycle" type="button" data-action="cycle-task-status" aria-label="Cambiar estado de la tarea" title="Cambiar estado" hidden>
+            <span aria-hidden="true">${MOBILE_ICONS.arrowRight}</span>
+          </button>
+        </div>
+        <div class="mobile-header-actions" data-review-controls>
           <button class="mobile-deck-chip" type="button" data-action="decks" aria-label="Mazos de repaso" title="Mazos de repaso">
             <span class="mobile-deck-chip-icon" aria-hidden="true">${MOBILE_ICONS.decks}</span>
             <span class="mobile-deck-chip-name" data-active-deck-name>Todos</span>
@@ -465,11 +565,18 @@ class MobileReviewApp {
         </div>
       </header>
 
+      <div class="mobile-ribbons" data-ribbons aria-hidden="true">
+        <div class="mobile-ribbon-row" data-ribbon-row></div>
+      </div>
+
       <div class="mobile-progress" role="progressbar" aria-label="Progreso del repaso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span data-progress></span>
       </div>
 
       <main class="mobile-main">
+        <section class="mobile-section-view" data-section-view hidden>
+          <div class="mobile-section-view-body" data-section-view-body></div>
+        </section>
         <section class="mobile-card" data-card aria-live="polite">
           <div class="mobile-card-meta">
             <span class="mobile-pill" data-card-type>FSRS</span>
@@ -499,7 +606,7 @@ class MobileReviewApp {
           <span class="mobile-counter" data-counter>0 / 0</span>
           <div class="mobile-card-tool-actions">
             <button class="mobile-edit-button" type="button" data-action="edit" hidden>Editar tarjeta</button>
-            <button class="mobile-settings-button" type="button" data-action="settings" aria-label="Abrir ajustes y cambiar de modo" title="Ajustes y cambio de modo">
+            <button class="mobile-settings-button" type="button" data-action="settings" aria-label="Abrir ajustes" title="Ajustes">
               <span aria-hidden="true">${MOBILE_ICONS.settings}</span>
               <span>Ajustes</span>
             </button>
@@ -527,10 +634,6 @@ class MobileReviewApp {
             <span>Pregunta</span>
             <textarea data-edit-question rows="3" spellcheck="false"></textarea>
           </label>
-          <label class="mobile-editor-field" data-answer-field>
-            <span>Respuesta</span>
-            <textarea data-edit-answer rows="3" spellcheck="false"></textarea>
-          </label>
           <label class="mobile-editor-field" data-text-field hidden>
             <span>Texto de la tarjeta</span>
             <textarea data-edit-text rows="6" spellcheck="false"></textarea>
@@ -548,11 +651,25 @@ class MobileReviewApp {
         </section>
       </div>
 
+      <div class="mobile-editor-scrim" data-page-sheet hidden>
+        <section class="mobile-editor mobile-page-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-page-title">
+          <header class="mobile-editor-header">
+            <h2 id="mobile-page-title"></h2>
+            <button class="mobile-icon-button" type="button" data-action="close-page" aria-label="Cerrar nota">${MOBILE_ICONS.close}</button>
+          </header>
+          <div class="mobile-editor-scroll" data-page-blocks></div>
+          <footer class="mobile-editor-actions">
+            <button class="mobile-secondary" type="button" data-action="close-page">Cancelar</button>
+            <button class="mobile-primary" type="button" data-action="save-page-blocks">Guardar</button>
+          </footer>
+        </section>
+      </div>
+
       <div class="mobile-editor-scrim" data-settings-sheet hidden>
         <section class="mobile-editor mobile-settings-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-settings-title">
           <header class="mobile-editor-header">
             <h2 id="mobile-settings-title">Ajustes</h2>
-            <button class="mobile-icon-button" type="button" data-action="close-settings" aria-label="Cerrar ajustes">${MOBILE_ICONS.close}</button>
+
           </header>
 
           <h3 class="mobile-appearance-title">Tema</h3>
@@ -625,7 +742,6 @@ class MobileReviewApp {
           <div class="mobile-settings-actions">
             <button class="mobile-secondary" type="button" data-action="vault">Cambiar bóveda</button>
             <button class="mobile-secondary" type="button" data-action="refresh">Actualizar tarjetas</button>
-            <button class="mobile-secondary" type="button" data-action="full-editor">Abrir páginas y editor</button>
             <button class="mobile-secondary" type="button" data-action="reload-app">Recargar aplicación</button>
           </div>
         </section>
@@ -667,7 +783,7 @@ class MobileReviewApp {
         <section class="mobile-editor mobile-fsrs-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-fsrs-title">
           <header class="mobile-editor-header">
             <h2 id="mobile-fsrs-title">FSRS 7</h2>
-            <button class="mobile-icon-button" type="button" data-action="close-fsrs" aria-label="Cerrar ajustes de FSRS">${MOBILE_ICONS.close}</button>
+
           </header>
           <p class="mobile-editor-hint">Configura la retención objetivo, el intervalo máximo y los pasos del planificador del mazo seleccionado abajo. Cada mazo repasa con sus propios ajustes; cambia el recálculo desde «Acción de recálculo».</p>
           <label class="mobile-fsrs-field">
@@ -729,7 +845,7 @@ class MobileReviewApp {
         <section class="mobile-editor mobile-decks-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-decks-title">
           <header class="mobile-editor-header">
             <h2 id="mobile-decks-title">Mazos de repaso</h2>
-            <button class="mobile-icon-button" type="button" data-action="close-decks" aria-label="Cerrar mazos">${MOBILE_ICONS.close}</button>
+
           </header>
           <p class="mobile-editor-hint">Solo un mazo está activo a la vez. Los mazos se guardan en la bóveda y se sincronizan; el mazo activo es una preferencia de este dispositivo.</p>
           <div class="mobile-decks-list" data-decks-list role="list" aria-label="Mazos de repaso"></div>
@@ -743,21 +859,13 @@ class MobileReviewApp {
       <div class="mobile-editor-scrim" data-occlusion-editor hidden>
         <section class="mobile-editor mobile-occlusion-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-occlusion-title">
           <header class="mobile-editor-header">
-            <h2 id="mobile-occlusion-title">Editar oclusión</h2>
+            <h2 id="mobile-occlusion-title" data-i18n="Editar oclusión">Editar oclusión</h2>
             <button class="mobile-icon-button" type="button" data-action="close-occlusion" aria-label="Cerrar editor de oclusión">${MOBILE_ICONS.close}</button>
           </header>
-          <p class="mobile-editor-hint">Arrastra la zona resaltada para moverla. Usa el tirador inferior derecho para cambiar el tamaño.</p>
-          <div class="mobile-occlusion-stage" data-occlusion-stage>
-            <img data-occlusion-image alt="Imagen de la tarjeta de oclusión" decoding="async">
-            <div class="mobile-occlusion-masks" data-occlusion-masks aria-hidden="true"></div>
-            <div class="mobile-occlusion-handle" data-occlusion-handle tabindex="0" aria-label="Zona de oclusión seleccionada">
-              <span class="mobile-occlusion-grip" data-occlusion-grip aria-hidden="true"></span>
-            </div>
-          </div>
-          <p class="mobile-occlusion-coords" data-occlusion-coords></p>
+          <div class="mobile-occlusion-host" data-occlusion-host></div>
           <footer class="mobile-editor-actions">
-            <button class="mobile-secondary" type="button" data-action="close-occlusion">Cancelar</button>
-            <button class="mobile-primary" type="button" data-action="save-occlusion" data-save-occlusion>Guardar oclusión</button>
+            <button class="mobile-secondary" type="button" data-action="close-occlusion" data-i18n="Cancelar">Cancelar</button>
+            <button class="mobile-primary" type="button" data-action="save-occlusion" data-save-occlusion data-i18n="Guardar">Guardar oclusión</button>
           </footer>
         </section>
       </div>
@@ -765,37 +873,52 @@ class MobileReviewApp {
       <div class="mobile-drawer-scrim" data-drawer hidden>
         <aside class="mobile-drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-drawer-title">
           <header class="mobile-editor-header">
-            <h2 id="mobile-drawer-title">Menú de repaso</h2>
-            <button class="mobile-icon-button" type="button" data-action="close-drawer" aria-label="Cerrar menú">${MOBILE_ICONS.close}</button>
+            <h2 id="mobile-drawer-title">Inicio</h2>
           </header>
-          <div class="mobile-drawer-actions">
-            <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="Aprendizaje">
-              <span aria-hidden="true">${MOBILE_ICONS.cards}</span>
-              <strong>Aprendizaje</strong>
-              <small>Repasa sin guardar el progreso FSRS</small>
-              <span class="mobile-switch" aria-hidden="true"></span>
-            </button>
-            <button class="mobile-drawer-action mobile-decks-button" type="button" data-action="decks">
-              <span aria-hidden="true">${MOBILE_ICONS.decks}</span>
-              <strong>Mazos</strong>
-              <small>Elegir, crear o editar mazos de repaso</small>
-              <span class="mobile-filter-badge" data-decks-badge hidden></span>
-            </button>
-            <button class="mobile-drawer-action" type="button" data-action="fsrs">
-              <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span>
-              <strong>Ajustes de FSRS</strong>
-              <small>Retención, intervalos y pasos del algoritmo</small>
-            </button>
-            <button class="mobile-drawer-action" type="button" data-action="full-editor">
-              <span aria-hidden="true">${MOBILE_ICONS.editor}</span>
-              <strong>Abrir páginas y editor</strong>
-              <small>Abrir el editor completo de la bóveda</small>
-            </button>
-            <button class="mobile-drawer-action mobile-drawer-action--accent" type="button" data-action="settings">
-              <span aria-hidden="true">${MOBILE_ICONS.settings}</span>
-              <strong>Ajustes</strong>
-              <small>Tema, idioma y cambio de modo</small>
-            </button>
+          <div class="mobile-drawer-layout">
+            <nav class="mobile-drawer-sections" aria-label="Secciones">
+              <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="Aprendizaje">
+                <span aria-hidden="true">${MOBILE_ICONS.cards}</span>
+                <strong>Aprendizaje</strong>
+                <small>Repasa sin guardar el progreso FSRS</small>
+                <span class="mobile-switch" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="review">
+                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>Repaso</strong><small>Volver a las tarjetas</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="retention">
+                <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong><small>${translate("Retención, intervalos y pasos del algoritmo")}</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="decks">
+                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>Mazos</strong><small>Elegir, crear o editar mazos</small><span class="mobile-filter-badge" data-decks-badge hidden></span>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="tasks">
+                <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>Tareas</strong><small>Ver y cambiar el estado de las tareas</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pages">
+                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>Páginas y diarios</strong><small>Buscar y editar notas</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="focus">
+                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>Enfoque y repasos</strong><small>Estadísticas de la bóveda</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pomodoro">
+                <span aria-hidden="true">${MOBILE_ICONS.plus}</span><strong>Pomodoro</strong><small>Configuración de enfoque</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="about">
+                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Acerca de")}</strong><small>${translate("Versión")} y licencia</small>
+              </button>
+              <button type="button" class="mobile-drawer-action mobile-drawer-section mobile-drawer-action--accent" data-section="settings">
+                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>Ajustes</strong><small>Tema e idioma</small>
+              </button>
+            </nav>
+            <div class="mobile-drawer-cleanup" data-drawer-cleanup hidden>
+              <strong>Borrar tareas completadas</strong>
+              <div class="mobile-drawer-cleanup-actions">
+                <button type="button" class="mobile-secondary" data-clean-completed="7">Más de 7 días</button>
+                <button type="button" class="mobile-secondary" data-clean-completed="30">Más de 30 días</button>
+              </div>
+              <p>Solo se quitan las tareas DONE completadas hace más de ese tiempo.</p>
+            </div>
           </div>
         </aside>
       </div>
@@ -827,6 +950,7 @@ class MobileReviewApp {
       cardFontIncrease: requireElement(this.root, "[data-action='card-font-increase']"),
       cardFontValue: requireElement(this.root, "[data-card-font-size]"),
       counter: requireElement(this.root, "[data-counter]"),
+      ribbons: requireElement(this.root, "[data-ribbons]"),
       progress: requireElement(this.root, ".mobile-progress"),
       reveal: requireElement(this.root, "[data-action='reveal']"),
       ratings: requireElement(this.root, "[data-ratings]"),
@@ -837,6 +961,15 @@ class MobileReviewApp {
       vaultButton: requireElement(this.root, "[data-action='vault']"),
       refreshButton: requireElement(this.root, "[data-action='refresh']"),
       activeDeckName: requireElement(this.root, "[data-active-deck-name]"),
+      pageSheet: requireElement(this.root, "[data-page-sheet]"),
+      pageTitle: requireElement(this.root, "#mobile-page-title"),
+      pageBlocks: requireElement(this.root, "[data-page-blocks]"),
+      sectionChip: requireElement(this.root, ".mobile-section-chip"),
+      sectionChipName: requireElement(this.root, "[data-section-chip-name]"),
+      sectionChipStatus: requireElement(this.root, "[data-section-chip-status]"),
+      sectionChipCycle: requireElement(this.root, "[data-action='cycle-task-status']"),
+      drawerCleanup: requireElement(this.root, "[data-drawer-cleanup]"),
+      reviewControls: requireElement(this.root, "[data-review-controls]"),
       decksBadge: requireElement(this.root, "[data-decks-badge]"),
       decksSheet: requireElement(this.root, "[data-decks-sheet]"),
       decksList: requireElement(this.root, "[data-decks-list]"),
@@ -869,12 +1002,10 @@ class MobileReviewApp {
       learningToggle: requireElement(this.root, "[data-action='toggle-learning']"),
       editor: requireElement(this.root, "[data-editor]"),
       questionField: requireElement(this.root, "[data-question-field]"),
-      answerField: requireElement(this.root, "[data-answer-field]"),
       textField: requireElement(this.root, "[data-text-field]"),
       childrenField: requireElement(this.root, "[data-children-field]"),
       cardEditorRows: requireElement(this.root, "[data-card-edit-rows]"),
       questionInput: requireElement(this.root, "[data-edit-question]"),
-      answerInput: requireElement(this.root, "[data-edit-answer]"),
       textInput: requireElement(this.root, "[data-edit-text]"),
       saveEditor: requireElement(this.root, "[data-save-editor]"),
       settingsSheet: requireElement(this.root, "[data-settings-sheet]"),
@@ -883,12 +1014,7 @@ class MobileReviewApp {
       fontSizeInput: requireElement(this.root, "[data-mobile-font-size]"),
       fontSizeValue: requireElement(this.root, "[data-mobile-font-size-value]"),
       occlusionEditor: requireElement(this.root, "[data-occlusion-editor]"),
-      occlusionStage: requireElement(this.root, "[data-occlusion-stage]"),
-      occlusionImage: requireElement(this.root, "[data-occlusion-image]"),
-      occlusionMasks: requireElement(this.root, "[data-occlusion-masks]"),
-      occlusionHandle: requireElement(this.root, "[data-occlusion-handle]"),
-      occlusionGrip: requireElement(this.root, "[data-occlusion-grip]"),
-      occlusionCoords: requireElement(this.root, "[data-occlusion-coords]"),
+      occlusionHost: requireElement(this.root, "[data-occlusion-host]"),
       saveOcclusion: requireElement(this.root, "[data-save-occlusion]"),
       updateSection: requireElement(this.root, "[data-update-section]"),
       updateBlock: requireElement(this.root, "[data-update-block]"),
@@ -906,6 +1032,8 @@ class MobileReviewApp {
       vaultGateMessage: requireElement(this.root, "[data-vault-gate-message]"),
       toast: requireElement(this.root, "[data-toast]"),
     };
+    this.buildRibbons();
+    this.refreshDrawerTones();
   }
 
   public mount(): void {
@@ -916,10 +1044,36 @@ class MobileReviewApp {
     const splash = document.getElementById("app-splash");
     document.body.replaceChildren(this.root);
     if (splash) document.body.appendChild(splash);
+    const modules = readMobileModules();
+    const gated: Record<string, boolean> = {
+      "full-editor": modules.fullEditor,
+      "switch-mode": modules.modeSwitch,
+      documents: modules.documents,
+      decks: modules.decks,
+      fsrs: modules.fsrs,
+      "check-updates": modules.updates,
+      "install-update": modules.updates,
+    };
+    Object.entries(gated).forEach(([action, enabled]) => {
+      if (enabled) return;
+      this.root.querySelectorAll(`[data-action="${action}"], [data-mobile-module="${action}"]`).forEach((element) => {
+        (element as HTMLElement).hidden = true;
+      });
+    });
     // Reaplica las insets nativas cuando el documento ya está montado: en
     // WebView < 140 el script de inicio puede correr antes de que Android
     // entregue los valores reales.
     installAndroidSafeArea(window as unknown as AndroidSafeAreaWindow);
+    // Paridad con escritorio: revisar periódicamente si hay tarjetas vencidas
+    // (p. ej. «Otra vez» con paso de 1 min) y reañadirlas SIN reordenar ni
+    // duplicar; con el `isDue` preciso no se reañade antes del momento.
+    if (this.dueRecheckTimer === null) {
+      this.dueRecheckTimer = window.setInterval(() => {
+        try {
+          if (this.manager.appendDueCards() > 0) this.render();
+        } catch { /* no romper el repaso por un rechequeo */ }
+      }, 30_000);
+    }
     // Fallback de seguridad: ocultar splash tras 15 segundos si algo se cuelga
     const splashTimeout = window.setTimeout(() => {
       try {
@@ -1007,14 +1161,10 @@ class MobileReviewApp {
         void this.pickVault();
       } else if (action === "choose-vault") {
         void this.pickVault();
-      } else if (action === "full-editor") {
-        requestDesktopEditor();
-        window.location.reload();
-      } else if (action === "switch-mode") {
-        requestReviewMode();
-        window.location.reload();
       } else if (action === "menu") {
-        this.openDrawer();
+        // El logo abre y cierra Inicio: ya no hay botón «X».
+        if (this.refs.drawer.hidden) this.openDrawer();
+        else this.closeDrawer();
       } else if (action === "close-drawer") {
         this.closeDrawer();
       } else if (action === "toggle-learning") {
@@ -1069,6 +1219,10 @@ class MobileReviewApp {
         this.closeEditor();
       } else if (action === "save-editor") {
         void this.saveEditor();
+      } else if (action === "close-page") {
+        this.closePageEditor();
+      } else if (action === "save-page-blocks") {
+        void this.savePageEditor();
       } else if (action === "reload-app") {
         this.closeSettings();
         this.closeDrawer();
@@ -1098,8 +1252,20 @@ class MobileReviewApp {
       }
     });
 
+    this.root.querySelectorAll<HTMLElement>("[data-section]").forEach((button) => {
+      button.addEventListener("click", () => this.openDrawerSection(button.dataset.section || "review"));
+    });
+    this.refs.sectionChipCycle.addEventListener("click", () => this.cycleTaskStatus());
+    this.root.querySelectorAll<HTMLButtonElement>("[data-clean-completed]").forEach((button) => {
+      button.addEventListener("click", () => {
+        void this.cleanCompletedTasks(Number(button.dataset.cleanCompleted) as 7 | 30);
+      });
+    });
     this.refs.editor.addEventListener("click", (event) => {
       if (event.target === this.refs.editor) this.closeEditor();
+    });
+    this.refs.pageSheet.addEventListener("click", (event) => {
+      if (event.target === this.refs.pageSheet) this.closePageEditor();
     });
     this.refs.settingsSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.settingsSheet) this.closeSettings();
@@ -1120,7 +1286,9 @@ class MobileReviewApp {
       this.updateFSRSRecalcControls();
     });
     this.refs.fsrsDeckSelect.addEventListener("change", () => {
-      this.renderFSRSSettings();
+      // No reconstruir el selector aquí: eso lo devolvería al mazo activo y
+      // impediría elegir otro. Solo se refrescan los campos del mazo elegido.
+      this.refreshFSRSFields();
     });
     this.refs.decksSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.decksSheet) this.closeDecks();
@@ -1158,16 +1326,6 @@ class MobileReviewApp {
       this.renderNotesList({ resetScroll: true });
     });
 
-    this.refs.occlusionHandle.addEventListener("pointerdown", (event) => {
-      this.startOcclusionDrag(event, "move");
-    });
-    this.refs.occlusionGrip.addEventListener("pointerdown", (event) => {
-      this.startOcclusionDrag(event, "resize");
-    });
-    this.refs.occlusionHandle.addEventListener("keydown", (event) => {
-      this.nudgeOcclusionFromKeyboard(event);
-    });
-
     document.addEventListener("keydown", (event) => {
       if (!this.refs.occlusionEditor.hidden) {
         if (event.key === "Escape") this.closeOcclusionEditor();
@@ -1175,6 +1333,13 @@ class MobileReviewApp {
       }
       if (!this.refs.drawer.hidden) {
         if (event.key === "Escape") this.closeDrawer();
+        return;
+      }
+      if (event.key === "Escape" && this.root.classList.contains("has-section")) {
+        if (this.currentSection === "settings") this.closeSettings();
+        else if (this.currentSection === "retention") this.closeFSRSSettings();
+        else if (this.currentSection === "decks") this.closeDecks();
+        else this.closeDrawerSection();
         return;
       }
       if (!this.refs.settingsSheet.hidden) {
@@ -1397,7 +1562,19 @@ class MobileReviewApp {
           )
         : null
     );
-    this.manager.scanVault(this.pages, "new-first", preserve);
+    const cardsFromIndex = await loadFlashcardsFromIndex(
+      this.vault,
+      this.manager,
+      this.manager.getPageFilter() ?? [],
+      "new-first",
+      preserve
+    );
+    if (!cardsFromIndex) {
+      if (import.meta.env.DEV) console.info("[chasqui] Mobile: índice vacío, fallback a scanVault");
+      this.manager.scanVault(this.pages, "new-first", preserve);
+    } else if (import.meta.env.DEV) {
+      console.info(`[chasqui] Mobile: ${cardsFromIndex.length} tarjetas desde índice`);
+    }
     this.reconcilePageFilter();
     this.writeStoredPageFilter(this.manager.getPageFilter());
     this.refs.vaultName.textContent = snapshot.vaultName;
@@ -1567,15 +1744,13 @@ class MobileReviewApp {
     if (this.busy) return;
     this.pendingDeckDeleteId = null;
     this.renderDecksList();
-    this.refs.decksSheet.hidden = false;
-    this.syncOverlayState();
+    this.mountSheetInSection(this.refs.decksSheet, "Mazos", "decks");
     void this.refreshDecksFromDisk();
   }
 
   private closeDecks(): void {
     this.pendingDeckDeleteId = null;
-    this.refs.decksSheet.hidden = true;
-    this.syncOverlayState();
+    this.unmountSheetFromSection(this.refs.decksSheet);
   }
 
   private deckStatsLabel(stats: FlashcardPageStats): string {
@@ -1721,7 +1896,7 @@ class MobileReviewApp {
     this.refs.applyNotesButton.textContent = translate("Guardar mazo");
     this.renderNotesList({ resetScroll: true });
     this.validateDeckEditorName();
-    this.refs.decksSheet.hidden = true;
+    this.unmountSheetFromSection(this.refs.decksSheet);
     this.refs.notesSheet.hidden = false;
     this.syncOverlayState();
   }
@@ -1741,7 +1916,7 @@ class MobileReviewApp {
     this.refs.applyNotesButton.textContent = translate("Crear mazo");
     this.renderNotesList({ resetScroll: true });
     this.validateDeckEditorName();
-    this.refs.decksSheet.hidden = true;
+    this.unmountSheetFromSection(this.refs.decksSheet);
     this.refs.notesSheet.hidden = false;
     this.syncOverlayState();
   }
@@ -2171,10 +2346,9 @@ class MobileReviewApp {
     }
   }
 
-  private cardEditorFields(): { question: string; answer: string; text: string } {
+  private cardEditorFields(): { question: string; text: string } {
     return {
       question: this.refs.questionInput.value,
-      answer: this.refs.answerInput.value,
       text: this.refs.textInput.value,
     };
   }
@@ -2249,15 +2423,10 @@ class MobileReviewApp {
 
     const fields = FlashcardsManager.readEditableFields(block.content, card.cardType);
     const isBasic = card.cardType === "basic";
-    // Igual que en escritorio: si hay bullets hijos, ellos son la respuesta;
-    // el cuadro «Respuesta» quedaría vacío y es engañoso.
-    const answerFromChildren = isBasic && block.children.length > 0 && !fields.answer;
     this.refs.questionField.hidden = !isBasic;
-    this.refs.answerField.hidden = !isBasic || answerFromChildren;
     // En cloze el bullet de la card se edita en el minieditor, junto a sus hijos.
     this.refs.textField.hidden = true;
     this.refs.questionInput.value = fields.question;
-    this.refs.answerInput.value = fields.answer;
     this.refs.textInput.value = fields.text;
     this.cardEditBlock = block;
     this.renderCardEditRows(!isBasic);
@@ -2270,7 +2439,7 @@ class MobileReviewApp {
     };
     this.refs.editor.hidden = false;
     this.root.classList.add("has-editor");
-    const firstInput = this.refs.answerInput.hidden ? this.refs.questionInput : (this.refs.answerInput.disabled ? this.refs.questionInput : this.refs.answerInput);
+    const firstInput = this.refs.questionInput;
     window.setTimeout(() => {
       firstInput.focus();
       try { firstInput.setSelectionRange(firstInput.value.length, firstInput.value.length); } catch {}
@@ -2284,6 +2453,247 @@ class MobileReviewApp {
     this.refs.cardEditorRows.replaceChildren();
     this.refs.editor.hidden = true;
     this.syncOverlayState();
+  }
+
+  /* ==================== CINTAS DE PROGRESO ==================== */
+
+  private ribbonCardProgress = 0;
+  private ribbonPomodoroProgress = 0;
+
+  private buildRibbons(): void {
+    const host = this.refs.ribbons.querySelector<HTMLElement>("[data-ribbon-row]");
+    if (!host) return;
+
+    const rebuild = (): void => {
+      const width = this.refs.ribbons.clientWidth;
+      // Parejas grande+pequeña: ~24 px por par, redondeado a huecos de 11 px.
+      const slots = Math.max(4, Math.floor((width - 32) / 16));
+      host.replaceChildren();
+      let pomodoroIndex = 0;
+      let cardsIndex = 0;
+      for (let slot = 0; slot < slots; slot += 1) {
+        const isPomodoro = slot % 2 === 0;
+        const bead = document.createElement("span");
+        bead.className = `ribbon-bead ribbon-bead--${isPomodoro ? "pomodoro" : "cards"}`;
+        bead.dataset.kind = isPomodoro ? "pomodoro" : "cards";
+        bead.dataset.index = String(isPomodoro ? pomodoroIndex++ : cardsIndex++);
+        host.appendChild(bead);
+      }
+      this.updateRibbons();
+    };
+
+    rebuild();
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(rebuild).observe(this.refs.ribbons);
+    }
+  }
+
+  /** Tiñe por índice cada tipo de esfera con su propio progreso. */
+  private updateRibbons(): void {
+    const paint = (kind: "cards" | "pomodoro", progress: number): void => {
+      const beads = [...this.refs.ribbons.querySelectorAll<HTMLElement>(`[data-kind="${kind}"]`)];
+      const filled = Math.round(Math.max(0, Math.min(1, progress)) * beads.length);
+      beads.forEach((bead) => {
+        bead.classList.toggle("is-filled", Number(bead.dataset.index) < filled);
+      });
+    };
+    paint("cards", this.ribbonCardProgress);
+    paint("pomodoro", this.ribbonPomodoroProgress);
+  }
+
+  /* ==================== ACERCA DE ==================== */
+
+  /** Réplica del panel Ajustes › Acerca de de Desktop, dentro del box Mobile. */
+  private renderAboutSection(panel: HTMLElement): void {
+    panel.replaceChildren();
+    const title = document.createElement("h3");
+    title.className = "mobile-about-title";
+    title.textContent = translate("Acerca de SinNotas");
+    const card = document.createElement("div");
+    card.className = "mobile-about-card";
+    ([
+      ["Versión", packageInfo.version],
+      ["Creador", "Wulflo (Alonso)"],
+      ["Licencia", "MIT"],
+    ] as const).forEach(([label, value]) => {
+      const row = document.createElement("div");
+      row.className = "mobile-about-row";
+      const name = document.createElement("span");
+      name.textContent = translate(label);
+      const detail = document.createElement("strong");
+      detail.textContent = value;
+      row.append(name, detail);
+      card.appendChild(row);
+    });
+    const description = document.createElement("p");
+    description.className = "mobile-editor-hint";
+    description.textContent = translate(
+      "SinNotas es un editor de notas jerárquico con repaso espaciado FSRS-7, flashcards, tablero de tareas y bóveda local para escritorio y Android."
+    );
+    panel.append(title, card, description);
+  }
+
+  /* ==================== ENFOQUE Y REPASOS: ESTADÍSTICAS ==================== */
+
+  private async renderFocusSection(panel: HTMLElement): Promise<void> {
+    await Promise.all([this.reviewProgress.load(), loadFocusLog()]);
+    const reference = new Date(this.focusStatsYear, 6, 1);
+    const reviews = buildReviewAnalytics(
+      this.reviewProgress.getEntries().filter((entry) => entry.at.startsWith(String(this.focusStatsYear))),
+      reference,
+      this.focusStatsYear
+    );
+    const focus = buildFocusAnalytics(
+      getFocusEntries().filter((entry) => entry.at.startsWith(String(this.focusStatsYear))),
+      reference
+    );
+
+    panel.replaceChildren();
+    const header = document.createElement("div");
+    header.className = "mobile-stats-header";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "mobile-page-button";
+    previous.innerHTML = MOBILE_ICONS.arrowLeft;
+    previous.setAttribute("aria-label", "Año anterior");
+    previous.addEventListener("click", () => {
+      this.focusStatsYear -= 1;
+      void this.renderFocusSection(panel);
+    });
+    const label = document.createElement("strong");
+    label.textContent = String(this.focusStatsYear);
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "mobile-page-button";
+    next.innerHTML = MOBILE_ICONS.arrowRight;
+    next.setAttribute("aria-label", "Año siguiente");
+    next.addEventListener("click", () => {
+      this.focusStatsYear += 1;
+      void this.renderFocusSection(panel);
+    });
+    header.append(previous, label, next);
+
+    const metrics = document.createElement("div");
+    metrics.className = "mobile-stats-metrics";
+    ([
+      ["Repasos", reviews.totalReviews],
+      ["Días activos", reviews.activeDays30],
+      ["Racha actual", reviews.currentStreak],
+      ["Racha más larga", reviews.longestStreak],
+      ["Minutos de enfoque", Math.floor(focus.totalSeconds / 60)],
+      ["Sesiones", focus.sessions],
+    ] as const).forEach(([title, value]) => {
+      const card = document.createElement("div");
+      card.className = "mobile-stats-metric";
+      const name = document.createElement("span");
+      name.textContent = title;
+      const number = document.createElement("strong");
+      number.textContent = String(value);
+      card.append(name, number);
+      metrics.appendChild(card);
+    });
+
+    const monthLabels = Array.from({ length: 12 }, (_value, index) =>
+      new Intl.DateTimeFormat("es", { month: "short" }).format(new Date(this.focusStatsYear, index, 1))
+    );
+    const weekdayLabels = ["D", "L", "M", "X", "J", "V", "S"];
+    const bucketHours = (values: number[]) =>
+      Array.from({ length: 6 }, (_value, index) =>
+        values.slice(index * 4, index * 4 + 4).reduce((sum, value) => sum + value, 0)
+      );
+    const hourLabels = Array.from(
+      { length: 6 },
+      (_value, index) => `${String(index * 4).padStart(2, "0")}–${String(index * 4 + 3).padStart(2, "0")}`
+    );
+
+    const charts = document.createElement("div");
+    charts.className = "mobile-stats-charts";
+    ([
+      ["Repasos por día de la semana", reviews.weekdayCounts, weekdayLabels, (v: number) => String(v)],
+      ["Repasos por mes", reviews.monthCounts, monthLabels, (v: number) => String(v)],
+      ["Repasos por franja horaria", bucketHours(reviews.hourCounts), hourLabels, (v: number) => String(v)],
+      ["Enfoque por mes", focus.monthMinutes, monthLabels, (v: number) => `${Math.round(v)}m`],
+      ["Enfoque por franja horaria", bucketHours(focus.hourMinutes), hourLabels, (v: number) => `${Math.round(v)}m`],
+    ] as const).forEach(([title, values, labels, format]) => {
+      const card = document.createElement("section");
+      card.className = "mobile-stats-chart";
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      const bars = document.createElement("div");
+      bars.className = "stats-bars";
+      renderStatsChart(bars, [...values], [...labels], format);
+      card.append(heading, bars);
+      charts.appendChild(card);
+    });
+
+    panel.append(header, metrics, charts);
+  }
+
+  /* ==================== PÁGINAS: HOJA DE EDICIÓN ==================== */
+
+  private openPageEditor(page: PageData): void {
+    this.refs.pageTitle.textContent = page.title;
+    this.refs.pageBlocks.replaceChildren();
+    for (const block of getAllBlocksFlat(page.blocks)) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "mobile-page-block";
+      wrapper.dataset.blockId = block.id;
+
+      const rendered = document.createElement("div");
+      rendered.className = "mobile-page-block-render markdown-rendered";
+      const content = block.type === "image" && block.imageAlt
+        ? `![${block.imageAlt}](${block.content})`
+        : block.content;
+      rendered.innerHTML = renderMarkdownToHtml(content);
+      // Las imágenes se resuelven con el mismo mecanismo que el repaso.
+      rendered.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+        void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
+          if (url) image.src = url;
+        });
+      });
+      rendered.title = "Pulsar para editar este bloque";
+
+      const textarea = document.createElement("textarea");
+      textarea.className = "mobile-page-block-input";
+      textarea.rows = Math.max(2, content.split("\n").length);
+      textarea.value = content;
+      textarea.hidden = true;
+      textarea.spellcheck = false;
+
+      rendered.addEventListener("click", () => {
+        rendered.hidden = true;
+        textarea.hidden = false;
+        textarea.focus();
+      });
+      wrapper.append(rendered, textarea);
+      this.refs.pageBlocks.appendChild(wrapper);
+    }
+    this.refs.pageSheet.hidden = false;
+    this.syncOverlayState();
+  }
+
+  private closePageEditor(): void {
+    this.refs.pageSheet.hidden = true;
+    this.syncOverlayState();
+  }
+
+  private async savePageEditor(): Promise<void> {
+    const page = this.pages.find((candidate) => candidate.title === this.refs.pageTitle.textContent);
+    if (!page) return;
+    const changes = [...this.refs.pageBlocks.querySelectorAll<HTMLElement>("[data-block-id]")]
+      .map((wrapper) => ({
+        id: wrapper.dataset.blockId || "",
+        value: wrapper.querySelector<HTMLTextAreaElement>("textarea")?.value ?? "",
+      }));
+    for (const change of changes) {
+      if (!change.id) continue;
+      const location = findNodeLocation(page.blocks, change.id);
+      if (!location || location.parentList[location.index].content === change.value) continue;
+      await this.vault.updateBlockContent(page.title, change.id, change.value);
+    }
+    this.closePageEditor();
+    this.refreshCurrentSection();
+    this.showToast("Nota guardada");
   }
 
   private syncOverlayState(): void {
@@ -2571,6 +2981,16 @@ class MobileReviewApp {
     return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
   }
 
+  /** Calcula el tono de cada entrada de Inicio según el tema/acento vigente. */
+  private refreshDrawerTones(): void {
+    const accent = getComputedStyle(document.documentElement)
+      .getPropertyValue("--mobile-accent").trim();
+    const [hue, saturation, lightness] = hexToHsl(accent);
+    this.root.querySelectorAll<HTMLElement>(".mobile-drawer-sections > button").forEach((button, index) => {
+      button.style.setProperty("--drawer-tone", `hsl(${(hue + index * 5) % 360} ${saturation}% ${lightness}%)`);
+    });
+  }
+
   private applyTheme(theme: MobileTheme, persist = true): void {
     if (theme === "light") {
       document.documentElement.setAttribute("data-theme", "light");
@@ -2584,6 +3004,7 @@ class MobileReviewApp {
         // El cambio visual sigue funcionando aunque no se pueda persistir.
       }
     }
+    this.refreshDrawerTones();
     this.refs.themeOptions
       .querySelectorAll<HTMLButtonElement>("[data-theme-option]")
       .forEach((button) => {
@@ -2613,6 +3034,7 @@ class MobileReviewApp {
         // El cambio visual sigue funcionando aunque no se pueda persistir.
       }
     }
+    this.refreshDrawerTones();
     this.refs.accentGrid
       .querySelectorAll<HTMLButtonElement>("[data-accent-option]")
       .forEach((button) => {
@@ -2707,8 +3129,819 @@ class MobileReviewApp {
       });
   }
 
+  private pomodoroDurationSeconds(): number {
+    if (this.pomodoroMode === "break") {
+      return (this.pomodoroLongBreak ? this.pomodoroLongBreakMinutes : this.pomodoroBreakMinutes) * 60;
+    }
+    return this.pomodoroFocusMinutes * 60;
+  }
+
+  private updatePomodoroUI(status = ""): void {
+    const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
+    if (!clock) return;
+    const total = Math.max(1, this.pomodoroDurationSeconds());
+    const progress = Math.max(0, Math.min(100, ((total - this.pomodoroRemaining) / total) * 100));
+    clock.style.setProperty("--pomodoro-progress", String(progress));
+    renderPomodoroBeads(clock.querySelector<HTMLElement>(".pomodoro-beads"), progress / 100);
+    this.ribbonPomodoroProgress = progress / 100;
+    this.refs.ribbons.classList.toggle("is-break", this.pomodoroMode === "break");
+    this.updateRibbons();
+    clock.classList.toggle("is-break", this.pomodoroMode === "break");
+    const time = this.root.querySelector<HTMLElement>("[data-pomodoro-time]");
+    if (time) {
+      const displayed = this.pomodoroCountUp ? total - this.pomodoroRemaining : this.pomodoroRemaining;
+      const minutes = Math.floor(displayed / 60);
+      const seconds = displayed % 60;
+      time.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+    const label = this.root.querySelector<HTMLElement>("[data-pomodoro-mode]");
+    if (label) {
+      label.textContent = this.pomodoroMode === "focus"
+        ? "Enfoque"
+        : this.pomodoroLongBreak ? "D. largo" : "D. corto";
+    }
+    const statusEl = this.root.querySelector<HTMLElement>("[data-pomodoro-status]");
+    if (statusEl) statusEl.textContent = status;
+    const toggle = this.root.querySelector<HTMLButtonElement>("[data-pomodoro-toggle]");
+    if (toggle) {
+      const running = this.pomodoroTimer !== null;
+      toggle.querySelector(".pomodoro-icon-play")?.toggleAttribute("hidden", running);
+      toggle.querySelector(".pomodoro-icon-pause")?.toggleAttribute("hidden", !running);
+      const label = running ? "Pausar" : "Iniciar";
+      toggle.setAttribute("aria-label", label);
+      toggle.title = label;
+    }
+    const inFocus = this.pomodoroMode === "focus";
+    this.root.querySelectorAll<HTMLButtonElement>("[data-pomodoro-phase]").forEach((button) => {
+      const phase = button.dataset.pomodoroPhase;
+      const active = phase === "focus" ? inFocus
+        : phase === "short" ? !inFocus && !this.pomodoroLongBreak
+          : !inFocus && this.pomodoroLongBreak;
+      button.setAttribute("aria-pressed", String(active));
+    });
+    const skip = this.root.querySelector<HTMLButtonElement>("[data-pomodoro-skip]");
+    if (skip) skip.disabled = this.pomodoroCountUp;
+  }
+
+  private pomodoroStop(): void {
+    if (this.pomodoroTimer !== null) {
+      window.clearInterval(this.pomodoroTimer);
+      this.pomodoroTimer = null;
+      if (this.pomodoroMode === "focus" && this.pomodoroSessionSeconds > 0) {
+        void recordFocusSession(this.pomodoroSessionSeconds);
+        this.pomodoroSessionSeconds = 0;
+      }
+    }
+    this.updatePomodoroUI();
+  }
+
+  /** Deja una fase cargada sin arrancarla; Iniciar/Pausa la pone en marcha. */
+  private pomodoroPreparePhase(mode: "focus" | "break", long = false): void {
+    this.pomodoroStop();
+    this.pomodoroMode = mode;
+    this.pomodoroLongBreak = mode === "break" && long;
+    this.pomodoroRemaining = this.pomodoroDurationSeconds();
+    this.updatePomodoroUI("Listo para empezar.");
+  }
+
+  /** Solo en regresivo: pasa a la fase siguiente del ciclo. */
+  private pomodoroSkip(): void {
+    if (this.pomodoroCountUp) return;
+    const finished = this.pomodoroRemaining <= 0;
+    if (this.pomodoroMode === "focus") {
+      if (finished) this.pomodoroCompletedFocusSessions += 1;
+      const long = finished
+        && this.pomodoroCompletedFocusSessions % Math.max(1, this.pomodoroSessionsBeforeLongBreak) === 0;
+      this.pomodoroPreparePhase("break", long);
+      this.updatePomodoroUI(finished ? "Enfoque completo. Descanso listo." : "Enfoque saltado. Descanso listo.");
+    } else {
+      this.pomodoroPreparePhase("focus", false);
+      this.updatePomodoroUI("Descanso saltado. A enfocar.");
+    }
+  }
+
+  private pomodoroChime(): void {
+    try {
+      const Ctx = window.AudioContext
+        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const context = new Ctx();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.15, context.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.35);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.4);
+    } catch {
+      // Sin audio (WebView sin permiso): el glow y la vibración siguen avisando.
+    }
+  }
+
+  private pomodoroTick(): void {
+    this.pomodoroRemaining -= 1;
+    if (this.pomodoroMode === "focus") this.pomodoroSessionSeconds += 1;
+    if (this.pomodoroRemaining > 0) {
+      this.updatePomodoroUI();
+      return;
+    }
+    const finishedFocus = this.pomodoroMode === "focus";
+    if (finishedFocus) this.pomodoroCompletedFocusSessions += 1;
+    this.pomodoroStop();
+    if (this.pomodoroSoundEnabled) this.pomodoroChime();
+    if (typeof navigator.vibrate === "function") navigator.vibrate([120, 80, 120]);
+    const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
+    if (clock && this.pomodoroGlow) {
+      clock.classList.remove("cycle-glow");
+      void clock.offsetWidth;
+      clock.classList.add("cycle-glow");
+    }
+    const longBreak = finishedFocus
+      && this.pomodoroCompletedFocusSessions % Math.max(1, this.pomodoroSessionsBeforeLongBreak) === 0;
+    this.pomodoroPreparePhase(finishedFocus ? "break" : "focus", longBreak);
+    this.updatePomodoroUI(finishedFocus ? "Enfoque completo. Descanso listo." : "Descanso completo. A enfocar.");
+  }
+
+  private renderPomodoroPanel(panel: HTMLElement): void {
+    const clock = document.createElement("div");
+    clock.className = "mobile-pomodoro-clock";
+    clock.dataset.pomodoroClock = "";
+    clock.style.setProperty("--pomodoro-progress", "0");
+    const beads = document.createElement("div");
+    beads.className = "pomodoro-beads mobile-pomodoro-beads";
+    buildPomodoroBeads(beads);
+    const time = document.createElement("strong");
+    time.className = "mobile-pomodoro-time";
+    time.dataset.pomodoroTime = "";
+    clock.append(beads, time);
+    const mode = document.createElement("span");
+    mode.className = "mobile-pomodoro-mode";
+    mode.dataset.pomodoroMode = "";
+
+    const controls = document.createElement("div");
+    controls.className = "mobile-pomodoro-controls";
+    const actions = document.createElement("div");
+    actions.className = "mobile-pomodoro-row";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "mobile-primary mobile-pomodoro-toggle";
+    toggle.dataset.pomodoroToggle = "";
+    toggle.setAttribute("aria-label", "Iniciar");
+    toggle.title = "Iniciar";
+    toggle.innerHTML = `${MOBILE_ICONS.play.replace("<svg ", '<svg class="pomodoro-icon-play" ')}${MOBILE_ICONS.pause.replace("<svg ", '<svg class="pomodoro-icon-pause" ')}`;
+    toggle.querySelector(".pomodoro-icon-pause")?.setAttribute("hidden", "");
+    toggle.addEventListener("click", () => {
+      if (this.pomodoroTimer !== null) this.pomodoroStop();
+      else {
+        this.pomodoroTimer = window.setInterval(() => this.pomodoroTick(), 1000);
+        this.updatePomodoroUI("En curso…");
+      }
+    });
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "mobile-secondary";
+    reset.innerHTML = MOBILE_ICONS.reset;
+    reset.setAttribute("aria-label", "Reiniciar");
+    reset.title = "Reiniciar";
+    reset.addEventListener("click", () => {
+      this.pomodoroStop();
+      this.pomodoroRemaining = this.pomodoroDurationSeconds();
+      this.updatePomodoroUI("Reiniciado.");
+    });
+    const skip = document.createElement("button");
+    skip.type = "button";
+    skip.className = "mobile-secondary";
+    skip.dataset.pomodoroSkip = "";
+    skip.innerHTML = MOBILE_ICONS.skip;
+    skip.setAttribute("aria-label", "Saltar al siguiente bloque");
+    skip.title = "Saltar al siguiente bloque";
+    skip.addEventListener("click", () => this.pomodoroSkip());
+    actions.append(toggle, reset, skip);
+
+    const modes = document.createElement("div");
+    modes.className = "mobile-pomodoro-row";
+    ([["focus", "Enfoque", false, "focus"], ["short", "D. corto", false, "short"], ["long", "D. largo", true, "long"]] as const).forEach(([value, label, long, phase]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mobile-task-filter";
+      button.dataset.pomodoroPhase = phase;
+      button.innerHTML = value === "focus" ? MOBILE_ICONS.focus : MOBILE_ICONS.calendar;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.addEventListener("click", () => this.pomodoroPreparePhase(value === "focus" ? "focus" : "break", long));
+      modes.appendChild(button);
+    });
+    controls.append(actions, modes);
+
+    const settings = document.createElement("div");
+    settings.className = "mobile-pomodoro-settings";
+
+    // Mismos rangos recortados que se usan en el panel de productividad;
+    // el valor guardado se añade si no está en la lista, como en Desktop.
+    const addDurationSelect = (
+      label: string,
+      key: "focus" | "break" | "long" | "sessions",
+      values: readonly number[],
+      suffix: string
+    ): void => {
+      const current = key === "focus" ? this.pomodoroFocusMinutes
+        : key === "break" ? this.pomodoroBreakMinutes
+          : key === "long" ? this.pomodoroLongBreakMinutes
+            : this.pomodoroSessionsBeforeLongBreak;
+      const row = document.createElement("label");
+      row.className = "mobile-pomodoro-field";
+      const span = document.createElement("span");
+      span.textContent = label;
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", label);
+      const options = values.includes(current) ? [...values] : [...values, current].sort((a, b) => a - b);
+      options.forEach((value) => {
+        const option = document.createElement("option");
+        option.value = String(value);
+        option.textContent = `${value}${suffix}`;
+        select.appendChild(option);
+      });
+      select.value = String(current);
+      select.addEventListener("change", () => {
+        const value = Number(select.value) || current;
+        if (key === "focus") { this.pomodoroFocusMinutes = value; localStorage.setItem("sinnotas-pomodoro-focus", String(value)); }
+        else if (key === "break") { this.pomodoroBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-break", String(value)); }
+        else if (key === "long") { this.pomodoroLongBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-long-break", String(value)); }
+        else { this.pomodoroSessionsBeforeLongBreak = value; localStorage.setItem("sinnotas-pomodoro-sessions", String(value)); }
+        if (this.pomodoroTimer === null) {
+          this.pomodoroRemaining = this.pomodoroDurationSeconds();
+          this.updatePomodoroUI("Duración actualizada.");
+        }
+      });
+      row.append(span, select);
+      settings.appendChild(row);
+      migrateSelect(select);
+      syncCustomSelect(select);
+    };
+
+    addDurationSelect("Enfoque (min)", "focus", [5, 10, 15, 20, 25, 30, 45, 60], " min");
+    addDurationSelect("Descanso corto (min)", "break", [1, 3, 5, 10, 15], " min");
+    addDurationSelect("Descanso largo (min)", "long", [5, 10, 15, 20, 30, 45], " min");
+    addDurationSelect("Sesiones antes del D. largo", "sessions", [1, 2, 3, 4, 5, 6], "");
+
+    const addCheck = (label: string, checked: boolean, onChange: (value: boolean) => void): HTMLElement => {
+      const row = document.createElement("label");
+      row.className = "mobile-pomodoro-check";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = checked;
+      const text = document.createElement("span");
+      text.textContent = label;
+      input.addEventListener("change", () => onChange(input.checked));
+      row.append(input, text);
+      return row;
+    };
+
+    const checks = document.createElement("div");
+    checks.className = "mobile-pomodoro-checks";
+    checks.append(
+      addCheck("Contador progresivo", this.pomodoroCountUp, (value) => {
+        this.pomodoroCountUp = value;
+        localStorage.setItem("sinnotas-pomodoro-count-up", String(value));
+        this.updatePomodoroUI();
+      }),
+      addCheck("Glow al terminar", this.pomodoroGlow, (value) => {
+        this.pomodoroGlow = value;
+        localStorage.setItem("sinnotas-pomodoro-glow", String(value));
+      }),
+      addCheck("Sonido al terminar", this.pomodoroSoundEnabled, (value) => {
+        this.pomodoroSoundEnabled = value;
+        localStorage.setItem("sinnotas-pomodoro-sound", String(value));
+      })
+    );
+
+    const status = document.createElement("p");
+    status.className = "mobile-section-empty";
+    status.dataset.pomodoroStatus = "";
+    panel.append(mode, clock, controls, settings, checks, status);
+    this.pomodoroRemaining = Math.min(this.pomodoroRemaining, this.pomodoroDurationSeconds());
+    this.updatePomodoroUI("Listo para empezar.");
+  }
+
+  private static readonly TASKS_PER_PAGE = 20;
+
+  private taskStatusLabel(status: KanbanStatus): string {
+    return status === "todo" ? "Por hacer"
+      : status === "doing" ? "En progreso" : "Completadas";
+  }
+
+  private updateTaskChip(): void {
+    this.refs.sectionChipStatus.textContent = this.taskStatusLabel(this.taskStatus);
+  }
+
+  private cycleTaskStatus(): void {
+    if (this.currentSection !== "tasks") return;
+    const order: KanbanStatus[] = ["todo", "doing", "done"];
+    this.taskStatus = order[(order.indexOf(this.taskStatus) + 1) % order.length];
+    this.taskPage = 0;
+    this.updateTaskChip();
+    this.refreshVisibleTasks();
+  }
+
+  private refreshVisibleTasks(): void {
+    const body = this.root.querySelector<HTMLElement>("[data-section-view-body]");
+    if (!body || this.currentSection !== "tasks") return;
+    this.renderTasksSection(body);
+  }
+
+  private refreshCurrentSection(): void {
+    if (this.currentSection === "tasks") {
+      this.refreshVisibleTasks();
+      return;
+    }
+    if (["retention", "decks", "settings"].includes(this.currentSection)) return;
+    const body = this.root.querySelector<HTMLElement>("[data-section-view-body]");
+    if (body) this.renderDrawerSection(this.currentSection, body);
+  }
+
+  private renderTasksSection(panel: HTMLElement): void {
+    this.closeTaskMenu();
+    // Sacar el borrador antes de vaciar el panel: solo se muestra en
+    // «Completadas» y va al pie, después del paginador.
+    if (this.refs.drawerCleanup.parentElement !== this.refs.drawer) {
+      this.refs.drawer.appendChild(this.refs.drawerCleanup);
+    }
+    this.refs.drawerCleanup.hidden = true;
+    panel.replaceChildren();
+    this.updateTaskChip();
+
+    const manager = new KanbanManager();
+    const tasks = manager.scanTasks(this.pages, this.vault.getVersionView())
+      .filter((task) => task.status === this.taskStatus);
+    const totalPages = Math.max(1, Math.ceil(tasks.length / MobileReviewApp.TASKS_PER_PAGE));
+    if (this.taskPage >= totalPages) this.taskPage = totalPages - 1;
+
+    const board = document.createElement("div");
+    board.className = "mobile-task-board";
+    const column = document.createElement("div");
+    column.className = "mobile-task-column";
+    column.dataset.kanbanStatus = this.taskStatus;
+    const header = document.createElement("div");
+    header.className = "mobile-task-column-header";
+    const heading = document.createElement("span");
+    heading.textContent = this.taskStatusLabel(this.taskStatus);
+    const badge = document.createElement("span");
+    badge.className = "mobile-task-badge";
+    badge.textContent = String(tasks.length);
+    const addButton = document.createElement("button");
+    addButton.type = "button";
+    addButton.className = "mobile-section-chip-cycle mobile-task-add";
+    addButton.setAttribute("aria-label", "Añadir tarea");
+    addButton.title = "Añadir tarea";
+    addButton.innerHTML = MOBILE_ICONS.plus;
+    addButton.addEventListener("click", () => this.openNewTaskForm(addButton, () => this.refreshVisibleTasks()));
+    this.refs.sectionChipCycle.hidden = false;
+    header.append(heading, badge, addButton, this.refs.sectionChipCycle);
+    column.appendChild(header);
+
+    const list = document.createElement("div");
+    list.className = "mobile-task-list";
+    column.appendChild(list);
+
+    const visible = tasks.slice(
+      this.taskPage * MobileReviewApp.TASKS_PER_PAGE,
+      (this.taskPage + 1) * MobileReviewApp.TASKS_PER_PAGE
+    );
+    if (visible.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "mobile-section-empty";
+      empty.textContent = "No hay tareas en este estado.";
+      column.appendChild(empty);
+    }
+    visible.forEach((task) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "mobile-task-card";
+      const title = document.createElement("span");
+      title.className = "mobile-task-card-title";
+      title.textContent = task.text;
+      const meta = document.createElement("span");
+      meta.className = "mobile-task-card-meta";
+      const source = document.createElement("span");
+      source.innerHTML = MOBILE_ICONS.note;
+      const sourceText = document.createElement("span");
+      sourceText.textContent = task.pageTitle;
+      source.append(sourceText);
+      const due = document.createElement("span");
+      due.innerHTML = MOBILE_ICONS.calendar;
+      const dueText = document.createElement("span");
+      dueText.textContent = task.dueDate
+        ? new Date(`${task.dueDate}T00:00:00`).toLocaleDateString("es", { day: "2-digit", month: "short" })
+        : "Sin fecha";
+      due.appendChild(dueText);
+      meta.append(source, due);
+      card.append(title, meta);
+      card.addEventListener("click", () => {
+        if (this.taskMenu?.dataset.taskId === task.id) {
+          this.closeTaskMenu();
+          return;
+        }
+        this.openTaskMenu(card, task, () => this.refreshVisibleTasks());
+      });
+      list.appendChild(card);
+    });
+    board.appendChild(column);
+
+    const pagination = document.createElement("div");
+    pagination.className = "mobile-pagination";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "mobile-page-button";
+    previous.innerHTML = MOBILE_ICONS.arrowLeft;
+    previous.setAttribute("aria-label", "Página anterior");
+    previous.disabled = this.taskPage === 0;
+    previous.addEventListener("click", () => { this.taskPage -= 1; this.renderTasksSection(panel); });
+    const info = document.createElement("span");
+    info.textContent = `${this.taskPage + 1} / ${totalPages}`;
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "mobile-page-button";
+    next.innerHTML = MOBILE_ICONS.arrowRight;
+    next.setAttribute("aria-label", "Página siguiente");
+    next.disabled = this.taskPage >= totalPages - 1;
+    next.addEventListener("click", () => { this.taskPage += 1; this.renderTasksSection(panel); });
+    pagination.append(previous, info, next);
+
+    // El cambio de estado es la flecha de la cabecera de la columna. El
+    // paginador vive dentro de la columna, no suelto bajo ella.
+    this.refs.sectionChipStatus.hidden = true;
+    column.appendChild(pagination);
+    panel.append(board);
+    if (this.taskStatus === "done") {
+      this.refs.drawerCleanup.hidden = false;
+      column.appendChild(this.refs.drawerCleanup);
+    }
+  }
+
+  private closeTaskMenu(): void {
+    this.taskMenu?.remove();
+    this.taskMenu = null;
+    if (this.taskMenuOutside) {
+      document.removeEventListener("pointerdown", this.taskMenuOutside, true);
+      this.taskMenuOutside = null;
+    }
+  }
+
+  private openTaskMenu(card: HTMLElement, task: KanbanTask, refresh: () => void): void {
+    this.closeTaskMenu();
+    const menu = document.createElement("div");
+    menu.className = "mobile-task-menu";
+    menu.dataset.taskId = task.id;
+    // El menú vive fuera del <button> de la tarjeta: si estuviera dentro, el
+    // clic en sus botones burbujeaba a la tarjeta y volvía a abrirlo.
+    menu.addEventListener("click", (event) => event.stopPropagation());
+    const statuses: KanbanStatus[] = ["todo", "doing", "done"];
+    statuses.forEach((status) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mobile-task-menu-item";
+      button.innerHTML = MOBILE_ICONS.check;
+      button.append(this.taskStatusLabel(status));
+      if (status === task.status) button.classList.add("is-current");
+      button.addEventListener("click", () => {
+        void this.vault
+          .updateBlockContent(task.pageTitle, task.blockId, KanbanManager.formatBlockWithStatus(task.content, status))
+          .then(refresh);
+      });
+      menu.appendChild(button);
+    });
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "mobile-task-menu-item";
+    edit.innerHTML = MOBILE_ICONS.editor;
+    edit.append("Editar texto");
+    edit.addEventListener("click", () => {
+      menu.replaceChildren();
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = task.text;
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "mobile-task-menu-item";
+      save.textContent = "Guardar";
+      save.addEventListener("click", () => {
+        const text = input.value.trim();
+        if (!text) return;
+        // Conservar el prefijo de estado: sin él el bullet deja de ser tarea
+        // y desaparece de la vista al guardar.
+        const prefix = task.content.match(/^\s*(TODO|LATER|DOING|NOW|DONE)\s+/i)?.[1] ?? "TODO";
+        const { properties } = splitBlockProperties(task.content);
+        const next = `${prefix} ${text}${properties.length ? `\n${properties.join("\n")}` : ""}`;
+        void this.vault.updateBlockContent(task.pageTitle, task.blockId, next).then(refresh);
+      });
+      menu.append(input, save);
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "mobile-task-menu-item danger";
+    remove.innerHTML = MOBILE_ICONS.trash;
+    remove.append("Borrar tarea");
+    remove.addEventListener("click", () => {
+      const page = this.pages.find((candidate) => candidate.title === task.pageTitle);
+      if (!page) return;
+      const location = findNodeLocation(page.blocks, task.blockId);
+      if (!location) return;
+      location.parentList.splice(location.index, 1);
+      void this.vault.savePage(page, true).then(refresh);
+    });
+    menu.append(edit, remove);
+    this.attachTaskMenu(menu, card);
+  }
+
+  /** Coloca el menú junto a su ancla y lo cierra al tocar fuera. */
+  private attachTaskMenu(menu: HTMLElement, anchor: HTMLElement): void {
+    this.closeTaskMenu();
+    menu.addEventListener("click", (event) => event.stopPropagation());
+    anchor.after(menu);
+    this.taskMenu = menu;
+    this.taskMenuOutside = (event) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (menu.contains(target) || anchor.contains(target)) return;
+      this.closeTaskMenu();
+    };
+    document.addEventListener("pointerdown", this.taskMenuOutside, true);
+  }
+
+  /** Formulario de nueva tarea con fecha, en el estado de la columna actual. */
+  private openNewTaskForm(anchor: HTMLElement, refresh: () => void): void {
+    this.closeTaskMenu();
+    const menu = document.createElement("div");
+    menu.className = "mobile-task-menu mobile-task-add-menu";
+    const today = new Date().toLocaleDateString("sv-SE");
+    const title = document.createElement("input");
+    title.type = "text";
+    title.placeholder = "Título de la tarea";
+    title.setAttribute("aria-label", "Título de la tarea");
+    const date = document.createElement("input");
+    date.type = "date";
+    date.value = today;
+    date.setAttribute("aria-label", "Fecha de la nota diaria");
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "mobile-task-menu-item";
+    save.innerHTML = MOBILE_ICONS.check;
+    save.append("Guardar");
+    save.addEventListener("click", () => {
+      const text = title.value.trim();
+      const value = date.value || today;
+      if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+      const prefix = this.taskStatus === "todo" ? "TODO"
+        : this.taskStatus === "doing" ? "DOING" : "DONE";
+      const content = KanbanManager.formatBlockWithStatus(
+        `${prefix} ${text}\ntask-due:: ${value}`,
+        this.taskStatus
+      );
+      const journal = this.vault.createJournal(value);
+      void this.vault.appendBlockToPage(journal.title, content).then((saved) => {
+        if (saved) {
+          this.closeTaskMenu();
+          refresh();
+        } else {
+          this.showToast("No se pudo guardar la tarea.");
+        }
+      });
+    });
+    menu.append(title, date, save);
+    // El ancla es el botón «+»; el menú se coloca tras la cabecera de la
+    // columna, no dentro de ella (que es un flex row).
+    this.attachTaskMenu(menu, anchor.parentElement ?? anchor);
+    title.focus();
+  }
+
+  private async cleanCompletedTasks(days: 7 | 30): Promise<void> {
+    if (this.taskCleanInFlight) return;
+    const candidates = completedTasksToRemove(
+      new KanbanManager().scanTasks(this.pages, this.vault.getVersionView()).filter((task) => task.status === "done"),
+      days,
+      Date.now()
+    );
+    if (candidates.length === 0) {
+      this.showToast("No hay tareas completadas hace más de ese tiempo");
+      return;
+    }
+    if (!window.confirm(`¿Borrar ${candidates.length} tareas completadas hace más de ${days} días?`)) return;
+
+    this.taskCleanInFlight = true;
+    try {
+      for (const [pageId, tasks] of groupTasksByPage(candidates, this.pages.map((page) => page.id))) {
+        const page = this.pages.find((candidate) => candidate.id === pageId);
+        if (!page) continue;
+        const ids = tasks
+          .filter((task) => {
+            const location = findNodeLocation(page.blocks, task.blockId);
+            return Boolean(location && /^DONE\s/i.test(location.parentList[location.index].content));
+          })
+          .map((task) => task.blockId);
+        if (ids.length === 0) continue;
+        page.blocks = removeBlocks(page.blocks, new Set(ids));
+        await this.vault.savePage(page, true);
+      }
+      this.showToast("Tareas completadas borradas");
+      this.refreshVisibleTasks();
+    } finally {
+      this.taskCleanInFlight = false;
+    }
+  }
+
+  private openDrawerSection(name: string): void {
+    // Si había una hoja montada como sección, devolver su markup al scrim
+    // antes de limpiar el cuerpo (si no, closeDrawerSection lo eliminaría).
+    for (const sheet of [this.refs.fsrsSheet, this.refs.decksSheet, this.refs.settingsSheet]) {
+      const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
+      if (editor?.closest("[data-section-view-body]")) sheet.appendChild(editor);
+    }
+    this.currentSection = name;
+    this.updateTaskChip();
+    // «Repaso» no abre un panel: cierra el menú y deja la vista de tarjetas.
+    if (name === "review") {
+      this.closeDrawerSection();
+      this.closeDrawer();
+      return;
+    }
+    if (name === "retention" || name === "decks" || name === "settings") {
+      this.closeDrawerSection();
+      this.closeDrawer();
+      if (name === "retention") this.openFSRSSettings();
+      else if (name === "decks") this.openDecks();
+      else this.openSettings();
+      return;
+    }
+    const view = this.root.querySelector<HTMLElement>("[data-section-view]");
+    if (!view) return;
+    this.closeDrawer();
+    view.hidden = false;
+    this.root.classList.add("has-section");
+    this.root.querySelector<HTMLElement>(".mobile-main")?.classList.add("has-section");
+    const sectionButton = this.root.querySelector<HTMLElement>(`[data-section="${name}"]`);
+    const label = sectionButton?.querySelector<HTMLElement>("strong")?.textContent?.trim()
+      || sectionButton?.textContent?.trim()
+      || name;
+    this.refs.sectionChipName.textContent = label;
+    this.refs.sectionChip.hidden = false;
+    this.refs.reviewControls.hidden = true;
+    this.renderDrawerSection(name, view.querySelector<HTMLElement>("[data-section-view-body]"));
+  }
+
+  private closeDrawerSection(): void {
+    // Devolver al scrim las hojas montadas antes de vaciar el cuerpo: si se
+    // quedan dentro, `replaceChildren()` las elimina del DOM y ya no se pueden
+    // volver a abrir (caso real: entrar a Ajustes desde otra sección llevaba
+    // a Repaso porque el markup del panel ya no existía).
+    for (const sheet of [this.refs.fsrsSheet, this.refs.decksSheet, this.refs.settingsSheet]) {
+      const editor = sheet.querySelector<HTMLElement>(".mobile-editor")
+        ?? this.root.querySelector<HTMLElement>(`[data-section-view-body] > .mobile-editor`);
+      if (editor && editor.closest("[data-section-view-body]")) sheet.appendChild(editor);
+    }
+    // Igual para la limpieza de tareas.
+    if (this.refs.drawerCleanup.parentElement !== this.refs.drawer) {
+      this.refs.drawer.appendChild(this.refs.drawerCleanup);
+    }
+    const chipMain = this.refs.sectionChip.querySelector<HTMLElement>(".mobile-section-chip-main");
+    if (chipMain && this.refs.sectionChipStatus.parentElement !== chipMain) {
+      chipMain.appendChild(this.refs.sectionChipStatus);
+    }
+    if (this.refs.sectionChipCycle.parentElement !== this.refs.sectionChip) {
+      this.refs.sectionChip.appendChild(this.refs.sectionChipCycle);
+    }
+    this.refs.sectionChipStatus.hidden = true;
+    this.refs.sectionChipCycle.hidden = true;
+    const view = this.root.querySelector<HTMLElement>("[data-section-view]");
+    if (view) {
+      view.hidden = true;
+      view.querySelector<HTMLElement>("[data-section-view-body]")?.replaceChildren();
+    }
+    this.root.classList.remove("has-section");
+    this.root.querySelector<HTMLElement>(".mobile-main")?.classList.remove("has-section");
+    this.refs.sectionChip.hidden = true;
+    this.refs.sectionChipName.textContent = "";
+    this.refs.drawerCleanup.hidden = true;
+    this.refs.reviewControls.hidden = false;
+    this.currentSection = "review";
+    this.updateTaskChip();
+  }
+
+  /* Retención, Mazos y Ajustes son secciones bajo el topbar compartido: se
+   * reutiliza el markup de sus hojas, pero se monta dentro del panel de
+   * sección en lugar de dibujar un modal que tape el topbar. */
+  private mountSheetInSection(sheet: HTMLElement, label: string, name: string): void {
+    const view = this.root.querySelector<HTMLElement>("[data-section-view]");
+    const body = view?.querySelector<HTMLElement>("[data-section-view-body]");
+    const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
+    if (!view || !body || !editor) return;
+    this.currentSection = name;
+    this.updateTaskChip();
+    this.refs.drawer.hidden = true;
+    body.replaceChildren(editor);
+    view.hidden = false;
+    this.root.classList.add("has-section");
+    this.root.querySelector<HTMLElement>(".mobile-main")?.classList.add("has-section");
+    this.refs.sectionChipName.textContent = label;
+    this.refs.sectionChip.hidden = false;
+    this.refs.reviewControls.hidden = true;
+    sheet.hidden = true;
+    this.syncOverlayState();
+  }
+
+  private unmountSheetFromSection(sheet: HTMLElement): void {
+    const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
+    if (editor) sheet.appendChild(editor);
+    this.closeDrawerSection();
+    this.syncOverlayState();
+  }
+
+  private renderDrawerSection(name: string, panel: HTMLElement | null): void {
+    if (!panel) return;
+    panel.replaceChildren();
+
+    if (name === "pages") {
+      const search = document.createElement("input");
+      search.type = "search";
+      search.className = "mobile-section-search";
+      search.placeholder = "Buscar páginas...";
+      const list = document.createElement("div");
+      list.className = "mobile-pages-grid";
+      const pagination = document.createElement("div");
+      pagination.className = "mobile-pagination";
+      const pageSize = 20;
+      let pageIndex = 0;
+      const render = (): void => {
+        const query = search.value.trim().toLowerCase();
+        const matches = this.pages.filter((page) => !query || page.title.toLowerCase().includes(query));
+        const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
+        if (pageIndex >= totalPages) pageIndex = totalPages - 1;
+        list.replaceChildren();
+        matches.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).forEach((page) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "mobile-page-item";
+          const title = document.createElement("strong");
+          title.textContent = page.title;
+          const meta = document.createElement("small");
+          meta.textContent = `${page.blockCount ?? page.blocks.length} bloques`;
+          item.append(title, meta);
+          item.addEventListener("click", () => this.openPageEditor(page));
+          list.appendChild(item);
+        });
+        pagination.replaceChildren();
+        const previous = document.createElement("button");
+        previous.type = "button";
+        previous.className = "mobile-page-button";
+        previous.innerHTML = MOBILE_ICONS.arrowLeft;
+        previous.disabled = pageIndex === 0;
+        previous.addEventListener("click", () => { pageIndex -= 1; render(); });
+        const info = document.createElement("span");
+        info.textContent = `${pageIndex + 1} / ${totalPages}`;
+        const next = document.createElement("button");
+        next.type = "button";
+        next.className = "mobile-page-button";
+        next.innerHTML = MOBILE_ICONS.arrowRight;
+        next.disabled = pageIndex >= totalPages - 1;
+        next.addEventListener("click", () => { pageIndex += 1; render(); });
+        pagination.append(previous, info, next);
+      };
+      search.addEventListener("input", () => { pageIndex = 0; render(); });
+      panel.append(search, list, pagination);
+      render();
+      return;
+    }
+
+    if (name === "tasks") {
+      this.renderTasksSection(panel);
+      return;
+    }
+
+    const info = document.createElement("p");
+    info.className = "mobile-section-empty";
+    if (name === "focus") {
+      void this.renderFocusSection(panel);
+      return;
+    } else if (name === "pomodoro") {
+      this.renderPomodoroPanel(panel);
+      return;
+    } else if (name === "about") {
+      this.renderAboutSection(panel);
+      return;
+    } else {
+      info.textContent = `${this.pages.length} páginas en la bóveda. El historial de snapshots se gestiona en Desktop.`;
+    }
+    panel.appendChild(info);
+  }
+
   private openDrawer(): void {
     if (this.busy) return;
+    const previous = this.currentSection;
+    this.closeDrawerSection();
+    this.currentSection = previous;
+    this.refs.drawerCleanup.hidden = true;
     this.refs.drawer.hidden = false;
     this.root
       .querySelector<HTMLElement>("[data-action='menu']")
@@ -2729,8 +3962,7 @@ class MobileReviewApp {
     this.closeDrawer();
     this.applyStoredFontSizes();
     this.updateLanguageButtons();
-    this.refs.settingsSheet.hidden = false;
-    this.syncOverlayState();
+    this.mountSheetInSection(this.refs.settingsSheet, "Ajustes", "settings");
     const selected = this.refs.accentGrid.querySelector<HTMLButtonElement>(
       `[data-accent-option="${this.accent}"]`
     );
@@ -2738,8 +3970,7 @@ class MobileReviewApp {
   }
 
   private closeSettings(): void {
-    this.refs.settingsSheet.hidden = true;
-    this.syncOverlayState();
+    this.unmountSheetFromSection(this.refs.settingsSheet);
   }
 
   /** Mazo cuyos ajustes se editan en la hoja FSRS. */
@@ -2771,6 +4002,10 @@ class MobileReviewApp {
 
   private renderFSRSSettings(): void {
     this.renderFSRSDeckSelect();
+    this.refreshFSRSFields();
+  }
+
+  private refreshFSRSFields(): void {
     const selected = this.selectedFSRSDeck();
     const parameters = selected ? deckFSRSSettings(selected) : this.globalFSRSSettings;
     this.refs.fsrsRetention.value = String(parameters.requestRetention);
@@ -2793,14 +4028,12 @@ class MobileReviewApp {
     this.refs.fsrsStatus.textContent = "";
     this.refs.fsrsRecalcStatus.textContent = "";
     this.updateFSRSRecalcControls();
-    this.refs.fsrsSheet.hidden = false;
-    this.syncOverlayState();
+    this.mountSheetInSection(this.refs.fsrsSheet, "Retención", "retention");
     window.setTimeout(() => this.refs.fsrsRetention.focus(), 30);
   }
 
   private closeFSRSSettings(): void {
-    this.refs.fsrsSheet.hidden = true;
-    this.syncOverlayState();
+    this.unmountSheetFromSection(this.refs.fsrsSheet);
   }
 
   private async saveFSRSSettings(useDefaults = false): Promise<void> {
@@ -3003,213 +4236,45 @@ class MobileReviewApp {
     }
     const { page } = target;
 
-    const sourceRegions = card.imageOcclusions?.length
-      ? card.imageOcclusions
-      : [card.imageOcclusion];
-    let regionIndex = sourceRegions.indexOf(card.imageOcclusion);
-    if (regionIndex < 0) {
-      regionIndex = sourceRegions.findIndex(
-        (region) => JSON.stringify(region) === JSON.stringify(card.imageOcclusion)
-      );
-    }
-    if (regionIndex < 0) regionIndex = 0;
-
-    const current = cloneOcclusionRegion(sourceRegions[regionIndex] ?? card.imageOcclusion);
+    const sourceRegions = card.occlusionAllRegions?.length
+      ? card.occlusionAllRegions
+      : card.imageOcclusions?.length
+        ? card.imageOcclusions
+        : [card.imageOcclusion];
     const regions = sourceRegions.map(cloneOcclusionRegion);
+    const mode = parseOcclusionMode(target.block.content);
+    const source = card.imageSource || card.imageOcclusion.source;
 
+    // Contexto para guardar (idéntico al flujo de escritorio, sin región única).
     this.occlusionEditing = {
       cardId: card.id,
       pageId: page.id,
       blockId: card.blockId,
-      regionIndex,
-      current,
-      draft: cloneOcclusionRegion(current),
-      regions,
     };
 
-    const image = this.refs.occlusionImage;
-    image.onload = null;
-    image.onerror = null;
-    image.removeAttribute("src");
-    this.refs.occlusionStage.classList.remove("has-error");
-    this.refs.occlusionStage.style.removeProperty("width");
-    this.refs.occlusionStage.style.removeProperty("height");
-    this.refs.occlusionMasks.replaceChildren();
+    // Limpia una instancia previa si existía.
+    this.mobileOcclusionEditor?.destroy();
+    this.mobileOcclusionEditor = null;
 
+    this.refs.occlusionHost.replaceChildren();
     this.refs.occlusionEditor.hidden = false;
     this.syncOverlayState();
-    this.renderOcclusionEditor();
 
-    image.onload = () => {
-      if (!this.occlusionEditing || this.occlusionEditing.cardId !== card.id) return;
-      // El stage, las máscaras y el tirador deben medir exactamente lo que mide
-      // la imagen pintada; si no, las fracciones 0..1 se desplazan.
-      this.refs.occlusionStage.style.width = `${image.clientWidth}px`;
-      this.refs.occlusionStage.style.height = `${image.clientHeight}px`;
-      this.renderOcclusionEditor();
-      this.refs.occlusionHandle.focus();
-    };
-    image.onerror = () => {
-      if (!this.occlusionEditing || this.occlusionEditing.cardId !== card.id) return;
-      this.showToast("No se pudo cargar la imagen para editar la oclusión.");
-      this.closeOcclusionEditor();
-    };
-
-    void this.resolveImageUrl(card.imageSource || current.source)
-      .then((url) => {
-        if (!this.occlusionEditing || this.occlusionEditing.cardId !== card.id) return;
-        if (!url) {
-          this.showToast("No se pudo cargar la imagen para editar la oclusión.");
-          this.closeOcclusionEditor();
-          return;
-        }
-        image.src = url;
-      })
-      .catch((error: unknown) => {
-        if (!this.occlusionEditing || this.occlusionEditing.cardId !== card.id) return;
-        console.error("No se pudo resolver la imagen de la oclusión:", error);
-        this.showToast("No se pudo cargar la imagen para editar la oclusión.");
-        this.closeOcclusionEditor();
-      });
-  }
-
-  private renderOcclusionEditor(): void {
-    const context = this.occlusionEditing;
-    if (!context) return;
-
-    const image = this.refs.occlusionImage;
-    const displayRegions = context.regions.map((region, index) =>
-      index === context.regionIndex ? context.draft : region
-    );
-
-    this.refs.occlusionMasks.replaceChildren();
-    if (image.complete && image.naturalWidth > 0 && image.clientWidth > 0) {
-      appendOcclusionMasks(
-        this.refs.occlusionMasks,
-        displayRegions,
-        image,
-        "image-occlusion-mask",
-        context.draft,
-        true
-      );
-    }
-
-    const { x, y, width, height } = context.draft;
-    const handle = this.refs.occlusionHandle;
-    handle.style.left = `${x * 100}%`;
-    handle.style.top = `${y * 100}%`;
-    handle.style.width = `${width * 100}%`;
-    handle.style.height = `${height * 100}%`;
-    const description = `${Math.round(x * 100)}% de izquierda, ${Math.round(y * 100)}% desde arriba, ${Math.round(width * 100)}% × ${Math.round(height * 100)}%`;
-    this.refs.occlusionCoords.textContent = description;
-    handle.setAttribute("aria-valuetext", description);
-  }
-
-  private startOcclusionDrag(event: PointerEvent, mode: OcclusionDragState["mode"]): void {
-    if (!this.occlusionEditing) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    const rect = this.refs.occlusionImage.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    this.occlusionDrag = {
+    this.mobileOcclusionEditor = new MobileOcclusionEditor(this.refs.occlusionHost, {
+      regions,
       mode,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      stageWidth: rect.width,
-      stageHeight: rect.height,
-      region: cloneOcclusionRegion(this.occlusionEditing.draft),
-    };
-    try {
-      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    } catch {
-      // Si el navegador no soporta captura, los listeners globales siguen sirviendo.
-    }
-    document.addEventListener("pointermove", this.onOcclusionPointerMove, { passive: false });
-    document.addEventListener("pointerup", this.onOcclusionPointerUp);
-    document.addEventListener("pointercancel", this.onOcclusionPointerUp);
-  }
-
-  private readonly onOcclusionPointerMove = (event: PointerEvent): void => {
-    const drag = this.occlusionDrag;
-    const context = this.occlusionEditing;
-    if (!drag || !context || event.pointerId !== drag.pointerId) return;
-    event.preventDefault();
-
-    const dx = (event.clientX - drag.startX) / drag.stageWidth;
-    const dy = (event.clientY - drag.startY) / drag.stageHeight;
-    const start = drag.region;
-
-    if (drag.mode === "resize") {
-      const width = Math.min(1 - start.x, Math.max(0.02, start.width + dx));
-      const height = Math.min(1 - start.y, Math.max(0.02, start.height + dy));
-      const scaleX = start.width > 0 ? width / start.width : 1;
-      const scaleY = start.height > 0 ? height / start.height : 1;
-      context.draft = clampImageOcclusionRegion({
-        ...start,
-        width,
-        height,
-        points: start.points?.map((point) => ({
-          x: start.x + (point.x - start.x) * scaleX,
-          y: start.y + (point.y - start.y) * scaleY,
-        })),
-      });
-    } else {
-      const x = Math.min(1 - start.width, Math.max(0, start.x + dx));
-      const y = Math.min(1 - start.height, Math.max(0, start.y + dy));
-      const actualDx = x - start.x;
-      const actualDy = y - start.y;
-      context.draft = clampImageOcclusionRegion({
-        ...start,
-        x,
-        y,
-        points: start.points?.map((point) => ({
-          x: Math.min(1, Math.max(0, point.x + actualDx)),
-          y: Math.min(1, Math.max(0, point.y + actualDy)),
-        })),
-      });
-    }
-    this.renderOcclusionEditor();
-  };
-
-  private readonly onOcclusionPointerUp = (): void => {
-    this.occlusionDrag = null;
-    document.removeEventListener("pointermove", this.onOcclusionPointerMove);
-    document.removeEventListener("pointerup", this.onOcclusionPointerUp);
-    document.removeEventListener("pointercancel", this.onOcclusionPointerUp);
-  };
-
-  private nudgeOcclusionFromKeyboard(event: KeyboardEvent): void {
-    const context = this.occlusionEditing;
-    if (!context || !event.key.startsWith("Arrow")) return;
-    const step = event.shiftKey ? 0.02 : 0.01;
-    const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
-    const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
-    if (dx === 0 && dy === 0) return;
-    event.preventDefault();
-
-    const start = context.draft;
-    const x = Math.min(1 - start.width, Math.max(0, start.x + dx));
-    const y = Math.min(1 - start.height, Math.max(0, start.y + dy));
-    const actualDx = x - start.x;
-    const actualDy = y - start.y;
-    context.draft = clampImageOcclusionRegion({
-      ...start,
-      x,
-      y,
-      points: start.points?.map((point) => ({
-        x: Math.min(1, Math.max(0, point.x + actualDx)),
-        y: Math.min(1, Math.max(0, point.y + actualDy)),
-      })),
+      source,
+      resolveImageUrl: (imageSource) => this.resolveImageUrl(imageSource),
+      onSave: () => { void this.saveOcclusionEditor(); },
+      onCancel: () => this.closeOcclusionEditor(),
+      onError: (message) => this.showToast(message),
     });
-    this.renderOcclusionEditor();
   }
 
   private async saveOcclusionEditor(): Promise<void> {
     const context = this.occlusionEditing;
-    if (!context) return;
+    const editor = this.mobileOcclusionEditor;
+    if (!context || !editor) return;
     const page = this.pages.find((candidate) => candidate.id === context.pageId);
     if (!page) {
       this.showToast("La nota ya no está disponible.");
@@ -3223,19 +4288,12 @@ class MobileReviewApp {
 
     const block = location.parentList[location.index];
     const previousContent = block.content;
-    const updatedContent = updateImageOcclusionInContent(
-      block.content,
-      context.current,
-      context.draft,
-      context.regionIndex
-    );
+    const regionsToSave = assignOcclusionGroupIds(editor.getRegions().map(cloneOcclusionRegion));
+    const withRegions = replaceImageOcclusionsInContent(block.content, regionsToSave);
+    const updatedContent = setOcclusionModeInContent(withRegions, editor.getMode());
     if (updatedContent === block.content) {
-      if (JSON.stringify(context.current) === JSON.stringify(context.draft)) {
-        this.closeOcclusionEditor();
-        this.showToast("La oclusión no cambió.");
-      } else {
-        this.showToast("No se pudo actualizar la oclusión del bloque.");
-      }
+      this.closeOcclusionEditor();
+      this.showToast("La oclusión no cambió.");
       return;
     }
     block.content = updatedContent;
@@ -3261,21 +4319,17 @@ class MobileReviewApp {
   }
 
   private closeOcclusionEditor(): void {
-    this.onOcclusionPointerUp();
+    this.mobileOcclusionEditor?.destroy();
+    this.mobileOcclusionEditor = null;
     this.occlusionEditing = null;
-    this.occlusionDrag = null;
-    this.refs.occlusionImage.onload = null;
-    this.refs.occlusionImage.onerror = null;
-    this.refs.occlusionImage.removeAttribute("src");
-    this.refs.occlusionStage.style.removeProperty("width");
-    this.refs.occlusionStage.style.removeProperty("height");
-    this.refs.occlusionMasks.replaceChildren();
     this.refs.occlusionEditor.hidden = true;
-    this.refs.occlusionStage.classList.remove("has-error");
+    this.refs.occlusionHost.replaceChildren();
     this.syncOverlayState();
   }
 
   private render(): void {
+    const visibleCard = this.manager.getCurrentCard();
+    if (visibleCard) this.manager.materializeCard(visibleCard);
     const total = this.manager.getCardsCount();
     const index = this.manager.getCurrentIndex();
     const card = this.manager.getCurrentCard();
@@ -3293,7 +4347,8 @@ class MobileReviewApp {
     this.refs.reveal.hidden = false;
     this.refs.edit.hidden = true;
     this.refs.type.hidden = false;
-    this.refs.source.hidden = false;
+    // La nota se muestra junto al bloque parental, como en Desktop.
+    this.refs.source.hidden = true;
     this.refs.fsrs.hidden = false;
     this.refs.parent.hidden = true;
     this.refs.parent.textContent = "";
@@ -3341,6 +4396,8 @@ class MobileReviewApp {
     this.refs.counter.textContent = `${index + 1} / ${total}`;
     this.refs.progress.style.width = `${progress}%`;
     this.refs.progress.parentElement?.setAttribute("aria-valuenow", String(Math.round(progress)));
+    this.ribbonCardProgress = total > 0 ? index / total : 0;
+    this.updateRibbons();
     this.refs.type.textContent = card.cardType === "image-occlusion"
       ? "IMAGEN"
       : card.cardType === "cloze"
@@ -3352,13 +4409,21 @@ class MobileReviewApp {
       : `S ${card.fsrs.stability}d · D ${card.fsrs.difficulty} · ${card.fsrs.reps} reps`;
     const parentContent = card.parentContent?.trim() || "";
     this.refs.parent.replaceChildren();
+    const context = document.createElement("span");
+    context.textContent = card.pageTitle;
     if (parentContent) {
+      const arrow = document.createElement("span");
+      arrow.className = "mobile-parent-arrow";
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
       const text = document.createElement("span");
       text.innerHTML = sanitizeHtml(parentContent);
       this.hydrateCardImages(text);
-      this.refs.parent.appendChild(text);
+      context.append(arrow, text);
     }
-    this.refs.parent.hidden = parentContent.length === 0;
+    this.refs.parent.appendChild(context);
+    this.refs.parent.hidden = false;
 
     if (card.cardType === "image-occlusion") {
       this.refs.question.appendChild(this.createImagePreview(card, revealed));
@@ -3410,15 +4475,25 @@ class MobileReviewApp {
     this.refs.counter.textContent = `${this.manager.getCards().length} tarjetas`;
     this.refs.progress.style.width = "100%";
     this.refs.progress.parentElement?.setAttribute("aria-valuenow", "100");
+    this.ribbonCardProgress = 1;
+    this.updateRibbons();
   }
 
   private createImagePreview(card: Flashcard, revealed: boolean): HTMLDivElement {
     const viewport = document.createElement("div");
     viewport.className = "mobile-image-viewport";
 
+    const imageRow = document.createElement("div");
+    imageRow.className = "mobile-image-row";
+    viewport.appendChild(imageRow);
+
+    const scroller = document.createElement("div");
+    scroller.className = "mobile-image-scroller";
+    imageRow.appendChild(scroller);
+
     const preview = document.createElement("div");
     preview.className = "mobile-image-preview";
-    viewport.appendChild(preview);
+    scroller.appendChild(preview);
 
     // Zoom de repaso: la imagen y la capa de máscaras escalan en la misma
     // proporción (las máscaras son fracciones del tamaño del dibujo), así
@@ -3435,13 +4510,13 @@ class MobileReviewApp {
     zoomOutButton.type = "button";
     zoomOutButton.className = "mobile-image-zoom-button";
     zoomOutButton.title = "Reducir";
-    zoomOutButton.textContent = "−";
+    zoomOutButton.innerHTML = MOBILE_ICONS.minus;
     zoomOutButton.disabled = true;
     const zoomInButton = document.createElement("button");
     zoomInButton.type = "button";
     zoomInButton.className = "mobile-image-zoom-button";
     zoomInButton.title = "Ampliar";
-    zoomInButton.textContent = "+";
+    zoomInButton.innerHTML = MOBILE_ICONS.plus;
     zoomInButton.disabled = true;
 
     const zoomWrap = document.createElement("div");
@@ -3478,14 +4553,19 @@ class MobileReviewApp {
       }
     };
 
-    const regions = card.imageOcclusions?.length
-      ? card.imageOcclusions
-      : card.imageOcclusion
-        ? [card.imageOcclusion]
-        : [];
-    // En la respuesta se muestra únicamente la imagen limpia, sin máscaras ni
-    // contornos: la oclusión solo tiene sentido durante la pregunta.
-    const visibleMasks = revealed ? [] : regions;
+    const allRegions = card.occlusionAllRegions?.length
+      ? card.occlusionAllRegions
+      : card.imageOcclusions?.length
+        ? card.imageOcclusions
+        : card.imageOcclusion
+          ? [card.imageOcclusion]
+          : [];
+    const visibleMasks = selectOcclusionMasks(
+      allRegions,
+      card.imageOcclusion,
+      card.occlusionMode ?? "hide-one",
+      revealed
+    );
 
     const layer = document.createElement("div");
     layer.className = "mobile-image-mask-layer";
@@ -3499,7 +4579,7 @@ class MobileReviewApp {
           visibleMasks,
           image,
           "image-occlusion-mask",
-          revealed ? undefined : card.imageOcclusion,
+          revealed ? undefined : (card.imageOcclusions?.length ? card.imageOcclusions : card.imageOcclusion),
           // La capa se estira con la imagen: el zoom mantiene las máscaras
           // alineadas con su zona.
           true
@@ -3525,17 +4605,17 @@ class MobileReviewApp {
     // Pan por arrastre cuando el zoom saca parte de la imagen del contenedor.
     viewport.addEventListener("pointerdown", (event) => {
       if (!viewport.classList.contains("is-zoomed")) return;
-      if (viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight) return;
-      const startLeft = viewport.scrollLeft;
-      const startTop = viewport.scrollTop;
+      if (scroller.scrollWidth <= scroller.clientWidth && scroller.scrollHeight <= scroller.clientHeight) return;
+      const startLeft = scroller.scrollLeft;
+      const startTop = scroller.scrollTop;
       const startX = event.clientX;
       const startY = event.clientY;
       viewport.classList.add("is-panning");
       viewport.setPointerCapture(event.pointerId);
       const onMove = (moveEvent: PointerEvent): void => {
         moveEvent.preventDefault();
-        viewport.scrollLeft = startLeft + startX - moveEvent.clientX;
-        viewport.scrollTop = startTop + startY - moveEvent.clientY;
+        scroller.scrollLeft = startLeft + startX - moveEvent.clientX;
+        scroller.scrollTop = startTop + startY - moveEvent.clientY;
       };
       const onEnd = (): void => {
         viewport.classList.remove("is-panning");
@@ -3548,7 +4628,7 @@ class MobileReviewApp {
       viewport.addEventListener("pointercancel", onEnd);
     });
 
-    viewport.appendChild(zoomWrap);
+    imageRow.appendChild(zoomWrap);
 
     void this.resolveImageUrl(card.imageSource)
       .then((url) => {
@@ -3605,7 +4685,17 @@ class MobileReviewApp {
     // Si los escapes URI no son válidos se conserva la ruta literal.
     const decoded = decodeImageSource(source);
 
-    if (!isTauri()) return decoded;
+    if (!isTauri()) {
+      // Modo web (sin Tauri): los adjuntos `assets/…` se guardan como blobs en
+      // IndexedDB; resolver a URL de objeto cargable (como hace escritorio).
+      // Antes se devolvía `decoded` crudo y la imagen (y la oclusión) no cargaba.
+      const webUrl = await getWebAttachmentUrl(decoded);
+      if (webUrl) return webUrl;
+      const cachedWeb = this.imageUrls.get(source);
+      if (cachedWeb) return cachedWeb;
+      this.imageUrls.set(source, decoded);
+      return decoded;
+    }
 
     const root = this.vault.getActiveRootPath();
     if (isSafVaultRoot(root)) {

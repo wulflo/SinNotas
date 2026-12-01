@@ -269,6 +269,14 @@ Una tarjeta nace de un bullet. Hay tres formas principales:
    oculta y se pregunta. Añade `#card` para que el bullet sea una tarjeta.
 4. **Oclusión de imagen:** inserta una imagen y dibuja zonas rectangulares,
    elípticas o poligonales para ocultar partes. Cada zona puede tener una pista.
+   Arrastra desde fuera de la imagen (o, con la herramienta **Seleccionar**,
+   desde cualquier punto del lienzo) para elegir varias zonas a la vez. Un
+   clic fija el ancla, **Shift + clic** selecciona el rango consecutivo y
+   **Ctrl + clic** alterna una zona suelta; también están **Ctrl+A** para todas
+   y **G** para agrupar. Pulsa **Agrupar selección**
+   para que se pregunten juntas como una sola tarjeta (pulsa **Desagrupar** para
+   separarlas). En **Modo** puedes elegir *ocultar uno, pedir uno* o *ocultar
+   todos, pedir uno* (equivalente a *Hide One / Hide All, Guess One* de Anki).
 
 También puedes usar los atajos **Alt + R** (crear tarjeta básica) y
 **Alt + T** (quitar marcadores) con el cursor en un bullet o con
@@ -310,6 +318,15 @@ iniciales engañosos.
 2. Pulsa **Mostrar respuesta** (o la barra espaciadora).
 3. Califica con **Otra vez**, **Difícil**, **Bien** o **Fácil**.
 4. La tarjeta se reprograma y aparece la siguiente.
+
+Las tarjetas aparecen **cuando su vencimiento ya pasó o es justo ahora**, con
+precisión de minutos (no por día): una tarjeta programada dentro de 2 o 5
+minutos no aparece hasta ese momento. Si una calificación la pospone (por
+ejemplo «Otra vez» con paso de 1 minuto), no vuelve a la cola hasta que pase
+ese tiempo; en escritorio y en móvil se rechequea automáticamente cada 30
+segundos. Las tarjetas nuevas pasan por pasos cortos de aprendizaje (por
+defecto 1 y 10 minutos) antes de entrar en el ciclo de repaso, por lo que su
+primer vencimiento es exacto.
 
 Puedes deshacer y rehacer el último repaso con los botones de la cabecera o con
 los atajos configurados. El contador y el anillo de progreso muestran cuántas
@@ -429,7 +446,6 @@ activa, calculados desde el diario fragmentado `.sinnotas/progress/reviews/`. Lo
   crecen con la ventana; el selector es proporcional al ancho de la interfaz.
 - **Idioma de la interfaz:** automático, español, inglés o chino.
 - **Tema:** claro u oscuro.
-- **Estilo visual:** Aero, Simple o Dracula.
 - **Color de interfaz:** once acentos.
 - **Tipografía:** Sans, Serif, Mono, Dyslexic o una fuente instalada.
 - **Tamaño de texto:** interfaz, editor, títulos y tarjetas por separado.

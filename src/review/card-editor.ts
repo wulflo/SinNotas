@@ -40,10 +40,8 @@ const cardEditorOverlay = document.getElementById("card-editor-overlay") as HTML
 const btnEditFlashcard = document.getElementById("btn-edit-flashcard") as HTMLButtonElement | null;
 const cardEditorTitle = document.getElementById("card-editor-title") as HTMLHeadingElement | null;
 const cardEditorQuestionField = document.getElementById("card-editor-question-field") as HTMLLabelElement | null;
-const cardEditorAnswerField = document.getElementById("card-editor-answer-field") as HTMLLabelElement | null;
 const cardEditorTextField = document.getElementById("card-editor-text-field") as HTMLLabelElement | null;
 const cardEditorQuestion = document.getElementById("card-editor-question") as HTMLTextAreaElement | null;
-const cardEditorAnswer = document.getElementById("card-editor-answer") as HTMLTextAreaElement | null;
 const cardEditorText = document.getElementById("card-editor-text") as HTMLTextAreaElement | null;
 const cardEditorChildren = document.getElementById("card-editor-children") as HTMLDivElement | null;
 const cardEditorRows = document.getElementById("card-editor-rows") as HTMLDivElement | null;
@@ -64,10 +62,9 @@ interface CardEditorTarget {
 let cardEditorTarget: CardEditorTarget | null = null;
 let cardEditorRowsState: CardMiniEditorRow[] = [];
 
-function cardEditorFields(): { question: string; answer: string; text: string } {
+function cardEditorFields(): { question: string; text: string } {
   return {
     question: cardEditorQuestion?.value ?? "",
-    answer: cardEditorAnswer?.value ?? "",
     text: cardEditorText?.value ?? "",
   };
 }
@@ -153,16 +150,12 @@ function openCardEditor(): void {
   }
   const isBasic = card.cardType === "basic";
   const fields = FlashcardsManager.readEditableFields(target.block.content, card.cardType);
-  // En una tarjeta básica con bullets hijos la respuesta ya son los hijos
-  // (scanPages usa formatChildAnswerList); mostrar «Respuesta» es un cuadro
-  // vacío que además invita a sobreescribirla. Solo se muestra si hay `::`.
-  const answerFromChildren = isBasic && target.block.children.length > 0 && !fields.answer;
+  // «Respuesta» solo para básicas inline con `::`; si hay hijos, ellos son la
+  // respuesta y se editan en «Bullets hijos» (regla compartida con Mobile).
   if (cardEditorQuestionField) cardEditorQuestionField.hidden = !isBasic;
-  if (cardEditorAnswerField) cardEditorAnswerField.hidden = !isBasic || answerFromChildren;
   // En cloze la raíz se edita dentro del minieditor, junto a sus bullets hijos.
   if (cardEditorTextField) cardEditorTextField.hidden = true;
   if (cardEditorQuestion) cardEditorQuestion.value = fields.question;
-  if (cardEditorAnswer) cardEditorAnswer.value = fields.answer;
   if (cardEditorText) cardEditorText.value = fields.text;
   if (cardEditorTitle) cardEditorTitle.innerText = translate("Editar tarjeta");
   cardEditorTarget = {
@@ -176,8 +169,7 @@ function openCardEditor(): void {
   renderCardEditorRows(target.block, !isBasic);
   host.mountOverlay(cardEditorOverlay);
   window.setTimeout(() => {
-    if (isBasic && !cardEditorAnswerField?.hidden) cardEditorAnswer?.focus();
-    else if (isBasic) cardEditorQuestion?.focus();
+    if (isBasic) cardEditorQuestion?.focus();
     else cardEditorRows?.querySelector<HTMLTextAreaElement>("textarea:not([readonly])")?.focus();
   }, 30);
 }

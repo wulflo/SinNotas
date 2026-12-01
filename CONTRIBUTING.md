@@ -153,7 +153,6 @@ It is organized by banner comments. When editing, jump to the banner rather than
 | **MOVIMIENTO DE MENÚS** | Context-menu positioning and viewport clamping. |
 | **TOAST NOTIFICATION** | The single `showToast()` implementation. |
 | **GUARDADO AL CERRAR** | Flush pending edits and persist caches before the window closes. |
-| **THEME & TYPOGRAPHY MANAGEMENT** | Theme (`sinnotas-theme`), visual style (`sinnotas-visual`), accent, font family, page width, font sizes and system-font enumeration. |
 | **MAZOS PERSONALIZADOS: UI Y ESTADO** | Deck manager UI, filters, counts and lifecycle. |
 | **ACTUALIZACIONES** | Desktop updater UI, install-kind detection and the Android APK download path. |
 | **CONCEPT MAP** | Concept-map modal and its data derivation. |
@@ -281,9 +280,7 @@ All styling is plain CSS: no Sass, no CSS modules, no Tailwind. Files are loaded
 
 1. `katex/dist/katex.min.css` — math.
 2. `src/style.css` — base tokens (`--ls-*`), layout, sidebar, editor, all component styles and responsive rules.
-3. `src/material-aero.css` — Material 3 “Aero” layer: derives `--md-*` / `--ma-*` roles from `--ls-accent`.
-4. `src/theme-lino.css` — light, flat visual theme. Redefines tokens under `:root[data-visual="lino"]`.
-5. `src/theme-dracula.css` — dark Dracula theme. Same token-layer strategy under `:root[data-visual="dracula"]`.
+3. `src/style.css` — Material 3 “tema” layer: derives `--md-*` / `--ma-*` roles from `--ls-accent`.
 6. `src/pdf.css` — PDF reader and split-view styles.
 7. `src/bibliography.css` — bibliography view styles, imported next to the bibliography module logic.
 
@@ -293,7 +290,6 @@ The theme system is a **token layer**, not a set of duplicated components:
 
 - `--ls-*` are the semantic tokens: surfaces, text roles, borders, accent, accent tint, radii and font scale.
 - `--md-*` and `--ma-*` are Material roles derived from `--ls-accent` with `color-mix()`.
-- `theme-lino.css` and `theme-dracula.css` only redefine tokens under `[data-visual]`; they should not re-implement components.
 - `style.css` still contains the base component rules. Add new component styles there (or in the view-specific file) using existing tokens.
 
 `style.css` is divided by banner comments, including **TYPOGRAPHY MODES**, **COLLAPSIBLE SIDEBAR**, **MAIN WORKSPACE**, **SETTINGS DROPDOWN MENU**, **VIEWS CONTAINER**, **CANVAS & OUTLINER**, **OUTLINER BLOCKS**, **MATH & CODE**, **BACKLINKS / REFERENCES**, **CONTEXT MENUS**, **KANBAN BOARD VIEW**, **PAGE HISTORY MODAL**, **CONCEPT MAP MODAL**, **TOAST NOTIFICATION**, **IMAGE OCCLUSION**, **VAULT MANAGER**, **KEYBOARD SHORTCUTS MODAL**, **FLASHCARDS**, **GRAPH VIEW**, **ALL PAGES & JOURNALS**, **GRAPH SETTINGS**, **TRANSICIONES SUAVES**, **MÓVIL: EDITOR COMPLETO**, **ACTUALIZACIONES** and **SIDEBAR EN MOSAICO**.
@@ -387,7 +383,7 @@ Everything user-authored stays in the vault. Internal state is namespaced:
 | `<vault>/assets/pdfs/` | PDFs copied or imported into the vault. |
 | `<vault>/assets/` | Images and other attachments referenced by notes. |
 
-Browser-stored preferences (all prefixed `sinnotas-`) live in `localStorage`: theme, visual style, accent, typography, page width, language, deck filters, Kanban hidden-completed, Pomodoro settings, graph settings, settings tab, vault registry (`sinnotas-vault-registry-v1`) and the in-memory page cache (`sinnotas-vault-v4`). The Rust app config directory stores `approved-vault-roots.json`. The Android updater writes `SinNotas-update.apk` to the app cache before moving it to Downloads.
+Browser-stored preferences (all prefixed `sinnotas-`) live in `localStorage`: theme, accent, typography, page width, language, deck filters, Kanban hidden-completed, Pomodoro settings, graph settings, settings tab, vault registry (`sinnotas-vault-registry-v1`) and the in-memory page cache (`sinnotas-vault-v4`). The Rust app config directory stores `approved-vault-roots.json`. The Android updater writes `SinNotas-update.apk` to the app cache before moving it to Downloads.
 
 ### Tauri configuration and security boundaries
 
@@ -431,7 +427,6 @@ Generated directories (`dist/`, `src-tauri/target/`, `src-tauri/gen/android`, `s
 - **New setting** — add the control to the settings markup, read/write it in the **THEME & TYPOGRAPHY MANAGEMENT** or relevant `desktop.ts` section, persist it under a `sinnotas-*` key, and translate the labels.
 - **New Rust command** — implement it in `lib.rs`, validate every path with the existing resolvers, add it to `generate_handler!`, expose a typed wrapper in `src/`, and add unit tests for the validation rules. If it crosses a permission boundary, update the capability files.
 - **New persisted field** — extend `types.ts`, the Rust structs in `lib.rs` / `metadata_cache.rs`, the cache invalidation logic and the serializer, then add migration/validation tests. Old caches must be discarded safely.
-- **New theme** — add a token-only CSS file under `src/`, import it after the existing themes in `desktop.ts`, register the `data-visual` value in the appearance settings, and verify light/dark and accent variants without duplicating component rules.
 - **New bibliography field** — add the frontmatter constant in `views/bibliography.ts`, mapping, validation, detail UI, lookup sanitization and tests.
 - **New keyboard shortcut** — register it in the **GLOBAL KEYBOARD SHORTCUTS** section (desktop) or the review key handler (mobile), make sure it does not fire while typing in an input, and document it in the shortcuts modal.
 - **New translation** — add the Spanish key plus English/Chinese entries in `i18n.ts`; never hard-code translated text in views.

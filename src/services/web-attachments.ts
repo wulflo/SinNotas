@@ -1,12 +1,12 @@
 /**
- * Attachments del modo web (sin Tauri): se guardan como blobs en IndexedDB y
- * el bloque Markdown apunta a una ruta virtual `attachments/...`, igual que en
- * escritorio apunta a `assets/...`. Así el editor nunca muestra base64.
+ * Imágenes del modo web (sin Tauri): se guardan como blobs en IndexedDB y el
+ * bloque Markdown apunta a `assets/...`, la misma carpeta que en escritorio.
+ * Así el editor nunca muestra base64 y las notas son portables entre modos.
  */
 
 const DB_NAME = "sinnotas-web-attachments";
 const STORE = "files";
-const PREFIX = "attachments/";
+const PREFIX = "assets/";
 const memory = new Map<string, Blob>();
 const objectUrls = new Map<string, string>();
 

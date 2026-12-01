@@ -3,7 +3,14 @@ import {
   CONTROLLER_PRESETS,
   CONTROLLER_TYPE_OPTIONS,
   buttonLabelsFor,
+  conflictingGamepadBindings,
+  axisButtonState,
+  defaultGamepadProfile,
+  parseGamepadProfile,
   pressedButtonIndexes,
+  serializeGamepadProfile,
+  GamepadStateTracker,
+  legacyGamepadBinding,
   type ControllerType,
 } from "./gamepad";
 
@@ -106,5 +113,91 @@ describe("pressedButtonIndexes", () => {
   it("acepta gatillos con recorrido -1..1 en mandos no estándar", () => {
     const buttons = Array.from({ length: 8 }, () => fakeButton());
     expect(pressedButtonIndexes(buttons, axes([0, 0, 0, 0, 0.8, -1]), "")).toEqual(new Set([6]));
+  });
+});
+
+describe("GamepadStateTracker", () => {
+  const buttons = (pressed: number[]): GamepadButton[] =>
+    Array.from({ length: 16 }, (_, index) => fakeButton(0, pressed.includes(index)));
+
+  it("reporta el flanco de subida una sola vez", () => {
+    const tracker = new GamepadStateTracker();
+    expect(tracker.update(buttons([0]), [], "standard").pressed).toEqual([0]);
+    expect(tracker.update(buttons([0]), [], "standard").pressed).toEqual([]);
+  });
+
+  it("reporta también el flanco de bajada", () => {
+    const tracker = new GamepadStateTracker();
+    tracker.update(buttons([1]), [], "standard");
+    expect(tracker.update(buttons([]), [], "standard").released).toEqual([1]);
+  });
+
+  it("al desconectar, reset hace que el siguiente botón cuente como pulsación", () => {
+    const tracker = new GamepadStateTracker();
+    tracker.update(buttons([2]), [], "standard");
+    tracker.reset();
+    expect(tracker.update(buttons([2]), [], "standard").pressed).toEqual([2]);
+  });
+});
+
+describe("axisButtonState (histéresis)", () => {
+  it("no oscila alrededor del umbral", () => {
+    expect(axisButtonState(0.55, false)).toBe(false);
+    expect(axisButtonState(0.65, false)).toBe(true);
+    expect(axisButtonState(0.45, true)).toBe(true);
+    expect(axisButtonState(0.35, true)).toBe(false);
+  });
+});
+
+describe("perfil de gamepad", () => {
+  it("rechaza JSON corrupto y versiones desconocidas", () => {
+    expect(parseGamepadProfile("no es JSON").bindings.again).toBeNull();
+    expect(parseGamepadProfile('{"version":99}').bindings.again).toBeNull();
+    expect(parseGamepadProfile(null).enabled).toBe(false);
+  });
+
+  it("conserva solo índices enteros no negativos y tipos conocidos", () => {
+    const raw = JSON.stringify({
+      version: 1,
+      controllerType: "xbox",
+      enabled: true,
+      bindings: { again: 3, hard: -1, good: 2.5, easy: 7 },
+    });
+    const profile = parseGamepadProfile(raw);
+    expect(profile.enabled).toBe(true);
+    expect(profile.controllerType).toBe("xbox");
+    expect(profile.bindings).toMatchObject({ again: 3, hard: null, good: null, easy: 7 });
+    expect(profile.bindings.showAnswer).toBeNull();
+  });
+
+  it("round-trip por JSON", () => {
+    const profile = defaultGamepadProfile();
+    profile.enabled = true;
+    profile.bindings.again = 1;
+    expect(parseGamepadProfile(serializeGamepadProfile(profile))).toEqual(profile);
+  });
+
+  it("detecta índices duplicados", () => {
+    const profile = defaultGamepadProfile();
+    profile.bindings.again = 0;
+    profile.bindings.good = 0;
+    profile.bindings.easy = 3;
+    expect(conflictingGamepadBindings(profile)).toEqual([
+      { index: 0, actions: ["again", "good"] },
+    ]);
+  });
+});
+
+describe("legacyGamepadBinding", () => {
+  it("una clave ausente no se convierte en el botón 0", () => {
+    expect(legacyGamepadBinding(null)).toBeNull();
+    expect(legacyGamepadBinding("")).toBeNull();
+  });
+
+  it("acepta solo índices enteros no negativos", () => {
+    expect(legacyGamepadBinding("7")).toBe(7);
+    expect(legacyGamepadBinding("-1")).toBeNull();
+    expect(legacyGamepadBinding("2.5")).toBeNull();
+    expect(legacyGamepadBinding("basura")).toBeNull();
   });
 });

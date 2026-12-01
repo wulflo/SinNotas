@@ -22,8 +22,11 @@ export interface AppModeEnvironment {
  * `fullEditor` fuerza el editor completo en la APK. Las dos se escriben de
  * forma atómica para que el cambio sea reversible en cualquier dirección.
  */
-export const REVIEW_MODE_STORAGE_KEY = "sinnotas-review-mode";
-export const FULL_EDITOR_STORAGE_KEY = "sinnotas-mobile-full-mode";
+export const MOBILE_MODE_STORAGE_KEY = "sinnotas-review-mode";
+export const DESKTOP_MODE_STORAGE_KEY = "sinnotas-mobile-full-mode";
+/** Alias históricos: las claves no cambian para no perder la preferencia. */
+export const REVIEW_MODE_STORAGE_KEY = MOBILE_MODE_STORAGE_KEY;
+export const FULL_EDITOR_STORAGE_KEY = DESKTOP_MODE_STORAGE_KEY;
 
 export interface SurfaceRequest {
   review: boolean;
@@ -67,19 +70,67 @@ function writeSurfaceRequest(request: SurfaceRequest, storage: SurfaceStorage | 
   }
 }
 
-/** Solicita el modo repaso (también desde una build de escritorio). */
-export function requestReviewMode(
+/** Fuerza la superficie Mobile (también desde una build de escritorio). */
+export function requestMobileMode(
   storage: SurfaceStorage | null = defaultSurfaceStorage()
 ): void {
   writeSurfaceRequest({ review: true, fullEditor: false }, storage);
 }
 
-/** Solicita el editor completo (también desde la APK de repaso). */
-export function requestDesktopEditor(
+/** Fuerza la superficie Desktop (también desde la APK). */
+export function requestDesktopMode(
   storage: SurfaceStorage | null = defaultSurfaceStorage()
 ): void {
   writeSurfaceRequest({ review: false, fullEditor: true }, storage);
 }
+
+/** Alias históricos usados por el código de transición. */
+export const requestReviewMode = requestMobileMode;
+export const requestDesktopEditor = requestDesktopMode;
+
+export type MobileModule = "fullEditor" | "modeSwitch" | "documents" | "decks" | "fsrs" | "updates";
+export const MOBILE_MODULES_KEY = "sinnotas-mobile-modules";
+
+/** Módulos apagados por defecto en la superficie Mobile. */
+const DEFAULT_MOBILE_MODULES: Record<MobileModule, boolean> = {
+  fullEditor: false,
+  modeSwitch: false,
+  documents: false,
+  decks: true,
+  fsrs: true,
+  updates: true,
+};
+
+export function readMobileModules(storage: SurfaceStorage | null = defaultSurfaceStorage()): Record<MobileModule, boolean> {
+  const result = { ...DEFAULT_MOBILE_MODULES };
+  try {
+    const raw = storage?.getItem(MOBILE_MODULES_KEY);
+    if (raw) Object.assign(result, JSON.parse(raw));
+  } catch {
+    // Preferencia corrupta: se ignoran los módulos guardados.
+  }
+  return result;
+}
+
+export function setMobileModule(
+  name: MobileModule,
+  enabled: boolean,
+  storage: SurfaceStorage | null = defaultSurfaceStorage()
+): void {
+  const modules = readMobileModules(storage);
+  modules[name] = enabled;
+  try {
+    storage?.setItem(MOBILE_MODULES_KEY, JSON.stringify(modules));
+  } catch {
+    // No bloquear la app si no se puede persistir la preferencia.
+  }
+}
+
+/** Nombre visible de cada superficie. */
+export const SURFACE_LABELS: Record<AppMode, string> = {
+  desktop: "Desktop",
+  flashcards: "Mobile",
+};
 
 /**
  * Resuelve la superficie final combinando el modo de compilación/plataforma

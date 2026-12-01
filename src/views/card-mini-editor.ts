@@ -53,7 +53,7 @@ export function cardMiniEditorRows(
 export function applyCardMiniEditor(
   block: BlockNode,
   cardType: FlashcardType,
-  fields: { question: string; answer: string; text: string },
+  fields: { question: string; text: string },
   rows: readonly Pick<CardMiniEditorRow, "id" | "text" | "isImage">[]
 ): BlockNode {
   const clone = cloneTree([block])[0];
@@ -72,7 +72,6 @@ export function applyCardMiniEditor(
       if (text !== undefined && node.type === "text") {
         node.content = FlashcardsManager.applyCardEdit(node.content, "cloze", {
           question: "",
-          answer: "",
           text,
         });
       }

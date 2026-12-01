@@ -63,7 +63,7 @@ describe("applyCardMiniEditor", () => {
     const updated = applyCardMiniEditor(
       card,
       "cloze",
-      { question: "", answer: "", text: "" },
+      { question: "", text: "" },
       rows
     );
 
@@ -79,14 +79,14 @@ describe("applyCardMiniEditor", () => {
   });
 
   it("conserva la pregunta y respuesta de una tarjeta básica", () => {
-    const basic = block("b-basic", "Vieja :: Respuesta #card\ncard-s:: 4");
+    const basic = block("b-basic", "Vieja #card\ncard-s:: 4");
     const updated = applyCardMiniEditor(
       basic,
       "basic",
-      { question: "Nueva", answer: "Otra", text: "" },
+      { question: "Nueva", text: "" },
       []
     );
-    expect(updated.content.split("\n")[0]).toBe("Nueva :: Otra #card");
+    expect(updated.content.split("\n")[0]).toBe("Nueva #card");
     expect(updated.content).toContain("card-s:: 4");
   });
 
@@ -97,7 +97,7 @@ describe("applyCardMiniEditor", () => {
     const updated = applyCardMiniEditor(
       basic,
       "basic",
-      { question: "¿Qué es FSRS?", answer: "", text: "" },
+      { question: "¿Qué es FSRS?", text: "" },
       cardMiniEditorRows(basic, false)
     );
     expect(updated.content.split("\n")[0]).not.toContain("::");
@@ -143,7 +143,7 @@ describe("createCardMiniEditorTextarea", () => {
 
 describe("changeCardMiniEditorIndent", () => {
   it("indenta y desindenta un hijo sin tocar la raíz", () => {
-    const card = block("b-card", "Pregunta :: Respuesta #card", [
+    const card = block("b-card", "Pregunta #card", [
       block("b-a", "A"),
       block("b-b", "B"),
     ]);

@@ -12,7 +12,9 @@ export interface ImageAttachment {
 
 const IMAGE_SOURCE = /\.(?:png|jpe?g|webp|svg|gif|bmp)$/i;
 const INLINE_IMAGE = /^data:image\/(?:png|jpe?g|webp|svg\+xml|gif|bmp);/i;
-const MARKDOWN_IMAGE = /^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)$/;
+// Acepta texto a continuación del Markdown en la misma línea (Logseq):
+// `![foto](assets/foto.png) texto junto a la imagen`.
+const MARKDOWN_IMAGE = /^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)\s*(.*)$/;
 
 export function isInlineImageSource(source: string): boolean {
   return INLINE_IMAGE.test(source);
@@ -34,10 +36,11 @@ export function parseImageAttachment(markdown: string): ImageAttachment | null {
   if (!match) return null;
   const source = match[2].trim();
   if (!INLINE_IMAGE.test(source) && !IMAGE_SOURCE.test(source.split(/[?#]/, 1)[0])) return null;
+  const inlineText = match[3]?.trim() || "";
   return {
     source,
     alt: match[1],
-    text: lines.slice(1).join("\n").trim(),
+    text: [inlineText, ...lines.slice(1)].join("\n").trim(),
   };
 }
 

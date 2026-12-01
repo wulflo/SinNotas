@@ -671,8 +671,40 @@ pub fn sanitize_cached_note(root: &Path, note: &CachedNote) -> Result<(), String
             return Err("Referencia inválida en la caché.".to_string());
         }
     }
+    // Un bloque imagen de la caché puede apuntar a una ruta que ya no existe
+    // (p. ej. una ruta corrupta escrita antes de corregir el editor). Esa
+    // entrada debe descartarse para que el escaneo vuelva a leer el .md y no
+    // se siga mostrando una imagen rota hasta cambiar de nota.
+    if !cached_images_exist(root, &note.blocks, 0) {
+        return Err("La caché referencia una imagen que no existe.".to_string());
+    }
     let mut count = 0usize;
     validate_blocks(&note.blocks, 0, &mut count)
+}
+
+/// Comprueba existence de las imágenes locales referenciadas por la caché.
+/// Acotado a 64 paths por nota: la caché debe seguir siendo barata de cargar.
+fn cached_images_exist(root: &Path, blocks: &[BlockNode], checked: usize) -> bool {
+    let mut checked = checked;
+    for block in blocks {
+        if block.block_type == "image" && checked < 64 {
+            let source = block.content.lines().next().unwrap_or("").trim();
+            if !source.is_empty()
+                && !source.starts_with("data:")
+                && !source.contains("://")
+                && crate::resolve_vault_path(root, source)
+                    .map(|path| fs::symlink_metadata(path).is_err())
+                    .unwrap_or(true)
+            {
+                return false;
+            }
+            checked += 1;
+        }
+        if !cached_images_exist(root, &block.children, checked) {
+            return false;
+        }
+    }
+    true
 }
 
 fn validate_blocks(blocks: &[BlockNode], depth: usize, count: &mut usize) -> Result<(), String> {
@@ -831,7 +863,7 @@ fn truncate_chars(value: &str, max_bytes: usize) -> String {
 /// Regex de tarjetas de relleno (cloze). Compilada una sola vez: se usa en
 /// cada re-parseo de notas y compilaba una copia nueva por llamada.
 static CLOZE_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\{\{(?:c\d+::|cloze\s+)?(.*?)\}\}|==(.*?)==").expect("cloze regex")
+    Regex::new(r"==[^=\n]{1,500}==").expect("cloze regex")
 });
 
 fn flashcard_state(blocks: &[BlockNode]) -> CachedFlashcardState {
@@ -842,14 +874,13 @@ fn flashcard_state(blocks: &[BlockNode]) -> CachedFlashcardState {
         let has_card_tag = content
             .split(|character: char| character.is_whitespace() || character == '(')
             .any(|token| token.eq_ignore_ascii_case("#card"));
-        let has_colon = content.contains("::");
         if content.to_ascii_lowercase().contains("image-occlusions::") {
             state.image_occlusions = state.image_occlusions.saturating_add(1);
         }
         if CLOZE_RE.is_match(content) {
             state.cloze_cards = state.cloze_cards.saturating_add(1);
             state.has_cards = true;
-        } else if has_card_tag || has_colon {
+        } else if has_card_tag {
             state.basic_cards = state.basic_cards.saturating_add(1);
             state.has_cards = true;
         }
@@ -1215,6 +1246,31 @@ mod tests {
         note.relative_path = "pages/nota.md".to_string();
         note.title = "otra".to_string();
         assert!(sanitize_cached_note(&root, &note).is_err());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cache_entry_with_a_missing_image_is_discarded() {
+        let root = test_root("missing-image");
+        fs::create_dir_all(root.join("pages")).unwrap();
+        fs::create_dir_all(root.join("assets")).unwrap();
+        fs::write(root.join("assets/foto.png"), b"png").unwrap();
+        let with_image = "- ![foto](assets/foto.png)\n";
+        let note = cached_note_from_content("pages/nota.md", 1, 1, 10, with_image).unwrap();
+        assert!(sanitize_cached_note(&root, &note).is_ok());
+
+        // Ruta corrupta (sin guiones) o archivo borrado: la entrada debe caer
+        // para que el escaneo vuelva a leer el Markdown del disco.
+        let broken = cached_note_from_content(
+            "pages/nota.md",
+            1,
+            1,
+            10,
+            "- ![foto](assets/img20261129132039026.png)\n",
+        )
+        .unwrap();
+        assert!(sanitize_cached_note(&root, &broken).is_err());
 
         fs::remove_dir_all(root).unwrap();
     }

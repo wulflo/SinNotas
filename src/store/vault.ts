@@ -6,6 +6,7 @@ import {
   findBacklinksCmd,
   readNoteSnapshotsCmd,
   readPagesCachedCmd,
+  queryRepetitionCardsCmd,
   renamePageCmd,
   restoreSnapshotCmd,
   savePageCmd,
@@ -19,6 +20,7 @@ import {
 } from "../deck-title";
 import { normalizeBlockTypes, normalizeNotePath, normalizePage } from "./normalize-page";
 import { isStaleMutation } from "./epoch-guard";
+import { FlashcardIndexStore } from "./flashcard-index-store";
 
 export const initialVaultPages: PageData[] = [
   {
@@ -373,6 +375,9 @@ export class VaultStore {
   /** Escrituras a disco diferidas por nota (debounce de edición de texto). */
   private pendingSaves = new Map<string, { page: PageData; timer: number }>();
 
+  /** Índice derivado en localStorage ( build web/Mobile; Tauri usa el .bin ). */
+  private readonly flashcardIndex = new FlashcardIndexStore();
+
   /**
    * Contador monótono de mutaciones ESTRUCTURALES de la bóveda (reemplazo,
    * borrado, renombrado, deltas externos). Las ediciones de contenido de una
@@ -394,6 +399,21 @@ export class VaultStore {
   /** Notas que NO pueden descargarse con el sweep (p. ej. la página abierta). */
   private pinnedLoadedPaths = new Set<string>();
   private loadedTick = 0;
+
+  /** Consulta paginada: Rust en Tauri, localStorage en web/Mobile. */
+  public queryFlashcardIds(
+    query: Parameters<FlashcardIndexStore["query"]>[0],
+    allowedTitles?: ReadonlySet<string>
+  ): ReturnType<FlashcardIndexStore["query"]> | Promise<ReturnType<FlashcardIndexStore["query"]>> {
+    return isTauri()
+      ? queryRepetitionCardsCmd(query)
+      : this.flashcardIndex.query(query, allowedTitles);
+  }
+
+  /** Índice derivado del esquema web/Mobile (solo lectura para los consumidores). */
+  public getFlashcardIndex(): ReturnType<FlashcardIndexStore["getIndex"]> {
+    return this.flashcardIndex.getIndex();
+  }
 
   public getMutationVersion(): number {
     return this.mutationVersion;
@@ -472,6 +492,7 @@ export class VaultStore {
     }
     // Modo web: payload legacy, normalizar tipos, rutas y fijadas en un paso.
     this.pages.forEach((page) => normalizePage(page, this.activeRootPath, { blockTypes: true }));
+    if (!isTauri()) this.flashcardIndex.load();
 
     if (isTauri()) {
       // Ya migradas las revisiones, la copia completa del vault sobra en localStorage.
@@ -732,6 +753,15 @@ export class VaultStore {
       this.pages = nextPages;
       this.bumpMutationVersion();
       this.persist();
+      if (!isTauri()) {
+        for (const path of result.removed) this.flashcardIndex.removePage(path);
+        for (const page of nextPages) {
+          if (result.changed.includes(page.path) || result.added.includes(page.path)) {
+            this.flashcardIndex.refreshPage(page);
+          }
+        }
+        this.flashcardIndex.refreshVaultFingerprint(this.pages);
+      }
     }
     return result;
   }
@@ -974,6 +1004,10 @@ export class VaultStore {
     updatedPage.updatedAt = new Date(savedAt).toISOString().replace("T", " ").substring(0, 16);
     this.rememberPage(updatedPage);
     this.bumpPageVersion(updatedPage);
+    if (!isTauri()) {
+      this.flashcardIndex.refreshPage(updatedPage);
+      this.flashcardIndex.refreshVaultFingerprint(this.pages);
+    }
     return this.persistPage(updatedPage, propagateError);
   }
 
@@ -985,6 +1019,7 @@ export class VaultStore {
     const pageToDelete = this.pages[idx];
     this.pages.splice(idx, 1);
     this.revisionCache.delete(pageToDelete.path);
+    if (!isTauri()) this.flashcardIndex.removePage(pageToDelete.path);
     this.bumpMutationVersion();
 
     this.persist();

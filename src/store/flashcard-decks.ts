@@ -203,6 +203,31 @@ function pageTitleKey(title: string): string {
  * Indica si una nota pertenece a un mazo. Comparación normalizada (sine
  * mayúsculas, acentos ni separadores redundantes).
  */
+/**
+ * Títulos de notas del mazo y de todos sus submazos (`Padre → Hijo`).
+ * Es la vista de títulos que usa el índice derivado para filtrar sin leer
+ * las notas; coincide con el criterio de repaso de Desktop.
+ */
+export function flashcardDeckTitlesIncludingChildren(
+  file: FlashcardDeckFile,
+  deckId: string
+): string[] {
+  const target = findFlashcardDeck(file, deckId);
+  if (!target) return [];
+  const key = normalizeDeckTitle(target.name).toLocaleLowerCase("es");
+  const titles = new Set<string>();
+  for (const deck of file.decks) {
+    const deckKey = normalizeDeckTitle(deck.name).toLocaleLowerCase("es");
+    const isChild = deck.id === target.id
+      || deckKey === key
+      || deckKey.startsWith(`${key} → `)
+      || deckKey.startsWith(`${key}::`);
+    if (!isChild) continue;
+    for (const title of deck.pageTitles) titles.add(title);
+  }
+  return [...titles];
+}
+
 export function flashcardDeckContainsPageTitle(deck: FlashcardDeck, pageTitle: string): boolean {
   const key = pageTitleKey(pageTitle);
   return deck.pageTitles.some((title) => pageTitleKey(title) === key);

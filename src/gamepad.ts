@@ -151,13 +151,99 @@ export function buttonLabelsFor(type: ControllerType | "", buttonCount = 16): st
   return labels;
 }
 
-/** Primer gamepad conectado, o null. */
+/** Primer gamepad conectado, o null. Los navegadores dejan objetos
+ * desconectados en `getGamepads()`: sin este filtro el listener sigue activo
+ * después de desenchufar el mando. */
 export function firstConnectedGamepad(): Gamepad | null {
   const gamepads = navigator.getGamepads();
   for (const gp of gamepads) {
-    if (gp) return gp;
+    if (gp?.connected) return gp;
   }
   return null;
+}
+
+/** Acciones de repaso que se pueden asignar a un botón. */
+export const GAMEPAD_ACTION_IDS = [
+  "again",
+  "hard",
+  "good",
+  "easy",
+  "showAnswer",
+  "focusMode",
+  "undo",
+  "redo",
+] as const;
+export type GamepadActionId = (typeof GAMEPAD_ACTION_IDS)[number];
+
+export const GAMEPAD_PROFILE_VERSION = 1;
+
+export interface GamepadProfile {
+  version: number;
+  controllerType: ControllerType | "";
+  enabled: boolean;
+  bindings: Record<GamepadActionId, number | null>;
+}
+
+export function defaultGamepadProfile(): GamepadProfile {
+  const bindings = {} as Record<GamepadActionId, number | null>;
+  GAMEPAD_ACTION_IDS.forEach((id) => { bindings[id] = null; });
+  return { version: GAMEPAD_PROFILE_VERSION, controllerType: "", enabled: false, bindings };
+}
+
+/** Parsea y valida un perfil guardado. Nunca confía en `localStorage`.
+ * Ante cualquier problema devuelve el perfil por defecto. */
+export function parseGamepadProfile(raw: string | null): GamepadProfile {
+  const fallback = defaultGamepadProfile();
+  if (!raw) return fallback;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return fallback;
+    const candidate = parsed as Partial<GamepadProfile>;
+    if (candidate.version !== GAMEPAD_PROFILE_VERSION) return fallback;
+    const controllerType =
+      candidate.controllerType === "" ||
+      (typeof candidate.controllerType === "string" &&
+        candidate.controllerType in CONTROLLER_PRESETS)
+        ? (candidate.controllerType as ControllerType | "")
+        : "";
+    const bindings = { ...fallback.bindings };
+    for (const id of GAMEPAD_ACTION_IDS) {
+      const value = candidate.bindings?.[id];
+      bindings[id] = typeof value === "number" && Number.isInteger(value) && value >= 0
+        ? value
+        : null;
+    }
+    return {
+      version: GAMEPAD_PROFILE_VERSION,
+      controllerType,
+      enabled: candidate.enabled === true,
+      bindings,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function serializeGamepadProfile(profile: GamepadProfile): string {
+  return JSON.stringify(profile);
+}
+
+/** Índices asignados a más de una acción (antes ganaba el primer `if`). */
+export function conflictingGamepadBindings(
+  profile: GamepadProfile
+): Array<{ index: number; actions: GamepadActionId[] }> {
+  const byIndex = new Map<number, GamepadActionId[]>();
+  GAMEPAD_ACTION_IDS.forEach((id) => {
+    const index = profile.bindings[id];
+    if (index === null) return;
+    const actions = byIndex.get(index) ?? [];
+    actions.push(id);
+    byIndex.set(index, actions);
+  });
+  return Array.from(byIndex.entries())
+    .filter(([, actions]) => actions.length > 1)
+    .map(([index, actions]) => ({ index, actions }))
+    .sort((a, b) => a.index - b.index);
 }
 
 /**
@@ -199,12 +285,13 @@ export function pressedButtonIndexes(
  */
 export class GamepadListener {
   private intervalId: number | null = null;
-  private previousPressed = new Set<number>();
+  private readonly tracker = new GamepadStateTracker();
 
   constructor(
     private readonly onPress: (buttonIndex: number, gamepad: Gamepad) => void,
     private readonly onPoll?: (gamepad: Gamepad) => void,
-    private readonly pollMs = 60
+    private readonly pollMs = 60,
+    private readonly onRelease?: (buttonIndex: number, gamepad: Gamepad) => void
   ) {}
 
   get running(): boolean {
@@ -213,7 +300,7 @@ export class GamepadListener {
 
   start(): void {
     if (this.intervalId !== null) return;
-    this.previousPressed.clear();
+    this.tracker.reset();
     this.intervalId = window.setInterval(() => this.poll(), this.pollMs);
   }
 
@@ -222,27 +309,69 @@ export class GamepadListener {
       clearInterval(this.intervalId);
       this.intervalId = null;
     }
-    this.previousPressed.clear();
+    this.tracker.reset();
   }
 
   private poll(): void {
     const gamepad = firstConnectedGamepad();
     if (!gamepad) {
-      this.previousPressed.clear();
+      this.tracker.reset();
       return;
     }
 
-    const currentlyPressed = pressedButtonIndexes(
+    const diff = this.tracker.update(
       gamepad.buttons,
       gamepad.axes || [],
       gamepad.mapping
     );
-
-    currentlyPressed.forEach((index) => {
-      if (!this.previousPressed.has(index)) this.onPress(index, gamepad);
-    });
-    this.previousPressed = currentlyPressed;
-
+    diff.released.forEach((index) => this.onRelease?.(index, gamepad));
+    diff.pressed.forEach((index) => this.onPress(index, gamepad));
     this.onPoll?.(gamepad);
   }
+}
+
+/** Estado discretizado de un eje con histéresis: evita disparos repetidos
+ * cuando el stick oscila alrededor del umbral. */
+export function axisButtonState(
+  value: number,
+  previous: boolean,
+  pressThreshold = 0.6,
+  releaseThreshold = 0.4
+): boolean {
+  if (!Number.isFinite(value)) return false;
+  if (previous) return value > releaseThreshold;
+  return value > pressThreshold;
+}
+
+/** Diff de estado entre dos polls: flanco de subida y de bajada. */
+export interface GamepadStateDiff {
+  pressed: number[];
+  released: number[];
+}
+
+export class GamepadStateTracker {
+  private previousPressed = new Set<number>();
+
+  update(
+    buttons: readonly GamepadButton[],
+    axes: readonly number[],
+    mapping: GamepadMappingType
+  ): GamepadStateDiff {
+    const current = pressedButtonIndexes(buttons, axes, mapping);
+    const pressed = Array.from(current).filter((index) => !this.previousPressed.has(index));
+    const released = Array.from(this.previousPressed).filter((index) => !current.has(index));
+    this.previousPressed = current;
+    return { pressed, released };
+  }
+
+  reset(): void {
+    this.previousPressed.clear();
+  }
+}
+
+/** Migración de una clave antigua: ausente significa «No asignado», no 0. */
+export function legacyGamepadBinding(raw: string | null): number | null {
+  if (raw === null || raw.trim() === "") return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : null;
 }

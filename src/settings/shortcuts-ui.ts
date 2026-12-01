@@ -51,23 +51,29 @@ export function renderShortcutSettings(): void {
       renderShortcutSettings();
     });
 
-    const resetButton = document.createElement("button");
-    resetButton.type = "button";
-    resetButton.className = "btn-icon";
-    resetButton.textContent = "↺";
-    resetButton.setAttribute(
-      "aria-label",
-      `${translate("Restablecer atajo")}: ${translate(definition.label)}`
-    );
-    resetButton.addEventListener("click", () => {
-      resetBinding(definition.id);
-      capturingShortcutId = null;
-      renderShortcutSettings();
-      refreshShortcutModalBindings();
-      showToast(translate("Atajo restablecido."));
-    });
+    actions.append(bindingButton);
 
-    actions.append(bindingButton, resetButton);
+    // Solo se ofrece restaurar cuando el atajo difiere del valor de fábrica.
+    if (getBinding(definition.id) !== definition.defaultBinding) {
+      const resetButton = document.createElement("button");
+      resetButton.type = "button";
+      resetButton.className = "btn-icon";
+      resetButton.innerHTML =
+        '<svg class="shortcut-reset-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>';
+      resetButton.setAttribute(
+        "aria-label",
+        `${translate("Restablecer atajo")}: ${translate(definition.label)}`
+      );
+      resetButton.addEventListener("click", () => {
+        resetBinding(definition.id);
+        capturingShortcutId = null;
+        renderShortcutSettings();
+        refreshShortcutModalBindings();
+        showToast(translate("Atajo restablecido."));
+      });
+      actions.append(resetButton);
+    }
+
     row.append(label, actions);
     list.append(row);
   }

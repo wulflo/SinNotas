@@ -14,6 +14,7 @@ import type {
   PageRevision,
   RestoredSnapshot,
 } from "../types";
+import type { CardIdWindow, RepetitionQuery } from "../views/flashcard-index-contract";
 
 function assertRequired(args: Record<string, unknown>, fields: readonly string[]): void {
   if (!import.meta.env.DEV) return;
@@ -189,4 +190,12 @@ export function readFlashcardDecksCmd(): Promise<string | null> {
 export function writeFlashcardDecksCmd(contents: string): Promise<void> {
   assertRequired({ contents }, ["contents"]);
   return invoke("write_flashcard_decks", { contents });
+}
+
+/** Ventana de IDs del índice derivado (Fase 7); nunca trae tarjetas completas. */
+export function queryRepetitionCardsCmd(
+  query: RepetitionQuery
+): Promise<CardIdWindow> {
+  assertRequired({ query }, ["query"]);
+  return invoke("query_repetition_cards", { query });
 }

@@ -17,17 +17,17 @@ describe("splitBlockProperties", () => {
 describe("isFlashcardBlockContent", () => {
   it("detecta #card, cloze, resaltado, separador y oclusiones", () => {
     expect(isFlashcardBlockContent("Texto #card")).toBe(true);
-    expect(isFlashcardBlockContent("Pregunta :: Respuesta")).toBe(true);
-    expect(isFlashcardBlockContent("{{c1::Respuesta}}")).toBe(true);
-    expect(isFlashcardBlockContent("{{Respuesta}}")).toBe(true);
+    expect(isFlashcardBlockContent("Pregunta #card")).toBe(true);
+    expect(isFlashcardBlockContent("{{c1::Respuesta}}")).toBe(false);
+    expect(isFlashcardBlockContent("==Respuesta==")).toBe(true);
     expect(isFlashcardBlockContent("==Respuesta==")).toBe(true);
     expect(isFlashcardBlockContent("image-occlusions:: []")).toBe(true);
     expect(isFlashcardBlockContent("Texto normal")).toBe(false);
   });
 
-  it("detecta tarjetas básicas sin espacios alrededor de ::", () => {
-    expect(isFlashcardBlockContent("Pregunta::Respuesta")).toBe(true);
-    expect(isFlashcardBlockContent("clave:: valor #card")).toBe(true);
+  it("el formato inline :: ya no genera tarjeta", () => {
+    expect(isFlashcardBlockContent("Pregunta::Respuesta")).toBe(false);
+    expect(isFlashcardBlockContent("Pregunta #card")).toBe(true);
     expect(isFlashcardBlockContent("created-at:: 2026-01-01")).toBe(false);
   });
 });
@@ -53,9 +53,9 @@ describe("removeFlashcardMarkers", () => {
     expect(removeFlashcardMarkers(input)).toBe("Pregunta\ncreated-at:: 2026-01-01");
   });
 
-  it("quita el separador de una tarjeta básica sin espacios", () => {
-    expect(removeFlashcardMarkers("Pregunta::Respuesta")).toBe("Pregunta : Respuesta");
-    expect(removeFlashcardMarkers("clave:: valor #card\n  - hijo")).toBe("clave : valor\n  - hijo");
+  it("conserva el texto inline :: tal cual", () => {
+    expect(removeFlashcardMarkers("Pregunta #card")).toBe("Pregunta");
+    expect(removeFlashcardMarkers("clave:: valor #card\n  - hijo")).toBe("clave:: valor\n  - hijo");
   });
 
   it("no modifica un bloque sin marcadores", () => {

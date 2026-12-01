@@ -39,10 +39,11 @@ function serializePage(page: PageData): string {
 function plainTextBlocks(blocks: BlockNode[], depth = 0): string[] {
   return blocks.flatMap((block) => {
     const content = block.type === "image"
-      ? block.imageAlt || block.content.split(/\r?\n/, 1)[0]
+      ? [block.imageAlt || block.content.split(/\r?\n/, 1)[0], ...block.content.split(/\r?\n/).slice(1)].join("\n")
       : block.content;
     const plainContent = content
       .replace(/(?:^|\n)[\w-]+::[^\n]*/g, "")
+      .replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, "$1")
       .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, "$2$1")
       .replace(/\{\{(?:c\d+::|cloze\s+)?(.*?)\}\}/gi, "$1")
       .replace(/\*\*(.*?)\*\*|__(.*?)__/g, "$1$2")

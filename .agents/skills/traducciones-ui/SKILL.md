@@ -52,7 +52,7 @@ Los idiomas soportados son `es`, `en` y `zh` (además de `auto`), gestionados en
 | :--- | :--- |
 | Diccionarios y `translate()` | `src/i18n.ts` |
 | Test de cobertura | `src/i18n-coverage.test.ts` |
-| Deuda de literales | `~/Descargas/evidencia-refactor-contratos/07-i18n-literales.md` |
+| Deuda de literales | `src/i18n-coverage.test.ts` (lista de avisos dinámicos a ampliar); la evidencia externa antigua en `~/Descargas/evidencia-refactor-contratos/` ya no existe |
 | Estructura de Ajustes | `index.html` → `data-settings-panel="advanced"` |
 | Preferencia guardada | `localStorage["sinnotas-language"]` (`auto|es|en|zh`) |
 | Guías de usuario | `docs/GUIA-DE-USO.md`, `docs/USER-GUIDE.md` |

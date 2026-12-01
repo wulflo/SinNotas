@@ -7,7 +7,7 @@ description: Revisar cambios Tauri v2 de SinNotas (config y CSP, capabilities/AC
 
 Propósito: que un cambio en la capa Tauri respete el modelo de permisos, el vault y el empaquetado de esta app. **Revisa y reporta**; no cambies código salvo petición explícita.
 
-**Origen:** adaptado y fusionado de las skills descargadas `tauri-config`, `tauri-ipc`, `tauri-security`, `tauri-framework-security`, `tauri-app-plugin-permissions`, `tauri-app-clipboard`, `tauri-app-file-system`, `tauri-app-dialog`, `tauri-app-opener`, `tauri-app-http-client`, `tauri-app-updater`, `tauri-mobile`, `tauri-build`, `tauri-app-develop`, `tauri-window` y `tauri-app-splashscreen` (paquete `tauri-skills`, licencia Apache-2.0; copia en `LICENSE.txt`).
+**Origen:** adaptado y fusionado de las skills descargadas `tauri-config`, `tauri-ipc`, `tauri-security`, `tauri-framework-security`, `tauri-app-plugin-permissions`, `tauri-app-clipboard`, `tauri-app-file-system`, `tauri-app-dialog`, `tauri-app-opener`, `tauri-app-http-client`, `tauri-app-updater`, `tauri-mobile`, `tauri-build`, `tauri-app-develop`, `tauri-window` y `tauri-app-splashscreen`. La licencia de esas skills descargadas no está versionada; las dependencias reales del proyecto se listan en `THIRD_PARTY_LICENSES.md`, y el propio repo usa `LICENSE` (no `LICENSE.txt`).
 
 ## 1. Configuración y CSP
 
@@ -18,7 +18,7 @@ Propósito: que un cambio en la capa Tauri respete el modelo de permisos, el vau
 ## 2. Capabilities y ACL (mínimo privilegio)
 
 - `src-tauri/capabilities/default.json` declara los permisos; `desktop.json` y `android.json` son específicos. `src-tauri/gen/schemas/` es generado: no editar a mano.
-- Plugins activos reales: `clipboard-manager`, `fs`, `dialog`, `os`, `opener`, `process`, `updater`, `http`, `android-fs`. Añadir solo el permiso que la función necesita, con scope al vault.
+- Plugins activos reales: `clipboard-manager`, `fs`, `dialog`, `os`, `opener`, `process`, `updater`, `http`, `android-fs`. Añadir solo el permiso que la función necesita. **Sobre `fs` y scope del vault:** hoy el único permiso `fs` en ACL es `fs:allow-write-file` con scope `$APPCACHE/SinNotas-update.apk` (para el actualizador Android); la contención del vault **no** se acota por ACL sino en Rust (`resolve_vault_path`, `resolve_note_path`, `write_file_atomically` con `write_new_file`/`create_new`, `validate_image_file`, `resolve_image_path` con `read_image_data`, `fetch_remote_image` con IP fijada).
 - Antes de proponer un permiso nuevo, comprobar si ya existe (`allow-read-image`, `allow-read-text`, etc.). Un aviso de permiso del WebView **no** se arregla añadiendo capabilities de Tauri.
 
 ## 3. IPC (frontend ↔ Rust)
@@ -64,9 +64,9 @@ Propósito: que un cambio en la capa Tauri respete el modelo de permisos, el vau
 
 ## 10. Hallazgos de la auditoría 2026-11-28 (cerrados en fase 10)
 
-Informe original: `~/Descargas/evidencia-refactor-contratos/09-seguridad.md`; cierre: `10-seguridad-cerrada.md`. No reintroducir estas regresiones:
+La evidencia original (`09-seguridad.md` / `10-seguridad-cerrada.md`) fue externa y ya no está en el árbol ni en `~/Descargas`. No reintroducir estas regresiones:
 
-1. **W1 — redirects del updater Android.** `tauri.conf.json` activa `plugins.http.scopeRedirects`, `capabilities/android.json` incluye los hosts de assets de GitHub y `services/updater.ts androidFetchInit()` fija `maxRedirections: 5`. Sin `scopeRedirects`, un 3xx podía salir del allowlist.
+1. **W1 — redirects del updater Android.** `tauri.conf.json` activa `plugins.http.scopeRedirects`, `capabilities/android.json` incluye los hosts de assets de GitHub y `src/services/updater.ts` → `androidFetchInit()` fija `maxRedirections` (`ANDROID_MAX_REDIRECTS = 5`). Sin `scopeRedirects`, un 3xx podía salir del allowlist.
 2. **W2 — `write_file_atomically`.** Usa `write_new_file()` (`OpenOptions::create_new(true)` + `write_all`) para el temporal; conserva `remove_file` y `rename`. Test con symlink existente.
 3. **W3 — lecturas IPC sin cota.** `read_image_bytes_bounded()` (metadata + `take`) y `check_byte_limit()` acotan imágenes a `MAX_IMAGE_FILE_BYTES` y notas a `NOTE_MAX_BYTES`, también en SAF. Tests de límite exacto y sobredimensión.
 4. **W4 — portapapeles en la vista PDF.** `PdfReaderHost.copyText()` delega en `desktop.ts writeClipboardText()`; `pdf-view.test.ts` verifica que no se usa `navigator.clipboard.writeText` directamente.
@@ -74,6 +74,13 @@ Informe original: `~/Descargas/evidencia-refactor-contratos/09-seguridad.md`; ci
 Notas de riesgo aceptado (sin cambios): CSP con la única excepción de `covers.openlibrary.org`; D4 restringe rutas absolutas a PDFs; `gen/schemas/` es generado y CI valida el manifiesto Android.
 
 La auditoría de cierre de la fase de UI de Flashcards no añadió comandos, capabilities ni cambios de CSP: las únicas rutas nuevas que manejan contenido no confiable son `describeParentBlock()` → `renderMarkdownToHtml()` y su posterior `sanitizeHtml()` antes de `innerHTML` en `desktop.ts syncCardParentContext()` y `mobile/review-app.ts`. PoC con `onerror`/`<script>`/`javascript:` dio 0 atributos, 0 scripts y 0 enlaces ejecutables. `npm audit` y `npm audit --omit=dev`: 0 vulnerabilidades. `cargo audit` **ya está en CI** (`.github/workflows/ci.yml`, job `lint-and-test`): no añadir un segundo paso. El hook anti-CSS tiene tests unitarios en `markdown.test.ts` (`sanitizeStyleAttributeValue` rechaza `url()`, `position:fixed`, `z-index`). Un test estático (`src/security-innerhtml.test.ts`) exige que todo `innerHTML` dinámico use un saneador; no se añadió test de integración con DOMPurify porque happy-dom no reproduce el saneado de WebKit.
+
+## Imágenes en bullets (hallazgo 2026-11-29)
+
+- El WebView no siempre blurea un `contenteditable` al clicar en un elemento no enfocable: `desktop.ts closeActiveImageEditor()` fuerza el `blur()` desde el `pointerdown` global. Sin él, el editor de imagen se queda abierto hasta cambiar de nota.
+- `leaveEditorSourceView()` excluye `.block-image-editor`: pasar su Markdown por `renderMarkdownText()` convierte los `_` del nombre de archivo en `<em>` y guarda una ruta inexistente (`img2026…` en vez de `img_2026…`). Si una imagen falla, comparar la ruta del `.md` con el nombre real en `assets/` antes de culpar a `convertFileSrc`.
+- `sanitize_cached_note()` (`metadata_cache.rs`) descarta entradas de caché que referencian imágenes inexistentes para que el diario de deltas no reviva rutas corruptas tras reiniciar.
+- La caché de WebKit (`~/.local/share/com.sinnotas.desktop/WebKitCache/`) puede conservar una respuesta fallida de `asset://localhost/...`; si el `.md`, el caché y el archivo están correctos pero sigue fallando, limpiar esa carpeta con la app cerrada.
 
 ## Checklist antes de responder
 

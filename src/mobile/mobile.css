@@ -18,6 +18,8 @@
   --mobile-accent: #14b8a6;
   --mobile-accent-strong: #0d9488;
   --mobile-danger: #f87171;
+  --mobile-warning: #eab308;
+  --mobile-success: #22c55e;
   --mobile-radius: 20px;
   --mobile-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
   /* Tablas: tinte derivado del acento para ganar visibilidad en ambos temas. */
@@ -43,6 +45,42 @@
   --mobile-safe-area-right: max(env(safe-area-inset-right, 0px), var(--sinnotas-safe-area-right, 0px));
   --mobile-safe-area-bottom: max(env(safe-area-inset-bottom, 0px), var(--sinnotas-safe-area-bottom, 0px));
   --mobile-safe-area-left: max(env(safe-area-inset-left, 0px), var(--sinnotas-safe-area-left, 0px));
+}
+
+/*
+ * Puente de tokens: la superficie Mobile no importa `style.css` ni las hojas
+ * de tema, así que los roles `--md-*` / `--ls-*` no existen aquí. Se derivan
+ * de `--mobile-*`, que sí cambia con tema claro/oscuro y paleta de acento.
+ * Así los mismos componentes usan las mismas reglas en las dos superficies.
+ */
+:root {
+  --md-primary: var(--mobile-accent);
+  --md-on-primary: var(--mobile-bg);
+  --md-primary-container: color-mix(in srgb, var(--mobile-accent) 22%, var(--mobile-bg-elevated));
+  --md-on-primary-container: var(--mobile-title);
+  --md-secondary: var(--mobile-accent-strong);
+  --md-tertiary: var(--mobile-accent-strong);
+  --md-surface: var(--mobile-bg);
+  --md-surface-container-low: var(--mobile-bg-soft);
+  --md-surface-container: var(--mobile-bg-elevated);
+  --md-surface-container-high: var(--mobile-bg-elevated);
+  --md-surface-container-highest: var(--mobile-bg-soft);
+  --md-on-surface: var(--mobile-text);
+  --md-on-surface-variant: var(--mobile-muted);
+  --md-outline-variant: var(--mobile-border);
+  --ls-accent: var(--mobile-accent);
+  --ls-accent-subtle: color-mix(in srgb, var(--mobile-accent) 16%, transparent);
+  --ls-accent-hue-1: oklch(from var(--mobile-accent) l c calc(h + 26));
+  --ls-border-color: var(--mobile-border);
+  --ls-bg-hover: color-mix(in srgb, var(--mobile-accent) 10%, transparent);
+  --ls-icon-size-sm: 16px;
+  --ls-icon-size-md: 18px;
+  --ls-icon-size-lg: 24px;
+  --ls-control-height-sm: 32px;
+  --ls-radius-sm: 10px;
+  --ls-control-height-md: 38px;
+  --ls-font-size-ui: 15px;
+  --ls-font-size-control: 13px;
 }
 
 /* Tipografía elegida en Apariencia (T11). */
@@ -111,6 +149,10 @@
 }
 
 /* Tema claro explícito. El tema oscuro es el valor por defecto de :root. */
+:root:not([data-theme="light"]) {
+  --mobile-date-picker-filter: invert(1);
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
   --mobile-bg: #f3f6fb;
@@ -318,10 +360,10 @@ body.mobile-review-body {
   align-items: center;
   gap: 6px;
   max-width: 150px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--mobile-border);
-  border-radius: 14px;
+  min-height: 38px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 55%, var(--mobile-border));
+  border-radius: 10px;
   background: var(--mobile-bg-elevated);
   color: var(--mobile-text);
   font: inherit;
@@ -361,6 +403,12 @@ body.mobile-review-body {
   white-space: nowrap;
 }
 
+/* Deshacer/rehacer comparten el borde tokenizado del selector de mazo. */
+.mobile-icon-button.mobile-history-button {
+  border-color: color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 10px;
+}
+
 .mobile-icon-button.is-active {
   border-color: var(--mobile-accent);
   background: color-mix(in srgb, var(--mobile-accent) 15%, var(--mobile-bg-elevated));
@@ -389,11 +437,11 @@ body.mobile-review-body {
 .mobile-icon-button {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 1px solid var(--mobile-border);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--mobile-bg-elevated);
   color: var(--mobile-text);
   font-size: calc(19px * var(--mobile-font-scale, 1));
@@ -434,13 +482,10 @@ body.mobile-review-body {
     0 0 14px color-mix(in srgb, var(--mobile-accent) 35%, transparent);
 }
 
+/* El progreso ya lo muestran las esferas; la barra de fondo claro quedaba
+ * como una franja blanca suelta sobre el contenedor. */
 .mobile-progress {
-  flex: 0 0 auto;
-  height: 4px;
-  margin: 0 4px 10px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--mobile-bg-soft);
+  display: none;
 }
 
 .mobile-progress > span {
@@ -466,6 +511,163 @@ body.mobile-review-body {
   -ms-overflow-style: none;
 }
 
+.mobile-main.has-section > :not([data-section-view]) {
+  display: none !important;
+}
+
+.mobile-review.has-section .mobile-actions,
+.mobile-review.has-section .mobile-progress {
+  display: none !important;
+}
+
+.mobile-section-view {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+}
+
+/* Una sola fila de esferas alternadas: grande (radio 8 px) del Pomodoro,
+ * pequeña (radio 4 px) del contador. Ambas consecutivas y con el borde
+ * tokenizado del contenedor. */
+.mobile-ribbons {
+  position: relative;
+  flex: 0 0 auto;
+  width: 50%;
+  height: 22px;
+  margin: 8px auto 0;
+  --ribbon-pomodoro-base: var(--mobile-accent);
+  --ribbon-pomodoro-end: var(--mobile-accent-strong);
+}
+
+.mobile-ribbons.is-break {
+  --ribbon-pomodoro-base: var(--mobile-accent-strong);
+  --ribbon-pomodoro-end: var(--mobile-danger);
+}
+
+.mobile-ribbon-row {
+  position: absolute;
+  inset: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ribbon-bead {
+  display: block;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--md-outline-variant, var(--mobile-border)) 70%, transparent);
+}
+
+.ribbon-bead--cards {
+  width: 8px;
+  height: 8px;
+}
+
+.ribbon-bead--pomodoro {
+  width: 16px;
+  height: 16px;
+}
+
+.ribbon-bead--cards.is-filled {
+  background: var(--ls-accent-hue-1);
+}
+
+.ribbon-bead--pomodoro.is-filled {
+  background: var(--ribbon-pomodoro-end);
+}
+
+/* Píldula de sección activa en el topbar comparido. Al pulsarla se abre
+ * «Inicio», que es el único lugar desde el que se cambia de sección. */
+.mobile-section-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  max-width: min(60vw, 300px);
+  margin-left: auto;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 45%, var(--mobile-border));
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-title);
+  font-family: var(--mobile-font);
+  font-size: calc(13px * var(--mobile-font-scale, 1));
+  font-weight: 650;
+}
+
+.mobile-section-chip-main,
+.mobile-section-chip-cycle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.mobile-section-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-section-chip-status {
+  color: var(--mobile-muted);
+  font-weight: 500;
+}
+
+.mobile-section-chip-cycle {
+  padding: 6px 10px;
+  border-left: 1px solid color-mix(in srgb, var(--mobile-accent) 35%, var(--mobile-border));
+  color: var(--mobile-accent);
+}
+
+.mobile-section-chip-cycle svg {
+  display: block;
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-section-chip-main:focus-visible,
+.mobile-section-chip-cycle:focus-visible {
+  outline: 2px solid var(--mobile-accent);
+  outline-offset: -2px;
+}
+
+/* Todas las secciones comparten el mismo contenedor que Repaso: borde de
+ * acento, radio de tarjeta y padding fluido, sin sombra. */
+.mobile-section-view-body {
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 2px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: var(--mobile-radius);
+  background: linear-gradient(180deg, var(--mobile-bg-elevated), color-mix(in srgb, var(--mobile-bg-elevated), var(--mobile-bg) 35%));
+  box-shadow: none;
+}
+
+/* Las hojas de Retención/Mazos/Ajustes se montan como sección: sin tarjeta,
+ * sin sombra y sin límite de altura propia (el scroll lo lleva `.mobile-main`). */
+.mobile-section-view-body > .mobile-editor {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
 .mobile-main::-webkit-scrollbar {
   display: none;
   width: 0;
@@ -480,10 +682,12 @@ body.mobile-review-body {
   max-width: var(--mobile-content-width);
   min-height: 100%;
   padding: clamp(16px, 4vw, 30px);
-  border: 1px solid var(--mobile-border);
+  border: 2px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
   border-radius: var(--mobile-radius);
   background: linear-gradient(180deg, var(--mobile-bg-elevated), color-mix(in srgb, var(--mobile-bg-elevated), var(--mobile-bg) 35%));
-  box-shadow: var(--mobile-shadow);
+  /* Sin sombra: antes el halo gris se notaba sobre todo abajo. El borde
+   * delimita la tarjeta y el fondo alrededor queda transparente. */
+  box-shadow: none;
 }
 
 .mobile-card-meta {
@@ -493,7 +697,7 @@ body.mobile-review-body {
   gap: 8px 12px;
   flex: 0 0 auto;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--mobile-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--mobile-accent) 55%, var(--mobile-border));
 }
 
 .mobile-pill {
@@ -538,19 +742,20 @@ body.mobile-review-body {
   padding: clamp(16px, 3vh, 32px) 0;
 }
 
-.mobile-question,
-.mobile-answer {
-  /* Tamaño base: 1em de la interfaz por defecto, configurable de 0.8em a 3em
-   * desde los ajustes de Flashcards. */
-  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1));
+/* El anverso de todas las tarjetas (básica, cloze y oclusión) usa el mismo
+ * tamaño, un 20 % mayor que el reverso. Configurable desde Ajustes. */
+.mobile-question {
+  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1) * 1.2);
   line-height: 1.55;
   text-align: left;
   overflow-wrap: break-word;
 }
 
-/* El anverso de las tarjetas básicas es un 20 % mayor que el reverso. */
-.mobile-card.is-basic .mobile-question {
-  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1) * 1.2);
+.mobile-answer {
+  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1));
+  line-height: 1.55;
+  text-align: left;
+  overflow-wrap: break-word;
 }
 
 /* Separación de 2 % entre pregunta y la línea que abre la respuesta. */
@@ -560,14 +765,24 @@ body.mobile-review-body {
 
 .mobile-answer {
   padding-top: 2%;
-  border-top: 4px solid var(--mobile-accent);
+  /* Línea divisoria centrada, 2 px y 40 % del ancho, igual que en Desktop. */
+  background-image: linear-gradient(var(--mobile-accent), var(--mobile-accent));
+  background-size: 40% 2px;
+  background-repeat: no-repeat;
+  background-position: center top;
   color: color-mix(in srgb, var(--mobile-text), var(--mobile-accent) 22%);
 }
 
-/* En cloze revelado solo se muestra la respuesta: sin separador de pregunta. */
+/* En cloze revelado solo se muestra la respuesta: sin separador y con el
+ * mismo tamaño que el anverso; los bullets vuelven al tamaño base. */
 .mobile-card.is-cloze.is-revealed .mobile-answer {
   padding-top: 0;
-  border-top: 0;
+  background-image: none;
+  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1) * 1.2);
+}
+
+.mobile-card.is-cloze.is-revealed .mobile-answer :is(ul, ol) {
+  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1));
 }
 
 .mobile-answer[hidden],
@@ -812,9 +1027,23 @@ body.mobile-review-body {
   min-height: 180px;
 }
 
-/* Contenedor con scroll y controles de zoom del repaso de oclusiones. */
+/* Repaso de oclusiones: la imagen a la izquierda y el zoom apilado a la
+ * derecha, como una barra de herramientas lateral (no debajo de la imagen). */
 .mobile-image-viewport {
   position: relative;
+  max-width: 100%;
+  touch-action: pan-x pan-y;
+}
+
+.mobile-image-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mobile-image-scroller {
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 100%;
   overflow: auto;
   /* Sin `overscroll-behavior: contain`: si la imagen no está ampliada no hay
@@ -823,11 +1052,11 @@ body.mobile-review-body {
   touch-action: pan-x pan-y;
 }
 
-.mobile-image-viewport.is-zoomed {
+.mobile-image-viewport.is-zoomed .mobile-image-scroller {
   cursor: grab;
 }
 
-.mobile-image-viewport.is-panning {
+.mobile-image-viewport.is-panning .mobile-image-scroller {
   cursor: grabbing;
   user-select: none;
   -webkit-user-select: none;
@@ -835,30 +1064,47 @@ body.mobile-review-body {
 
 .mobile-image-zoom-controls {
   display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: 6px auto 12px;
+  gap: 6px;
+  margin: 0;
 }
 
 .mobile-image-zoom-button {
-  min-width: 44px;
-  min-height: 36px;
-  padding: 6px 14px;
-  border: 1px solid var(--mobile-border, rgba(255, 255, 255, 0.14));
+  display: grid;
+  place-items: center;
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  padding: 6px;
+  border: 1px solid var(--md-outline-variant, var(--mobile-border));
   border-radius: 10px;
   background: var(--mobile-bg-soft);
   color: var(--mobile-text, #e5e7eb);
-  font-size: 16px;
-  line-height: 1;
   touch-action: manipulation;
 }
 
+.mobile-image-zoom-button svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-image-zoom-button:focus-visible {
+  outline: 2px solid var(--md-primary, var(--ls-accent));
+  outline-offset: 1px;
+}
+
 .mobile-image-zoom-value {
-  min-width: 3.2em;
+  min-width: 3.4em;
   text-align: center;
   color: var(--mobile-muted);
-  font-size: calc(14px * var(--mobile-font-scale, 1));
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -958,8 +1204,8 @@ body.mobile-review-body {
 
 .mobile-edit-button {
   padding: 8px 13px;
-  border: 1px solid var(--mobile-border);
-  border-radius: 999px;
+  border: 1px solid var(--md-primary, var(--ls-accent));
+  border-radius: 10px;
   background: var(--mobile-bg-elevated);
   color: var(--mobile-text);
   font: inherit;
@@ -975,7 +1221,7 @@ body.mobile-review-body {
   min-height: 38px;
   padding: 7px 13px;
   border: 1px solid color-mix(in srgb, var(--mobile-accent) 55%, var(--mobile-border));
-  border-radius: 999px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--mobile-accent) 14%, var(--mobile-bg-elevated));
   color: var(--mobile-accent-strong);
   font: inherit;
@@ -1430,22 +1676,739 @@ body.mobile-review-body {
   inset: 0;
   z-index: 40;
   display: flex;
-  justify-content: flex-start;
-  background: rgba(2, 6, 23, 0.62);
-  backdrop-filter: blur(4px);
+  background: linear-gradient(
+    180deg,
+    var(--mobile-bg-elevated),
+    color-mix(in srgb, var(--mobile-bg-elevated), var(--mobile-bg) 35%)
+  );
   animation: mobile-fade-in 140ms ease;
 }
 
 .mobile-drawer {
-  width: min(360px, 88vw);
+  width: 100%;
   height: 100%;
   padding: max(16px, var(--mobile-safe-area-top)) 16px
     max(16px, var(--mobile-safe-area-bottom));
   overflow-y: auto;
-  border-right: 1px solid var(--mobile-border);
-  background: var(--mobile-bg-elevated);
-  box-shadow: var(--mobile-shadow);
+  background: linear-gradient(
+    180deg,
+    var(--mobile-bg-elevated),
+    color-mix(in srgb, var(--mobile-bg-elevated), var(--mobile-bg) 35%)
+  );
   animation: mobile-drawer-in 180ms ease;
+  scrollbar-width: none;
+}
+
+.mobile-drawer::-webkit-scrollbar,
+.mobile-main::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-drawer-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.mobile-drawer-sections {
+  display: grid;
+  /* 2 / 3 / 4 columnas según el ancho, sin cortes fijos por breakpoint. */
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.mobile-drawer .mobile-editor-header {
+  justify-content: center;
+  text-align: center;
+}
+
+.mobile-drawer-panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mobile-section-back {
+  min-height: var(--ls-control-height-sm);
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ls-accent);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-section-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--mobile-text);
+}
+
+.mobile-section-search {
+  width: 100%;
+  min-height: var(--ls-control-height-sm);
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 8px;
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-text);
+  font: inherit;
+}
+
+.mobile-section-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mobile-section-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.mobile-section-group strong {
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-section-item {
+  min-height: var(--ls-control-height-sm);
+  padding: 7px 10px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 8px;
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-text);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+}
+
+.mobile-pomodoro-clock {
+  --pomodoro-color: var(--md-primary, var(--ls-accent));
+  --pomodoro-green-color: var(--md-tertiary, var(--mobile-accent-strong));
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(220px, 100%);
+  height: 58px;
+  box-sizing: border-box;
+  margin: 4px auto 18px;
+  border-radius: 999px;
+  /* Solo las esferas del borde: sin relleno interior en la píldora. */
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.mobile-pomodoro-clock.is-break {
+  --pomodoro-color: var(--mobile-accent-strong);
+  --pomodoro-green-color: var(--md-tertiary, var(--mobile-accent));
+}
+
+.mobile-pomodoro-clock .pomodoro-beads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mobile-pomodoro-clock .pomodoro-bead {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--pomodoro-color);
+  opacity: 0.32;
+}
+
+.mobile-pomodoro-clock .pomodoro-bead.is-filled {
+  background: var(--pomodoro-green-color);
+  opacity: var(--bead-fill, 1);
+}
+
+.mobile-pomodoro-mode {
+  margin-bottom: -12px;
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control);
+  text-align: center;
+}
+
+.mobile-pomodoro-time {
+  position: relative;
+  z-index: 1;
+  color: var(--mobile-title);
+  font-size: calc(26px * var(--mobile-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.mobile-pomodoro-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* Seis controles en dos filas de 3; con panel ancho, una sola fila de 6. */
+.mobile-pomodoro-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mobile-pomodoro-row {
+  display: contents;
+}
+
+.mobile-pomodoro-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ls-control-height-sm);
+  padding: 6px;
+  border-radius: 10px;
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.mobile-pomodoro-row svg {
+  width: var(--ls-icon-size-lg);
+  height: var(--ls-icon-size-lg);
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-pomodoro-toggle svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+.mobile-pomodoro-row .mobile-primary {
+  color: var(--md-on-primary, var(--mobile-bg));
+  border: 1px solid var(--mobile-accent);
+  border-radius: 10px;
+}
+
+.mobile-pomodoro-row .mobile-secondary,
+.mobile-pomodoro-row .mobile-task-filter {
+  color: color-mix(in srgb, var(--mobile-accent) 55%, var(--mobile-muted));
+  border-color: var(--md-outline-variant, var(--mobile-border));
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+}
+
+.mobile-pomodoro-row .mobile-secondary:hover:not(:disabled),
+.mobile-pomodoro-row .mobile-task-filter:hover:not(:disabled),
+.mobile-pomodoro-row .mobile-secondary:focus-visible,
+.mobile-pomodoro-row .mobile-task-filter:focus-visible,
+.mobile-pomodoro-row [aria-pressed="true"] {
+  color: var(--mobile-accent);
+  border-color: var(--mobile-accent);
+}
+
+.mobile-pomodoro-row .mobile-secondary:focus-visible,
+.mobile-pomodoro-row .mobile-task-filter:focus-visible {
+  outline: 2px solid var(--mobile-accent);
+  outline-offset: 2px;
+}
+
+/* Todos los botones comparten el mismo borde de acento atenuado; la fase
+ * activa se distingue solo por el fondo al 10 % del acento. */
+.mobile-pomodoro-row button,
+.mobile-pomodoro-row .mobile-primary,
+.mobile-pomodoro-row .mobile-secondary,
+.mobile-pomodoro-row .mobile-task-filter {
+  border-color: color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+}
+
+.mobile-pomodoro-row button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mobile-accent) 10%, transparent);
+}
+
+.mobile-pomodoro-row button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (min-width: 560px) {
+  .mobile-pomodoro-controls {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.mobile-pomodoro-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 110px;
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-pomodoro-field input,
+.mobile-pomodoro-field .custom-select {
+  box-sizing: border-box;
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-text);
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-pomodoro-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mobile-pomodoro-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ls-control-height-sm);
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-text);
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+  cursor: pointer;
+}
+
+.mobile-pomodoro-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mobile-accent);
+  cursor: pointer;
+}
+
+@keyframes mobile-pomodoro-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 32px 10px var(--md-primary, var(--ls-accent));
+  }
+}
+
+.mobile-pomodoro-clock.cycle-glow {
+  animation: mobile-pomodoro-glow 900ms ease 2;
+}
+
+[data-pomodoro-status] {
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mobile-task-filter {
+  min-height: var(--ls-control-height-sm);
+  padding: 5px 10px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 10px;
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-muted);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-task-filter.active {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+
+/* En Completadas el bloque de borrado vive dentro de la columna: sin borde
+ * propio, comparte el fondo verde y sus botones usan ese color. */
+.mobile-task-column[data-kanban-status="done"] .mobile-drawer-cleanup {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.mobile-task-column[data-kanban-status="done"] .mobile-drawer-cleanup button {
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mobile-accent);
+}
+
+.mobile-task-board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+}
+
+/* La columna de tareas ocupa todo el ancho del contenedor de sección: sin
+ * padding interior ni borde propio, el borde lo pone el contenedor. */
+.mobile-section-view-body:has(.mobile-task-board) {
+  padding: 0;
+}
+
+.mobile-section-view-body:has(.mobile-task-board) .mobile-task-column {
+  border: 0;
+  border-radius: calc(var(--mobile-radius) - 2px);
+}
+
+.mobile-task-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* En pantallas anchas u horizontal, las tarjetas se reparten en 2 o 3
+ * columnas en lugar de dejar una columna estrecha en medio del viewport. */
+@media (min-width: 700px) {
+  .mobile-task-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) and (orientation: landscape) {
+  .mobile-task-board {
+    width: 100%;
+  }
+
+  .mobile-task-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Columnas con los mismos roles de color de estado que Desktop. */
+.mobile-task-column {
+  --kanban-accent: var(--ls-todo-color);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--kanban-accent) 26%, transparent);
+  border-radius: 14px;
+  background: var(--ls-todo-bg);
+}
+
+.mobile-task-column[data-kanban-status="todo"] {
+  --ls-todo-color: var(--mobile-danger);
+  --kanban-accent: var(--ls-todo-color);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-danger) 18%, transparent),
+    color-mix(in srgb, var(--mobile-danger) 8%, transparent)
+  );
+}
+
+.mobile-task-column[data-kanban-status="doing"] {
+  --ls-doing-color: var(--mobile-warning);
+  --kanban-accent: var(--ls-doing-color);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-warning) 18%, transparent),
+    color-mix(in srgb, var(--mobile-warning) 8%, transparent)
+  );
+}
+
+.mobile-task-column[data-kanban-status="done"] {
+  --ls-done-color: var(--mobile-success);
+  --kanban-accent: var(--ls-done-color);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-success) 18%, transparent),
+    color-mix(in srgb, var(--mobile-success) 8%, transparent)
+  );
+}
+
+.mobile-task-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  margin-bottom: 4px;
+  color: var(--mobile-title);
+  font-size: calc(14px * var(--mobile-font-scale, 1));
+  font-weight: 650;
+}
+
+.mobile-task-column-header > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* El botón «+» comparte clase con la flecha; hace falta más especificidad
+ * para que `margin-left: auto` gane al `margin-left: 0` posterior. */
+.mobile-task-column-header .mobile-section-chip-cycle.mobile-task-add {
+  margin-left: auto;
+}
+
+.mobile-task-column-header .mobile-section-chip-cycle {
+  margin-left: 0;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 8px;
+}
+
+.mobile-task-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kanban-accent) 20%, transparent);
+  color: var(--kanban-accent);
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+  font-weight: 700;
+}
+
+.mobile-task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-text);
+  font-family: var(--mobile-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobile-task-card-title {
+  font-size: var(--ls-font-size-control);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.mobile-task-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--mobile-muted);
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+}
+
+.mobile-task-card-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mobile-task-card-meta svg {
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control);
+}
+
+/* Mismo estilo que los botones `+`/flecha de la cabecera de la columna. */
+.mobile-page-button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mobile-accent);
+}
+
+.mobile-page-button:disabled {
+  opacity: 0.4;
+}
+
+.mobile-page-button svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-drawer-cleanup {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--md-outline-variant, var(--mobile-border));
+  border-radius: var(--ls-radius-sm);
+  background: var(--mobile-bg-soft);
+}
+
+/* Mismo patrón que los botones del pie de FSRS. */
+.mobile-drawer-cleanup button {
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 12px;
+  border-radius: var(--ls-radius-sm);
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-drawer-cleanup strong {
+  color: var(--mobile-title);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-drawer-cleanup p {
+  margin: 8px 0 0;
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-drawer-cleanup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mobile-task-menu {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 6px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+}
+
+.mobile-task-menu-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ls-control-height-sm);
+  padding: 5px 9px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mobile-text);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+}
+
+.mobile-task-menu-item:hover,
+.mobile-task-menu-item:focus-visible {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+
+.mobile-task-menu-item svg {
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-task-menu-item.is-current {
+  border-color: var(--mobile-accent);
+  color: var(--mobile-accent);
+}
+
+.mobile-task-menu-item.danger {
+  color: var(--mobile-danger);
+}
+
+.mobile-task-menu input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 10px;
+  border: 1px solid var(--md-outline-variant, var(--mobile-border));
+  border-radius: var(--ls-radius-sm);
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-text);
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-task-menu input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: var(--mobile-date-picker-filter, none);
+  cursor: pointer;
+}
+
+@media (min-width: 820px) and (orientation: landscape) {
+  .mobile-task-board {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .mobile-task-column {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+.mobile-section-empty {
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-drawer-layout.has-section .mobile-drawer-sections {
+  display: none;
+}
+
+.mobile-drawer-layout.has-section .mobile-drawer-sections {
+  display: none;
 }
 
 .mobile-drawer-actions {
@@ -1454,7 +2417,17 @@ body.mobile-review-body {
   gap: 8px;
 }
 
+/* Luminosidad: más claros en oscuro, más oscuros en claro. */
 .mobile-drawer-action {
+  filter: brightness(1.12);
+}
+
+:root[data-theme="light"] .mobile-drawer-action {
+  filter: brightness(0.9);
+}
+
+.mobile-drawer-action {
+  --drawer-tone: var(--mobile-accent);
   position: relative;
   display: grid;
   grid-template-columns: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px) minmax(0, 1fr);
@@ -1463,13 +2436,38 @@ body.mobile-review-body {
   gap: 2px 10px;
   width: 100%;
   padding: 12px;
-  border: 1px solid var(--mobile-border);
-  border-radius: 14px;
-  background: var(--mobile-bg-soft);
+  border: 1px solid color-mix(in srgb, var(--drawer-tone) 38%, var(--mobile-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--drawer-tone) 10%, transparent);
   color: var(--mobile-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* State layer M3: se superpone sobre el color de contenido del componente
+ * (hover .08 / focus .10 / pressed .10) sin cambiar su color de superficie. */
+.mobile-drawer-action:hover:not(:disabled),
+.mobile-task-filter:hover:not(:disabled),
+.mobile-task-menu-item:hover,
+.mobile-section-item:hover {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.mobile-drawer-action:focus-visible,
+.mobile-task-filter:focus-visible,
+.mobile-task-menu-item:focus-visible,
+.mobile-section-item:focus-visible {
+  outline: 2px solid var(--md-primary, var(--ls-accent));
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.mobile-drawer-action:active:not(:disabled),
+.mobile-task-filter:active:not(:disabled),
+.mobile-task-menu-item:active,
+.mobile-section-item:active {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .mobile-drawer-action:active {
@@ -1477,25 +2475,15 @@ body.mobile-review-body {
 }
 
 /* El acceso a Ajustes (y al cambio de modo) queda destacado en el menú. */
-.mobile-drawer-action--accent {
-  border-color: color-mix(in srgb, var(--mobile-accent) 55%, var(--mobile-border));
-  background: color-mix(in srgb, var(--mobile-accent) 12%, var(--mobile-bg-soft));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mobile-accent) 18%, transparent);
-}
-
-.mobile-drawer-action--accent strong {
-  color: var(--mobile-accent-strong);
-}
-
 .mobile-drawer-action > span:first-child {
   grid-row: 1 / span 2;
   display: grid;
   place-items: center;
   width: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px);
   height: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--mobile-accent) 16%, transparent);
-  color: var(--mobile-accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--drawer-tone) 16%, transparent);
+  color: var(--drawer-tone);
   font-size: calc(20px * var(--mobile-font-scale, 1));
 }
 
@@ -1537,9 +2525,9 @@ body.mobile-review-body {
   justify-self: end;
   width: 46px;
   height: 26px;
-  border: 1px solid color-mix(in srgb, #ef4444 60%, var(--mobile-border));
-  border-radius: 999px;
-  background: #ef4444;
+  border: 1px solid color-mix(in srgb, var(--mobile-success) 65%, var(--mobile-border));
+  border-radius: var(--ls-radius-sm);
+  background: var(--mobile-success);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
   transition: background-color 160ms ease, border-color 160ms ease;
 }
@@ -1559,8 +2547,8 @@ body.mobile-review-body {
 
 .mobile-learning-toggle.is-active .mobile-switch,
 .mobile-learning-toggle[aria-checked="true"] .mobile-switch {
-  border-color: color-mix(in srgb, #22c55e 65%, var(--mobile-border));
-  background: #22c55e;
+  border-color: color-mix(in srgb, var(--mobile-danger) 60%, var(--mobile-border));
+  background: var(--mobile-danger);
 }
 
 .mobile-learning-toggle.is-active .mobile-switch::after,
@@ -1576,8 +2564,214 @@ body.mobile-review-body {
   width: min(560px, 100%);
 }
 
+.mobile-about-title {
+  margin: 0 0 12px;
+  color: var(--mobile-title);
+  font-family: var(--mobile-font);
+  font-size: calc(16px * var(--mobile-font-scale, 1));
+  font-weight: 650;
+}
+
+.mobile-about-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--md-outline-variant, var(--mobile-border));
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+}
+
+.mobile-about-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-about-row span {
+  color: var(--mobile-muted);
+}
+
+.mobile-about-row strong {
+  color: var(--mobile-title);
+  font-weight: 650;
+}
+
+.mobile-stats-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 12px;
+  color: var(--mobile-title);
+}
+
+.mobile-stats-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mobile-stats-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+}
+
+.mobile-stats-metric span {
+  color: var(--mobile-muted);
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+}
+
+.mobile-stats-metric strong {
+  color: var(--mobile-title);
+  font-size: calc(20px * var(--mobile-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-stats-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.mobile-stats-chart {
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+}
+
+.mobile-stats-chart h3 {
+  margin: 0 0 10px;
+  color: var(--mobile-title);
+  font-size: calc(14px * var(--mobile-font-scale, 1));
+  font-weight: 650;
+}
+
+.stats-bar-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+}
+
+.stats-bar-label,
+.stats-bar-value {
+  color: var(--mobile-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mobile-bg-soft);
+  overflow: hidden;
+}
+
+.stats-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mobile-accent);
+}
+
+.mobile-pages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  width: min(100%, 1100px);
+  margin: 0 auto;
+}
+
+.mobile-page-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 10px;
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-text);
+  font-family: var(--mobile-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobile-page-item strong {
+  color: var(--mobile-title);
+  font-size: calc(14px * var(--mobile-font-scale, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-page-item small {
+  color: var(--mobile-muted);
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+}
+
+.mobile-page-block {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mobile-border);
+}
+
+.mobile-page-block-render {
+  cursor: text;
+}
+
+.mobile-page-block-render img {
+  max-width: 100%;
+  height: auto;
+}
+
+.mobile-page-block-input {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 10px;
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-text);
+  font-family: var(--mobile-mono);
+  font-size: calc(13px * var(--mobile-font-scale, 1));
+}
+
+/* Retención y Mazos ocupan toda la pantalla (con márgenes), no una ventana
+ * centrada. Los estilos de sus controles se conservan intactos. */
+.mobile-editor-scrim[data-fsrs-sheet],
+.mobile-editor-scrim[data-decks-sheet],
+.mobile-editor-scrim[data-settings-sheet] {
+  padding: 16px;
+  padding-bottom: max(16px, var(--mobile-safe-area-bottom));
+}
+
+.mobile-editor-scrim[data-fsrs-sheet] .mobile-editor,
+.mobile-editor-scrim[data-decks-sheet] .mobile-editor,
+.mobile-editor-scrim[data-settings-sheet] .mobile-editor {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 18px;
+}
+
 .mobile-fsrs-editor {
-  width: min(560px, 100%);
+  width: 100%;
+  font-family: var(--mobile-font);
 }
 
 .mobile-fsrs-field {
@@ -1589,38 +2783,39 @@ body.mobile-review-body {
 
 .mobile-fsrs-field > span {
   color: var(--mobile-muted);
-  font-size: calc(11px * var(--mobile-font-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: calc(12px * var(--mobile-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .mobile-fsrs-field input[type="number"],
 .mobile-fsrs-field input[type="text"],
 .mobile-fsrs-advanced textarea {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 10px;
   border: 1px solid var(--mobile-border);
-  border-radius: 12px;
+  border-radius: 10px;
   outline: none;
   background: var(--mobile-bg-soft);
   color: var(--mobile-text);
-  font: inherit;
-  font-size: calc(15px * var(--mobile-font-scale, 1));
+  font-family: var(--mobile-font);
+  font-size: calc(14px * var(--mobile-font-scale, 1));
+  font-variant-numeric: tabular-nums;
 }
 
 .mobile-fsrs-field select {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 10px;
   border: 1px solid var(--mobile-border);
-  border-radius: 12px;
+  border-radius: 10px;
   outline: none;
   background: var(--mobile-bg-soft);
   color: var(--mobile-text);
-  font: inherit;
-  font-size: calc(15px * var(--mobile-font-scale, 1));
+  font-family: var(--mobile-font);
+  font-size: calc(14px * var(--mobile-font-scale, 1));
 }
 
 .mobile-fsrs-field input:focus,
@@ -1664,10 +2859,35 @@ body.mobile-review-body {
 }
 
 .mobile-fsrs-advanced summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
   color: var(--mobile-title);
-  font-size: calc(13px * var(--mobile-font-scale, 1));
-  font-weight: 700;
+  font-family: var(--mobile-font);
+  font-size: calc(14px * var(--mobile-font-scale, 1));
+  font-weight: 600;
   cursor: pointer;
+}
+
+.mobile-fsrs-advanced summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Chevron tokenizado (M3) en lugar del triángulo nativo de <details>. */
+.mobile-fsrs-advanced summary::before {
+  content: "";
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  flex: 0 0 auto;
+  background-color: var(--mobile-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 160ms ease;
+}
+
+.mobile-fsrs-advanced[open] summary::before {
+  transform: rotate(90deg);
 }
 
 .mobile-fsrs-advanced .mobile-editor-hint {
@@ -1691,6 +2911,12 @@ body.mobile-review-body {
   color: var(--mobile-accent);
 }
 
+/* Los estados vacíos no deben dejar un hueco entre «Aplicar recálculo» y el pie. */
+.mobile-fsrs-status:empty {
+  min-height: 0;
+  margin: 0;
+}
+
 .mobile-fsrs-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1703,6 +2929,51 @@ body.mobile-review-body {
 
 .mobile-fsrs-actions button[data-action="fsrs-defaults"] {
   grid-column: 1 / -1;
+}
+
+/* Un solo tamaño de fuente en toda la hoja FSRS, salvo el título de sección.
+ * Antes convivían 12, 14 y 15 px (y los selects del sistema 16 px). */
+.mobile-fsrs-editor :is(p, span, label, input, select, option, output, summary, textarea, button, strong, small) {
+  font-size: var(--ls-font-size-control);
+}
+
+.mobile-fsrs-editor,
+.mobile-fsrs-editor :is(header, details, footer) {
+  font-size: var(--ls-font-size-control);
+}
+
+/* Los campos numéricos tenían 14 px por una regla más específica. */
+.mobile-fsrs-editor .mobile-fsrs-field input,
+.mobile-fsrs-editor .mobile-fsrs-advanced textarea {
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+}
+
+/* Pie: botones compactos, sin el padding de 10/18 px de los botones grandes. */
+.mobile-fsrs-editor .mobile-editor-actions button {
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 12px;
+}
+
+.mobile-fsrs-editor .mobile-fsrs-recalc {
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 12px;
+  margin-bottom: 4px;
+  /* Sin el resplandor que `.mobile-primary` deja debajo del botón. */
+  box-shadow: none;
+}
+
+.mobile-fsrs-editor .mobile-editor-actions {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.mobile-fsrs-editor button {
+  border-radius: var(--ls-radius-sm);
+}
+
+.mobile-fsrs-editor .custom-select {
+  font-size: var(--ls-font-size-control);
 }
 
 .mobile-settings-actions {
@@ -1762,6 +3033,15 @@ body.mobile-review-body {
   background: color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-bg-soft));
   color: var(--mobile-title);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-accent) 26%, transparent);
+}
+
+/* Todos los botones de Ajustes comparten el borde del resto de la vista;
+ * la opción activa se distingue por su fondo. */
+.mobile-section-view-body .mobile-theme-option,
+.mobile-section-view-body .mobile-accent-option,
+.mobile-section-view-body .mobile-lang-option,
+.mobile-section-view-body .mobile-settings-actions button {
+  border-color: color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
 }
 
 /* Escala global de los textos de la vista móvil. */
@@ -1943,10 +3223,17 @@ body.mobile-review-body {
   padding: 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.mobile-decks-list::-webkit-scrollbar {
+  display: none;
 }
 
 .mobile-deck-card {
+  /* La lista tiene max-height y es flex: sin esto las tarjetas se encogen y
+   * recortan sus botones de editar/borrar en pantallas bajas. */
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--mobile-border);
@@ -2219,6 +3506,71 @@ body.mobile-review-body {
 
 .mobile-occlusion-editor {
   width: min(720px, 100%);
+}
+
+.mobile-occlusion-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+/* Readaptación responsive del toolbar compacto de escritorio: mismos tokens
+ * de altura/tipografía en vez de las píldoras grandes del pie del diálogo. */
+.mobile-occlusion-controls .mobile-secondary {
+  min-height: var(--ls-control-height-sm);
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: var(--ls-font-size-control);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mobile-occlusion-controls .mobile-secondary.active {
+  border-color: var(--ls-accent);
+  color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+}
+
+.mobile-occlusion-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ls-font-size-control);
+  color: var(--mobile-muted);
+}
+
+.mobile-occlusion-mode select {
+  min-height: var(--ls-control-height-sm);
+  border: 1px solid var(--ls-border-color);
+  border-radius: 8px;
+  background: var(--mobile-bg-soft);
+  color: inherit;
+  font: inherit;
+}
+
+.mobile-occlusion-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mobile-occlusion-item {
+  min-height: var(--ls-control-height-sm);
+  padding: 5px 9px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: 8px;
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-text-primary);
+  font-size: 12px;
+}
+
+.mobile-occlusion-item.selected {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
 }
 
 .mobile-occlusion-stage {
@@ -2659,6 +4011,26 @@ body.mobile-full-editor .workspace {
   display: block;
 }
 
+/* Flecha vectorial entre la nota y el bullet parental, alineada con el texto. */
+.mobile-parent-arrow {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  color: var(--mobile-muted);
+}
+
+.mobile-parent-arrow svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .mobile-parent-context p {
   margin: 0;
 }
@@ -2680,14 +4052,16 @@ body.mobile-full-editor .workspace {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  box-sizing: border-box;
   min-width: 110px;
   max-width: 100%;
+  min-height: var(--ls-control-height-sm);
   padding: 6px 10px;
-  border: 1px solid var(--mobile-border);
-  border-radius: 12px;
-  background-color: var(--mobile-bg-soft);
+  border: 1px solid var(--md-outline-variant, var(--mobile-border));
+  border-radius: 10px;
+  background-color: var(--mobile-bg-elevated);
   color: var(--mobile-text);
-  font-size: calc(14px * var(--mobile-font-scale, 1));
+  font-size: var(--ls-font-size-control);
   font-family: var(--mobile-font);
   text-align: left;
   cursor: pointer;
@@ -2702,10 +4076,19 @@ body.mobile-full-editor .workspace {
   outline: 2px solid var(--mobile-accent);
 }
 
+/* Chevron tokenizado: SVG enmascarado con `currentColor`, sin glifos de texto. */
 .custom-select::after {
-  content: "▾";
-  font-size: 0.8em;
-  color: var(--mobile-muted);
+  content: "";
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  flex: 0 0 auto;
+  background-color: var(--mobile-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.custom-select[aria-expanded="true"]::after {
+  transform: rotate(180deg);
 }
 
 .custom-select:disabled {
@@ -2760,3 +4143,173 @@ body.mobile-full-editor .workspace {
   color: inherit;
   text-decoration: none;
 }
+
+/* =====================================================================
+   Editor de oclusión — réplica responsive del editor de escritorio.
+   Mismas capacidades y mismas clases `.image-occlusion-*`, tokens `--ls-*`/
+   `--md-*` puenteados desde `--mobile-*`. Sin hoja `style.css` en Mobile.
+   ===================================================================== */
+.mobile-occlusion-editor {
+  width: min(820px, 100%);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+}
+.mobile-occlusion-editor .mobile-occlusion-host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.mobile-occlusion-editor .image-occlusion-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 180px;
+  margin: 8px 0 12px;
+  padding: 16px;
+  overflow: auto;
+  border-radius: var(--ls-radius-sm, 10px);
+  background: var(--mobile-bg-soft);
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mobile-occlusion-editor .image-occlusion-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  line-height: 0;
+}
+.mobile-occlusion-editor .image-occlusion-source {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  border-radius: 8px;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+.mobile-occlusion-editor .image-occlusion-stage.has-error::after {
+  content: "No se pudo cargar la imagen";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control, 13px);
+  line-height: 1.3;
+}
+.mobile-occlusion-editor .image-occlusion-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mobile-occlusion-editor .image-occlusion-marquee {
+  position: absolute;
+  z-index: 5;
+  border: 2px solid var(--ls-accent);
+  background: color-mix(in srgb, var(--ls-accent) 22%, transparent);
+  pointer-events: none;
+}
+.mobile-occlusion-editor .image-occlusion-group-frame {
+  position: absolute;
+  z-index: 2;
+  border: 2px dashed color-mix(in srgb, var(--ls-accent) 70%, transparent);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.mobile-occlusion-editor .image-occlusion-selection {
+  position: absolute;
+  z-index: 3;
+  border: 2px solid var(--ls-accent);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  cursor: move;
+  touch-action: none;
+  pointer-events: auto;
+}
+.mobile-occlusion-editor .image-occlusion-selection.selected {
+  background: color-mix(in srgb, var(--ls-accent) 14%, transparent);
+  border-width: 2px;
+}
+.mobile-occlusion-editor .image-occlusion-resize-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--ls-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+}
+.mobile-occlusion-editor .handle-nw { left: -9px; top: -9px; cursor: nwse-resize; }
+.mobile-occlusion-editor .handle-ne { right: -9px; top: -9px; cursor: nesw-resize; }
+.mobile-occlusion-editor .handle-e { right: -9px; top: 50%; margin-top: -8px; cursor: ew-resize; }
+.mobile-occlusion-editor .handle-se { right: -9px; bottom: -9px; cursor: nwse-resize; }
+.mobile-occlusion-editor .handle-s { left: 50%; bottom: -9px; margin-left: -8px; cursor: ns-resize; }
+.mobile-occlusion-editor .handle-sw { left: -9px; bottom: -9px; cursor: nesw-resize; }
+.mobile-occlusion-editor .handle-w { left: -9px; top: 50%; margin-top: -8px; cursor: ew-resize; }
+.mobile-occlusion-editor .handle-n { left: 50%; top: -9px; margin-left: -8px; cursor: ns-resize; }
+
+.mobile-occlusion-editor .image-occlusion-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.mobile-occlusion-editor .image-occlusion-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.mobile-occlusion-editor .image-occlusion-tool-group { display: flex; flex-direction: column; gap: 4px; }
+.mobile-occlusion-editor .image-occlusion-tool-label,
+.mobile-occlusion-editor .image-occlusion-toolbar label > span { font-size: 11px; color: var(--mobile-muted); }
+.mobile-occlusion-editor .image-occlusion-align-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.mobile-occlusion-editor .image-occlusion-toolbar label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--mobile-muted); }
+.mobile-occlusion-editor .image-occlusion-toolbar select,
+.mobile-occlusion-editor .image-occlusion-toolbar input[type="text"] {
+  min-height: var(--ls-control-height-sm, 32px);
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ls-radius-sm, 10px);
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control, 13px);
+  padding: 4px 8px;
+}
+.mobile-occlusion-editor .image-occlusion-toolbar input[type="color"] {
+  width: 38px; height: var(--ls-control-height-sm, 32px); padding: 2px;
+  border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm, 10px); background: var(--mobile-bg-soft);
+}
+.mobile-occlusion-editor .image-occlusion-hint-control { flex: 1 1 160px; }
+.mobile-occlusion-editor .image-occlusion-instructions { font-size: 11px; color: var(--mobile-muted); flex-basis: 100%; }
+
+.mobile-occlusion-editor .oc-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: var(--ls-control-height-sm, 32px); min-width: var(--ls-control-height-sm, 32px);
+  padding: 5px 8px;
+  border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm, 10px);
+  background: var(--mobile-bg-soft); color: var(--mobile-text-primary);
+  font: inherit; font-size: var(--ls-font-size-control, 13px); font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.mobile-occlusion-editor .oc-icon-btn.oc-icon-btn-wide { padding: 5px 10px; }
+.mobile-occlusion-editor .oc-icon-btn svg { width: var(--ls-icon-size-sm, 16px); height: var(--ls-icon-size-sm, 16px); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mobile-occlusion-editor .oc-icon-btn.active { border-color: var(--ls-accent); color: var(--ls-accent); background: var(--ls-accent-subtle); }
+.mobile-occlusion-editor .oc-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.mobile-occlusion-editor .oc-icon-btn[hidden] { display: none; }
+
+.mobile-occlusion-editor .image-occlusion-list { display: flex; flex-direction: column; gap: 5px; max-height: 30dvh; overflow: auto; }
+.mobile-occlusion-editor .image-occlusion-list-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: var(--ls-control-height-sm, 32px); padding: 5px 9px;
+  border: 1px solid var(--ls-border-color); border-radius: var(--ls-radius-sm, 10px);
+  background: var(--mobile-bg-soft); color: var(--mobile-text-primary); font-size: 12px; cursor: pointer;
+}
+.mobile-occlusion-editor .image-occlusion-list-item.selected { border-color: var(--ls-accent); background: var(--ls-accent-subtle); color: var(--ls-accent); }
+.mobile-occlusion-editor .image-occlusion-list-item .btn-icon { min-width: 26px; height: 26px; border: none; background: transparent; color: inherit; font-size: 16px; cursor: pointer; }
+.mobile-occlusion-editor .image-occlusion-empty { color: var(--mobile-muted); font-size: 12px; padding: 6px; }

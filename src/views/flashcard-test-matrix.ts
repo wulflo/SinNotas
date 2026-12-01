@@ -3,7 +3,7 @@
  *
  * Cualquier cambio en renderizado de flashcards, imágenes en bullets, tablas,
  * JSX/HTML del manager o CSS de repaso debe ampliar `flashcard-image-layout.test.ts`
- * usando esta matriz: los 4 tipos de tarjeta y las dos superficies (desktop y
+ * usando esta matriz: los 3 tipos de tarjeta y las dos superficies (desktop y
  * review) se comprueban siempre juntos.
  */
 import { readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ export const reviewCss = readFileSync(`${root}src/mobile/mobile.css`, "utf8");
 export const IMAGE_SOURCE = "assets/foto.png";
 export const IMAGE_TEXT = "texto debajo de la imagen";
 
-export const CARD_VARIANTS = ["basic-hash", "basic-colons", "cloze", "occlusion"] as const;
+export const CARD_VARIANTS = ["basic-hash", "cloze", "occlusion"] as const;
 export type CardVariant = (typeof CARD_VARIANTS)[number];
 
 function imageChild(): BlockNode {
@@ -37,9 +37,6 @@ export function pageForVariant(variant: CardVariant): PageData {
   switch (variant) {
     case "basic-hash":
       rootContent = "Pregunta #card";
-      break;
-    case "basic-colons":
-      rootContent = "Pregunta :: Respuesta";
       break;
     case "cloze":
       rootContent = "Texto ==cloze== #card";
@@ -79,4 +76,35 @@ export function cardsForVariant(variant: CardVariant): Flashcard[] {
 /** Todas las variantes con sus tarjetas, para no olvidar ninguna al ampliar. */
 export function everyCardVariant(): Array<{ variant: CardVariant; cards: Flashcard[] }> {
   return CARD_VARIANTS.map((variant) => ({ variant, cards: cardsForVariant(variant) }));
+}
+
+export const OCCLUSION_MODES = ["hide-one", "hide-all"] as const;
+export type OcclusionModeVariant = (typeof OCCLUSION_MODES)[number];
+
+/** Oclusiones agrupadas: dos cIds, tres regiones, para comprobar que se
+ *  generan dos tarjetas y que el modo llega a ambas superficies. */
+export function occlusionCardsForMode(mode: OcclusionModeVariant): Flashcard[] {
+  const regions = [
+    { source: "assets/x.png", x: 0.1, y: 0.1, width: 0.2, height: 0.2, cId: 1 },
+    { source: "assets/x.png", x: 0.35, y: 0.1, width: 0.2, height: 0.2, cId: 1 },
+    { source: "assets/x.png", x: 0.7, y: 0.1, width: 0.2, height: 0.2, cId: 2 },
+  ];
+  const manager = new FlashcardsManager();
+  return manager.scanVault(
+    [{
+      id: `page-occlusion-${mode}`,
+      title: `Oclusión ${mode}`,
+      path: `oclusion-${mode}.md`,
+      blocks: [{
+        id: "root",
+        type: "text",
+        content: `![[assets/x.png]]\nimage-occlusions:: ${JSON.stringify(regions)}\nocclusion-mode:: ${mode}`,
+        children: [],
+      }],
+      frontmatter: [],
+      blockCount: 1,
+      blocksLoaded: true,
+    }],
+    "new-first"
+  );
 }

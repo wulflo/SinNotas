@@ -23,19 +23,13 @@ const cardPropertyPattern =
 /** Indica si el contenido de un bloque genera algún tipo de tarjeta. */
 export function isFlashcardBlockContent(content: string): boolean {
   const { text, properties } = splitBlockProperties(content);
+  // Tipos soportados: básica con `#card`, cloze con `==…==` y oclusión de
+  // imagen. El formato inline `Pregunta :: Respuesta` ya NO genera tarjeta;
+  // `::` sigue siendo válido solo para propiedades (`card-s::`, `due-date::`).
   return (
     /#card\b/i.test(text) ||
-    text.includes("::") ||
-    // El recolector acepta cualquier cloze `{{texto}}`, con o sin prefijo, y
-    // con la misma cota de 500 caracteres que el renderer (markdown.ts).
-    /\{\{(?:c\d+::|cloze\s+)?[^}\n]{1,500}\}\}/i.test(text) ||
-    /==.*?==/.test(text) ||
-    properties.some((property) => /^image-occlusions::/i.test(property)) ||
-    // `Pregunta::Respuesta` y `clave:: valor` se clasifican como propiedades
-    // por splitBlockProperties, pero el recolector (stripSystemProperties +
-    // includes("::")) sí los considera tarjetas básicas. Sin esta comprobación
-    // esa tarjeta no se podía quitar desde Ajustes ni desde el explorador.
-    properties.some((property) => !isSystemPropertyLine(property) && property.includes("::"))
+    /==[^=\n]{1,500}==/.test(text) ||
+    properties.some((property) => /^image-occlusions::/i.test(property))
   );
 }
 
@@ -66,9 +60,6 @@ export function removeFlashcardMarkers(content: string): string {
     body = body.replace(/==([^=\n]+)==/g, "$1");
     // Etiquetas de tarjeta.
     body = stripCardTag(body).replace(/#flashcards?\b/gi, "");
-    // El separador `::` también genera una tarjeta básica; se conserva como
-    // puntuación normal para que el bullet siga siendo legible.
-    body = body.replace(/\s*::\s*/g, " : ");
     return `${indentation}${body.replace(/[ \t]+$/g, "")}`;
   });
 

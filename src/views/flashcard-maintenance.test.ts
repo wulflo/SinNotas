@@ -23,7 +23,7 @@ const parameters = {
 
 function dueContent(lastReviewed: string, intervalDays: number): string {
   return [
-    "Pregunta :: Respuesta",
+    "Pregunta #card",
     `last-reviewed:: ${lastReviewed}`,
     `interval-days:: ${intervalDays}`,
     "due-date:: 2000-01-01T00:00:00.000Z",
@@ -74,7 +74,7 @@ describe("runFlashcardMaintenance - lotes y progreso", () => {
   it("no guarda páginas cuyas tarjetas ya están correctas", async () => {
     const reviewedAt = "2026-01-01T00:00:00.000Z";
     const correct = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       `last-reviewed:: ${reviewedAt}`,
       "interval-days:: 10",
       `due-date:: ${computeDueDate(reviewedAt, 10)}`,
@@ -189,7 +189,7 @@ describe("runFlashcardMaintenance - acciones", () => {
   it("reset elimina la programación", async () => {
     const page = makePage("p1", "Reset", [
       [
-        "Pregunta :: Respuesta",
+        "Pregunta #card",
         "card-s:: 10",
         "card-d:: 5",
         "card-state:: 2",
@@ -206,13 +206,13 @@ describe("runFlashcardMaintenance - acciones", () => {
     });
 
     expect(result.updatedCards).toBe(1);
-    expect(page.blocks[0].content).toBe("Pregunta :: Respuesta");
+    expect(page.blocks[0].content).toBe("Pregunta #card");
   });
 
   it("convert añade el rastro rápido de FSRS-7", async () => {
     const page = makePage("p1", "Convertir", [
       [
-        "Pregunta :: Respuesta",
+        "Pregunta #card",
         "card-s:: 10",
         "card-d:: 5",
         "card-reps:: 6",
@@ -237,7 +237,7 @@ describe("runFlashcardMaintenance - acciones", () => {
   it("reschedule reprograma desde el ancla y avisa de vencimientos pasados", async () => {
     const page = makePage("p1", "Reprogramar", [
       [
-        "Pregunta :: Respuesta",
+        "Pregunta #card",
         "card-s:: 10",
         "card-d:: 5",
         "card-state:: 2",
@@ -278,7 +278,7 @@ describe("runFlashcardMaintenance - acciones", () => {
 
   it("reschedule aplica los ajustes del mazo que contiene cada nota", async () => {
     const rescheduleContent = [
-      "Pregunta :: Respuesta",
+      "Pregunta #card",
       "card-s:: 10",
       "card-d:: 5",
       "card-state:: 2",

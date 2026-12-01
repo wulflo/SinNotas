@@ -34,7 +34,7 @@ const technical = (text: string): boolean =>
   /[{}[\]]|::|#card|==|<u>|\*\*|~~|\(\*\)/.test(text) ||
   /^\d+(\.\d+)?\s*(px|em|m|min|d)$/.test(text) ||
   ["Pomodoro", "FSRS-7", "SinNotas", "Sin Notas", "S: 0.4d • D: 5.0", "Sn", "English", "中文",
-   "Aero", "Simple", "Dracula", "assets", "D", "L", "M", "X", "J", "V", "S", "&lt;", "&gt;",
+   "Simple", "assets", "D", "L", "M", "X", "J", "V", "S", "&lt;", "&gt;",
    "&lt;&gt;", "Esc", "Space", "B", "I", "U", "H1", "H2", "H3", "H4", "H5", "H6", "1m 10m",
   ].includes(text);
 

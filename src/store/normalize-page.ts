@@ -12,13 +12,14 @@ import { applyPinnedFrontmatter } from "./pinned-frontmatter";
 export function normalizeBlockTypes(blocks: BlockNode[]): void {
   for (const block of blocks) {
     const [firstLine, ...remainingLines] = block.content.split(/\r?\n/);
-    const match = firstLine.match(/^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)$/);
+    const match = firstLine.match(/^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)\s*(.*)$/);
     const source = match?.[2].trim() || firstLine.trim();
     if (source && /\.(?:png|jpe?g|webp|svg|gif|bmp)$/i.test(source)) {
       block.type = "image";
       const fileName = source.split(/[\\/]/).pop()?.split(/[?#]/, 1)[0] || "imagen";
       block.imageAlt = match?.[1] || fileName.replace(/\.[^.]+$/, "") || "imagen";
-      block.content = [source, ...remainingLines].join("\n");
+      const inlineText = match?.[3].trim() || "";
+      block.content = [source, ...(inlineText ? [inlineText] : []), ...remainingLines].join("\n");
     } else if (block.type !== "image") {
       block.type = "text";
     }

@@ -7,7 +7,9 @@ description: Consultar el índice técnico de SinNotas (mapa de archivos, comand
 
 Propósito: responder «¿dónde está?» sin leer todo el repo. **Revisa y reporta**; no cambies código salvo petición explícita.
 
-El índice completo vive en `references/Estructure.md` (dentro de esta skill). Está escrito para consultarse por sección, no de principio a fin: busca por símbolo, selector o comando.
+El índice completo vive en `references/Estructure.md` (dentro de esta skill). Está reconstruido para
+consultarse por sección o por símbolo, no de principio a fin: busca por símbolo, selector o comando.
+**No contiene números de línea fijos**: las líneas se mueven con cada cambio; el dato estable es el símbolo.
 
 ## Cuándo usarla
 
@@ -17,24 +19,30 @@ El índice completo vive en `references/Estructure.md` (dentro de esta skill). E
 
 ## Cómo consultarla
 
-1. Leer solo la sección relevante de `references/Estructure.md` (índice al inicio).
+1. Leer solo la sección relevante de `references/Estructure.md` (índice al inicio, §18 para búsqueda rápida funcionalidad → código).
 2. Confirmar en el código con `grep -RIn "<símbolo>" src src-tauri/src index.html`.
-3. Si el cambio afecta a símbolos documentados, actualizar **esta** referencia en el mismo commit.
+3. Si el cambio afecta a símbolos documentados, actualizar **esta** referencia en el mismo cambio.
 
 ## Reglas
 
-- Los números de línea son orientativos: buscar por símbolo, no por línea fija.
+- Los números de línea son orientativos en el código, pero **no** se copian al índice: buscar por símbolo.
 - Las guías de usuario (`docs/GUIA-DE-USO.md`, `docs/USER-GUIDE.md`) no deben duplicar este índice técnico.
 - Esta skill es la fuente técnica única; **no** recrear `docs/Estructure.md`.
+- Si un símbolo o ruta del índice dejó de existir, corregirlo en el mismo cambio y registrar la corrección en la checklist de la fase.
+
+## Nombres canónicos de superficie
+
+**Desktop** = editor completo (`src/desktop.ts`). **Mobile** = repaso compacto (`src/mobile/review-app.ts`).
+No usar «review», «APK» ni «flashcards» como sinónimos en documentación nueva; ver §0.3 del índice.
 
 ## Referencias rápidas
 
 | Qué | Dónde |
-| --- | --- |
-| Índice completo | `references/Estructure.md` |
+| :--- | :--- |
+| Índice completo | `references/Estructure.md` (secciones §0–§19) |
 | Mapa de vistas y ajustes | `index.html`, `src/desktop.ts` |
-| Backend y comandos | `src-tauri/src/lib.rs`, `src-tauri/src/metadata_cache.rs`, `src-tauri/src/remote_image.rs` (`fetch_remote_image`, IP fijada) |
-| Imagen remota segura | `src/editor/url-safety.ts` (`sanitizeRemoteImageUrl`, predicado NAT64/multicast), `src/tauri/commands.ts` (`fetchRemoteImageCmd`) |
-| Matriz de tests de flashcards | `src/views/flashcard-test-matrix.ts` + `src/views/flashcard-image-layout.test.ts` (4 tipos × desktop/review) |
+| Backend y comandos | `src-tauri/src/lib.rs`, `src-tauri/src/metadata_cache.rs`, `src-tauri/src/repetition_index.rs` |
+| Imagen remota segura | `src/editor/url-safety.ts` (`sanitizeRemoteImageUrl`, predicado NAT64/multicast), `src/tauri/commands.ts` (`fetchRemoteImageCmd`), `src-tauri/src/remote_image.rs` (`fetch_remote_image`) |
+| Matriz de tests de flashcards | `src/views/flashcard-test-matrix.ts` + `src/views/flashcard-image-layout.test.ts` (3 tipos × Desktop/Mobile) |
 | Benchmark en vivo | `docs/BENCHMARK-FLASHCARDS-2026-11-29.md` |
-| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md` y `~/Descargas/Checklist-0.5.6RC-SN.md` |
+| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md`, `docs/CHECKLIST-RECOLECCION-DUE.md` y `~/Descargas/Checklist-Fusion-2026-11-30.md` |

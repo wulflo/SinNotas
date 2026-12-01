@@ -24,6 +24,7 @@ const TRUSTED = [
   "PAGE_SVG",
   "OUTGOING_SVG",
   "SIDEBAR_",
+  "MOBILE_ICONS.", // SVG propios de la superficie Mobile, sin datos del usuario
 ];
 
 function sourceFiles(directory: string): string[] {

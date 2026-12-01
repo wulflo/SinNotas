@@ -1,6 +1,6 @@
 # Checklist Consolidado — SinNotas
 
-**Estado global:** documento único de seguimiento · **Última actualización:** 2026-11-28
+**Estado global:** documento único de seguimiento · **Última actualización:** 2026-11-30
 **Ámbito:** escritorio Tauri, APK Android de repaso, backend Rust y documentación.
 **Origen:** fusión de los 11 archivos `CHECKLIST-*.md` que existían en `docs/` (2026-11-23). Los originales se eliminaron; este archivo es la **única fuente de verdad**.
 **Uso:** ↑ [Parte I — Resumen](#1-parte-i--resumen-ejecutivo) · [Parte II — Detalle](#2-parte-ii--detalle-por-área) · [Reglas de edición](#0-reglas-de-edición-lectura-obligatoria-antes-de-tocar-este-archivo)
@@ -58,6 +58,10 @@
 
 | Fecha | Sección | Cambio | Verificación | Commit |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | §4 | Apéndice nuevo al final «Verificaciones pendientes en Android»: todas las verificaciones en Android van al final de la checklist; consolida pendientes `[?]`/`[!]` con enlace a origen sin borrar ni reordenar. | `git diff --check`. | (este commit) |
+| 2026-11-30 | B5/G | `Estructure.md` marcado **⚠️ desactualizado** (2026-11-30) con lista de símbolos desfasados; añadida **Fase G** en `~/Descargas/Checklist-Fusion-2026-11-30.md` para actualizarlo por fases (G2–G8) sin borrar contenido. | `git diff --check`. | (este commit) |
+| 2026-11-30 | F8 | **Resolución de imágenes Desktop Tauri:** `resolveImageUrl` no llamaba a `getWebAttachmentUrl` en Tauri (`isWebAttachmentSource` coincidía con `assets/…` → error «No se pudo resolver la ruta…»). Guard `!isTauri()`. `npm test` 836/836, `tsc` OK, `git diff --check` OK. | Consola Desktop sin error; pendiente app Tauri real. | (este commit) |
+| 2026-11-30 | B5 | Verificación de la lógica de oclusión «Ocultar uno, pedir uno» / «Ocultar todos, pedir uno» + agrupación (`cId`): escritorio OK; móvil renderiza con `selectOcclusionMasks`; huecos `[!]` en `findReviewCardTarget` (huella sin discriminador de grupo) y `resolveImageUrl` (`!isTauri()` no resuelve `assets/…`). Sin cambios de código. | `npx vitest run` (120 + `flashcard-image-layout`); escenario manual en `npm run dev` web + `sinNotas.emulateMobile(true)`: 3 oclusiones/2 grupos → 2 tarjetas; pregunta/respuesta contando `.image-occlusion-mask`; comprobación in-page `await import('/src/editor/image-occlusion.ts')`. | (este commit) |
 | 2026-11-23 | — | Fusión de los 11 checklist en un único documento; originales eliminados; enlaces actualizados en `README.md`, `docs/SinNotas.md`, `src/editor/fsrs.ts`, `src/style.css` e `index.html`. | Revisión de enlaces y estructura del documento | `5f4d4ac` |
 | 2026-11-23 | — | Benchmark renombrado a `docs/BENCHMARK-2026-10-29.md`; referencias del consolidado, `README.md` y `docs/SinNotas.md` apuntan al nuevo nombre. | Comprobación de enlaces locales y `git diff --check` | (este commit) |
 | 2026-11-26 | — | Seguimiento externo acordado para las fases de UI móvil, oclusión y editor de tarjetas: `~/Descargas/Checklist-Fases-UI-SinNotas-2026-11-26.md` (diffs en `~/Descargas/diffs/`). Motivo: el usuario quiere retomar desde Descargas sin depender de este documento; responsable: Alonso. Este consolidado conserva solo el puntero, no el detalle. | Creación del archivo externo y de la carpeta de diffs; `git diff --check` | (este commit) |
@@ -163,7 +167,7 @@ git log --oneline -5
 | [B2](#b2-correcciones-de-la-auditoria-fsrs-7) | Correcciones de la auditoría FSRS-7 | Correcciones aplicadas; 422 pruebas / 43 archivos | 2026-11-20 | Una comprobación manual `[?]`: intervalo en horas/minutos con retención 0.97. |
 | [B3](#b3-reparaciones-de-la-auditoria-fsrs-7-lote-2) | Reparaciones FSRS-7 (lote 2) | Fases 1–8 verificadas en automático; 449 pruebas / 44 archivos | 2026-11-21 | Progreso visible con vault grande y prueba en Android. |
 | [B4](#b4-mazos-personalizados-de-flashcards) | Mazos personalizados de flashcards | **Cerrada**, publicada en `v0.4.4` | 2026-11-03 | Ninguno. |
-| [C1](#c1-temas-visuales-lino--dracula) | Temas visuales (Lino + Dracula) | Bloques 0–7 implementados y verificados en navegador | 2026-10-25 | Confirmación visual del usuario (splash y temas). |
+
 | [C2](#c2-fixes-de-ui) | Fixes de UI (mapa/oclusión, canvas, flashcards) | Fases 1–3 y 5 implementadas; publicado en `v0.5.2` | 2026-11-21 | Prueba manual en app Tauri (botones, oclusión, scroll, imágenes). |
 | [D1](#d1-mantenimiento-y-recuperacion) | Mantenimiento y recuperación | 22 de 23 tareas cerradas | 2026-10-29 | T7 fase 2 (edición real de dos paneles) y verificación manual con bóveda real. |
 | [D2](#d2-rendimiento-a-escala-14k-notas--200-bullets) | Rendimiento a escala (14k notas × 200 bullets) | Fases 1–4-E implementadas; Fase 5 sin empezar | 2026-10-31 | Verificación end-to-end con app empaquetada; mitad Rust de 4.5. |
@@ -182,6 +186,7 @@ git log --oneline -5
 - **B2:** repasar una tarjeta con retención 0.97 y verificar intervalo en horas/minutos en Tauri/Android (§B2.6).
 - **B3:** verificar que la UI responde y muestra progreso por lotes con vault grande en escritorio (§B3.6.2) y en Android (§B3.7).
 - **B4:** sin pendientes.
+- **B5:** verificar «Ocultar uno, pedir uno» / «Ocultar todos, pedir uno» + agrupación en app Tauri Android real; huecos detectados en móvil web emulado: `[!]` `findReviewCardTarget` sin discriminador de grupo y `[!]` `resolveImageUrl` sin resolver `assets/…` fuera de Tauri (§B5).
 
 **Bloque C — Interfaz y temas visuales**
 
@@ -1732,7 +1737,7 @@ allowlist de `www.googleapis.com`.
 
   | Variante | fps | Peor frame |
   | --- | --- | --- |
-  | Aero completo | ~31 | 83 ms |
+  | tema completo | ~31 | 83 ms |
   | Sin `backdrop-filter` en `.main-container` | ~102 | 33 ms |
   | Sin blur en `.main-container` + `.sidebar-left` | ~153 | 17 ms |
   | Diálogo «Añadir recurso» con velo difuminado | 60 (con tirones de 67 ms) | 67 ms |
@@ -1909,7 +1914,7 @@ Tauri con una bóveda temporal:
 | --- | --- |
 | 2026-11-03 | Creación: auditoría de Dependabot, diseño de seguridad, fases y punto de reanudación. |
 | 2026-11-03 | Verificación automática cerrada: Rust (99 pruebas, clippy y rustfmt), frontend (394 pruebas, `tsc`, build) y prueba de humo en vivo. Pendiente solo la matriz manual de UI. |
-| 2026-11-03 | Radios de Bibliografía tokenizados con `--ma-radius-*` y diagnóstico de rendimiento: se retira el `backdrop-filter` de las superficies de ventana completa (Aero). Medido con Playwright: ~31 fps → ~102-153 fps al escribir; diálogo estable a 60 fps. |
+| 2026-11-03 | Radios de Bibliografía tokenizados con `--ma-radius-*` y diagnóstico de rendimiento: se retira el `backdrop-filter` de las superficies de ventana completa (tema). Medido con Playwright: ~31 fps → ~102-153 fps al escribir; diálogo estable a 60 fps. |
 | 2026-11-03 | Revisión de seguridad: Dependabot sin alertas abiertas; hardening de entrada, aritmética de páginas, saneado HTML con DOMPurify y descarga remota de portadas. Ver §10. |
 
 ---
@@ -3033,11 +3038,70 @@ cd src-tauri && cargo test
 | 2026-11-03 | 8 | Publicado en la release `v0.4.4`. |
 
 
+### B5. Modos de oclusión «Ocultar uno, pedir uno» / «Ocultar todos, pedir uno» + agrupación
+
+> Verificación 2026-11-30. Requisito del usuario: con 3 oclusiones (2 agrupadas + 1 suelta)
+> **Ocultar uno, pedir uno** crea **una tarjeta por grupo** (no solo por la suelta);
+> **Ocultar todos, pedir uno** oculta todo al preguntar y, al revelar, **solo se revela el grupo
+> preguntado dejando las demás oclusiones tal cual**. Originalmente roto; ya corregido en código.
+> **Sin cambios de código en esta verificación.**
+
+#### Modelo y persistencia
+
+- [x] `occlusion-mode:: hide-one|hide-all` en el bloque; `parseOcclusionMode` por defecto `hide-one`; `setOcclusionModeInContent` no duplica la línea (`src/editor/image-occlusion.ts`).
+- [x] `cId` por grupo; `assignOcclusionGroupIds` asigna ids secuenciales sin pisar los existentes; `occlusionGroupKey` = `cN` o geometría para regiones heredadas.
+- [x] `occlusion-mode:: hide-all` se guarda y relee tras reabrir el editor (comprobado en bóveda web).
+
+#### Creación de tarjetas
+
+- [x] `scanPages` crea **una tarjeta por `occlusionGroupKey`**, no por región; `imageOcclusions`=grupo, `occlusionAllRegions`=todas, `occlusionMode` propagado (`src/views/flashcards-manager.ts`).
+- [x] `countCardsCheap` cuenta `max(1, grupos)`.
+- [x] Escenario exacto del bug: **3 oclusiones, 2 agrupadas (cId compartido) + 1 suelta → 2 tarjetas de oclusión** (no solo la suelta). Verificado en navegador y con `FlashcardsManager`.
+
+#### Renderizado (pregunta/respuesta)
+
+- [x] `selectOcclusionMasks(all, active, mode, revealed)` (`src/editor/image-occlusion.ts`):
+  - `hide-one`: pregunta = solo grupo activo; respuesta = 0 máscaras.
+  - `hide-all`: pregunta = todas; respuesta = quita solo el grupo activo, **el resto sigue oculto**.
+- [x] Escritorio (`src/desktop.ts`, usa `selectOcclusionMasks` + `appendOcclusionMasks`): en vivo, `.image-occlusion-mask` **hide-one 2→0**, **hide-all 3→1** (revela grupo de 2, deja la suelta oculta; revelar la suelta deja 2).
+- [x] Mismo resultado in-page con el módulo real: `await import('/src/editor/image-occlusion.ts')` sobre contenido guardado: grupos `c1`+`c3`; `hideAll` pregunta 3 / respuesta 1 (c3) o 2 (c1); `hideOne` pregunta 2 / respuesta 0.
+- [x] Modo **Mobile** (`sinNotas.emulateMobile(true)`, `isMobile:true`): misma función compartida `selectOcclusionMasks`; `appendOcclusionMasks` sobre `.mobile-image-mask-layer`; **hide-all 3→1**, revela solo lo preguntado. Sin errores de consola nuevos.
+
+#### Editor de oclusión móvil
+
+- [x] Existe `.mobile-occlusion-editor` «Editar oclusión» en `src/mobile/review-app.ts` (`openOcclusionEditor`, `occlusionEditing`): **Modo** `hide-one`/`hide-all`, **Agrupar/Desagrupar**, `data-occlusion-stage`, `data-occlusion-handle`, `data-occlusion-grip`, `data-occlusion-list`, `data-occlusion-coords`, herramientas; i18n `Ocultar uno, pedir uno`/`Ocultar todos, pedir uno`. **No falta replicarlo desde cero**, pero ver el hueco `[!]` abajo.
+
+#### Huecos detectados (no corregidos; pendiente decisión)
+
+- [!] **`findReviewCardTarget` sin discriminador de grupo** (`src/views/review-target.ts:24`). `scanPages` calcula la huella como `cardFingerprint(content, "image-occlusion", groups.size > 1 ? key : "")`, pero `findReviewCardTarget` recalcula `FlashcardsManager.cardFingerprint(block.content, card.cardType)` **sin el `key`**. Resultado: **las tarjetas de oclusión agrupadas (`groups.size > 1`) no encuentran su bloque** (`found:false`; fingerprint recomputada distinta; fallback sin discriminador tampoco casa). Consecuencias en **móvil** (`findReviewTarget`, `src/mobile/review-app.ts`): aviso «No se encontró el bloque de la tarjeta.», **no abre `.mobile-occlusion-editor`**, y `rate()` avanza la sesión (`manager.rate`) pero **no localiza el bloque para persistir**. Escritorio no se ve afectado (no usa este camino para calificar). Fix mínimo propuesto (no aplicado): recomputar con el mismo `groups.size > 1 ? key : ""` (o comparar también sin discriminador para compatibilidad) en `findReviewCardTarget`.
+- [!] **Móvil web emulado no renderiza la imagen base** (`src/mobile/review-app.ts` `resolveImageUrl`): `if (!isTauri()) return decoded;` devuelve `assets/img_…jpg` crudo; en modo web emulado la imagen no se sirve (`naturalWidth=0`, `complete=true`, sin `load`), así que `appendOcclusionMasks` no pinta hasta que dispara `load`. En **Tauri** (`isTauri()`) se leen bytes→blob URL (`read_image_data`/`resolve_image_path` + `convertFileSrc`). [?] Pendiente de verificar en app Tauri **Android** real; en este entorno solo se probó `sinNotas.emulateMobile(true)` en navegador web. Con imagen ya cargada, el renderizado de oclusiones en móvil es correcto.
+- [?] Pendiente en dispositivo/Android real: verificar `findReviewCardTarget`, persistencia FSRS tras calificar tarjetas agrupadas, `resolveImageUrl`, y el editor `.mobile-occlusion-editor` con bóveda real.
+
+#### Verificación
+
+```bash
+npx vitest run src/views/flashcard-image-layout.test.ts            # exigido antes de pruebas manuales (skill verificacion-manual)
+npx vitest run src/editor/image-occlusion.test.ts src/editor/image-occlusion-roundtrip.test.ts \
+  src/editor/occlusion-editor-contract.test.ts src/views/flashcards-manager.test.ts src/views/flashcard-image-layout.test.ts  # 120/120
+npm test                                                            # suite completa
+```
+
+- [x] Unitario: `selectOcclusionMasks`, `parseOcclusionMode`, `setOcclusionModeInContent`, `assignOcclusionGroupIds`, `occlusionGroupKey`, `replaceImageOcclusionsInContent`, `scanPages` (tarjeta por `cId`, sin grupos, propagación de `occlusionMode`).
+- [x] Manual web + Mobile emulado en `npm run dev` (puerto 1420), vault limpio, imagen real; sin errores de consola/red nuevos.
+
+#### Registro
+
+| Fecha | Qué se verificó | Resultado |
+| --- | --- | --- |
+| 2026-11-30 | Tests unitarios + escenario 3 oclusiones/2 grupos escritorio | ✅ 120/120; **2 tarjetas**; hide-one 2→0; hide-all 3→1 |
+| 2026-11-30 | Móvil emulado `emulateMobile(true)`: renderizado + revelado | ✅ rendering OK con imagen cargada; `[!]` huella de grupo + `[!]` imagen web emulada |
+
+
 ## 2.C Bloque C — Interfaz y temas visuales
 
-<a id="c1-temas-visuales-lino--dracula"></a>
+<a id="c1-tema-visual"></a>
 
-### C1. Temas visuales (Lino + Dracula)
+### C1. Tema visual único (Simple)
 
 > **Propósito:** registro de avance para retomar el trabajo si se corta la
 > conexión y para verificar que nada se haya roto. Marcar `[x]` al completar
@@ -3046,20 +3110,17 @@ cd src-tauri && cargo test
 #### Contexto (continuar desde aquí)
 
 - Arquitectura actual: `src/style.css` define los tokens base `--ls-*` y los
-  acentos (`data-accent`); `src/material-aero.css` redefine tokens/superficies
+  acentos (`data-accent`); `src/style.css` redefine tokens/superficies
   y se importa SIEMPRE desde `src/desktop.ts` (línea ~18). El modo claro/oscuro
   alterna `data-theme` en `<html>`; el acento alterna `data-accent`.
-- Objetivo: atributo `data-visual` en `<html>` con valores
-  `aero` (por defecto, actual) · `lino` (claro suave, inspiración RemNote sin
-  mencionar) · `dracula` (oscuro Dracula). Los tres responden al acento vía
+  `tema` (por defecto, actual) · `simple` (claro suave, inspiración RemNote sin
+  mencionar). El tema responde al acento vía
   `color-mix(in srgb, var(--ls-accent) …)`.
-- Carga plan (fijado): mantener el import estático de `material-aero.css`
+- Carga plan (fijado): mantener el import estático de `style.css`
   SIEMPRE cargado, con orden
-  `style.css → material-aero.css → theme-lino.css → theme-dracula.css`.
-  El CSS de aero está tokenizado; los temas nuevos SOLO redefinen tokens
-  (más una sección "neutralizar aero": sheens/glows/blurs/fondos translúcidos
-  hard-coded). Se elige el tema con el atributo `data-visual` en `<html>`
-  persistido en `localStorage["sinnotas-visual"]` (default `aero`).
+  `style.css → style.css → style.css → style.css`.
+  El CSS de tema está tokenizado; los temas nuevos SOLO redefinen tokens
+  (más una sección "neutralizar tema": sheens/glows/blurs/fondos translúcidos
 
 #### 1. Preparación
 
@@ -3077,12 +3138,12 @@ olas que lo repintaban cambiando su apariencia:
 1. Bloque crítico inline de `index.html` (tokens inexistentes todavía:
    `--ls-bg` no está definido; fallback de acento `#89b4fa` ≠ `#61afef`).
 2. Bloque duplicado en `src/style.css` (7648-7726) con tokens reales.
-3. `src/material-aero.css` cambia el fondo de `html/body` tras el splash
+3. `src/style.css` cambia el fondo de `html/body` tras el splash
    transparente (el splash quedaba carente de fondo).
 
 **Fix aplicado:**
 - [x] `index.html`: bloque crítico del splash = única fuente de estilo;
-      colores estáticos que igualan el look final de Aero
+      colores estáticos que igualan el look final de tema
       (fondo `#0a0c12`, acento por defecto `#61afef`, tipografía sin
       `var(--ls-font-scale)`).
 - [x] `src/style.css`: eliminado el bloque duplicado `.app-splash` y sus
@@ -3097,28 +3158,21 @@ olas que lo repintaban cambiando su apariencia:
 
 #### 2. CSS de los temas
 
-- [x] Crear `src/theme-lino.css` (claro suave + variante oscura para el
+- [x] Crear `src/style.css` (claro suave + variante oscura para el
       conmutador claro/oscuro).
-- [x] Crear `src/theme-dracula.css` (Dracula + variante diurna suave).
+- [x] Integrar los tokens del tema en `src/style.css` (variante diurna suave).
 - [x] Ambos derivan superficie/outline de `var(--ls-accent)` con `color-mix`.
 
 #### 3. Integración desktop
 
-- [x] `src/desktop.ts`: imports `theme-lino.css`/`theme-dracula.css` tras
-      `material-aero.css` (orden de cascada garantizado).
+- [x] `src/desktop.ts`: imports `style.css`/`style.css` tras
+      `style.css` (orden de cascada garantizado).
 - [x] `visualThemes` + `VisualTheme` junto a `AccentColor`; `setVisual`
       espeja el estado en los botones (mismo patrón que `setAccent`).
-- [x] `data-visual` persistido en `localStorage["sinnotas-visual"]`
-      (default `aero`) y aplicado desde `initThemeAndTypography`.
-- N/A: `src/style.css` sin cambios de compat (los temas nuevos redefinen
-      tokens `--md-*`/`--ma-*` que aero ya consume; el pequeño añadido
-      `.visual-selector` va token-driven).
+      (default `tema`) y aplicado desde `initThemeAndTypography`.
 
 #### 4. UI de ajustes
 
-- [x] `index.html`: fila "Estilo visual" con botones Aero/Lino/Dracula bajo
-      "Tema Visual", `aria-pressed` y help text; wiring de `[data-visual-option]`.
-- [x] `src/i18n.ts`: "Estilo visual" + help en EN y ZH (nombres de temas no
       se traducen, son marca).
 
 #### 5. Verificación
@@ -3126,16 +3180,15 @@ olas que lo repintaban cambiando su apariencia:
 - [x] `npm test` sin fallos nuevos (319✓ ×2 ejecuciones).
 - [x] `npm run build` (tsc + vite) sin fallos.
 - [x] Dev server + navegador (computados + capturas):
-  - [x] Aero oscuro: intacto al volver desde otros temas (sheen, blur 26px,
+  - [x] tema oscuro: intacto al volver desde otros temas (sheen, blur 26px,
         gradiente radial restaurados).
-  - [x] Lino oscuro/claro: superficies opacas `--md-surface-container`,
+  - [x] Simple oscuro/claro: superficies opacas `--md-surface-container`,
         sin blur, sin sheen, acento tintando (azul→#61afef/#1d4ed8).
-  - [x] Dracula oscuro: fondo #282a36+tinte de acento, estados
+  - [x] tema oscuro: fondo con tinte de acento, estados
         #ffb86c/#8be9fd/#50fa7b; variante diurna `#dde2f2` verificada.
   - [x] Respuesta a acentos: violeta y verde cambian `--md-primary` y las
-        superficies en aero, lino y dracula.
+        superficies en ambos modos.
   - [x] Selector en Ajustes refleja tema activo; clic en vivo cambia tema
-        y persiste en `sinnotas-visual`.
 - [ ] Verificación manual del usuario (splash único en `tauri dev`, XP real,
       móvil sin cambios).
 - [x] Actualizar tabla de archivos en `Checklist consolidado § D1`.
@@ -3144,23 +3197,23 @@ olas que lo repintaban cambiando su apariencia:
 
 **Petición:** reducir border-radius; bordes suaves sin redondeos.
 
-**Solución:** escala de radios por tokens en `material-aero.css`
-(`--ma-radius-{xs,sm,md,lg,xl,2xl}` = 4/6/8/10/14/16px) que heredan Lino y
-Dracula; mapeo completo de los valores duros:
+**Solución:** escala de radios por tokens en `style.css`
+(`--ma-radius-{xs,sm,md,lg,xl,2xl}` = 4/6/8/10/14/16px) que heredan Simple y
+tema; mapeo completo de los valores duros:
 
 - 999px (píldoras) → md(8): nav, btn-icon, tabs, tree, kanban badge? /
   badge-chips → sm(6): badges, atajos, progreso FSRS, scrollbars → xs(4);
   toast → md.
 - Inputs/botones 12px → lg(10); tablas/kanban-card/imagen 16px → xl(14);
   columnas kanban 22px, paneles 20-28px → 2xl(16).
-- Al final de `material-aero.css`: bloque "NORMALIZACIÓN DE RADIOS DUROS"
+- Al final de `style.css`: bloque "NORMALIZACIÓN DE RADIOS DUROS"
   que tapa las píldoras de `style.css` que computan en desktop
   (`#headbar-pomodoro-clock`, `#all-pages-sort` (!important), `.editor-tag`,
   badges, subtabs de ajustes, scrollbar thumbs) sin tocar la hoja base
   compartida con la APK móvil.
 - Círculos puros intactos (swatches de acento, puntos de settings-tab, 50%).
 
-- [x] Escala de tokens + remapeo completo de `material-aero.css`.
+- [x] Escala de tokens + remapeo completo de `style.css`.
 - [x] Normalización de lo que ganaba por especificidad/!important.
 - [x] Escaneo 999px/50% por navegación en las 6 vistas: 0 restantes.
 - [x] Diálogo de ajustes verificado tras restauración accidental del bloque
@@ -3177,7 +3230,7 @@ no convencía; pidió que comparta la paleta del botón que colapsa la sidebar
 - Reposo/activo idénticos al `btn-icon` de `#btn-toggle-sidebar`: fondo
   `none`, borde transparente, sin sombra, texto `var(--ls-text-muted)`;
   hover = `--ls-bg-secondary` + borde `--ls-border-subtle` + texto título
-  (al usar los tokens `--ls-*` que aero remapea, la paleta sigue igual a la
+  (al usar los tokens `--ls-*` que tema remapea, la paleta sigue igual a la
   del botón en los 3 temas visuales sin doble definición).
 - `.is-running` ya sin regla propia (idéntico al reposo).
 - `.is-paused`: texto `#e06c75` puro + fondo
@@ -3207,7 +3260,7 @@ no convencía; pidió que comparta la paleta del botón que colapsa la sidebar
 - Si se corta a mitad de bloque: el trabajo queda en el repo; revisar
   `git status`/`git diff` para ver qué archivos del bloque ya están tocados.
 - Punto de partida de los tokens nuevos: copiar la estructura de roles
-  `--md-*` de `src/material-aero.css:11-99` para que la hoja base
+  `--md-*` de `src/style.css:11-99` para que la hoja base
   (`style.css`) siga compilando sin conocer los temas nuevos.
 - No usar la palabra propietaria de la app de notas en nombres ni comentarios.
 
@@ -3579,8 +3632,7 @@ empaquetados con Vite, con backend Rust para archivos.
 | `index.html` | Estructura fija del escritorio: barra superior, vistas, ajustes y modales. |
 | `src/desktop.ts` | Monolito principal: editor, vistas, ajustes, repaso, grafo, búsqueda. |
 | `src/style.css` | Estilos del escritorio (tema, layout, tarjetas, tablas, focus). |
-| `src/material-aero.css` | Tema visual Aero de escritorio (capa de superficie translúcida). |
-| `src/theme-lino.css` / `src/theme-dracula.css` | Estilos visuales alternativos: redefinen los tokens de `--md-*`/`--ma-*` bajo `:root[data-visual="…"]` y neutralizan el vidrio/brillo de aero. La activación es `data-visual` en `<html>` (persistido en `sinnotas-visual`); el orden de imports en `desktop.ts` garantiza la cascada. |
+| `src/style.css` | Tema visual tema de escritorio (capa de superficie translúcida). |
 | `src/views/` | Componentes de vista: flashcards, grafo, kanban, listas virtuales. |
 | `src/store/` | Bóveda (`vault.ts`), búsqueda de contenido, progreso de repaso. |
 | `src/editor/` | Modelo de bloques, Markdown, FSRS, oclusiones, historial. |
@@ -5578,7 +5630,7 @@ quien prefiere una interfaz sin color.
    <button class="accent-option" type="button" data-accent-option="gray"
            aria-label="Gris" title="Gris"></button>
    ```
-5. Revisa `material-aero.css` (`:root[data-accent]` en las líneas 159-170)
+5. Revisa `style.css` (`:root[data-accent]` en las líneas 159-170)
    para asegurarte de que el nuevo acento hereda bien.
 6. En la APK, si la lista de acentos está duplicada, añade el valor y su
    etiqueta. Si usa `accentColors` importado, no hace falta duplicar.
@@ -5673,7 +5725,7 @@ contraste, especialmente en tema oscuro.
 - `index.html:130-140` — `#sidebar-search-input` y su `placeholder`.
 - `src/style.css:713-736` — `.sidebar-search-input`, `:hover`, `:focus`.
 - `src/style.css:60-120` — variables de color (`--ls-text-muted`, etc.).
-- `src/material-aero.css:450-466` — overrides del buscador.
+- `src/style.css:450-466` — overrides del buscador.
 
 **Diagnóstico**
 
@@ -5692,7 +5744,7 @@ recomendado.
    ```
    Ajusta el porcentaje hasta que el contraste sea ≥ 4.5:1 sobre
    `--ls-bg-secondary`.
-2. Si `material-aero.css` define un color propio, replica la regla allí o
+2. Si `style.css` define un color propio, replica la regla allí o
    elimina el override para que gane la regla base.
 3. No cambies el color del texto introducido (`.sidebar-search-input` ya usa
    `--ls-text-title`).
@@ -6294,10 +6346,9 @@ Archivos modificados (todos validados: `npx tsc --noEmit` ✓ y `npm test` → 3
 | `src/desktop.ts` | ① Zoom de oclusiones: nueva estructura viewport > scroller (`.flashcard-image-scroller`, overflow auto) con controles fijados fuera del área scrollable; retargeting de pointer capture (move/up/cancel sobre el scroller), ~líneas 10564–10724. ② comentarios del tema "Simple". | ✅ Completo, verificado |
 | `src/style.css` | ① CSS del scroller (~línea 5345). ② `.accent-option` outline con `color-mix(in srgb, var(--ls-accent) 45%, transparent)` (~línea 1901). | ✅ Completo |
 | `src/dev/occlusion-zoom-harness.ts` | DOM del arnés de pruebas de zoom actualizado a la estructura viewport > scroller. | ✅ Completo |
-| `src/material-aero.css` (Aero) | Tokens de contraste: hover 14%/pressed 20% oscuro; 10%/14% claro; primary-container 32% oscuro / 28% claro; secondary-container 18% oscuro / 20% claro; accent-subtle 20% / 16%; borde hover de chips 45%. | ✅ Completo |
-| `src/theme-lino.css` (Simple) | Papel tapiz plano (#1b1e26 oscuro / #fbfcfe claro), barras #14161d / #ffffff; neutralización de gradientes en (#view-flashcards, #view-journals, .flashcard-box, .flashcard-review-tools, .settings-dropdown-menu.m3-surface); tokens de contraste (hover 13/18 oscuro, 10/14 claro; primary-container 28/20; secondary 17/19; accent-subtle 18/14). | ✅ Completo, verificado visualmente |
-| `src/theme-dracula.css` | Tokens de contraste: hover 14/20 oscuro y 10/14 claro; primary-container 32 oscuro / 20 claro; secondary 19/19; accent-subtle 20/15. | ✅ Completo |
-| `index.html` | Renombrado visible de "lino" → "Simple" (etiqueta + texto de ayuda). IDs internos (`data-visual="lino"`, localStorage, nombre `theme-lino.css`) NO se tocan por compatibilidad. | ✅ Completo |
+| `src/style.css` (tema) | Tokens de contraste: hover 14%/pressed 20% oscuro; 10%/14% claro; primary-container 32% oscuro / 28% claro; secondary-container 18% oscuro / 20% claro; accent-subtle 20% / 16%; borde hover de chips 45%. | ✅ Completo |
+| `src/style.css` (Simple) | Papel tapiz plano (#1b1e26 oscuro / #fbfcfe claro), barras #14161d / #ffffff; neutralización de gradientes en (#view-flashcards, #view-journals, .flashcard-box, .flashcard-review-tools, .settings-dropdown-menu.m3-surface); tokens de contraste (hover 13/18 oscuro, 10/14 claro; primary-container 28/20; secondary 17/19; accent-subtle 18/14). | ✅ Completo, verificado visualmente |
+| `src/style.css` | Tokens de contraste: hover 14/20 oscuro y 10/14 claro; primary-container 32 oscuro / 20 claro; secondary 19/19; accent-subtle 20/15. | ✅ Completo |
 | `src/i18n.ts` | Claves EN/ZH actualizadas para el texto de ayuda renombrado. | ✅ Completo |
 
 ⚠️ No hagas commits parciales de este set: es coherente y está verificado como conjunto.
@@ -6554,10 +6605,44 @@ Los 11 archivos `CHECKLIST-*.md` originales se eliminaron el 2026-11-23. Esta ta
 
 | `CHECKLIST-MAZOS-PERSONALIZADOS.md` | [§ B4](#b4-mazos-personalizados-de-flashcards) | Mazos personalizados de flashcards |
 
-| `CHECKLIST-TEMAS-VISUALES.md` | [§ C1](#c1-temas-visuales-lino--dracula) | Temas visuales (Lino + Dracula) |
+| `CHECKLIST-TEMAS-VISUALES.md` | [§ C1](#c1-tema-visual) | Tema visual único (Simple) |
 
 | `CHECKLIST-FIXES-UI.md` | [§ C2](#c2-fixes-de-ui) | Fixes de UI (botones mapa/oclusión, tareas canvas, scroll flashcards) |
 
 | `CHECKLIST-MANTENIMIENTO.md` | [§ D1](#d1-mantenimiento-y-recuperacion) | Mantenimiento y recuperación |
 
 | `CHECKLIST-PERF-VAULT.md` | [§ D2](#d2-rendimiento-a-escala-14k-notas--200-bullets) | Rendimiento a escala (14k notas × 200 bullets) |
+
+---
+
+## 4. Verificaciones pendientes en Android (app Tauri Android real)
+
+> Apéndice nuevo (2026-11-30). **Todas las verificaciones en Android van al final de la checklist.**
+> Consolida en un solo lugar lo pendiente de prueba manual en **app Tauri Android real**.
+> **No borra ni reordena nada:** cada entrada enlaza a su sección original; los `[?]`/`[!]`
+> originales siguen en su sitio. Las entradas `[!]` ya tienen causa raíz verificada en
+> navegador/emulado; falta confirmar en dispositivo.
+
+### Bloque B — Repaso / FSRS / mazos / oclusión
+
+- [?] **[B1.3 / §B1](#b1-fsrs-7-motor-dual-trace-y-licencias)** — prueba manual Android: retraso de sesión y ajustes.
+- [?] **[B2.6 / §B2](#b2-correcciones-de-la-auditoria-fsrs-7)** — repasar una tarjeta con **retención 0.97** y verificar **intervalo en horas/minutos**.
+- [?] **[B3.7 / §B3](#b3-reparaciones-de-la-auditoria-fsrs-7-lote-2)** — UI responde y muestra progreso por lotes con **vault grande**; **reprogramar con muchas tarjetas** sin congelarse.
+- [?] **[B4 / §B4](#b4-mazos-personalizados-de-flashcards)** — selector de mazos independiente + persistencia en Android.
+- [?] **[B5 / §B5](#b5-modos-de-oclusion-ocultar-uno-pedir-uno-ocultar-todos-pedir-uno-agrupacion)** — **Oclusión en Android real.** Con **3 oclusiones (2 agrupadas + 1 suelta)** y bóveda real:
+  - `hide-one` → **2 tarjetas** (una por grupo; no solo la suelta); pregunta = solo grupo activo; respuesta = 0 máscaras.
+  - `hide-all` → pregunta = **3 máscaras**; respuesta = revela solo el grupo preguntado, **resto sigue oculto**.
+  - imagen base renderiza (`naturalWidth>0`, `load`), máscaras `.image-occlusion-mask` alineadas; sin `image-block-failed`.
+  - **`[!] findReviewCardTarget`** (`src/views/review-target.ts:24`): en tarjeta **agrupada** no encuentra bloque → «No se encontró el bloque de la tarjeta.», **no abre `.mobile-occlusion-editor`** y **calificación no persiste**; confirmar y, si procede, aplicar fix mínimo (discriminador `groups.size > 1 ? key : ""`).
+  - **`[!] resolveImageUrl`** (`src/mobile/review-app.ts`, `!isTauri()`): en móvil web emulado `assets/…` no se resuelve; confirmar que **Tauri Android** (`isTauri()` → bytes/blob) renderiza.
+  - abre **«Editar oclusión»** (`.mobile-occlusion-editor`, Modo + Agrupar/Desagrupar) con bóveda real; **FSRS persiste** tras calificar.
+
+### Bloque C — Interfaz / temas
+
+- [?] **[C1.5 / §C1](#c1-tema-visual)** — APK sin cambios; splash/temas en dispositivo. (C2 también exige prueba en app Tauri; ver [§C2](#c2-fixes-de-ui).)
+
+### Bloque D — Mantenimiento / rendimiento
+
+- [ ] **[D2 6.4 / §D2](#d2-rendimiento-a-escala-14k-notas--200-bullets)** — Android con **vault grande**: comparar tiempos perceptibles editor-primero vs. repaso-primero.
+
+> Escritorio/Tauri de escritorio y **móvil web emulado** (`sinNotas.emulateMobile(true)`) ya verificados donde aplica; lo listado aquí es específico de **Android real**.

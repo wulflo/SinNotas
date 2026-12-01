@@ -2,10 +2,17 @@
 import { describe, expect, it } from "vitest";
 import {
   appendOcclusionMasks,
+  assignOcclusionGroupIds,
   clampImageOcclusionRegion,
+  normalizeImageOcclusionRegion,
   occlusionFitScale,
+  occlusionGroupFrames,
+  occlusionHandleIndices,
   occlusionRegionsMatch,
   parseImageOcclusions,
+  parseOcclusionMode,
+  selectOcclusionMasks,
+  setOcclusionModeInContent,
   updateImageOcclusionInContent,
 } from "./image-occlusion";
 import type { ImageOcclusionRegion } from "../types";
@@ -154,5 +161,81 @@ describe("updateImageOcclusionInContent", () => {
     expect(clamped.y).toBe(0);
     expect(clamped.width).toBeCloseTo(0.5);
     expect(clamped.height).toBeCloseTo(0.05);
+  });
+});
+
+describe("grupos y modos de oclusión", () => {
+  const region = (x: number, cId?: number) => ({
+    source: "assets/x.png",
+    x,
+    y: 0.1,
+    width: 0.2,
+    height: 0.2,
+    ...(cId ? { cId } : {}),
+  });
+
+  it("normaliza y conserva el cId de una región agrupada", () => {
+    expect(normalizeImageOcclusionRegion(region(0.1, 3))?.cId).toBe(3);
+    expect(normalizeImageOcclusionRegion(region(0.1, 0))?.cId).toBeUndefined();
+  });
+
+  it("lee y escribe occlusion-mode sin duplicarlo", () => {
+    const content = "assets/x.png\nimage-occlusions:: []";
+    expect(parseOcclusionMode(content)).toBe("hide-one");
+    const updated = setOcclusionModeInContent(content, "hide-all");
+    expect(parseOcclusionMode(updated)).toBe("hide-all");
+    expect(setOcclusionModeInContent(updated, "hide-one").match(/occlusion-mode::/g)).toHaveLength(1);
+  });
+
+  it("asigna cIds nuevos solo a las regiones sin grupo", () => {
+    const assigned = assignOcclusionGroupIds([region(0.1, 5), region(0.2), region(0.3)]);
+    expect(assigned.map((entry) => entry.cId)).toEqual([5, 1, 2]);
+  });
+
+  it("oculta solo el grupo preguntado en modo hide-one", () => {
+    const regions = [region(0.1, 1), region(0.2, 1), region(0.6, 2)];
+    expect(selectOcclusionMasks(regions, regions[0], "hide-one", false)).toHaveLength(2);
+    expect(selectOcclusionMasks(regions, regions[0], "hide-one", true)).toHaveLength(0);
+  });
+
+  it("en hide-all oculta todos al preguntar y deja los otros ocultos al responder", () => {
+    const regions = [region(0.1, 1), region(0.6, 2)];
+    expect(selectOcclusionMasks(regions, regions[0], "hide-all", false)).toHaveLength(2);
+    const back = selectOcclusionMasks(regions, regions[0], "hide-all", true);
+    expect(back.map((entry) => entry.cId)).toEqual([2]);
+  });
+});
+
+describe("occlusionHandleIndices", () => {
+  it("muestra tiradores en todas las regiones seleccionadas de un grupo", () => {
+    expect(occlusionHandleIndices(new Set([1, 3]), 3)).toEqual([1, 3]);
+  });
+
+  it("usa la región principal solo cuando no hay selección múltiple", () => {
+    expect(occlusionHandleIndices(new Set(), 2)).toEqual([2]);
+    expect(occlusionHandleIndices(new Set(), null)).toEqual([]);
+  });
+});
+
+describe("occlusionGroupFrames", () => {
+  const region = (cId: number | undefined, x: number, y: number): ImageOcclusionRegion => ({
+    source: "assets/x.png", x, y, width: 0.2, height: 0.2, shape: "rect", cId,
+  });
+
+  it("agrupa solo las regiones con cId compartido y al menos dos miembros", () => {
+    const frames = occlusionGroupFrames([
+      region(1, 0.1, 0.1), region(1, 0.5, 0.4),
+      region(2, 0.8, 0.8), region(undefined, 0.2, 0.2),
+    ]);
+    expect(frames).toHaveLength(1);
+    expect(frames[0].cId).toBe(1);
+    expect(frames[0].x).toBeCloseTo(0.1);
+    expect(frames[0].y).toBeCloseTo(0.1);
+    expect(frames[0].width).toBeCloseTo(0.6);
+    expect(frames[0].height).toBeCloseTo(0.5);
+  });
+
+  it("no dibuja marco para una sola región", () => {
+    expect(occlusionGroupFrames([region(1, 0.1, 0.1)])).toEqual([]);
   });
 });

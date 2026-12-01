@@ -10,7 +10,7 @@ function makePage(id: string, title: string, cardContent: string): PageData {
 
 function makePages(count: number): PageData[] {
   return Array.from({ length: count }, (_value, index) =>
-    makePage(`p${index}`, `Nota ${index}`, `Pregunta ${index} :: Respuesta ${index}`)
+    makePage(`p${index}`, `Nota ${index}`, `Pregunta ${index} #card`)
   );
 }
 
@@ -116,7 +116,7 @@ describe("FlashcardLoader", () => {
     const manager = new FlashcardsManager();
     const loader = new FlashcardLoader(manager);
     const pages = [
-      makePage("p1", "Biología", "Pregunta <b>Ágil</b> :: Respuesta con <i>acentos</i>"),
+      makePage("p1", "Biología", "Pregunta <b>Ágil</b> con <i>acentos</i> #card"),
     ];
 
     await load(loader, pages, 1);
@@ -149,7 +149,7 @@ describe("FlashcardLoader", () => {
     // El usuario añade `#card` a la nota: sube su epoch y la caché deja de
     // ser fresca, aunque `getCachedCards` siga devolviendo las tarjetas
     // anteriores para las vistas que toleran datos parciales.
-    pages[0].blocks[0].content = "Pregunta :: Respuesta #card";
+    pages[0].blocks[0].content = "Pregunta #card";
     epochs.set("notes/Nota.md", 2);
     expect(loader.isFresh(pages, version)).toBe(false);
 
@@ -173,7 +173,7 @@ describe("FlashcardLoader", () => {
     // Primer escaneo: aún no ha empezado (el loader cede con setTimeout).
     loader.load(pages, version, { order: "new-first", onDone: () => undefined });
     // El usuario edita la nota antes de que se escanee ese bloque.
-    pages[0].blocks[0].content = "Pregunta :: Respuesta";
+    pages[0].blocks[0].content = "Pregunta #card";
     epochs.set("notes/Nota.md", 2);
 
     let latest: readonly unknown[] = [];
@@ -199,7 +199,7 @@ describe("FlashcardLoader", () => {
       // del vault con el contenido de Rust.
       chunk.forEach((page) => {
       if (page.blocksLoaded === false) {
-        page.blocks = makePage(page.id, page.title, `Pregunta ${page.id} :: Respuesta ${page.id}`)
+        page.blocks = makePage(page.id, page.title, `Pregunta ${page.id} #card`)
           .blocks;
         page.blocksLoaded = true;
         hydrated.push(page.id);
@@ -243,9 +243,9 @@ describe("FlashcardLoader", () => {
 
     // Editar dos notas y quitar la tarjeta de una tercera: solo esas tres se
     // reescanean, pero el resultado debe ser idéntico al de un scan completo.
-    pages[1].blocks[0].content = "Pregunta 1 editada :: Respuesta";
+    pages[1].blocks[0].content = "Pregunta 1 editada #card";
     pages[2].blocks[0].content = "Solo texto, ya no es tarjeta";
-    pages[4].blocks[0].content = "Pregunta 4 editada :: Respuesta";
+    pages[4].blocks[0].content = "Pregunta 4 editada #card";
     epochs.set(pages[1].path, 2);
     epochs.set(pages[2].path, 2);
     epochs.set(pages[4].path, 2);

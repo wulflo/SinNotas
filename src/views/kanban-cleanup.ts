@@ -3,9 +3,9 @@ import type { KanbanTask } from "../types";
 const DAY_MS = 86_400_000;
 
 /**
- * Tareas DONE cuya fecha de finalización está dentro de los últimos `days`
- * días. Las tareas sin `done-at::` (las marcadas desde el editor) no se
- * tocan: no hay forma segura de saber cuándo se completaron.
+ * Tareas DONE completadas hace **más** de `days` días (estrictamente antes
+ * del límite). Las tareas sin `done-at::` (las marcadas desde el editor) no
+ * se tocan: no hay forma segura de saber cuándo se completaron.
  */
 export function completedTasksToRemove(
   tasks: readonly KanbanTask[],
@@ -16,7 +16,7 @@ export function completedTasksToRemove(
   return tasks.filter((task) => {
     if (task.status !== "done" || !task.completedAt) return false;
     const completed = Date.parse(task.completedAt);
-    return Number.isFinite(completed) && completed >= cutoff && completed <= now;
+    return Number.isFinite(completed) && completed < cutoff;
   });
 }
 

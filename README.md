@@ -48,7 +48,6 @@
 | **🔗 Connected thinking** | Wikilinks, backlinks and a custom force-directed graph turn isolated notes into a map of ideas. |
 | **📄 One workspace** | Outliner, daily journals, tasks, PDF reader, bibliography and review queue live together, without plugins or a subscription. |
 | **🔒 Local-first by default** | No telemetry, no account and no bundled cloud. Network access only happens when you explicitly ask for it. |
-| **🎨 Yours to shape** | Light and dark themes, eleven accent colors, visual styles, system fonts and per-area typography controls. Available in Spanish, English and Chinese, with a repository shortcut in Settings. |
 
 ## 🚀 Features in detail
 
@@ -78,6 +77,8 @@
 - **Card types:** basic, Cloze and image-occlusion cards, scheduled with FSRS-7.
 - **FSRS-7 model:** the official 34-weight FSRS-7 scheduler from `ts-fsrs` 6.0.0, with a dual-trace memory state (stability plus fast stability) instead of an approximation. Desired retention, maximum interval, learning/relearning steps and weights are configurable **per deck**, and each deck schedules its notes with its own parameters.
 - **Learning phase:** new cards pass through short fixed steps (1 min, 10 min) before graduating to FSRS review, avoiding misleading initial interval jumps. The learning state persists across reloads.
+- **Due-time precision:** cards become due exactly when their scheduled time passes (minute-level, not per day), so a card scheduled in 2 or 5 minutes does not appear before then; a grade that postpones (e.g. Again with a 1-minute step) only returns after that time. Desktop and mobile recheck automatically every 30 seconds.
+- **Image occlusion modes:** **Hide one, guess one** (only the asked region is hidden and revealed on answer) and **Hide all, guess one** (all regions hidden; on answer only the asked one is revealed, the rest stay hidden). Regions can be **grouped** (`cId`) to be asked together.
 - **Review tools:** focus mode, Pomodoro timer, review statistics, an annual serpentine heatmap (one square per day, curved month rows, leap-day marker) and a progress visualization that grows with your practice.
 - **Batched recalculation:** *Settings → Recalculate properties* applies each note's deck parameters and yields between batches of 40 notes, saving page by page so large vaults stay responsive.
 - **Hierarchical decks:** use `→` in note titles (for example `Mental health → Anxiety → Topic 1`) to nest decks. Select a parent deck to include all child notes, filter reviews from settings and keep the draft selection while searching or paging.

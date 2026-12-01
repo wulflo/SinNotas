@@ -23,6 +23,8 @@
 //!    (equivalente al hit de `read_pages_cached` sin IO).
 //! 7. **Búsqueda de contenido**: construcción del índice plegado (una vez
 //!    por vault, como `refresh_content_index`) + 5 consultas.
+//! 8. **chaski (índice derivado)**: carga del `cards-index.bin` y consulta paginada, 5 pasadas
+//!    (`perf_e2e_fase7_index_query`; se salta si no hay índice).
 //!
 //! Lo que el arnés NO mide (y la app sí paga): la serialización IPC
 //! (JSON/Tauri) del payload al front y la construcción de árboles del
@@ -329,4 +331,50 @@ mod perf_e2e {
         let _ = fs::remove_dir_all(&workdir);
         println!("[perf-e2e] Tempdir limpiado. (Lo que NO mide el arnés: la serialización IPC JSON al front y el montaje del árbol del editor; es cota inferior del tiempo de la app.)")
     }
+    /// chaski (índice derivado): mide la carga del índice derivado y la consulta paginada sobre
+    /// la bóveda real. Se salta si no hay `cards-index.bin` (se construye al
+    /// guardar una nota con tarjetas).
+    #[test]
+    fn perf_e2e_fase7_index_query() {
+        use crate::repetition_index::{CardIndexFile, RepetitionQuery, RELATIVE_PATH};
+        let Some(source) = vault_root() else {
+            eprintln!("[perf-e2e][chasqui] SINNOTAS_PERF_VAULT no definida: no hay medición.");
+            return;
+        };
+        let index_path = source.join(RELATIVE_PATH);
+        if !index_path.exists() {
+            eprintln!(
+                "[perf-e2e][chasqui] sin {:?}: guarda una nota con tarjetas para construirlo.",
+                index_path
+            );
+            return;
+        }
+        let bytes = fs::metadata(&index_path).map(|m| m.len()).unwrap_or(0);
+        let query = RepetitionQuery {
+            deck_id: None,
+            due_before: None,
+            limit: 200,
+            offset: 0,
+            order: "due".to_string(),
+        };
+        for run in 1..=5 {
+            let started = Instant::now();
+            let index = CardIndexFile::load(&index_path).expect("el índice debe cargar");
+            let load = started.elapsed();
+            let started = Instant::now();
+            let window = index.query_window(&query, None);
+            let elapsed = started.elapsed();
+            let payload = serde_json::to_string(&window).expect("serialize window");
+            println!(
+                "[perf-e2e][chasqui] pasada {run}/5: load {:.3} ms, query {:.3} ms, total {}, ids {}, payload {} B, binario {} B",
+                load.as_secs_f64() * 1000.0,
+                elapsed.as_secs_f64() * 1000.0,
+                window.total,
+                window.ids.len(),
+                payload.len(),
+                bytes
+            );
+        }
+    }
+
 }

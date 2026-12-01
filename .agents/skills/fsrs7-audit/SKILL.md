@@ -20,8 +20,8 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 
 ## 2. Invariantes que deben cumplirse
 
-1. **34 pesos**: `FSRS7_DEFAULT_WEIGHTS` y `clipFSRS7Parameters` recortan valores fuera de rango; `normalizeFSRSParameters` devuelve arrays nuevos.
-2. **Cotas**: `requestRetention ∈ [0.7, 0.97]`, `maximumInterval >= 1`, pasos de aprendizaje/reaprendizaje estrictamente crecientes y `< 1` día.
+1. **34 pesos**: los 34 pesos por defecto son `FSRS7_DEFAULT_WEIGHTS` (de `ts-fsrs/models/fsrs-7`, reexportados por `fsrs.ts`; `FSRS7_WEIGHT_COUNT = 34`); **quien acota** los valores fuera de rango es `clipFSRS7Parameters()`, que se aplica en `FSRSEngine` y en `normalizeFSRSParameters`; `normalizeFSRSParameters` devuelve arrays nuevos.
+2. **Cotas**: `requestRetention ∈ [0.7, 0.97]`, pasos de aprendizaje/reaprendizaje estrictamente crecientes y `< 1` día. `maximumInterval`: en `fsrs-settings.ts` se acota `1 ≤ maximumInterval ≤ 36500`; en `FSRSEngine` solo `>= 1` sin techo.
 3. **Números**: todo intervalo calculado es finito, positivo y no retrógrado; un `raw < 1` se conserva (minutos/horas/segundos); `raw >= 1` se redondea. `formatInterval` distingue s/m/h/d/mo/y y no muestra `24h` cuando corresponde `1d`.
 4. **Fechas**: `computeDueDate` conserva la hora en fraccionales y normaliza a inicio de día local en `>= 1` día (decisión documentada).
 5. **Rastro rápido**: `card-s-fast` ausente se normaliza a `0.8 · stability`; `ease-factor` se conserva pero no muta.
@@ -29,8 +29,9 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 7. **Una programación por bloque**: las tarjetas de oclusión del mismo bloque comparten estado; al calificar se sincronizan todas en memoria y se registra un solo evento.
 8. **Rollback**: si falla `savePage` o `record`, se revierten contenido **en disco**, estadísticas y celebración; si falla `persist` en undo/redo, se restauran el evento y las pilas.
 9. **Teclas de calificación**: cuatro teclas no vacías, únicas y comparables (`normalizeRatingKeys`).
-10. **Identidad**: `card.id = fc-<tipo>-<page.id>-<b-N>`; la huella ignora propiedades FSRS y espacios. No cambiarla sin migrar shards `.sinnotas/progress/reviews/YYYY-MM.json`.
-11. **Atajos de creación/borrado**: sin selección de bullets, el objetivo es el `.block-editor` enfocado (incluso si `cursorState` apunta a otro bullet por un clic previo); solo se usa el cursor guardado cuando no hay foco en un editor. Con selección gana la raíz de mayor jerarquía. No añadir `#card` si `isFlashcardBlockContent()` ya es `true` (`::`, cloze, oclusión): cambiaría la pregunta y la huella. Quitar marcadores conserva el contenido y la indentación. Los avisos están traducidos a en/zh.
+10. **Identidad**: `card.id = fc-<tipo>-<page.id>-<b-N>`; la huella ignora propiedades FSRS y espacios. No cambiarla sin migrar el diario. El diario persiste en **`.sinnotas/progress/reviews/YYYY-MM.json`** (shards mensuales) + **`.sinnotas/progress/reviews/index.json`**, con el **legado `.sinnotas/progress/reviews.json`** como entrada de migración. El índice derivado usa IDs distintos (`ci-<page_path>::<block_id>`); no mezclar ambos al resolver colas.
+11. **Fechas numéricas (Fase 7)**: `Flashcard.dueMs` y `lastReviewedMs` deben sincronizarse en `scanPages()`, `rate()` y `updateCardInSession()`; `isDue`, `orderReviewCards` y el orden del explorador las consultan primero. Todo el manager usa `parseIsoMs()` (componentes + `Date.UTC`), **nunca `Date.parse` en la ruta de escaneo**; hay un test con 10.000 tarjetas y `vi.spyOn(Date,"parse")` que exige 0 llamadas. Si se cambia el formato de `due-date`/`last-reviewed`, actualizar `parseIsoMs()`, `syncNumericDates()` y el índice (`CardIndexEntry.due`) a la vez.
+12. **Atajos de creación/borrado**: sin selección de bullets, el objetivo es el `.block-editor` enfocado (incluso si `cursorState` apunta a otro bullet por un clic previo); solo se usa el cursor guardado cuando no hay foco en un editor. Con selección gana la raíz de mayor jerarquía. No añadir `#card` si `isFlashcardBlockContent()` ya es `true` (`::`, cloze, oclusión): cambiaría la pregunta y la huella. Quitar marcadores conserva el contenido y la indentación. Los avisos están traducidos a en/zh.
 
 ## 3. Verificación automática
 

@@ -22,34 +22,42 @@ function task(
 }
 
 describe("completedTasksToRemove", () => {
-  it("selecciona solo DONE con fecha dentro del rango pedido", () => {
+  it("selecciona solo DONE completadas hace más de los días pedidos", () => {
     const tasks = [
       task("k-p-a-b-1", "done", day(3)),
       task("k-p-a-b-2", "done", day(8)),
       task("k-p-a-b-3", "done", day(40)),
-      task("k-p-a-b-4", "todo", day(3)),
+      task("k-p-a-b-4", "todo", day(40)),
     ];
 
-    expect(completedTasksToRemove(tasks, 7, NOW).map((t) => t.blockId)).toEqual(["k-p-a-b-1"]);
-    expect(completedTasksToRemove(tasks, 30, NOW).map((t) => t.blockId)).toEqual([
-      "k-p-a-b-1",
+    expect(completedTasksToRemove(tasks, 7, NOW).map((t) => t.blockId)).toEqual([
       "k-p-a-b-2",
+      "k-p-a-b-3",
     ]);
+    expect(completedTasksToRemove(tasks, 30, NOW).map((t) => t.blockId)).toEqual(["k-p-a-b-3"]);
   });
 
-  it("no borra DONE sin fecha, con fecha inválida ni del futuro", () => {
+  it("no borra DONE sin fecha, con fecha inválida, recientes ni del futuro", () => {
     const tasks = [
       task("k-p-a-b-1", "done"),
       task("k-p-a-b-2", "done", "no es fecha"),
       task("k-p-a-b-3", "done", day(-1)),
       task("k-p-a-b-4", "done", day(0)),
+      task("k-p-a-b-5", "done", day(29)),
     ];
-    expect(completedTasksToRemove(tasks, 30, NOW).map((t) => t.blockId)).toEqual(["k-p-a-b-4"]);
+    expect(completedTasksToRemove(tasks, 30, NOW)).toEqual([]);
   });
 
-  it("incluye el límite exacto del periodo", () => {
-    expect(completedTasksToRemove([task("k-p-a-b-1", "done", day(7))], 7, NOW)).toHaveLength(1);
-    expect(completedTasksToRemove([task("k-p-a-b-1", "done", day(30))], 30, NOW)).toHaveLength(1);
+  it("el límite exacto no cuenta como «más de»", () => {
+    expect(completedTasksToRemove([task("k-p-a-b-1", "done", day(7))], 7, NOW)).toHaveLength(0);
+    expect(completedTasksToRemove([task("k-p-a-b-1", "done", day(30))], 30, NOW)).toHaveLength(0);
+    expect(
+      completedTasksToRemove(
+        [task("k-p-a-b-1", "done", new Date(NOW - 7 * 86_400_000 - 1).toISOString())],
+        7,
+        NOW
+      )
+    ).toHaveLength(1);
   });
 });
 

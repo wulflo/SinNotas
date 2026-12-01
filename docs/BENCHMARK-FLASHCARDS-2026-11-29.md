@@ -70,22 +70,39 @@ bundle caliente.
    app completa en Chromium real, con el DOM y el pintado incluidos, por lo que no
    son cifras contradictorias.
 
-## Recomendaciones (no aplicadas; requieren decisión)
+## Recomendaciones — aplicadas en Fase 7
 
-1. **Render diferido de Markdown**: que `scanPages()` guarde pregunta/respuesta como
-   texto plano y llame a `renderMarkdownToHtml()`/`sanitizeHtml()` solo para la
-   tarjeta visible (`updateFlashcardUI`) y para la ventana visible del explorador.
-   Es el cambio con mayor impacto esperado sobre los ~4 s.
-2. **Cloze sin doble render**: calcular la variante *reveal* solo cuando el usuario
-   pulsa "Mostrar respuesta", en vez de renderizar *gap* y *reveal* en el escaneo.
-3. **Fechas numéricas**: `isDue()` y `orderReviewCards()` hacen `Date.parse` por
-   tarjeta (dos veces). Guardar `dueMs`/`lastReviewedMs` al parsear cada tarjeta
-   evita ese trabajo en cada apertura y en cada reentrada.
-4. **Explorador virtualizado**: el propio código comenta el coste de ~200.000
-   `Date.parse` al renderizar el explorador; aplicar ventana y caché de fechas.
-5. **Medir la ruta Tauri aparte**: este benchmark es web; no cruza IPC. Conviene
-   repetir con `metadataOnly:on` (frío y caliente) midiendo el payload de
-   `readPagesCachedCmd` y la hidratación de lotes de 16–64 notas.
+1. ✅ **Render diferido de Markdown**: `scanPages()` guarda Markdown en
+   `Flashcard.renderSource` y `question`/`answer` son getters diferidos;
+   `materializeCard()` se llama solo al mostrar la tarjeta y en la ventana del
+   explorador.
+2. ✅ **Cloze sin doble render**: la variante *reveal* se calcula al mostrar la
+   respuesta; la *gap* al materializar la pregunta.
+3. ✅ **Fechas numéricas**: `dueMs`/`lastReviewedMs` se sincronizan en el scan,
+   `rate()` y `updateCardInSession()`. Además `parseIsoMs()` sustituye a
+   `Date.parse` en todo el manager; test con 10.000 tarjetas y spy: **0 llamadas**.
+4. ✅ **Explorador virtualizado**: ya paginaba por filas
+   (`FLASHCARD_EXPLORER_PAGE_SIZE`); el orden usa las fechas numéricas.
+5. ✅ **Índice derivado tipo Anki**: Markdown sigue siendo la fuente de verdad;
+   `.sinnotas/repetition/cards-index.bin` (bincode, esquema v2) en Tauri y el
+   mismo esquema en `localStorage` para Mobile/web. Consulta paginada
+   `query_repetition_cards` → solo IDs + total.
+
+### Medición Fase 7 (Tauri release, bóveda real de 3 tarjetas)
+
+```sh
+SINNOTAS_PERF_VAULT=/home/alonso/Descargas/apuntess \
+  cargo test --release perf_e2e_fase7_index_query -- --nocapture
+```
+
+- Carga del índice: 0,340 ms la primera, ~0,011 ms las siguientes.
+- Consulta paginada: 0,018 ms la primera, <0,001 ms las siguientes.
+- Payload de la ventana de 3 IDs: 120 B. Binario del índice: 463 B.
+- Prueba sintética con 100.000 entradas: ~7–9 ms en release, payload <100 KB.
+- La escritura del índice se omite si no cambiaron las entradas ni la huella
+  (hash de contenido, no mtimes).
+
+Estas cifras son una cota inferior: no incluyen la serialización IPC al front.
 
 ## Limitaciones
 

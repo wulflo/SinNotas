@@ -142,41 +142,58 @@ function compareOptionalNumbers(
  * (comportamiento previo de la vista) y dentro de cada grupo se aplica la
  * clave elegida. Las fechas desconocidas quedan al final en ambos sentidos.
  */
-export function sortAllPages(
-  pages: readonly PageData[],
+function compareAllPages(
+  left: PageData,
+  right: PageData,
   sort: AllPagesSort,
+  displayTitle: AllPagesTitleResolver,
+  createdAtOf: (page: PageData) => number | null,
+  collator: Intl.Collator
+): number {
+  const { key, direction } = parseAllPagesSort(sort);
+  if (key === "title") {
+    const result = collator.compare(displayTitle(left), displayTitle(right));
+    return direction === "desc" ? -result : result;
+  }
+  if (key === "created") {
+    return compareOptionalNumbers(
+      pageCreatedMs(left, createdAtOf),
+      pageCreatedMs(right, createdAtOf),
+      direction
+    );
+  }
+  return compareOptionalNumbers(pageUpdatedMs(left), pageUpdatedMs(right), direction);
+}
+
+/** Orden por prioridades: el primer criterio que diferencia gana. */
+export function sortAllPagesMulti(
+  pages: readonly PageData[],
+  sorts: readonly AllPagesSort[],
   displayTitle: AllPagesTitleResolver,
   createdAtOf: (page: PageData) => number | null
 ): PageData[] {
-  const { key, direction } = parseAllPagesSort(sort);
+  const keys = sorts.length > 0 ? sorts : (["updated-desc"] as const);
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
   return [...pages].sort((left, right) => {
     if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
-
-    let result = 0;
-    if (key === "title") {
-      result = collator.compare(displayTitle(left), displayTitle(right));
-      if (direction === "desc") result = -result;
-    } else if (key === "created") {
-      result = compareOptionalNumbers(
-        pageCreatedMs(left, createdAtOf),
-        pageCreatedMs(right, createdAtOf),
-        direction
-      );
-    } else {
-      result = compareOptionalNumbers(
-        pageUpdatedMs(left),
-        pageUpdatedMs(right),
-        direction
-      );
+    for (const sort of keys) {
+      const result = compareAllPages(left, right, sort, displayTitle, createdAtOf, collator);
+      if (result !== 0) return result;
     }
-
-    if (result !== 0) return result;
     // Desempate estable: nombre y luego id, sin importar la dirección.
     return (
       collator.compare(displayTitle(left), displayTitle(right)) ||
       left.id.localeCompare(right.id)
     );
   });
+}
+
+export function sortAllPages(
+  pages: readonly PageData[],
+  sort: AllPagesSort,
+  displayTitle: AllPagesTitleResolver,
+  createdAtOf: (page: PageData) => number | null
+): PageData[] {
+  return sortAllPagesMulti(pages, [sort], displayTitle, createdAtOf);
 }
