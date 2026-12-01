@@ -2827,6 +2827,11 @@ class MobileReviewApp {
       });
       rendered.title = "Pulsar para editar este bloque";
 
+      // LIVE PREVIEW por bullet: por defecto RENDERIZADO; el bullet que estás
+      // editando se muestra SIN renderizar (raw); los demás renderizados; al
+      // salir del bullet (blur) o ir a otro → se vuelve a renderizar.
+      rendered.hidden = false;
+
       const textarea = document.createElement("textarea");
       textarea.className = "mobile-page-block-input";
       textarea.rows = Math.max(2, content.split("\n").length);
@@ -2834,11 +2839,27 @@ class MobileReviewApp {
       textarea.hidden = true;
       textarea.spellcheck = false;
 
-      rendered.addEventListener("click", () => {
+      const reRender = (): void => {
+        rendered.innerHTML = renderMarkdownToHtml(textarea.value);
+        rendered.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
+          void this.resolveImageUrl(image.getAttribute("src") || undefined).then((url) => {
+            if (url) image.src = url;
+          });
+        });
+      };
+      const showRaw = (): void => {
         rendered.hidden = true;
         textarea.hidden = false;
         textarea.focus();
-      });
+      };
+      const showRendered = (): void => {
+        reRender();
+        rendered.hidden = false;
+        textarea.hidden = true;
+      };
+      rendered.addEventListener("click", showRaw);
+      // al salir del bullet o ir a otro → re-renderizar
+      textarea.addEventListener("blur", showRendered);
       wrapper.append(rendered, textarea);
       this.refs.pageBlocks.appendChild(wrapper);
     }
