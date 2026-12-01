@@ -2728,6 +2728,7 @@ body.mobile-review-body {
 .mobile-page-block {
   padding: 8px 0;
   border: 0;
+  box-shadow: none;
 }
 
 .mobile-page-block-render {
@@ -2749,6 +2750,8 @@ body.mobile-review-body {
   color: inherit;
   font: inherit;
   accent-color: inherit;
+  outline: none;
+  box-shadow: none;
   resize: none;
 }
 
