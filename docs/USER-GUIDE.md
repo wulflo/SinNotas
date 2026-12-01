@@ -217,7 +217,9 @@ cards.
 ### All pages
 
 Lists every note with its title and last modification date; both headers are
-sortable. Quick filters appear as icons with accessible text on hover. Click **+**
+sortable. Quick filters appear as icons with accessible text on hover. Property
+filters use a search box with paged results: type to find a property and press
+**Show more properties** when there are many. Click **+**
 to add a YAML column by selecting an existing property or entering a new property
 name. Edit values in the cells; they are saved to each page's frontmatter.
 Removing a column only removes it from the view, not from the notes. The

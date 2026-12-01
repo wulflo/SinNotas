@@ -2,10 +2,17 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageData } from "../types";
 import type { AllPagesPropertiesUiHost } from "./all-pages-properties-ui";
+import type {
+  AllPagesPropertyFilter,
+  AllPagesPropertyFilterLogic,
+} from "./all-pages-properties";
 
 let ui: typeof import("./all-pages-properties-ui");
 let pages: PageData[];
 let addPropertyColumn: (key: string) => boolean;
+let setPropertyFilters: ReturnType<
+  typeof vi.fn<(filters: AllPagesPropertyFilter[], logic: AllPagesPropertyFilterLogic) => void>
+>;
 
 const page = (id: string, frontmatter: string[] = []): PageData => ({
   id,
@@ -32,6 +39,9 @@ beforeEach(() => {
     page("three", ["status: paused", "owner: Luis"]),
   ];
   addPropertyColumn = vi.fn(() => true);
+  setPropertyFilters = vi.fn<
+    (filters: AllPagesPropertyFilter[], logic: AllPagesPropertyFilterLogic) => void
+  >();
   const host: AllPagesPropertiesUiHost = {
     getPages: () => pages,
     getPropertyColumns: () => [],
@@ -40,7 +50,7 @@ beforeEach(() => {
     refreshAllPagesView: vi.fn(),
     getPropertyFilters: () => [],
     getPropertyFilterLogic: () => "and",
-    setPropertyFilters: vi.fn(),
+    setPropertyFilters,
     savePageFrontmatter: vi.fn(async () => {}),
     notify: vi.fn(),
   };
@@ -52,6 +62,55 @@ afterEach(() => {
 });
 
 describe("all-pages-properties-ui", () => {
+  it("busca propiedades en el diálogo de filtros y aplica la seleccionada", async () => {
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    const input = form.querySelector<HTMLInputElement>("#all-pages-filter-property")!;
+    const results = form.querySelector<HTMLDivElement>("#all-pages-filter-property-results")!;
+    expect(form.querySelector("#all-pages-filter-property")).toBeInstanceOf(HTMLInputElement);
+    expect(results.hidden).toBe(true);
+
+    input.value = "sta";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect([...results.querySelectorAll(".all-pages-property-picker-option")]
+      .map((option) => option.textContent)).toEqual(["status"]);
+
+    results.querySelector<HTMLButtonElement>(".all-pages-property-picker-option")!.click();
+    expect(input.value).toBe("status");
+    expect(results.hidden).toBe(true);
+
+    const operator = form.querySelector<HTMLSelectElement>("#all-pages-filter-operator")!;
+    operator.value = "is-empty";
+    operator.dispatchEvent(new Event("change", { bubbles: true }));
+    form.querySelector<HTMLButtonElement>(".all-pages-filter-builder > .btn-primary")!.click();
+    expect(setPropertyFilters).toHaveBeenCalledWith(
+      [{ key: "status", operator: "is-empty", value: "" }],
+      "and"
+    );
+  });
+
+  it("muestra las propiedades por tandas con «Mostrar más»", async () => {
+    pages.push(page("many", Array.from({ length: 25 }, (_, index) =>
+      `campo-${String(index).padStart(2, "0")}: valor`)));
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    const input = form.querySelector<HTMLInputElement>("#all-pages-filter-property")!;
+    const results = form.querySelector<HTMLDivElement>("#all-pages-filter-property-results")!;
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const options = (): NodeListOf<Element> =>
+      results.querySelectorAll(".all-pages-property-picker-option");
+    expect(options()).toHaveLength(20);
+    const more = results.querySelector<HTMLButtonElement>(".all-pages-property-picker-more")!;
+    expect(more).not.toBeNull();
+    more.click();
+    expect(options()).toHaveLength(27);
+    expect(results.querySelector(".all-pages-property-picker-more")).toBeNull();
+  });
+
   it("busca propiedades solo al escribir y permite usar una coincidencia", () => {
     document.getElementById("all-pages-add-column")!.click();
 

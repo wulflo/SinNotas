@@ -216,7 +216,9 @@ convertirlas en tarjetas.
 
 Lista todas las notas con título y última modificación; ambas cabeceras permiten
 ordenar. Los filtros rápidos se muestran como iconos con texto accesible al pasar
-el cursor. Para añadir una columna YAML, pulsa **+** y selecciona una propiedad
+el cursor. Para filtrar por propiedades, escribe en el buscador del diálogo: los
+resultados se muestran por tandas y **Mostrar más propiedades** amplía la lista.
+Para añadir una columna YAML, pulsa **+** y selecciona una propiedad
 existente o escribe el nombre de una nueva. Edita los valores desde las celdas;
 se guardan en el frontmatter de cada nota. Quitar una columna solo la elimina de
 la vista, no borra los datos. El icono de propiedades de cada fila sigue

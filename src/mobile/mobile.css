@@ -1750,9 +1750,10 @@ body.mobile-review-body {
 }
 
 .mobile-section-search {
-  width: 100%;
+  display: block;
+  width: 75%;
   min-height: var(--ls-control-height-sm);
-  margin-bottom: 8px;
+  margin: 0 auto 8px;
   padding: 6px 10px;
   border: 1px solid var(--mobile-border);
   border-radius: var(--ls-radius-sm, 10px);
@@ -1763,6 +1764,12 @@ body.mobile-review-body {
 }
 /* M3 — cuadro de búsqueda de páginas con `border-color` del color de acento. */
 .mobile-section-search { border-color: var(--ls-accent); }
+
+/* Confirmación propia (no diálogo del SO), mismo estilo que diálogos Desktop. */
+.mobile-confirm-scrim { align-items: center; z-index: 40; }
+.mobile-confirm-dialog { width: min(480px, 100%); max-height: none; }
+.mobile-confirm-message { margin: 0 0 14px; color: var(--mobile-text); white-space: pre-wrap; }
+.mobile-danger { background: var(--mobile-danger); color: var(--mobile-bg); }
 
 .mobile-section-list {
   display: flex;
@@ -2373,6 +2380,14 @@ body.mobile-review-body {
   color: var(--mobile-danger);
 }
 
+/* Alta de tareas: bordes tokenizados y radio suave en el menú y sus subcampos. */
+.mobile-task-add-menu,
+.mobile-task-add-menu .mobile-task-menu-item {
+  border-color: var(--ls-accent);
+}
+.mobile-task-add-menu { border-radius: var(--mobile-radius); }
+.mobile-task-add-menu .mobile-task-menu-item { border-radius: var(--ls-radius-sm, 10px); }
+
 .mobile-task-menu input {
   box-sizing: border-box;
   width: 100%;
@@ -2389,6 +2404,35 @@ body.mobile-review-body {
 .mobile-task-menu input[type="date"]::-webkit-calendar-picker-indicator {
   filter: var(--mobile-date-picker-filter, none);
   cursor: pointer;
+}
+
+/* Calendario propio en Tareas (no el calendario del SO de input[type=date]). */
+.mobile-task-date-field { position: relative; }
+.mobile-task-date-trigger {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ls-control-height-sm);
+  padding: 6px 10px;
+  border: 1px solid var(--md-outline-variant, var(--mobile-border));
+  border-radius: var(--ls-radius-sm);
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-text);
+  font-family: var(--mobile-font);
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+  cursor: pointer;
+}
+.mobile-task-add-menu input,
+.mobile-task-add-menu .mobile-task-date-trigger {
+  border-color: var(--ls-accent);
+  border-radius: var(--ls-radius-sm, 10px);
+}
+.mobile-task-calendar { width: 100%; max-width: none; margin-top: 8px; }
+.journal-calendar.mobile-task-calendar { width: 60%; max-width: 252px; margin: 8px auto 0; }
+.mobile-task-calendar .journal-calendar-day.is-selected {
+  border-color: var(--mobile-accent);
+  background: var(--mobile-accent);
+  color: var(--mobile-bg);
 }
 
 @media (min-width: 820px) and (orientation: landscape) {
@@ -2577,20 +2621,10 @@ body.mobile-review-body {
   font-weight: 650;
 }
 
-.mobile-about-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding: 12px;
-  border: 1px solid var(--md-outline-variant, var(--mobile-border));
-  border-radius: 10px;
-  background: var(--mobile-bg-elevated);
-}
-/* M12 — `border-color` del acento en «Acerca de». */
-.mobile-about-card { border-color: var(--ls-accent); }
-/* M13 — separadores entre subsecciones, réplica móvil de Ajustes de Desktop. */
-.mobile-about-row + .mobile-about-row { border-top: 1px solid var(--ls-settings-card-border-color); padding-top: 10px; }
+/* M13 — separadores entre subsecciones, réplica móvil de Ajustes de Desktop.
+   Sin subcontenedor `.mobile-about-card`: las filas van directas en el contenedor «Acerca de»;
+   `margin-top` reemplaza el antiguo `gap` de la tarjeta. */
+.mobile-about-row + .mobile-about-row { margin-top: 8px; border-top: 1px solid var(--ls-settings-card-border-color); padding-top: 10px; }
 
 .mobile-about-row {
   display: flex;
@@ -2705,9 +2739,8 @@ body.mobile-review-body {
 }
 
 .mobile-page-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  position: relative;
+  display: block;
   min-height: 72px;
   padding: 12px;
   border: 1px solid var(--mobile-border);
@@ -2716,9 +2749,44 @@ body.mobile-review-body {
   background: var(--mobile-bg-elevated);
   color: var(--mobile-text);
   font-family: var(--mobile-font);
+}
+
+.mobile-page-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 32px 0 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
+
+.mobile-page-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ls-radius-sm, 10px);
+  background: transparent;
+  color: var(--mobile-muted);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+}
+.mobile-page-delete:hover,
+.mobile-page-delete:focus-visible { color: var(--ls-accent); }
+.mobile-page-delete:focus-visible { outline: 2px solid var(--ls-accent); outline-offset: 1px; }
 /* M2 — boxes de las notas con `border-color` del color de acento. */
 .mobile-page-item { border-color: var(--ls-accent); }
 
@@ -4446,7 +4514,7 @@ body.mobile-full-editor .workspace {
    portado de Desktop (journals-view). Mismas clases `.journal-calendar-*`,
    tokens Mobile. ====================================================== */
 /* M1 — botones «Nueva nota» / «Diarios»: más pequeños y centrados. */
-.mobile-pages-actions { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.mobile-pages-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .mobile-pages-actions .mobile-primary,
 .mobile-pages-actions .mobile-secondary {
   flex: 0 0 auto;
@@ -4456,7 +4524,7 @@ body.mobile-full-editor .workspace {
   font-size: var(--ls-font-size-control, 13px);
 }
 .mobile-pages-actions .mobile-secondary.active { border-color: var(--ls-accent); color: var(--ls-accent); background: var(--ls-accent-subtle); }
-/* M4 — con el calendario abierto no se muestran las notas: solo el calendario. */
+/* M4 — «Páginas» y «Calendario» son dos botones independientes; con calendario abierto no se muestran las notas. */
 .mobile-pages-container { min-height: 0; }
 .mobile-pages-container[hidden] { display: none; }
 .mobile-diaries-container { margin-top: 12px; }

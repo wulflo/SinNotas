@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PageData } from "../types";
-import { applyAllPagesQuickFilters, pageBlockCount } from "./all-pages-filters";
+import { applyAllPagesQuickFilters } from "./all-pages-filters";
 
 const NOW = Date.parse("2026-11-30T12:00:00.000Z");
 const DAY = 86_400_000;
@@ -37,19 +37,5 @@ describe("applyAllPagesQuickFilters", () => {
       pages, ["created-7d"], (item) => item.createdAtMs ?? null, NOW
     );
     expect(result.map((item) => item.id)).toEqual(["recent"]);
-  });
-
-  it("with-blocks usa el conteo de Rust cuando los bloques no están cargados", () => {
-    expect(pageBlockCount(page({
-      blocksLoaded: false,
-      blockCount: 5,
-    }))).toBe(5);
-    const pages = [
-      page({ id: "loaded", blocks: [{ id: "b", type: "text", content: "x", children: [] }] }),
-      page({ id: "lazy", blocksLoaded: false, blockCount: 3 }),
-      page({ id: "empty" }),
-    ];
-    expect(applyAllPagesQuickFilters(pages, ["with-blocks"], () => null, NOW)
-      .map((item) => item.id)).toEqual(["loaded", "lazy"]);
   });
 });

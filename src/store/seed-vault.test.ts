@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { parseImageOcclusions } from "../editor/image-occlusion";
 import { getAllBlocksFlat } from "../editor/tree-engine";
 import { initialVaultPages } from "./vault";
 
@@ -37,5 +40,38 @@ describe("notas Markdown que se instalan por defecto", () => {
       (content) => content.includes("#card") && content.includes("::")
     );
     expect(basicCards.length).toBeGreaterThan(0);
+  });
+
+  it("instala una tarjeta de oclusión y el PNG al que apunta", () => {
+    const imageBlocks = initialVaultPages.flatMap((page) =>
+      getAllBlocksFlat(page.blocks).filter((block) => block.type === "image")
+    );
+    const occlusion = imageBlocks.find(
+      (block) =>
+        block.content.includes("image-occlusions::") &&
+        block.content.includes("![Mapa de repaso](assets/seed-occlusion.png)")
+    );
+    expect(occlusion).toBeDefined();
+    expect(occlusion?.imageAlt).toBe("Mapa de repaso");
+
+    const regions = parseImageOcclusions(occlusion!.content);
+    expect(regions.length).toBeGreaterThan(0);
+    regions.forEach((region) => {
+      expect(region.source).toBe("assets/seed-occlusion.png");
+      expect(region.x).toBeGreaterThanOrEqual(0);
+      expect(region.y).toBeGreaterThanOrEqual(0);
+      expect(region.width).toBeGreaterThan(0);
+      expect(region.height).toBeGreaterThan(0);
+      expect(region.x + region.width).toBeLessThanOrEqual(1);
+      expect(region.y + region.height).toBeLessThanOrEqual(1);
+    });
+
+    const png = readFileSync(
+      fileURLToPath(new URL("../assets/seed-occlusion.png", import.meta.url))
+    );
+    expect(png.subarray(0, 8)).toEqual(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    );
+    expect(png.byteLength).toBeLessThan(100 * 1024);
   });
 });

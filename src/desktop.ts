@@ -250,6 +250,7 @@ import {
   getWebAttachmentUrl,
   isWebAttachmentSource,
   saveWebAttachment,
+  saveWebAttachmentAt,
 } from "./services/web-attachments";
 import { findMatchesInBlocks, type NoteMatch } from "./editor/note-search";
 import {
@@ -10525,6 +10526,7 @@ configureCardEditor({
 configureGraphSettingsUi({ getGraphView: () => graphView });
 configureAllPagesView({
   getPages: () => vault.getPages(),
+  getVersionView: () => vault.getVersionView(),
   deletePage: (id) => vault.deletePage(id),
   getView: () => currentView,
   getPage: () => currentPage,
@@ -18578,6 +18580,38 @@ async function migrateWebDataUrlAttachments(): Promise<void> {
   if (jobs.length > 0) renderBlocksTree();
 }
 
+/**
+ * Instala una sola vez la imagen de la tarjeta de oclusión incluida en las
+ * notas semilla. La ruta es la misma en web (attachment de IndexedDB) y en
+ * Tauri (`assets/seed-occlusion.png` dentro de la bóveda). Un fallo no debe
+ * impedir el arranque: la nota sigue siendo editable sin la imagen.
+ */
+async function ensureSeedImage(): Promise<void> {
+  const flag = "sinnotas-seed-image-v1";
+  try {
+    if (localStorage.getItem(flag)) return;
+    // No tocar bóvedas del usuario que no traen las notas instaladas por defecto.
+    if (!vault.getPages().some((page) => page.id === "p-flashcards")) return;
+    const response = await fetch(new URL("../assets/seed-occlusion.png", import.meta.url));
+    if (!response.ok) return;
+    const bytes = await response.arrayBuffer();
+    if (isTauri()) {
+      await invoke("save_image", {
+        fileName: "seed-occlusion.png",
+        bytes: Array.from(new Uint8Array(bytes)),
+      });
+    } else {
+      await saveWebAttachmentAt(
+        "assets/seed-occlusion.png",
+        new Blob([bytes], { type: "image/png" })
+      );
+    }
+    localStorage.setItem(flag, "1");
+  } catch (error) {
+    console.warn("No se pudo instalar la imagen de ejemplo de la bóveda:", error);
+  }
+}
+
 async function initializeDesktopApp(): Promise<void> {
   migrateDesktopSelects();
   initThemeAndTypography();
@@ -18591,6 +18625,7 @@ async function initializeDesktopApp(): Promise<void> {
   await installVaultCacheDeltaListener();
   await initializeNativeVault();
   await migrateWebDataUrlAttachments();
+  await ensureSeedImage();
   // La bóveda (web o nativa) ya está activa: cargar el registro de recientes
   // de este vault antes del primer renderSidebar().
   loadRecentPages();

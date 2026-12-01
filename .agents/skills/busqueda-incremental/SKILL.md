@@ -13,6 +13,7 @@ Propósito: que un buscador con bóvedas grandes no congele la UI ni sature la m
    - Ejemplo: `REFERENCE_RESULTS_CHUNK = 20` en `desktop.ts` (`createReferenceNotePicker`).
    - Ejemplo: `FLASHCARD_PAGES_PER_PAGE = 20` para el árbol de mazos/notas.
    - Omnibar: `TITLE_RESULTS_CHUNK = 10` (`appendTitleMatchChunk`) y `CONTENT_RESULTS_CHUNK = 10` (`appendContentHitChunk`), con botones propios «Mostrar más notas» / «Mostrar más resultados». El foco vuelve al input tras añadir la tanda.
+   - Filtros de «Todas las páginas»: el campo *Property* es un buscador (`makePropertyPicker` en `all-pages-properties-ui.ts`) con `ALL_PAGES_PROPERTY_RESULTS_CHUNK = 20` y botón «Mostrar más propiedades», no un `<select>` con todas las claves. Las claves las sirve `AllPagesPropertyIndex` (`all-pages-property-index.ts`) con epochs de `VaultVersionView`, sin hidratar los bloques de las notas.
 2. **Filtrar con límite y hacer debounce.** El `input` debe esperar ~100–150 ms antes de filtrar; pasar siempre un `limit` a la función de búsqueda.
    - Referencia: `ContentSearchIndex.search(query, limit = 25)` en `src/store/content-search.ts`.
 3. **Índice incremental, no reconstrucción por tecla.**
@@ -50,4 +51,5 @@ Propósito: que un buscador con bóvedas grandes no congele la UI ni sature la m
 | Buscador por tandas | `desktop.ts` → `createReferenceNotePicker` |
 | Omnibar por tandas (títulos y contenido) | `desktop.ts` → `appendTitleMatchChunk` / `appendContentHitChunk` (`TITLE_RESULTS_CHUNK`, `CONTENT_RESULTS_CHUNK`) |
 | Hidración por lotes | `src/store/vault.ts`, `src/views/flashcard-loader.ts` |
+| Buscador de propiedades con índice por epochs | `src/views/all-pages-property-index.ts`, `src/views/all-pages-properties-ui.ts` → `makePropertyPicker` |
 | Mapa general | skill `estructure` → `references/Estructure.md` §2.3, §2.4, §5, §7.4 |

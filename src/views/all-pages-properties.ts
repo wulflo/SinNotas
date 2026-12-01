@@ -129,13 +129,20 @@ function normalizePropertyValue(raw: string): string {
   return parts.join(" ").trim();
 }
 
+/** Claves YAML de una sola nota. La usa el índice incremental de propiedades. */
+export function propertyKeysOfPage(page: PageData): string[] {
+  const keys = new Set<string>();
+  (page.frontmatter || []).forEach((line) => {
+    const property = topLevelProperty(line);
+    if (property) keys.add(property.key);
+  });
+  return [...keys];
+}
+
 export function allPagesPropertyKeys(pages: readonly PageData[]): string[] {
   const keys = new Set<string>();
   pages.forEach((page) => {
-    (page.frontmatter || []).forEach((line) => {
-      const property = topLevelProperty(line);
-      if (property) keys.add(property.key);
-    });
+    propertyKeysOfPage(page).forEach((key) => keys.add(key));
   });
   return [...keys].sort((left, right) =>
     left.localeCompare(right, undefined, { sensitivity: "base", numeric: true })

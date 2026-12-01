@@ -1,8 +1,9 @@
 import type { PageData } from "../types";
 import { translate } from "../i18n";
+import { fold } from "../store/content-search";
+import type { VaultVersionView } from "../store/vault";
 import { migrateSelect } from "./custom-select";
 import {
-  allPagesPropertyKeys,
   normalizeAllPagesPropertyFilters,
   pagePropertyValue,
   updateAllPagesYamlProperty,
@@ -10,9 +11,14 @@ import {
   type AllPagesPropertyFilterLogic,
   type AllPagesPropertyFilterOperator,
 } from "./all-pages-properties";
+import {
+  AllPagesPropertyIndex,
+  ALL_PAGES_PROPERTY_RESULTS_CHUNK,
+} from "./all-pages-property-index";
 
 export interface AllPagesPropertiesUiHost {
   getPages(): PageData[];
+  getVersionView?(): VaultVersionView;
   getPropertyColumns(): string[];
   addPropertyColumn(key: string): boolean;
   removePropertyColumn(key: string): void;
@@ -33,6 +39,12 @@ export interface AllPagesPropertiesUiHost {
 
 let host: AllPagesPropertiesUiHost | null = null;
 let activeModalClose: (() => void) | null = null;
+const propertyIndex = new AllPagesPropertyIndex();
+
+/** Claves disponibles, servidas por el índice con epochs (sin hidratar notas). */
+function currentPropertyKeys(): string[] {
+  return propertyIndex.update(host?.getPages() || [], host?.getVersionView?.());
+}
 
 const OPERATOR_LABELS: Record<AllPagesPropertyFilterOperator, string> = {
   equals: "Es igual a",
@@ -179,11 +191,128 @@ function renderActiveFilterList(
   });
 }
 
+/** Selector de propiedades con búsqueda por tandas, en vez de un `<select>` gigante. */
+function makePropertyPicker(keys: readonly string[]): {
+  wrapper: HTMLDivElement;
+  input: HTMLInputElement;
+  selectedKey(): string;
+  focus(): void;
+} {
+  const wrapper = makeElement("div", "all-pages-modal-field all-pages-property-picker");
+  const label = makeElement("label", undefined, translate("Propiedad"));
+  const input = makeElement("input");
+  input.id = "all-pages-filter-property";
+  input.type = "search";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.placeholder = translate("Buscar propiedades...");
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  label.htmlFor = input.id;
+  const results = makeElement("div", "all-pages-property-picker-results");
+  results.id = "all-pages-filter-property-results";
+  results.setAttribute("role", "listbox");
+  results.hidden = true;
+  const more = makeElement(
+    "button",
+    "font-option-btn all-pages-property-picker-more",
+    translate("Mostrar más propiedades")
+  );
+  more.type = "button";
+  input.setAttribute("aria-controls", results.id);
+  wrapper.append(label, input, results);
+
+  let selected = "";
+  let query = "";
+  let shown = ALL_PAGES_PROPERTY_RESULTS_CHUNK;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let skipFocusReset = false;
+
+  const hideResults = (): void => {
+    results.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+  };
+
+  const render = (): void => {
+    const folded = fold(query.trim());
+    const matches = keys.filter((key) => !folded || fold(key).includes(folded));
+    results.replaceChildren();
+    if (matches.length === 0) {
+      results.appendChild(
+        makeElement("p", "all-pages-property-picker-empty", translate("No se encontraron propiedades."))
+      );
+    } else {
+      matches.slice(0, shown).forEach((key) => {
+        const option = makeElement("button", "all-pages-property-picker-option", key);
+        option.type = "button";
+        option.setAttribute("role", "option");
+        option.addEventListener("click", () => {
+          selected = key;
+          input.value = key;
+          hideResults();
+          skipFocusReset = true;
+          input.focus({ preventScroll: true });
+          queueMicrotask(() => {
+            skipFocusReset = false;
+          });
+        });
+        results.appendChild(option);
+      });
+    }
+    if (shown < matches.length) results.appendChild(more);
+    results.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  };
+
+  input.addEventListener("input", () => {
+    selected = "";
+    query = input.value;
+    shown = ALL_PAGES_PROPERTY_RESULTS_CHUNK;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      render();
+    }, 120);
+  });
+  input.addEventListener("focus", () => {
+    // Al volver a enfocar tras elegir una clave, se empieza una búsqueda nueva.
+    if (!selected || skipFocusReset) return;
+    selected = "";
+    input.value = "";
+    query = "";
+    shown = ALL_PAGES_PROPERTY_RESULTS_CHUNK;
+    render();
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      hideResults();
+    }
+  });
+  wrapper.addEventListener("focusout", (event) => {
+    if (wrapper.contains(event.relatedTarget as Node | null)) return;
+    hideResults();
+  });
+  more.addEventListener("click", () => {
+    shown += ALL_PAGES_PROPERTY_RESULTS_CHUNK;
+    render();
+    input.focus({ preventScroll: true });
+  });
+
+  return {
+    wrapper,
+    input,
+    selectedKey: () => selected,
+    focus: () => input.focus({ preventScroll: true }),
+  };
+}
+
 function openPropertyFiltersDialog(): void {
   if (!host) return;
   const filters = normalizeAllPagesPropertyFilters(host.getPropertyFilters());
   const keySet = new Set([
-    ...allPagesPropertyKeys(host.getPages()),
+    ...currentPropertyKeys(),
     ...host.getPropertyColumns(),
   ]);
   filters.forEach((filter) => keySet.add(filter.key));
@@ -222,11 +351,7 @@ function openPropertyFiltersDialog(): void {
     );
   } else {
     const builder = makeElement("div", "all-pages-filter-builder");
-    const propertyControl = makeLabeledSelect(
-      "all-pages-filter-property",
-      translate("Propiedad"),
-      keys.map((key) => ({ value: key, label: key }))
-    );
+    const propertyPicker = makePropertyPicker(keys);
     const operatorControl = makeLabeledSelect(
       "all-pages-filter-operator",
       translate("Operador"),
@@ -245,16 +370,15 @@ function openPropertyFiltersDialog(): void {
     const addButton = makeElement("button", "btn-primary", translate("Añadir filtro"));
     addButton.type = "button";
     builder.append(
-      propertyControl.wrapper,
+      propertyPicker.wrapper,
       operatorControl.wrapper,
       valueWrapper,
       addButton
     );
     body.appendChild(builder);
-    const propertySelect = propertyControl.select;
+    propertyPicker.focus();
     const operatorSelect = operatorControl.select;
     const logicSelect = logicControl.select;
-    migrateSelect(propertySelect);
     migrateSelect(operatorSelect);
 
     const syncValueVisibility = (): void => {
@@ -270,14 +394,15 @@ function openPropertyFiltersDialog(): void {
       error.hidden = true;
       const operator = operatorSelect.value as AllPagesPropertyFilterOperator;
       const value = valueInput.value.trim();
-      if (!propertySelect.value || (operator !== "is-empty" && operator !== "is-not-empty" && !value)) {
+      const propertyKey = propertyPicker.selectedKey();
+      if (!propertyKey || (operator !== "is-empty" && operator !== "is-not-empty" && !value)) {
         error.textContent = translate("Selecciona una propiedad y un valor para el filtro.");
         error.hidden = false;
         return;
       }
       const next = [
         ...host!.getPropertyFilters(),
-        { key: propertySelect.value, operator, value },
+        { key: propertyKey, operator, value },
       ];
       host!.setPropertyFilters(next, host!.getPropertyFilterLogic());
       valueInput.value = "";
@@ -291,13 +416,13 @@ function openPropertyFiltersDialog(): void {
     });
   }
 
-  migrateSelect(logicControl.select)?.root.focus({ preventScroll: true });
+  migrateSelect(logicControl.select);
 }
 
 function openAddPropertyColumnDialog(): void {
   if (!host) return;
   const activeColumns = new Set(host.getPropertyColumns());
-  const existingKeys = allPagesPropertyKeys(host.getPages())
+  const existingKeys = currentPropertyKeys()
     .filter((key) => !activeColumns.has(key));
   const { form, body, error, close } = makeModal(
     translate("Añadir propiedad"),
@@ -563,6 +688,7 @@ export function createAllPagesPropertyCell(page: PageData, key: string): HTMLTab
 
 export function configureAllPagesPropertiesUi(nextHost: AllPagesPropertiesUiHost): void {
   host = nextHost;
+  propertyIndex.reset();
 }
 
 export function renderAllPagesPropertyControls(): void {

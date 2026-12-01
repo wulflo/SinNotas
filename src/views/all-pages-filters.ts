@@ -1,6 +1,5 @@
 /** Filtros rápidos de «Todas las páginas» (equivalente a los QuickFilters de DB Folder). */
 import type { PageData } from "../types";
-import { getAllBlocksFlat } from "../editor/tree-engine";
 import { pageCreatedMs, pageUpdatedMs } from "./all-pages";
 import type { AllPagesQuickFilterId } from "./all-pages-view-config";
 
@@ -16,14 +15,7 @@ export const ALL_PAGES_QUICK_FILTERS: readonly AllPagesQuickFilter[] = [
   { id: "pinned", label: "Solo fijadas" },
   { id: "created-7d", label: "Creadas en 7 días" },
   { id: "updated-7d", label: "Actualizadas en 7 días" },
-  { id: "with-blocks", label: "Con bloques" },
 ];
-
-export function pageBlockCount(page: PageData): number {
-  return page.blocksLoaded === false
-    ? page.blockCount ?? 0
-    : getAllBlocksFlat(page.blocks).length;
-}
 
 /** Los filtros activos se combinan con AND. */
 export function applyAllPagesQuickFilters(
@@ -46,7 +38,6 @@ export function applyAllPagesQuickFilters(
         const ms = pageUpdatedMs(page);
         return ms !== null && ms >= cutoff;
       }
-      case "with-blocks": return pageBlockCount(page) > 0;
       default: return true;
     }
   }));

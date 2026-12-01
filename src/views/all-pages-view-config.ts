@@ -45,7 +45,7 @@ export const ALL_PAGES_COLUMNS: readonly AllPagesColumnDef[] = [
 export const ALL_PAGES_TITLE_FIT_MIN = 160;
 
 export const ALL_PAGES_QUICK_FILTER_IDS = [
-  "journals", "pinned", "created-7d", "updated-7d", "with-blocks",
+  "journals", "pinned", "created-7d", "updated-7d",
 ] as const;
 export type AllPagesQuickFilterId = (typeof ALL_PAGES_QUICK_FILTER_IDS)[number];
 

@@ -130,11 +130,42 @@ import {
   type UpdateState,
 } from "../services/updater";
 import { formatBytes } from "../services/update-utils";
-import { getWebAttachmentUrl } from "../services/web-attachments";
+import { getWebAttachmentUrl, saveWebAttachmentAt } from "../services/web-attachments";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
 import { NOTES_RENDER_CHUNK, paginateNotes } from "./notes-pagination";
 import { localDateKey } from "../views/journals-view";
 import "./mobile.css";
+
+/**
+ * Instala una sola vez la imagen de la oclusión incluida en las notas semilla:
+ * attachment en web y `assets/seed-occlusion.png` en la bóveda Tauri. Si falla,
+ * el repaso sigue funcionando con el resto de tarjetas.
+ */
+async function ensureMobileSeedImage(safRoot: boolean): Promise<void> {
+  const flag = "sinnotas-seed-image-v1";
+  try {
+    if (localStorage.getItem(flag)) return;
+    const response = await fetch(new URL("../assets/seed-occlusion.png", import.meta.url));
+    if (!response.ok) return;
+    const bytes = await response.arrayBuffer();
+    if (isTauri()) {
+      // SAF no expone un root de filesystem al comando `save_image`.
+      if (safRoot) return;
+      await invoke("save_image", {
+        fileName: "seed-occlusion.png",
+        bytes: Array.from(new Uint8Array(bytes)),
+      });
+    } else {
+      await saveWebAttachmentAt(
+        "assets/seed-occlusion.png",
+        new Blob([bytes], { type: "image/png" })
+      );
+    }
+    localStorage.setItem(flag, "1");
+  } catch (error) {
+    console.warn("No se pudo instalar la imagen de ejemplo de la bóveda móvil:", error);
+  }
+}
 
 interface VaultSnapshot {
   rootPath: string;
@@ -382,6 +413,10 @@ const MOBILE_ICONS = {
       <path d="m5 12 4 4L19 6"></path>
     </svg>`,
 };
+
+function formatTaskDateKey(dateKey: string): string {
+  return new Date(`${dateKey}T00:00:00`).toLocaleDateString(currentLanguage(), { day: "2-digit", month: "short", year: "numeric" });
+}
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
@@ -907,52 +942,52 @@ class MobileReviewApp {
       <div class="mobile-drawer-scrim" data-drawer hidden>
         <aside class="mobile-drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-drawer-title">
           <header class="mobile-editor-header">
-            <h2 id="mobile-drawer-title">Inicio</h2>
+            <h2 id="mobile-drawer-title">${translate("Inicio")}</h2>
           </header>
           <div class="mobile-drawer-layout">
-            <nav class="mobile-drawer-sections" aria-label="Secciones">
+            <nav class="mobile-drawer-sections" aria-label="${translate("Secciones")}">
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="review">
-                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>Repaso</strong><small>Volver a las tarjetas</small>
+                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>${translate("Repaso")}</strong><small>${translate("Volver a las tarjetas")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section mobile-drawer-action--accent" data-section="settings">
-                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>Ajustes</strong><small>Tema e idioma</small>
+                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Ajustes")}</strong><small>${translate("Tema e idioma")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pomodoro">
-                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>Pomodoro</strong><small>Configuración de enfoque</small>
+                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>${translate("Pomodoro")}</strong><small>${translate("Configuración de enfoque")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="decks">
-                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>Mazos</strong><small>Elegir, crear o editar mazos</small><span class="mobile-filter-badge" data-decks-badge hidden></span>
+                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>${translate("Mazos")}</strong><small>${translate("Elegir, crear o editar mazos")}</small><span class="mobile-filter-badge" data-decks-badge hidden></span>
               </button>
-              <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="Aprendizaje">
+              <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="${translate("Aprendizaje")}">
                 <span aria-hidden="true">${MOBILE_ICONS.learning}</span>
-                <strong>Aprendizaje</strong>
-                <small>Repasa sin guardar el progreso FSRS</small>
+                <strong>${translate("Aprendizaje")}</strong>
+                <small>${translate("Repasa sin guardar el progreso FSRS")}</small>
                 <span class="mobile-switch" aria-hidden="true"></span>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pages">
-                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>Páginas y diarios</strong><small>Buscar y editar notas</small>
+                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>${translate("Páginas y diarios")}</strong><small>${translate("Buscar y editar notas")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="tasks">
-                <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>Tareas</strong><small>Ver y cambiar el estado de las tareas</small>
+                <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>${translate("Tareas")}</strong><small>${translate("Ver y cambiar el estado de las tareas")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="focus">
-                <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>Enfoque y repasos</strong><small>Estadísticas de la bóveda</small>
+                <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>${translate("Enfoque y repasos")}</strong><small>${translate("Estadísticas de la bóveda")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="retention">
                 <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong><small>${translate("Retención, intervalos y pasos del algoritmo")}</small>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="about">
-                <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong><small>${translate("Versión")} y licencia</small>
+                <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong><small>${translate("Versión y licencia")}</small>
               </button>
 </button>
             </nav>
             <div class="mobile-drawer-cleanup" data-drawer-cleanup hidden>
-              <strong>Borrar tareas completadas</strong>
+              <strong>${translate("Borrar tareas completadas")}</strong>
               <div class="mobile-drawer-cleanup-actions">
-                <button type="button" class="mobile-secondary" data-clean-completed="7">Más de 7 días</button>
-                <button type="button" class="mobile-secondary" data-clean-completed="30">Más de 30 días</button>
+                <button type="button" class="mobile-secondary" data-clean-completed="7">${translate("Más de 7 días")}</button>
+                <button type="button" class="mobile-secondary" data-clean-completed="30">${translate("Más de 30 días")}</button>
               </div>
-              <p>Solo se quitan las tareas DONE completadas hace más de ese tiempo.</p>
+              <p>${translate("Solo se quitan las tareas DONE completadas hace más de ese tiempo.")}</p>
             </div>
           </div>
         </aside>
@@ -1534,6 +1569,10 @@ class MobileReviewApp {
 
   private async loadVault(rootPath: string | null | undefined): Promise<VaultSnapshot> {
     if (!isTauri()) {
+      // En web las notas semilla ya viven en el VaultStore; solo falta su imagen.
+      if (this.vault.getPages().some((page) => page.id === "p-flashcards")) {
+        await ensureMobileSeedImage(false);
+      }
       return {
         rootPath: "local",
         vaultName: "Vault local",
@@ -1557,6 +1596,7 @@ class MobileReviewApp {
       });
       this.vault.replaceVault(seeded, snapshot.rootPath, snapshot.vaultName);
       await Promise.all(seeded.map((page) => this.vault.savePage(page, true)));
+      await ensureMobileSeedImage(isSafVaultRoot(snapshot.rootPath));
       return { ...snapshot, pages: seeded };
     }
 
@@ -2539,13 +2579,11 @@ class MobileReviewApp {
     const title = document.createElement("h3");
     title.className = "mobile-about-title";
     title.textContent = translate("Acerca de SinNotas");
-    const card = document.createElement("div");
-    card.className = "mobile-about-card";
-    ([
+    const rows = ([
       ["Versión", packageInfo.version],
       ["Creador", "Wulflo (Alonso)"],
       ["Licencia", "MIT"],
-    ] as const).forEach(([label, value]) => {
+    ] as const).map(([label, value]) => {
       const row = document.createElement("div");
       row.className = "mobile-about-row";
       const name = document.createElement("span");
@@ -2553,10 +2591,11 @@ class MobileReviewApp {
       const detail = document.createElement("strong");
       detail.textContent = value;
       row.append(name, detail);
-      card.appendChild(row);
+      return row;
     });
     // M11 — quitar la descripción de la app.
-    panel.append(title, card);
+    // Sin subcontenedor `.mobile-about-card`: las filas van directas en el contenedor «Acerca de».
+    panel.append(title, ...rows);
   }
 
   /* ==================== ENFOQUE Y REPASOS: ESTADÍSTICAS ==================== */
@@ -2612,7 +2651,7 @@ class MobileReviewApp {
       const card = document.createElement("div");
       card.className = "mobile-stats-metric";
       const name = document.createElement("span");
-      name.textContent = title;
+      name.textContent = translate(title);
       const number = document.createElement("strong");
       number.textContent = String(value);
       card.append(name, number);
@@ -2644,7 +2683,7 @@ class MobileReviewApp {
       const card = document.createElement("section");
       card.className = "mobile-stats-chart";
       const heading = document.createElement("h3");
-      heading.textContent = title;
+      heading.textContent = translate(title);
       const bars = document.createElement("div");
       bars.className = "stats-bars";
       renderStatsChart(bars, [...values], [...labels], format);
@@ -3797,10 +3836,10 @@ class MobileReviewApp {
       syncCustomSelect(select);
     };
 
-    addDurationSelect("Enfoque (min)", "focus", [5, 10, 15, 20, 25, 30, 45, 60], " min");
-    addDurationSelect("Descanso corto (min)", "break", [1, 3, 5, 10, 15], " min");
-    addDurationSelect("Descanso largo (min)", "long", [5, 10, 15, 20, 30, 45], " min");
-    addDurationSelect("Sesiones antes del D. largo", "sessions", [1, 2, 3, 4, 5, 6], "");
+    addDurationSelect(translate("Enfoque (min)"), "focus", [5, 10, 15, 20, 25, 30, 45, 60], " min");
+    addDurationSelect(translate("Descanso corto (min)"), "break", [1, 3, 5, 10, 15], " min");
+    addDurationSelect(translate("Descanso largo (min)"), "long", [5, 10, 15, 20, 30, 45], " min");
+    addDurationSelect(translate("Sesiones antes del D. largo"), "sessions", [1, 2, 3, 4, 5, 6], "");
 
     const addCheck = (label: string, checked: boolean, onChange: (value: boolean) => void): HTMLElement => {
       const row = document.createElement("label");
@@ -3818,16 +3857,16 @@ class MobileReviewApp {
     const checks = document.createElement("div");
     checks.className = "mobile-pomodoro-checks";
     checks.append(
-      addCheck("Contador progresivo", this.pomodoroCountUp, (value) => {
+      addCheck(translate("Contador progresivo"), this.pomodoroCountUp, (value) => {
         this.pomodoroCountUp = value;
         localStorage.setItem("sinnotas-pomodoro-count-up", String(value));
         this.updatePomodoroUI();
       }),
-      addCheck("Glow al terminar", this.pomodoroGlow, (value) => {
+      addCheck(translate("Glow al terminar"), this.pomodoroGlow, (value) => {
         this.pomodoroGlow = value;
         localStorage.setItem("sinnotas-pomodoro-glow", String(value));
       }),
-      addCheck("Sonido al terminar", this.pomodoroSoundEnabled, (value) => {
+      addCheck(translate("Sonido al terminar"), this.pomodoroSoundEnabled, (value) => {
         this.pomodoroSoundEnabled = value;
         localStorage.setItem("sinnotas-pomodoro-sound", String(value));
       })
@@ -3844,8 +3883,8 @@ class MobileReviewApp {
   private static readonly TASKS_PER_PAGE = 20;
 
   private taskStatusLabel(status: KanbanStatus): string {
-    return status === "todo" ? "Por hacer"
-      : status === "doing" ? "En progreso" : "Completadas";
+    return status === "todo" ? translate("Por hacer")
+      : status === "doing" ? translate("En progreso") : translate("Completadas");
   }
 
   private updateTaskChip(): void {
@@ -3928,7 +3967,7 @@ class MobileReviewApp {
     if (visible.length === 0) {
       const empty = document.createElement("p");
       empty.className = "mobile-section-empty";
-      empty.textContent = "No hay tareas en este estado.";
+      empty.textContent = translate("No hay tareas en este estado.");
       column.appendChild(empty);
     }
     visible.forEach((task) => {
@@ -3950,7 +3989,7 @@ class MobileReviewApp {
       const dueText = document.createElement("span");
       dueText.textContent = task.dueDate
         ? new Date(`${task.dueDate}T00:00:00`).toLocaleDateString("es", { day: "2-digit", month: "short" })
-        : "Sin fecha";
+        : translate("Sin fecha");
       due.appendChild(dueText);
       meta.append(source, due);
       card.append(title, meta);
@@ -4091,23 +4130,122 @@ class MobileReviewApp {
     this.closeTaskMenu();
     const menu = document.createElement("div");
     menu.className = "mobile-task-menu mobile-task-add-menu";
-    const today = new Date().toLocaleDateString("sv-SE");
+    const today = localDateKey(new Date());
     const title = document.createElement("input");
     title.type = "text";
-    title.placeholder = "Título de la tarea";
-    title.setAttribute("aria-label", "Título de la tarea");
-    const date = document.createElement("input");
-    date.type = "date";
-    date.value = today;
-    date.setAttribute("aria-label", "Fecha de la nota diaria");
+    title.placeholder = translate("Título de la tarea");
+    title.setAttribute("aria-label", translate("Título de la tarea"));
+    let selectedDate = today;
+    let calendarMonth = new Date(`${today}T00:00:00`);
+    const dateField = document.createElement("div");
+    dateField.className = "mobile-task-date-field";
+    const date = document.createElement("button");
+    date.type = "button";
+    date.className = "mobile-task-date-trigger";
+    date.setAttribute("aria-label", translate("Fecha de la nota diaria"));
+    date.setAttribute("aria-expanded", "false");
+    date.setAttribute("aria-controls", "mobile-task-calendar");
+    date.textContent = formatTaskDateKey(selectedDate);
+    const calendar = document.createElement("section");
+    calendar.className = "journal-calendar mobile-task-calendar";
+    calendar.id = "mobile-task-calendar";
+    calendar.hidden = true;
+    calendar.setAttribute("role", "dialog");
+    calendar.setAttribute("aria-label", translate("Fecha de la nota diaria"));
+
+    const renderCalendar = (): void => {
+      const header = document.createElement("header");
+      header.className = "journal-calendar-header";
+      const monthTitle = document.createElement("h2");
+      const monthLabel = calendarMonth.toLocaleDateString(currentLanguage(), { month: "long", year: "numeric" });
+      monthTitle.textContent = currentLanguage() === "es"
+        ? monthLabel.replace(/\s+de\s+/i, " ").replace(/^./, (c) => c.toLowerCase())
+        : monthLabel;
+      const navigation = document.createElement("div");
+      navigation.className = "journal-calendar-navigation";
+      const previousMonth = document.createElement("button");
+      previousMonth.type = "button";
+      previousMonth.className = "btn-icon";
+      previousMonth.setAttribute("aria-label", translate("Mes anterior"));
+      previousMonth.textContent = "‹";
+      previousMonth.addEventListener("click", () => {
+        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
+        renderCalendar();
+      });
+      const nextMonth = document.createElement("button");
+      nextMonth.type = "button";
+      nextMonth.className = "btn-icon";
+      nextMonth.setAttribute("aria-label", translate("Mes siguiente"));
+      nextMonth.textContent = "›";
+      nextMonth.addEventListener("click", () => {
+        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
+        renderCalendar();
+      });
+      navigation.append(previousMonth, nextMonth);
+      header.append(monthTitle, navigation);
+
+      const grid = document.createElement("div");
+      grid.className = "journal-calendar-grid";
+      const topSeparator = document.createElement("div");
+      topSeparator.className = "journal-calendar-separator";
+      topSeparator.setAttribute("aria-hidden", "true");
+      grid.appendChild(topSeparator);
+      ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].forEach((name) => {
+        const weekday = document.createElement("span");
+        weekday.className = "journal-calendar-weekday";
+        weekday.textContent = translate(name);
+        grid.appendChild(weekday);
+      });
+      const separator = document.createElement("div");
+      separator.className = "journal-calendar-separator";
+      separator.setAttribute("aria-hidden", "true");
+      grid.appendChild(separator);
+
+      const firstOfMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+      const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
+      const firstCalendarDay = new Date(firstOfMonth.getFullYear(), firstOfMonth.getMonth(), 1 - mondayOffset);
+      const todayKey = localDateKey(new Date());
+      for (let index = 0; index < 42; index += 1) {
+        const dayDate = new Date(firstCalendarDay.getFullYear(), firstCalendarDay.getMonth(), firstCalendarDay.getDate() + index);
+        const dateKey = localDateKey(dayDate);
+        const isCurrentMonth = dayDate.getMonth() === calendarMonth.getMonth();
+        const day = document.createElement("button");
+        day.type = "button";
+        day.className = "journal-calendar-day";
+        day.classList.toggle("outside-month", !isCurrentMonth);
+        day.classList.toggle("is-today", dateKey === todayKey);
+        day.classList.toggle("is-selected", dateKey === selectedDate);
+        day.setAttribute("aria-pressed", String(dateKey === selectedDate));
+        day.setAttribute("aria-label", dayDate.toLocaleDateString(currentLanguage(), { dateStyle: "full" }));
+        day.textContent = String(dayDate.getDate());
+        day.addEventListener("click", () => {
+          selectedDate = dateKey;
+          calendarMonth = new Date(dayDate.getFullYear(), dayDate.getMonth(), 1);
+          date.textContent = formatTaskDateKey(selectedDate);
+          calendar.hidden = true;
+          date.setAttribute("aria-expanded", "false");
+          renderCalendar();
+        });
+        grid.appendChild(day);
+      }
+      calendar.replaceChildren(header, grid);
+    };
+
+    date.addEventListener("click", () => {
+      const open = calendar.hidden;
+      calendar.hidden = !open;
+      date.setAttribute("aria-expanded", String(open));
+      if (open) renderCalendar();
+    });
+    dateField.append(date, calendar);
     const save = document.createElement("button");
     save.type = "button";
     save.className = "mobile-task-menu-item";
     save.innerHTML = MOBILE_ICONS.check;
-    save.append("Guardar");
+    save.append(translate("Guardar"));
     save.addEventListener("click", () => {
       const text = title.value.trim();
-      const value = date.value || today;
+      const value = selectedDate || today;
       if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
       const prefix = this.taskStatus === "todo" ? "TODO"
         : this.taskStatus === "doing" ? "DOING" : "DONE";
@@ -4125,7 +4263,7 @@ class MobileReviewApp {
         }
       });
     });
-    menu.append(title, date, save);
+    menu.append(title, dateField, save);
     // El ancla es el botón «+»; el menú se coloca tras la cabecera de la
     // columna, no dentro de ella (que es un flex row).
     this.attachTaskMenu(menu, anchor.parentElement ?? anchor);
@@ -4273,6 +4411,64 @@ class MobileReviewApp {
     this.syncOverlayState();
   }
 
+  /** Confirmación de borrado de nota con diálogo propio estilo app (no diálogo del SO). */
+  private confirmDeleteNote(title: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const message = `${translate("¿Eliminar la nota?")} ${title}\n${translate("Esta acción no se puede deshacer.")}`;
+      const scrim = document.createElement("div");
+      scrim.className = "mobile-editor-scrim mobile-confirm-scrim";
+      const dialog = document.createElement("section");
+      dialog.className = "mobile-editor mobile-confirm-dialog";
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      dialog.setAttribute("aria-labelledby", "mobile-confirm-title");
+      dialog.setAttribute("aria-describedby", "mobile-confirm-message");
+
+      const header = document.createElement("header");
+      header.className = "mobile-editor-header";
+      const heading = document.createElement("h2");
+      heading.id = "mobile-confirm-title";
+      heading.textContent = translate("Eliminar nota");
+      header.appendChild(heading);
+
+      const body = document.createElement("p");
+      body.id = "mobile-confirm-message";
+      body.className = "mobile-confirm-message";
+      body.textContent = message;
+
+      const actions = document.createElement("footer");
+      actions.className = "mobile-editor-actions";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "mobile-secondary";
+      cancel.textContent = translate("Cancelar");
+      const accept = document.createElement("button");
+      accept.type = "button";
+      accept.className = "mobile-primary mobile-danger";
+      accept.textContent = translate("Eliminar nota");
+
+      const close = (confirmed: boolean): void => {
+        document.removeEventListener("keydown", onKeydown, true);
+        scrim.remove();
+        resolve(confirmed);
+      };
+      const onKeydown = (event: KeyboardEvent): void => {
+        if (event.key === "Escape") { event.preventDefault(); close(false); }
+      };
+
+      cancel.addEventListener("click", () => close(false));
+      accept.addEventListener("click", () => close(true));
+      scrim.addEventListener("click", (event) => { if (event.target === scrim) close(false); });
+      document.addEventListener("keydown", onKeydown, true);
+
+      actions.append(cancel, accept);
+      dialog.append(header, body, actions);
+      scrim.appendChild(dialog);
+      document.body.appendChild(scrim);
+      cancel.focus();
+    });
+  }
+
   private renderDrawerSection(name: string, panel: HTMLElement | null): void {
     if (!panel) return;
     panel.replaceChildren();
@@ -4286,11 +4482,15 @@ class MobileReviewApp {
       newNote.className = "mobile-primary";
       newNote.textContent = translate("Nueva nota");
       newNote.addEventListener("click", () => this.createNewPageNote());
-      const diariesToggle = document.createElement("button");
-      diariesToggle.type = "button";
-      diariesToggle.className = "mobile-secondary";
-      diariesToggle.textContent = translate("Diarios");
-      actions.append(newNote, diariesToggle);
+      const pagesToggle = document.createElement("button");
+      pagesToggle.type = "button";
+      pagesToggle.className = "mobile-secondary mobile-pages-toggle";
+      pagesToggle.textContent = translate("Páginas");
+      const calendarToggle = document.createElement("button");
+      calendarToggle.type = "button";
+      calendarToggle.className = "mobile-secondary mobile-calendar-toggle";
+      calendarToggle.textContent = translate("Calendario");
+      actions.append(newNote, pagesToggle, calendarToggle);
 
       const pagesContainer = document.createElement("div");
       pagesContainer.className = "mobile-pages-container";
@@ -4298,13 +4498,31 @@ class MobileReviewApp {
       const diariesContainer = document.createElement("div");
       diariesContainer.className = "mobile-diaries-container";
       diariesContainer.hidden = true;
-      diariesToggle.addEventListener("click", () => {
-        diariesContainer.hidden = !diariesContainer.hidden;
-        diariesToggle.classList.toggle("active", !diariesContainer.hidden);
-        // M4 — con el calendario abierto no se muestran las notas: solo el calendario.
-        pagesContainer.hidden = !diariesContainer.hidden;
-        if (!diariesContainer.hidden) this.renderMobileJournalCalendar(diariesContainer);
-      });
+
+      // Páginas y Calendario son dos botones independientes; no se oculta uno al pulsar el otro.
+      const syncToggles = (): void => {
+        const calendarOpen = !diariesContainer.hidden;
+        pagesToggle.classList.toggle("active", !calendarOpen);
+        pagesToggle.setAttribute("aria-pressed", String(!calendarOpen));
+        calendarToggle.classList.toggle("active", calendarOpen);
+        calendarToggle.setAttribute("aria-pressed", String(calendarOpen));
+      };
+      const showPages = (): void => {
+        diariesContainer.hidden = true;
+        pagesContainer.hidden = false;
+        syncToggles();
+      };
+      const showCalendar = (): void => {
+        diariesContainer.hidden = false;
+        pagesContainer.hidden = true;
+        syncToggles();
+        this.renderMobileJournalCalendar(diariesContainer);
+      };
+      pagesToggle.setAttribute("aria-pressed", "true");
+      pagesToggle.classList.add("active");
+      calendarToggle.setAttribute("aria-pressed", "false");
+      pagesToggle.addEventListener("click", showPages);
+      calendarToggle.addEventListener("click", showCalendar);
 
       const search = document.createElement("input");
       search.type = "search";
@@ -4323,15 +4541,35 @@ class MobileReviewApp {
         if (pageIndex >= totalPages) pageIndex = totalPages - 1;
         list.replaceChildren();
         matches.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).forEach((page) => {
-          const item = document.createElement("button");
-          item.type = "button";
+          const item = document.createElement("div");
           item.className = "mobile-page-item";
+          const open = document.createElement("button");
+          open.type = "button";
+          open.className = "mobile-page-open";
           const title = document.createElement("strong");
           title.textContent = page.title;
           const meta = document.createElement("small");
           meta.textContent = `${page.blockCount ?? page.blocks.length} ${translate("bloques")}`;
-          item.append(title, meta);
-          item.addEventListener("click", () => this.openPageEditor(page));
+          open.append(title, meta);
+          open.addEventListener("click", () => this.openPageEditor(page));
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "mobile-page-delete";
+          remove.setAttribute("aria-label", `${translate("Eliminar nota")}: ${page.title}`);
+          remove.title = translate("Eliminar nota");
+          remove.textContent = "x";
+          remove.addEventListener("click", (event) => {
+            event.stopPropagation();
+            event.preventDefault();
+            void this.confirmDeleteNote(page.title).then((confirmed) => {
+              if (!confirmed) return;
+              if (this.vault.deletePage(page.id)) {
+                this.pages = this.vault.getPages();
+                this.openDrawerSection("pages");
+              }
+            });
+          });
+          item.append(open, remove);
           list.appendChild(item);
         });
         pagination.replaceChildren();
@@ -4475,7 +4713,7 @@ class MobileReviewApp {
     this.renderFSRSSettings();
     this.refs.fsrsRecalcStatus.textContent = "";
     this.updateFSRSRecalcControls();
-    this.mountSheetInSection(this.refs.fsrsSheet, "Retención", "retention");
+    this.mountSheetInSection(this.refs.fsrsSheet, translate("Retención"), "retention");
     window.setTimeout(() => this.refs.fsrsRetention.focus(), 30);
   }
 

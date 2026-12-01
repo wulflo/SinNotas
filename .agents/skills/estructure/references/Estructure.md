@@ -201,7 +201,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `review-target.ts` | `findReviewCardTarget()`, `locateReviewBlock()`, `reviewCardIdForBlock()`. |
 | `image-source.ts` | `createImageBlobUrl()`, `imageUrlLoads()`, `decodeImageSource()`. |
 | `virtual-list.ts` | `VirtualList<T>`, `computeVisibleRange()`. |
-| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey`, `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. |
+| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-filters.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey`, `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Los filtros rápidos son Solo diarios/Solo fijadas/Creadas en 7 días/Actualizadas en 7 días (ya no existe `with-blocks`). |
 | `graph-view.ts`, `graph-physics.ts`, `graph-settings.ts`, `graph-settings-ui.ts`, `graph-labels.ts`, `graph-neighborhood.ts` | Grafo y mapa conceptual. Ver §8. |
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
@@ -287,6 +287,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | `.sinnotas/progress/focus/YYYY-MM.json` + `index.json` | Shards equivalentes para el registro de foco. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. |
 | `.sinnotas/incremental/.sinnotas_cache.bin`, `.sinnotas/incremental/.sinnotas_cache_delta.log` | Caché de metadatos y delta del watcher. Los archivos antiguos en la raíz se migran al cargarse la bóveda. |
+| `assets/seed-occlusion.png` | Imagen de la tarjeta de oclusión de las notas instaladas por defecto (`initialVaultPages`, cubierta por `seed-vault.test.ts`). Se siembra una sola vez desde `src/assets/seed-occlusion.png` (`ensureSeedImage` en `desktop.ts`, `ensureMobileSeedImage` en `review-app.ts`; flag `sinnotas-seed-image-v1`). En web va a IndexedDB con `saveWebAttachmentAt`; en Tauri, a la bóveda con `save_image`. |
 
 ### 3.5 Almacenamiento web
 
@@ -549,7 +550,7 @@ generado por `review-app.ts`.
 | :--- | :--- |
 | `services/updater.ts` | `checkForUpdates()`, `installAvailableUpdate()`, `detectInstallKind()`, `getUpdateState()`. URL fija del manifiesto; soporta Desktop y Android. |
 | `services/update-utils.ts` | `parseVersion()`, `compareVersions()`, `parseReleaseManifest()`, `isAllowedUpdateUrl()`, `bytesToHex()`. |
-| `services/web-attachments.ts` | IndexedDB de imágenes en modo web (ver §3.5). |
+| `services/web-attachments.ts` | IndexedDB de imágenes en modo web (ver §3.5). `saveWebAttachmentAt(path, blob)` fija una ruta conocida para los archivos que acompañan a las notas semilla. |
 | `tauri/commands.ts` | Wrappers tipados de `invoke` (ver §13.3). |
 | `ui/toast.ts`, `ui/navigation-history.ts` | Notificaciones y historial de navegación. |
 | `review/card-editor.ts` | `configureCardEditor()`, `closeCardEditor()` (editor de tarjeta compartido). |
@@ -630,18 +631,29 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
   Tauri/Android: carga real del blob
   de `assets/…` (el loader web de `dev/` omite la carpeta `assets/`).
 - **Sección «Páginas y diarios» + «Acerca de» Mobile (M1–M13, ronda 2 2026-12-01)**: `renderDrawerSection("pages")`
-  crea `.mobile-pages-actions` con «Nueva nota»/«Diarios» (M1: `.mobile-pages-actions` `justify-content:center`,
+  crea `.mobile-pages-actions` con «Nueva nota» + «Páginas» + «Calendario» (M1: `.mobile-pages-actions` `justify-content:center`,
   botones `flex:0 0 auto`, `min-height:var(--ls-control-height-sm,32px)`, `padding:6px 14px`,
   `font-size:var(--ls-font-size-control,13px)`; sobre `.mobile-primary`/`.mobile-secondary`). Boxes
   `.mobile-page-item` (M2) y buscador `.mobile-section-search` (M3) con `border-color:var(--ls-accent)`;
-  buscador `translate("Buscar páginas...")`. **Calendario** `renderMobileJournalCalendar()`: M4 al abrir
-  «Diarios» se oculta `.mobile-pages-container` (`hidden`, `.mobile-pages-container[hidden]{display:none}`)
-  y solo se muestra el calendario; M5 al pulsar un día `vault.createJournal(dateKey)` +
+  `.mobile-page-item` `position:relative` con `.mobile-page-open` (abre nota) +
+  `.mobile-page-delete` `position:absolute; top:8px; right:8px; border:0`, `x`, `aria-label` `Eliminar nota`;
+  `confirmDeleteNote` diálogo propio `.mobile-editor-scrim.mobile-confirm-scrim` + `.mobile-editor.mobile-confirm-dialog`
+  `role="dialog" aria-modal` (no `window.confirm`/`@tauri-apps/plugin-dialog`; estilo app como Desktop `app-dialog`;
+  `Escape`/cancelar/scrim → false; `Cancelar` + `Eliminar nota` `mobile-danger`)
+  (`¿Eliminar la nota?` + `Esta acción no se puede deshacer.`) → `vault.deletePage(page.id)`;
+  `.mobile-page-delete z-index:1`;
+  `this.pages=vault.getPages(); openDrawerSection("pages")`;
+  `.mobile-section-search` `display:block; width:75%; margin:0 auto 8px` (centrado);
+  buscador `translate("Buscar páginas...")`. **Calendario** `renderMobileJournalCalendar()`: M4 «Páginas» y
+  «Calendario» son dos botones independientes `aria-pressed`, no toggle; al abrir calendario se oculta
+  `.mobile-pages-container` (`hidden`, `.mobile-pages-container[hidden]{display:none}`) y solo se muestra el calendario;
+  «Páginas» lo vuelve a mostrar sin alterar el botón «Calendario»; M5 al pulsar un día `vault.createJournal(dateKey)` +
   `openPageEditor(page)` (editor Mobile corregido, ronda 1); `.journal-calendar` (M6) `border-color:var(--ls-accent)`;
   botones `.journal-calendar-navigation .btn-icon` (M7) `box-shadow:none`, `background-color:transparent`,
   `border:1px solid var(--ls-accent)`, `color:var(--ls-accent)`. **Acerca de** `renderAboutSection()`:
-  M11 sin párrafo de descripción (`.mobile-editor-hint`); M12 `.mobile-about-card` `border-color:var(--ls-accent)`;
-  M13 `.mobile-about-row + .mobile-about-row` `border-top:1px solid var(--ls-settings-card-border-color)` +
+  M11 sin párrafo de descripción (`.mobile-editor-hint`); M12 sin subcontenedor `.mobile-about-card`:
+  las filas `.mobile-about-row` van directas en el contenedor «Acerca de» (`.mobile-section-view-body`);
+  M13 `.mobile-about-row + .mobile-about-row` `margin-top:8px` + `border-top:1px solid var(--ls-settings-card-border-color)` +
   `padding-top:10px`. Mobile define `--ls-settings-card-border-color`
   (`color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border))`) en su puente `:root`; réplica
   móvil de `#settings-overlay [data-settings-panel="about"] .sync-box .settings-row + .settings-row`.
@@ -734,6 +746,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Índice derivado Fase 7 | [R][V][S] | `repetition_index.rs` → `query_repetition_cards`; `flashcard-index-contract.ts`, `flashcard-index-loader.ts`, `flashcard-index-store.ts` |
 | Mazos | [S][V][M] | `flashcard-decks.ts` → `FlashcardDeckRepository`; `flashcard-decks.ts` (vistas); `.sinnotas/flashcards/decks.json` |
 | Búsqueda de notas | [S] | `content-search.ts` → `ContentSearchIndex.search` |
+| Buscador de propiedades en filtros | [V] | `all-pages-property-index.ts` → `AllPagesPropertyIndex.update` (epochs); `all-pages-properties-ui.ts` → `makePropertyPicker` (tandas de 20 con `fold()`); `.all-pages-property-picker-*` en `style.css` |
 | Buscadores/listas grandes | [V][M] | `virtual-list.ts` → `VirtualList`; paginación de retroenlaces/revisiones |
 | Grafo / mapa conceptual | [V][R] | `graph-view.ts`, `graph-physics.ts`, `graph-settings.ts`, `graph_links` |
 | PDF | [V][R] | `pdf-view.ts`, `src-tauri/src/pdf/`, `pdf_list`, `export_page_text` |

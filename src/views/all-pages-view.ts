@@ -45,6 +45,7 @@ import {
 /** Funciones de desktop.ts que la tabla «Todas las páginas» necesita. */
 export interface AllPagesHost {
   getPages(): PageData[];
+  getVersionView(): import("../store/vault").VaultVersionView;
   deletePage(id: string): boolean;
   getView(): ViewType;
   getPage(): PageData;
@@ -71,6 +72,7 @@ export function configureAllPagesView(nextHost: AllPagesHost): void {
   host = nextHost;
   configureAllPagesPropertiesUi({
     getPages: nextHost.getPages,
+    getVersionView: nextHost.getVersionView,
     getPropertyColumns: () => allPagesViewConfig.propertyColumns,
     addPropertyColumn: (rawKey) => {
       const key = rawKey.trim();
@@ -376,7 +378,6 @@ const QUICK_FILTER_ICON_PATHS: Record<AllPagesQuickFilterId, string[]> = {
   pinned: ["M8 4h8l-1 5 2.5 2.5v1H6.5v-1L9 9z", "M12 12.5v7"],
   "created-7d": ["M4.5 5.5h15v14h-15z", "M8 3.5v4", "M16 3.5v4", "M4.5 9h15", "M12 12v4", "M10 14h4"],
   "updated-7d": ["M20 11a8 8 0 1 1-2.3-5.7", "M20 4v5h-5", "M12 8v4l2.5 1.5"],
-  "with-blocks": ["M9 6h11", "M9 12h11", "M9 18h11", "M4 6h.01", "M4 12h.01", "M4 18h.01"],
 };
 
 function createQuickFilterIcon(id: AllPagesQuickFilterId): SVGSVGElement {

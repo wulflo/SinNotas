@@ -44,6 +44,32 @@ export async function saveWebAttachment(file: File, extension: string): Promise<
   return path;
 }
 
+/**
+ * Guarda un attachment en una ruta conocida (`assets/...`) en lugar de
+ * inventar un nombre único. La usan los archivos que acompañan a las notas
+ * instaladas por defecto, que deben apuntar siempre a la misma ruta.
+ */
+export async function saveWebAttachmentAt(path: string, blob: Blob): Promise<void> {
+  if (!isWebAttachmentSource(path)) {
+    throw new Error(`Ruta de attachment no válida: ${path}`);
+  }
+  const cached = objectUrls.get(path);
+  if (cached) {
+    URL.revokeObjectURL(cached);
+    objectUrls.delete(path);
+  }
+  memory.set(path, blob);
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(blob, path);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+  db.close();
+}
+
 export async function getWebAttachmentUrl(source: string): Promise<string | null> {
   const path = source.trim();
   if (!isWebAttachmentSource(path)) return null;
