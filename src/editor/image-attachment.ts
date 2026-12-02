@@ -12,7 +12,7 @@ export interface ImageAttachment {
 
 const IMAGE_SOURCE = /\.(?:png|jpe?g|webp|svg|gif|bmp)$/i;
 const INLINE_IMAGE = /^data:image\/(?:png|jpe?g|webp|svg\+xml|gif|bmp);/i;
-// Acepta texto a continuación del Markdown en la misma línea (Logseq):
+// Acepta texto a continuación del Markdown en la misma línea (app):
 // `![foto](assets/foto.png) texto junto a la imagen`.
 const MARKDOWN_IMAGE = /^!\[([^\]\r\n]*)\]\(([^()\r\n]+)\)\s*(.*)$/;
 

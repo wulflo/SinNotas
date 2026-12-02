@@ -503,11 +503,11 @@ function createPropertyCellButton(
   const button = makeElement(
     "button",
     `all-pages-property-cell-button${value ? "" : " is-empty"}`,
-    value || translate("Añadir valor")
+    value || ""
   );
   button.type = "button";
   button.title = `${translate("Editar valor")}: ${key}`;
-  button.setAttribute("aria-label", `${key}: ${value || translate("Añadir valor")}`);
+  button.setAttribute("aria-label", `${key}: ${value || translate("Editar valor")}`);
   button.addEventListener("click", () => {
     if (!host) return;
     const expectedFrontmatter = [...(page.frontmatter || [])];

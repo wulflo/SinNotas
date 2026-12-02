@@ -9,15 +9,15 @@
 # de runtime desde el snap de plataforma gnome-42-2204.
 name: sin-notas
 base: core22
-version: '0.6.2'
+version: '0.6.3'
 title: Sin Notas
 contact: https://github.com/wulflo/SinNotas/issues
 issues: https://github.com/wulflo/SinNotas/issues
 source-code: https://github.com/wulflo/SinNotas
 summary: Editor outliner local y sistema de notas personal
 description: |
-  Sin Notas es un editor de notas tipo outliner, local y basado en archivos,
-  inspirado en Logseq. Organiza tus notas en bóvedas de Markdown y añade
+  Sin Notas es un editor de notas tipo outliner, local y basado en archivos.
+  Organiza tus notas en bóvedas de Markdown y añade
   búsqueda, flashcards, lector de PDF y gestión de bibliografía.
 
   Todo se guarda en tu disco: sin cuentas, sin nube y sin telemetría.

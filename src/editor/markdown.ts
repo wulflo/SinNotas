@@ -178,7 +178,7 @@ function renderInline(text: string, options: MarkdownRenderOptions): string {
     { regex: new RegExp("`([^`\n]{1," + M + "})`", "g"), type: "code" },
     // Wikilink: [[target|label]] o [[target]] (max 500 chars cada parte)
     { regex: new RegExp("\\[\\[([^\\]|\\n]{1," + M + "})(?:\\|([^\\]\\n]{1," + M + "}))?\\]\\]", "g"), type: "wikilink" },
-    // Cloze Anki: {{c1::...}} o {{cloze ...}} o {{...}} (max 500 chars contenido)
+    // Cloze: {{c1::...}} o {{cloze ...}} o {{...}} (max 500 chars contenido)
     { regex: new RegExp("\\{\\{(?:c\\d+::|cloze\\s+)?([^}\\n]{1," + M + "})\\}\\}", "g"), type: "cloze" },
     // Negrita: **...** o __...__ (max 500 chars)
     { regex: new RegExp("\\*\\*([^*\n]{1," + M + "})\\*\\*|__([^_\n]{1," + M + "})__", "g"), type: "bold" },

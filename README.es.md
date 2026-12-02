@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/version-0.6.2-4f7cff?style=flat-square" alt="Versión 0.6.2"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.3"><img src="https://img.shields.io/badge/version-0.6.3-4f7cff?style=flat-square" alt="Versión 0.6.3"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.6.2:** release de mantenimiento — corregido el error de lint del CI de 0.6.1, Rust fijado a 1.100.0 en CI, formato limpio, índice técnico actualizado y el selector de ámbito de logs ya no aparece en otros diálogos de confirmación como «Abrir Repaso». Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.6.2).
+> **Novedades en 0.6.3:** recolección due-time y sincronización FSRS-7 — **Otra vez** vuelve tras su tiempo programado, no se duplican pendientes, **Sincronizar** reconstruye la cola sin reiniciar FSRS, contadores Desktop+Mobile consistentes y pulido UI/docs. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.6.3).
 
-> **Anterior (0.6.1):** shards mensuales para repasos y minutos de enfoque, estadísticas por año con gráficas de barras y flechas, borrado de logs por ámbito (todos / años anteriores / año actual), pestaña **Acerca de** y paginación de retroenlaces e historial de snapshots en bóvedas grandes.
+> **Anterior (0.6.2):** release de mantenimiento — corregido error de lint CI, Rust fijado a 1.100.0, formato limpio, índice técnico actualizado y selector de ámbito sin fugas en otros diálogos.
 
 ---
 

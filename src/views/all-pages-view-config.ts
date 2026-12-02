@@ -36,13 +36,15 @@ export interface AllPagesColumnDef {
 }
 
 export const ALL_PAGES_COLUMNS: readonly AllPagesColumnDef[] = [
-  { id: "title", label: "Título de Página", type: "text", sortable: true, defaultWidth: 300, minWidth: 80 },
-  { id: "updated", label: "Última Actualización", type: "date", sortable: true, defaultWidth: 165, minWidth: 110 },
-  { id: "actions", label: "Acciones", type: "actions", sortable: false, defaultWidth: 96, minWidth: 50 },
+  { id: "title", label: "Título de Página", type: "text", sortable: true, defaultWidth: 300, minWidth: 48 },
+  { id: "updated", label: "Última Actualización", type: "date", sortable: true, defaultWidth: 165, minWidth: 56 },
+  { id: "actions", label: "Acciones", type: "actions", sortable: false, defaultWidth: 96, minWidth: 40 },
 ];
 
-/** En el modo adaptativo el título conserva un mínimo más generoso. */
-export const ALL_PAGES_TITLE_FIT_MIN = 160;
+/** Mínimo de las columnas de propiedades YAML (el contenido se recorta). */
+export const ALL_PAGES_PROPERTY_MIN_WIDTH = 48;
+/** Mínimo del título al repartir el ancho disponible antes de cualquier arrastre. */
+export const ALL_PAGES_TITLE_FIT_MIN = 48;
 
 export const ALL_PAGES_QUICK_FILTER_IDS = [
   "journals", "pinned", "created-7d", "updated-7d",
@@ -196,8 +198,8 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
           config.propertyColumns.includes(allPagesPropertyKeyFromColumnId(key) || ""));
       if (!isValidConfiguredColumn || typeof value !== "number" || !Number.isFinite(value)) continue;
       const minWidth = isBuiltinColumnId(key)
-        ? ALL_PAGES_COLUMNS.find((item) => item.id === key)?.minWidth ?? 80
-        : 120;
+        ? ALL_PAGES_COLUMNS.find((item) => item.id === key)?.minWidth ?? ALL_PAGES_PROPERTY_MIN_WIDTH
+        : ALL_PAGES_PROPERTY_MIN_WIDTH;
       config.widths[key] = Math.max(minWidth, Math.min(1200, Math.round(value)));
     }
   }

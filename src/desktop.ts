@@ -152,7 +152,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   serializePageAsPlainText,
 } from "./store/export";
-import { GraphView, GRAPH_COLOR_PALETTE } from "./views/graph-view";
+import { GraphView } from "./views/graph-view";
 import {
   FlashcardsManager,
   type CardScheduleSnapshot,
@@ -1181,8 +1181,6 @@ const graphPreviewEl = document.getElementById("graph-preview") as HTMLElement;
 const graphPreviewKickerEl = document.getElementById("graph-preview-kicker") as HTMLElement;
 const graphPreviewTitleEl = document.getElementById("graph-preview-title") as HTMLElement;
 const graphPreviewBodyEl = document.getElementById("graph-preview-body") as HTMLElement;
-const graphPreviewMetaEl = document.getElementById("graph-preview-meta") as HTMLElement;
-const graphPreviewColorsEl = document.getElementById("graph-preview-colors") as HTMLElement;
 const graphPreviewOpenButton = document.getElementById("graph-preview-open") as HTMLButtonElement;
 const graphPreviewCloseButton = document.getElementById("graph-preview-close") as HTMLButtonElement;
 const viewKanban = document.getElementById("view-kanban") as HTMLElement;
@@ -5843,7 +5841,7 @@ function ImageBlock(source: string, alt: string, blockId: string): HTMLImageElem
     void loadVaultBytes();
   });
   image.addEventListener("load", () => {
-    // Obsidian evita los saltos fijando el tamaño del embed: reservar las
+    // apps similares evitan los saltos fijando el tamaño del embed: reservar las
     // dimensiones naturales impide que el contenido de abajo se desplace
     // cuando la imagen termina de cargar.
     if (image.naturalWidth && image.naturalHeight) {
@@ -7270,7 +7268,7 @@ async function insertImageFile(file: File, blockId: string, openOcclusionAfterIn
       resolvedImagePaths.set(source, savedImage.absolutePath);
     } else {
       // Modo web: guardar como attachment con ruta virtual, nunca base64 en
-      // el contenido del bloque (Logseq/Obsidian).
+      // el contenido del bloque (apps similares).
       source = await saveWebAttachment(uploadFile, extension);
     }
 
@@ -8285,6 +8283,14 @@ function createBasicCardFromSelection(page: PageData = getSelectionPage()): bool
   return true;
 }
 
+/** El marcador del bullet se centra verticalmente cuando el bloque lleva tabla. */
+function syncBlockTableAlignment(editor: HTMLElement, row: HTMLElement): void {
+  row.classList.toggle(
+    "has-table",
+    !!editor.querySelector(".markdown-block-table, .markdown-table-wrapper")
+  );
+}
+
 function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = currentPage) {
   const item = document.createElement("div");
   item.className = `block-item${selectedBulletIds.includes(node.id) ? " is-selected" : ""}`;
@@ -8517,7 +8523,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
     renderMarkdownText(previewText, text);
     preview.appendChild(previewText);
 
-    // Un único editor, como en Logseq/Obsidian: al editar el bloque se ve todo
+    // Un único editor, como en apps similares: al editar el bloque se ve todo
     // su Markdown (ruta incluida); al salir vuelve la vista previa.
     const editor = document.createElement("div");
     editor.className = "block-editor block-image-editor";
@@ -8533,7 +8539,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
     editLine.className = "block-image-line block-image-edit-line";
     editLine.appendChild(editor);
 
-    // Logseq PR #9404: guardar scrollTop, mutar, restaurar scrollTop en el
+    // PR #9404: guardar scrollTop, mutar, restaurar scrollTop en el
     // mismo tick. Fijar la altura del renglón es antiestético y no evita el
     // salto del contenedor; lo que importa es no perder la posición de scroll.
     const scrollRoot = row.closest<HTMLElement>(".content-scroll");
@@ -8666,6 +8672,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
 
     const rawContent = splitTaskPrefix(contentWithoutProperties).text;
     renderMarkdownText(editor, rawContent);
+    syncBlockTableAlignment(editor, row);
 
     editor.addEventListener("input", () => {
       const loc = findNodeLocation(page.blocks, node.id);
@@ -8710,6 +8717,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
         !wikilinksMatchEditor(editor, content)
       ) {
         renderMarkdownText(editor, getVisibleBlockContent(currentNode.content), true);
+        syncBlockTableAlignment(editor, row);
         setCaretOffset(editor, caretOffset);
       }
       vault.scheduleSavePage(page);
@@ -8721,6 +8729,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       const content = serializeEditorContent(editor);
       const offset = getRenderedCaretOffset(editor);
       renderMarkdownText(editor, content, true);
+      syncBlockTableAlignment(editor, row);
       setCaretOffset(editor, offset);
       updateSlashMenu(editor, node.id);
     });
@@ -8731,6 +8740,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       // estado de edición se pasa explícitamente para que el bloque vuelva a
       // renderizarse siempre (wikilinks inclusive).
       renderMarkdownText(editor, content, false);
+      syncBlockTableAlignment(editor, row);
       if (wikilinkAutocompleteState?.editor === editor) hideWikilinkAutocomplete();
       if (slashMenuState?.editor === editor) hideSlashMenu();
     });
@@ -10093,7 +10103,7 @@ function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData =
     if (offset >= textLen) {
       // Enter en un bullet vacío: primero lo desindenta un nivel y, en el
       // Enter siguiente, crea un hermano en ese nivel. Así se puede salir de
-      // una jerarquía sin usar Shift+Tab, como en Logseq/Roam/RemNote.
+      // una jerarquía sin usar Shift+Tab, como en outliners.
       const res = enterAtEnd(
         page.blocks,
         blockId,
@@ -13003,7 +13013,7 @@ function selectOcclusionRegion(index: number, modifiers?: OcclusionSelectionModi
     selectedImageOcclusionIndices = new Set([index]);
     occlusionSelectionAnchor = index;
   }
-  // Las regiones agrupadas se seleccionan como una unidad (Anki/fabric).
+  // Las regiones agrupadas se seleccionan como una unidad (editor de oclusión).
   const anchorRegion = imageOcclusionRegions[index];
   if (typeof anchorRegion?.cId === "number") {
     imageOcclusionRegions.forEach((region, current) => {
@@ -13221,7 +13231,7 @@ imageOcclusionDrawTool.addEventListener("click", () => {
 imageOcclusionGroupButton.addEventListener("click", groupSelectedOcclusions);
 imageOcclusionUngroupButton.addEventListener("click", ungroupSelectedOcclusions);
 
-// Atajos del editor tipo Anki/IO Enhanced: Ctrl+A selecciona todo, G agrupa.
+// Atajos del editor tipo editor de oclusión: Ctrl+A selecciona todo, G agrupa.
 document.addEventListener("keydown", (event) => {
   if (imageOcclusionOverlay.hidden) return;
   if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select")) return;
@@ -13337,7 +13347,7 @@ imageOcclusionLayer.addEventListener("pointerdown", (event) => {
       return;
     }
     // Con la herramienta Seleccionar, arrastrar desde una región todavía no
-    // seleccionada debe iniciar el marquee (como en el editor de Anki), no
+    // seleccionada debe iniciar el marquee (como en el editor de app), no
     // moverla. Para mover, primero se selecciona y luego se arrastra.
     if (imageOcclusionTool === "select" && !selectedImageOcclusionIndices.has(regionIndex)) {
       imageOcclusionPointerAction = { pointerId: event.pointerId, mode: "marquee", start: point };
@@ -13551,11 +13561,11 @@ imageOcclusionLayer.addEventListener("lostpointercapture", (event) => {
 });
 
 // El marquee puede empezar también en el padding del viewport (fuera de la
-// imagen), igual que el editor de Anki sobre el canvas completo. `imagePoint`
+// imagen), igual que el editor de app sobre el canvas completo. `imagePoint`
 // acota las coordenadas a 0..1, así que el arrastre entra en la imagen.
 imageOcclusionViewport.addEventListener("pointerdown", (event) => {
   // Fuera de la imagen el gesto siempre es selección, incluso en modo Dibujar:
-  // es lo que hace el editor de Anki sobre el canvas y evita que el usuario
+  // es lo que hace el editor de app sobre el canvas y evita que el usuario
   // tenga que acordarse de cambiar de herramienta para agrupar regiones.
   if (event.button !== 0 || imageOcclusionOverlay.hidden) return;
   // El manejador de `imageOcclusionLayer` ya procesó (y previno) los gestos
@@ -14779,6 +14789,14 @@ function flashcardScanPages(pages: PageData[]): PageData[] {
 
 let chasquiLoadInFlight = false;
 let lastChasquiLoadAt = 0;
+let chasquiLoadPromise: Promise<readonly Flashcard[]> | null = null;
+let flashcardScanSeq = 0;
+let flashcardLearnAheadMs = 0;
+
+/** `learn-ahead`: default 0; no anticipa `due<=now` si no se activa. */
+export function setFlashcardLearnAheadMs(ms: number): void {
+  flashcardLearnAheadMs = Math.max(0, ms);
+}
 /** El índice ya entregó tarjetas: el explorador no debe pedir otro escaneo. */
 let chasquiCardsReady = false;
 
@@ -14786,48 +14804,76 @@ let chasquiCardsReady = false;
 function invalidateChasquiIndex(): void {
   chasquiCardsReady = false;
   chasquiLoadInFlight = false;
+  chasquiLoadPromise = null;
   lastChasquiLoadAt = 0;
+  flashcardScanSeq += 1;
 }
 
-function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
-  if (!desktopReady) return;
+async function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): Promise<readonly Flashcard[]> {
+  if (!desktopReady) return flashcardsManager.getAllCards();
+  // Si hay carga en curso, esperarla; no pintar callback viejo.
+  if (chasquiLoadInFlight && chasquiLoadPromise) {
+    await chasquiLoadPromise.catch(() => null);
+    const cards = flashcardsManager.getAllCards();
+    options.onDone?.(cards);
+    return cards;
+  }
   // El explorador vuelve a pedir un escaneo al terminar; sin esta guarda, la
   // consulta al índice se repetía en bucle.
-  if (chasquiLoadInFlight || Date.now() - lastChasquiLoadAt < 1000) {
-    options.onDone?.(flashcardsManager.getAllCards());
-    return;
+  if (Date.now() - lastChasquiLoadAt < 1000) {
+    const cards = flashcardsManager.getAllCards();
+    options.onDone?.(cards);
+    return cards;
   }
   // chaski (índice derivado): si el índice está listo, construimos la cola solo
   // con las notas de la ventana de IDs. Si no, seguimos con el escaneo clásico.
-  chasquiLoadInFlight = true;
-  lastChasquiLoadAt = Date.now();
-  void loadFlashcardsFromIndex(
-    vault,
-    flashcardsManager,
-    flashcardPageFilter ?? [],
-    options.order ?? flashcardReviewOrder,
-    options.preserve
-  ).then((cards) => {
-    chasquiLoadInFlight = false;
-    if (!cards) {
-      chasquiCardsReady = false;
-      if (import.meta.env.DEV) console.info("[chasqui] Desktop: índice vacío, fallback a scanPages");
-      legacyEnsureFlashcardScan(options);
-      return;
+  const work = (async (): Promise<readonly Flashcard[]> => {
+    const scanSeq = ++flashcardScanSeq;
+    const isStale = (): boolean => scanSeq !== flashcardScanSeq;
+    chasquiLoadInFlight = true;
+    lastChasquiLoadAt = Date.now();
+    try {
+      const cards = await loadFlashcardsFromIndex(
+        vault,
+        flashcardsManager,
+        flashcardPageFilter ?? [],
+        options.order ?? flashcardReviewOrder,
+        options.preserve,
+        () => !isStale()
+      );
+      if (isStale()) return flashcardsManager.getAllCards();
+      if (!cards) {
+        chasquiCardsReady = false;
+        if (import.meta.env.DEV) console.info("[chasqui] Desktop: índice vacío, fallback a scanPages");
+        return await legacyEnsureFlashcardScan(options, isStale);
+      }
+      chasquiCardsReady = true;
+      if (import.meta.env.DEV) console.info(`[chasqui] Desktop: ${cards.length} tarjetas desde índice`);
+      flashcardLoading = false;
+      options.onDone?.(cards);
+      if (currentView === "flashcards" && !flashcardExplorerActive) updateFlashcardUI();
+      return cards;
+    } catch (error: unknown) {
+      if (isStale()) return flashcardsManager.getAllCards();
+      console.error("[chasqui] Desktop: falló la carga desde índice", error);
+      return await legacyEnsureFlashcardScan(options, isStale);
     }
-    chasquiCardsReady = true;
-    if (import.meta.env.DEV) console.info(`[chasqui] Desktop: ${cards.length} tarjetas desde índice`);
-    flashcardLoading = false;
-    options.onDone?.(cards);
-    if (currentView === "flashcards" && !flashcardExplorerActive) updateFlashcardUI();
-  }).catch((error: unknown) => {
-    chasquiLoadInFlight = false;
-    console.error("[chasqui] Desktop: falló la carga desde índice", error);
-    legacyEnsureFlashcardScan(options);
-  });
+  })();
+  chasquiLoadPromise = work;
+  try {
+    return await work;
+  } finally {
+    if (chasquiLoadPromise === work) {
+      chasquiLoadPromise = null;
+      chasquiLoadInFlight = false;
+    }
+  }
 }
 
-function legacyEnsureFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
+function legacyEnsureFlashcardScan(
+  options: EnsureFlashcardScanOptions = {},
+  isStale: () => boolean = () => false
+): Promise<readonly Flashcard[]> {
   const pages = flashcardScanPages(vault.getPages());
   const version = vault.getVersionView();
   const cached = flashcardLoader.getCachedCards(pages, version, flashcardPageFilter);
@@ -14837,26 +14883,34 @@ function legacyEnsureFlashcardScan(options: EnsureFlashcardScanOptions = {}): vo
   const sessionActive = flashcardsManager.getCardsCount() > 0;
   if (!cached && !sessionActive) flashcardLoading = true;
 
-  flashcardLoader.load(pages, version, {
-    order: options.order ?? flashcardReviewOrder,
-    allowedTitles: options.allowedTitles,
-    preserve: options.preserve,
-    onProgress: (progress) => {
-      flashcardLoading = !progress.done;
-      updateFlashcardPagesProgress(progress);
-      options.onProgress?.(progress);
-      if (currentView === "flashcards") {
-        if (flashcardExplorerActive) {
-          scheduleFlashcardExplorerProgressRender();
-        } else if (!progress.done && !sessionActive) {
-          updateFlashcardLoadingState(progress);
+  return new Promise((resolve) => {
+    let settled = false;
+    flashcardLoader.load(pages, version, {
+      order: options.order ?? flashcardReviewOrder,
+      allowedTitles: options.allowedTitles,
+      preserve: options.preserve,
+      onProgress: (progress) => {
+        if (isStale()) return;
+        flashcardLoading = !progress.done;
+        updateFlashcardPagesProgress(progress);
+        options.onProgress?.(progress);
+        if (currentView === "flashcards") {
+          if (flashcardExplorerActive) {
+            scheduleFlashcardExplorerProgressRender();
+          } else if (!progress.done && !sessionActive) {
+            updateFlashcardLoadingState(progress);
+          }
         }
-      }
-    },
-    onDone: (cards) => {
-      flashcardLoading = false;
-      options.onDone?.(cards);
-    },
+      },
+      onDone: (cards) => {
+        if (settled) return;
+        settled = true;
+        flashcardLoading = false;
+        const stale = isStale();
+        if (!stale) options.onDone?.(cards);
+        resolve(stale ? flashcardsManager.getAllCards() : cards);
+      },
+    });
   });
 }
 
@@ -14891,7 +14945,7 @@ function renderFlashcardSessionResult(): void {
     const filterActive = flashcardPageFilter !== null;
     const filterEmpty = flashcardPageFilter?.length === 0;
     cardProgressEl.hidden = false;
-    renderCardProgress("0 de 0", 0, 0);
+    renderCardProgress("0", 0, 0);
     cardTypePill.style.display = "none";
     cardSourceEl.innerText =
       allCardCount === 0
@@ -14921,8 +14975,11 @@ function renderFlashcardSessionResult(): void {
   updateFlashcardUI();
 }
 
-function startFlashcardsSession(preserve?: { cardId: string; revealed: boolean }) {
+async function startFlashcardsSession(preserve?: { cardId: string; revealed: boolean }): Promise<void> {
   clearFlashcardDueRecheck();
+  // Sync reset: cola limpia sin tocar FSRS en disco. `preserve` queda solo
+  // para cargas que pidan explícitamente conservar `cardId`; sync reset no.
+  flashcardsManager.resetReviewQueue(flashcardReviewOrder);
   loadFlashcardProgressStats();
   renderPomodoro();
   const pages = flashcardScanPages(vault.getPages());
@@ -14942,18 +14999,31 @@ function startFlashcardsSession(preserve?: { cardId: string; revealed: boolean }
     );
   }
 
-  ensureFlashcardScan({
-    order: flashcardReviewOrder,
-    allowedTitles: flashcardPageFilter ?? undefined,
-    preserve,
-    onDone: () => {
+  let renderedFinalResult = false;
+  try {
+    await ensureFlashcardScan({
+      order: flashcardReviewOrder,
+      allowedTitles: flashcardPageFilter ?? undefined,
+      preserve,
+      onDone: () => {
+        renderFlashcardPagesFilter(false);
+        // El explorador solo se pinta cuando su pestaña está visible. Entrar en
+        // "Repasar" ya no reconstruye miles de tarjetas que nadie está mirando.
+        if (flashcardExplorerActive) renderFlashcardExplorer();
+        renderFlashcardSessionResult();
+        renderedFinalResult = true;
+      },
+    });
+    // No dejar "Preparando/Escaneando 0%" si `onDone` no se invoca (early/stale/no desktop).
+    if (!renderedFinalResult) {
       renderFlashcardPagesFilter(false);
-      // El explorador solo se pinta cuando su pestaña está visible. Entrar en
-      // "Repasar" ya no reconstruye miles de tarjetas que nadie está mirando.
       if (flashcardExplorerActive) renderFlashcardExplorer();
       renderFlashcardSessionResult();
-    },
-  });
+    }
+  } finally {
+    // Incluso si render falla, no quedar atrapada en `flashcardLoading`.
+    flashcardLoading = false;
+  }
 }
 
 function showFlashcardPanel(showExplorer: boolean) {
@@ -15135,7 +15205,7 @@ function createImageOcclusionPreview(card: Flashcard, revealed: boolean): HTMLDi
           ? [card.imageOcclusion]
           : [];
     // «Ocultar uno» destapa todo al responder; «ocultar todos» deja ocultos
-    // los grupos distintos al preguntado (modo de Anki Hide All, Guess One).
+    // los grupos distintos al preguntado (modo de Hide All, Guess One).
     const visibleMasks = selectOcclusionMasks(
       allRegions,
       card.imageOcclusion,
@@ -15491,7 +15561,9 @@ function clearFlashcardDueRecheck(): void {
  */
 function refreshDueFlashcardQueue(): boolean {
   if (flashcardsManager.getAllCardsCount() === 0) return false;
-  if (flashcardsManager.appendDueCards() === 0) return false;
+  // No reañadir tarjetas mientras se recarga/re-escanea o se persiste.
+  if (vaultSyncInFlight || flashcardLoading || pendingReviewSave) return false;
+  if (flashcardsManager.appendDueCards(new Date(), flashcardLearnAheadMs) === 0) return false;
   updateFlashcardUI();
   return true;
 }
@@ -15503,6 +15575,8 @@ function refreshDueFlashcardQueue(): boolean {
  */
 function scheduleFlashcardDueRecheck(dueAtHint?: number): void {
   if (currentView !== "flashcards" || flashcardExplorerActive || flashcardLoading) return;
+  // No programar antes de persistir (`pendingReviewSave`); `.finally` limpia y reprograma.
+  if (pendingReviewSave) return;
   if (dueAtHint !== undefined) {
     if (
       flashcardDueRecheckTimer !== null &&
@@ -15514,18 +15588,19 @@ function scheduleFlashcardDueRecheck(dueAtHint?: number): void {
   } else {
     if (flashcardDueRecheckTimer !== null || flashcardDueScheduleChecked) return;
     flashcardDueScheduleChecked = true;
-    const nextDueMs = flashcardsManager.getNextDueMs();
+    const nextDueMs = flashcardsManager.getNextDueMs(Date.now(), flashcardLearnAheadMs);
     if (nextDueMs === null) return;
     flashcardDueRecheckAt = nextDueMs;
   }
   const dueAt = flashcardDueRecheckAt;
   if (dueAt === null) return;
-  const delay = Math.min(2_147_483_647, Math.max(0, dueAt - Date.now()));
+  const delay = Math.min(2_147_483_647, Math.max(0, dueAt - flashcardLearnAheadMs - Date.now()));
   flashcardDueRecheckTimer = window.setTimeout(() => {
     flashcardDueRecheckTimer = null;
     flashcardDueRecheckAt = null;
     flashcardDueScheduleChecked = false;
     if (currentView !== "flashcards" || flashcardLoading || flashcardExplorerActive) return;
+    if (vaultSyncInFlight) return;
     if (refreshDueFlashcardQueue()) return;
     scheduleFlashcardDueRecheck();
   }, delay);
@@ -15535,8 +15610,6 @@ function updateFlashcardUI() {
   updateReviewHistoryButtons();
   if (btnEditFlashcard) btnEditFlashcard.hidden = true;
   if (flashcardLoading) return;
-  const total = flashcardsManager.getCardsCount();
-  const current = flashcardsManager.getCurrentIndex();
   const card = flashcardsManager.getCurrentCard();
   if (card) flashcardsManager.materializeCard(card);
   // updateFlashcardUI siempre deja la respuesta oculta hasta pulsar "Mostrar".
@@ -15544,12 +15617,13 @@ function updateFlashcardUI() {
 
   if (!card) {
     if (
+      !vaultSyncInFlight && !flashcardLoading &&
       flashcardDueRecheckTimer === null &&
       !flashcardDueScheduleChecked &&
       refreshDueFlashcardQueue()
-    ) return;
+    ) return; // `refreshDueFlashcardQueue` pasa `flashcardLearnAheadMs`.
     scheduleFlashcardDueRecheck();
-    renderCardProgress(`${total} de ${total}`, total, total);
+    renderCardProgress(`0`, flashcardsManager.getUniqueCardCount(), flashcardsManager.getUniqueCardCount());
     cardTypePill.innerText = "FSRS";
     cardSourceEl.innerText = "🎉 ¡Completado!";
     cardFsrsBadge.innerText = "";
@@ -15569,7 +15643,12 @@ function updateFlashcardUI() {
   }
 
   scheduleFlashcardDueRecheck();
-  renderCardProgress(`${current + 1} de ${total}`, current + 1, total);
+  // Pending count; no `reviewCards.length` inflado por re-entradas.
+  renderCardProgress(
+    `${flashcardsManager.getPendingCount()}`,
+    flashcardsManager.getReviewedEntryCount(),
+    flashcardsManager.getUniqueCardCount()
+  );
   cardTypePill.innerText = card.cardType === "image-occlusion"
     ? "IMAGEN"
     : card.cardType === "cloze"
@@ -15803,9 +15882,7 @@ function applyFSRSRating(
 
   const result = flashcardsManager.rate(rating, persist);
   if (result) {
-    if (persist && result.card.dueMs !== undefined) {
-      scheduleFlashcardDueRecheck(result.card.dueMs);
-    }
+    // No `scheduleFlashcardDueRecheck` hasta `savePage` + `reviewProgress.record`.
     // Si falla la escritura hay que devolver también las estadísticas: antes
     // se sumaban aquí y el catch solo revertía el contenido del bloque.
     const previousStats = { ...flashcardProgressStats };
@@ -15830,6 +15907,7 @@ function applyFSRSRating(
         result.easeFactor
       );
       const after = FlashcardsManager.readScheduleSnapshot(block.content);
+      let shouldScheduleDueAfterPersist = false;
       const saveChain = vault
         .savePage(page, true)
         .then(() =>
@@ -15847,6 +15925,7 @@ function applyFSRSRating(
           })
         )
         .then(() => {
+          shouldScheduleDueAfterPersist = persist && result.card.dueMs !== undefined;
           if (rating === 4 && persist) launchEasyCelebration(celebrationOrigin);
           updateReviewHistoryButtons();
           renderFlashcardHeatmap();
@@ -15874,6 +15953,10 @@ function applyFSRSRating(
       pendingReviewSave = saveChain;
       void saveChain.finally(() => {
         if (pendingReviewSave === saveChain) pendingReviewSave = null;
+        // `scheduleFlashcardDueRecheck` DESPUÉS savePage + reviewProgress.record.
+        if (shouldScheduleDueAfterPersist && result.card.dueMs !== undefined) {
+          scheduleFlashcardDueRecheck(result.card.dueMs);
+        }
       });
     }
   }
@@ -16128,34 +16211,6 @@ function formatGraphPreviewText(text: string): string {
 function renderGraphPreviewContent(page: PageData): void {
   graphPreviewKickerEl.textContent = page.isJournal ? translate("Diario") : translate("Página");
   graphPreviewTitleEl.textContent = page.title;
-  graphPreviewMetaEl.textContent = page.path;
-  graphPreviewColorsEl.replaceChildren();
-  const currentColor = graphView?.getNodeColor(page.title) ?? null;
-  const neutralSwatch = document.createElement("button");
-  neutralSwatch.className = "graph-color-swatch graph-color-swatch-neutral";
-  neutralSwatch.type = "button";
-  neutralSwatch.title = "Sin color manual (puede aplicar un grupo)";
-  neutralSwatch.setAttribute("aria-label", "Sin color manual");
-  if (currentColor === null) neutralSwatch.classList.add("is-active");
-  neutralSwatch.addEventListener("click", () => {
-    graphView?.setNodeColor(page.title, null);
-    renderGraphPreviewContent(page);
-  });
-  graphPreviewColorsEl.appendChild(neutralSwatch);
-  GRAPH_COLOR_PALETTE.forEach((color) => {
-    const swatch = document.createElement("button");
-    swatch.className = "graph-color-swatch";
-    swatch.type = "button";
-    swatch.style.backgroundColor = color;
-    swatch.title = color;
-    swatch.setAttribute("aria-label", color);
-    if (currentColor === color) swatch.classList.add("is-active");
-    swatch.addEventListener("click", () => {
-      graphView?.setNodeColor(page.title, color);
-      renderGraphPreviewContent(page);
-    });
-    graphPreviewColorsEl.appendChild(swatch);
-  });
   graphPreviewBodyEl.replaceChildren();
 
   const appendBlock = (block: BlockNode, depth: number): void => {
@@ -18219,10 +18274,15 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
   if (currentView !== "flashcards") return false;
 
   vaultSyncInFlight = true;
+  // No appendDueCards mientras se recarga/rescanea; startFlashcardsSession reconstruye cola.
+  clearFlashcardDueRecheck();
   updateReviewHistoryButtons();
   try {
     // 1) Volcar escrituras propias pendientes: el disco queda igualado a la
     //    sesión y `ownWriteEpoch` avanza (solo si escribió algo).
+    //    No `load_vault` antes de `savePage` + `reviewProgress.record`.
+    await vault.flushPendingFileOperations();
+    if (pendingReviewSave) await pendingReviewSave;
     await vault.flushPendingFileOperations();
 
     // 2) Cheque de frescura O(notas) en el backend. Reglas:
@@ -18264,9 +18324,6 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
     lastVaultSyncAt = Date.now();
     stampVaultSyncBaseline(snapshot);
 
-    const activeCard = flashcardsManager.getCurrentCard();
-    const activeCardId = activeCard?.id || null;
-    const wasRevealed = flashcardsManager.isRevealed();
     const activePagePath = currentPage.path;
     clearResolvedImages();
     vault.replaceVault(snapshot.pages, snapshot.rootPath, snapshot.vaultName);
@@ -18274,6 +18331,7 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
     // nuevo; si no, ensureNonEmpty no escribe nada.
     vault.ensureNonEmpty();
     flashcardLoader.invalidate();
+    invalidateChasquiIndex();
     // El vault se recargó: releeer recientes para descartar rutas que dejaron
     // de existir en disco.
     loadRecentPages();
@@ -18313,9 +18371,9 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
     renderFlashcardPagesFilter(false);
     // Un solo escaneo: antes se hacía `startFlashcardsSession()` y después
     // `refreshCard()`, recorriendo las 1.500 notas dos veces seguidas.
-    startFlashcardsSession(
-      activeCardId ? { cardId: activeCardId, revealed: wasRevealed } : undefined
-    );
+    // `Sincronizar cambios de bóveda` = sync + reset + rebuild; NO preserve
+    // activeCard por defecto. `1 de N`; `preserve` solo si existe tras rebuild.
+    await startFlashcardsSession();
     if (snapshot.skipped && snapshot.skipped.length > 0) {
       showToast(`Se omitieron ${snapshot.skipped.length} notas (errores de lectura/permisos/tamaño).`);
     } else if (options.notify) {

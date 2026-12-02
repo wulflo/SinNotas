@@ -284,7 +284,7 @@ Una tarjeta nace de un bullet. Hay tres formas principales:
    y **G** para agrupar. Pulsa **Agrupar selección**
    para que se pregunten juntas como una sola tarjeta (pulsa **Desagrupar** para
    separarlas). En **Modo** puedes elegir *ocultar uno, pedir uno* o *ocultar
-   todos, pedir uno* (equivalente a *Hide One / Hide All, Guess One* de Anki).
+   todos, pedir uno* (equivalente a *Hide One / Hide All, Guess One*).
 
 También puedes usar los atajos **Alt + R** (crear tarjeta básica) y
 **Alt + T** (quitar marcadores) con el cursor en un bullet o con
@@ -590,7 +590,7 @@ sistema siempre pide confirmación.
 **No aparece una tarjeta nueva en el creador de mazos.**
 Abre **Ajustes › Flashcards** después de crearla. La lista se resincroniza
 automáticamente reescaneando solo las notas modificadas. Si sigue sin aparecer,
-pulsa **Sincronizar cambios de la bóveda** (↻) en la cabecera de Flashcards.
+pulsa **Sincronizar cambios de la bóveda** (↻) en la cabecera de Flashcards. Sincroniza la bóveda y **reconstruye la cola sin duplicar pendientes**; **no reinicia FSRS** ni `due-date`, `last-reviewed`, `interval-days`, `card-s`, `card-d`, diario. No `appendDueCards` durante sync. El contador muestra pendientes sin inflar `reviewCards`; `Today`/repasos hechos va aparte.
 
 **Una nota no muestra tarjetas.**
 Comprueba que el bullet tenga `#card`, un separador `::`, un resaltado

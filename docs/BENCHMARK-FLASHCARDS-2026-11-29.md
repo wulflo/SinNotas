@@ -83,7 +83,7 @@ bundle caliente.
    `Date.parse` en todo el manager; test con 10.000 tarjetas y spy: **0 llamadas**.
 4. ✅ **Explorador virtualizado**: ya paginaba por filas
    (`FLASHCARD_EXPLORER_PAGE_SIZE`); el orden usa las fechas numéricas.
-5. ✅ **Índice derivado tipo Anki**: Markdown sigue siendo la fuente de verdad;
+5. ✅ **Índice derivado**: Markdown sigue siendo la fuente de verdad;
    `.sinnotas/repetition/cards-index.bin` (bincode, esquema v2) en Tauri y el
    mismo esquema en `localStorage` para Mobile/web. Consulta paginada
    `query_repetition_cards` → solo IDs + total.

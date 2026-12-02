@@ -721,7 +721,7 @@ fn read_page_revisions_from_disk(path: &Path) -> Vec<PageRevision> {
 }
 
 /// Devuelve (alt, ruta, texto). El texto puede ir en la misma línea del
-/// Markdown de la imagen (Logseq), p. ej. `![foto](assets/foto.png) nota`.
+/// Markdown de la imagen (app), p. ej. `![foto](assets/foto.png) nota`.
 fn markdown_image_parts(content: &str) -> Option<(String, String, String)> {
     let content = content.trim();
     let (alt, source, inline_text) = if let Some(inner) = content.strip_prefix("![") {
@@ -4013,7 +4013,7 @@ async fn write_flashcard_decks(
 
 /// Consulta paginada del índice derivado: devuelve solo IDs y el total,
 /// nunca las tarjetas completas. Equivalente a `for_each_due_card_in_active_decks`
-/// de Anki, con el filtrado y la ordenación en backend.
+/// de app, con el filtrado y la ordenación en backend.
 #[tauri::command]
 async fn query_repetition_cards(
     query: repetition_index::RepetitionQuery,

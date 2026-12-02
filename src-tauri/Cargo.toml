@@ -1,7 +1,7 @@
 [package]
 name = "sin-notas"
-version = "0.6.2"
-description = "A blazing-fast, file-first markdown outliner inspired by Logseq"
+version = "0.6.3"
+description = "A blazing-fast, file-first markdown outliner"
 authors = ["Wulflo"]
 license = ""
 repository = ""

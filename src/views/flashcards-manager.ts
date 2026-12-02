@@ -204,6 +204,7 @@ export class FlashcardsManager {
   private reviewCards: Flashcard[] = [];
   private currentIndex = 0;
   private isAnswerRevealed = false;
+  private sessionRevision = 0;
   private fsrs: FSRSEngine;
   private allowedPages: Set<string> | null = null;
   /** Conteo barato por nota, incluso para las notas que no se escanean. */
@@ -755,7 +756,7 @@ export class FlashcardsManager {
       let imageHtml = "";
       if (block.type === "image") {
         // El bloque imagen guarda la ruta cruda en la primera línea y puede
-        // llevar texto en las siguientes (Logseq/Obsidian). `renderInline` no
+        // llevar texto en las siguientes (apps similares). `renderInline` no
         // genera `<img>`, así que se construye aquí y el texto restante se
         // renderiza con el mismo saneador que cualquier otro bullet.
         const lines = this.getCardText(block).split(/\r?\n/);
@@ -771,9 +772,12 @@ export class FlashcardsManager {
       }
       const children = this.formatChildAnswerList(block.children || []);
       if (!content && !children) continue;
-      // `<li>` con imagen: marcarlo para centrar la viñeta verticalmente como
-      // en el editor (`::marker` no centra sobre un `<img display:block>`).
-      const itemClass = block.type === "image" && imageHtml ? ' class="flashcard-image-item"' : "";
+      // `<li>` con imagen o tabla: marcarlo para centrar la viñeta
+      // verticalmente como en el editor (`::marker` no centra sobre un bloque).
+      const itemClasses: string[] = [];
+      if (block.type === "image" && imageHtml) itemClasses.push("flashcard-image-item");
+      if (/<table\b/.test(content)) itemClasses.push("flashcard-table-item");
+      const itemClass = itemClasses.length ? ` class="${itemClasses.join(" ")}"` : "";
       items.push(`<li${itemClass}>${content}${children}</li>`);
     }
     return items.length > 0
@@ -1177,7 +1181,7 @@ export class FlashcardsManager {
         const occlusionChildren = this.formatChildAnswerList(block.children || []);
         const occlusionMode = parseOcclusionMode(block.content);
         // Una tarjeta por cId: las regiones agrupadas se preguntan juntas como
-        // en Anki/IO Enhanced, en vez de generar una tarjeta por región.
+        // en editor de oclusión, en vez de generar una tarjeta por región.
         const groups = new Map<string, typeof imageOcclusions>();
         imageOcclusions.forEach((region) => {
           const key = occlusionGroupKey(region);
@@ -1398,36 +1402,58 @@ export class FlashcardsManager {
   /**
    * Añade al final de la cola las tarjetas que han vencido y aún no están
    * pendientes. No reordena ni reinicia el índice: es el mecanismo para que
-   * un "Otra vez" con paso de 1 min vuelva a aparecer sin reiniciar la sesión
-   * ni alterar el contador "Tarjeta X de N" de las tarjetas restantes.
+   * un "Otra vez" con paso de 1 min vuelva a aparecer sin reiniciar la sesión.
    * Las tarjetas ya mostradas (índice < currentIndex) pueden volver a entrar;
    * las que siguen pendientes no se duplican aunque estén vencidas.
+   *
+   * `reviewCards.length` puede crecer por re-entradas; NO usarlo como total
+   * visible. Para contador usar `getPendingCount`, `getUniqueCardCount`, etc.
+   * No es un `X in Y` global ni historial `Today`; future-scheduled no pending.
    */
-  public appendDueCards(now: Date = new Date()): number {
+  public appendDueCards(
+    now: Date = new Date(),
+    learnAheadMs = 0,
+    options: { avoidConsecutive?: boolean } = {}
+  ): number {
+    // `includeAllCards`/Aprendizaje NO colar no-vencidas ni re-append due-time.
+    if (this.includeAllCards) return 0;
+    // `learn-ahead`: default 0 conserva `due <= now`; opcional puede recoger próximas.
+    const effectiveNow = new Date(now.getTime() + Math.max(0, learnAheadMs));
     const pending = new Set(this.reviewCards.slice(this.currentIndex).map((card) => card.id));
     const added: Flashcard[] = [];
     const seen = new Set<string>(pending);
     // `appendDueCards` solo reañade vencidas. `includeAllCards`/Aprendizaje NO
     // debe colar no-vencidas por `dueCandidates`. `applyPageFilter` aparte.
     for (const card of this.cards) {
-      if (!this.isDue(card, now)) continue;
+      if (!this.isDue(card, effectiveNow)) continue;
       if (seen.has(card.id)) continue;
       seen.add(card.id);
       added.push(card);
     }
     if (added.length === 0) return 0;
+    // `Otra vez` re-entra al final. Si la tarjeta anterior es la misma y hay
+    // otra opción, rotar solo lo añadido; no reordenar pendientes ni índice.
+    if (options.avoidConsecutive !== false && added.length > 1) {
+      const previousId = this.reviewCards.length > this.currentIndex
+        ? this.reviewCards[this.reviewCards.length - 1].id
+        : this.reviewCards[this.currentIndex - 1]?.id;
+      if (previousId && added[0].id === previousId) {
+        added.push(added.shift()!);
+      }
+    }
     this.reviewCards.push(...added);
     return added.length;
   }
 
   /** Próximo vencimiento futuro que aún no está pendiente en la cola. */
-  public getNextDueMs(now: number = Date.now()): number | null {
+  public getNextDueMs(now: number = Date.now(), learnAheadMs = 0): number | null {
     const pending = new Set(this.reviewCards.slice(this.currentIndex).map((card) => card.id));
     let nextDueMs = Number.POSITIVE_INFINITY;
+    const horizon = now + Math.max(0, learnAheadMs);
     for (const card of this.cards) {
       if (pending.has(card.id)) continue;
       const dueMs = this.dueTimeMs(card);
-      if (dueMs > now && dueMs < nextDueMs) nextDueMs = dueMs;
+      if (dueMs > horizon && dueMs < nextDueMs) nextDueMs = dueMs;
     }
     return Number.isFinite(nextDueMs) ? nextDueMs : null;
   }
@@ -1453,10 +1479,76 @@ export class FlashcardsManager {
     this.reviewCards = this.orderReviewCards(sessionCards, order);
     this.currentIndex = 0;
     this.isAnswerRevealed = false;
+    this.sessionRevision += 1;
   }
 
   public getCardsCount(): number {
     return this.reviewCards.length;
+  }
+
+  /** Tarjetas que quedan por mostrar en esta ronda (no historial `Today`). */
+  public getPendingCount(): number {
+    return Math.max(0, this.reviewCards.length - this.currentIndex);
+  }
+
+  /** `id` únicos en cola; `reviewCards.length` puede inflarse por `appendDueCards`. */
+  public getUniqueCardCount(): number {
+    return new Set(this.reviewCards.map((card) => card.id)).size;
+  }
+
+  /** `id` únicos pendientes que ya vencen ahora; no `Today`, no raw `reviewCards`. */
+  public getUniqueDueCount(now: Date = new Date()): number {
+    return new Set(this.pendingCards().filter((card) => this.isDue(card, now)).map((card) => card.id)).size;
+  }
+
+  /** Entradas ya mostradas antes del `currentIndex`; no confundir con `Today`. */
+  public getReviewedEntryCount(): number {
+    return Math.max(0, Math.min(this.currentIndex, this.reviewCards.length));
+  }
+
+  /** `id` únicos ya revisados antes del `currentIndex`; no confundir con `Today`. */
+  public getReviewedUniqueCount(): number {
+    return new Set(this.reviewCards.slice(0, this.currentIndex).map((card) => card.id)).size;
+  }
+
+  /** Repeticiones en cola = entradas raw - `id` únicos. */
+  public getRepetitionCount(): number {
+    return this.reviewCards.length - this.getUniqueCardCount();
+  }
+
+  /** Pending counts por estado FSRS; no `Today`, no raw `reviewCards`. */
+  public getNewCount(): number {
+    return this.pendingCards().filter((card) => card.fsrs.state === 0).length;
+  }
+
+  public getLearningCount(): number {
+    return this.pendingCards().filter((card) => card.fsrs.state === 1 || card.fsrs.state === 3).length;
+  }
+
+  public getReviewCount(): number {
+    return this.pendingCards().filter((card) => card.fsrs.state === 2).length;
+  }
+
+  private pendingCards(): Flashcard[] {
+    return this.reviewCards.slice(this.currentIndex);
+  }
+
+  /**
+   * Reconstruye cola limpia sin tocar FSRS en disco. Sync atómico:
+   * `clearDue...` y no `appendDueCards` durante rescan deben ir fuera.
+   */
+  public resetReviewQueue(order: FlashcardReviewOrder = "new-first"): number {
+    this.applyPageFilter(order);
+    return this.reviewCards.length;
+  }
+
+  /** Alias explícito de reset sin tocar FSRS en disco. */
+  public clearReviewQueue(order: FlashcardReviewOrder = "new-first"): number {
+    return this.resetReviewQueue(order);
+  }
+
+  public getSessionRevision(): number {
+    return this.sessionRevision;
   }
 
   /** Total de tarjetas detectadas en la bóveda, sin aplicar el filtro de notas. */

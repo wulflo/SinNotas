@@ -32,7 +32,7 @@ Al convertir un botón de glyph a icono: mantener `id`, `class`, `title`, `aria-
 
 3. **Variables y temas**
    - Usar solo tokens `--ls-*` (y `--md-*`/`--ma-*` en la capa tema). Prohibidos colores hexadecimales fijos en componentes nuevos.
-   - **Sidebar (Desktop)**: todas las líneas de borde en reposo —borde derecho del panel, divisoria del header, buscador, mosaico de navegación, pie, «Vault local» y enlaces de soporte— usan `--ls-border-color` en `style.css`. Los estados hover/foco sí pueden subir al acento (`--md-primary`), pero no los bordes base.
+   - **Sidebar (Desktop)**: todas las líneas de borde en reposo —borde derecho del panel, divisoria del header, buscador, mosaico de navegación, «Vault local» y enlaces de soporte— usan `--ls-border-color` en `style.css`. El pie (`.sidebar-footer`) **no** lleva divisoria superior: `border-top: 0` (ni la reintroducen las reglas de `#app` ni la capa de `--ls-divider-color`). Los estados hover/foco sí pueden subir al acento (`--md-primary`), pero no los bordes base.
    - Verificar con `data-theme="light"` (tema claro) y sin atributo (tema oscuro).
    - Si un tema redefine una superficie (p. ej. `--ls-kanban-card-bg`), la regla base debe leer la variable, no un color fijo.
    - Los SVG generados (p. ej. los nudos del quipu) usan `color-mix(in srgb, var(--heatmap-ink) N%, transparent)` en vez de colores literales; el anillo lleva `stroke-width` y opacidad bajos para que el trazo se vea suave en ambos modos (claro/oscuro).

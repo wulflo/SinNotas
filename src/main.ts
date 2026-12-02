@@ -40,7 +40,7 @@ async function bootstrap(): Promise<void> {
     const surfaceMode = resolveSurfaceMode(platformMode, request);
     document.documentElement.dataset.appMode = surfaceMode;
 
-    // API de consola, inspirada en `app.emulateMobile()` de Obsidian.
+    // API de consola `app.emulateMobile()`.
     // Permite forzar la superficie sin depender de los botones de la UI.
     const currentMode = (): "desktop" | "flashcards" =>
       document.documentElement.dataset.appMode === "flashcards" ? "flashcards" : "desktop";

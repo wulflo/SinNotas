@@ -83,7 +83,7 @@ export function parseImageOcclusions(content: string): ImageOcclusionRegion[] {
   }
 }
 
-/** Modo de la tarjeta: por defecto se oculta solo una región (Anki «Hide One»). */
+/** Modo de la tarjeta: por defecto se oculta solo una región («Hide One»). */
 export function parseOcclusionMode(content: string): OcclusionMode {
   const match = content.match(/(?:^|\n)[ \t]*occlusion-mode::[ \t]*(hide-one|hide-all)\b/i);
   return match?.[1]?.toLowerCase() === "hide-all" ? "hide-all" : "hide-one";
@@ -122,7 +122,7 @@ export function occlusionGroupKey(region: ImageOcclusionRegion): string {
  * Máscaras que debe pintar la tarjeta en cada cara.
  * - `hide-one`: solo el grupo preguntado en la pregunta; nada en la respuesta.
  * - `hide-all`: todos en la pregunta; en la respuesta siguen ocultos los
- *   grupos distintos al preguntado (Anki «Hide All, Guess One»).
+ *   grupos distintos al preguntado («Hide All, Guess One»).
  */
 export function selectOcclusionMasks(
   all: readonly ImageOcclusionRegion[],

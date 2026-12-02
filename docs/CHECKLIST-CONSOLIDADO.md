@@ -988,9 +988,8 @@ grep -RIn "innerHTML" src/views/bibliography-view.ts
 **Endurecimiento relacionado:** `Checklist consolidado § A1` (D1–D4)
 
 Este documento es el punto de reanudación si una sesión de trabajo se corta a
-mitad. La app debe seguir siendo MIT; el plugin de Anki
-(`anki-search-inside-add-card`, AGPL-3.0) se usa **solo como referencia de
-comportamiento**, nunca como fuente de código.
+mitad. La app debe seguir siendo MIT; no se incluye código AGPL
+ni se enlaza ningún plugin externo.
 
 ---
 
@@ -1095,7 +1094,7 @@ Si no hay restos, dejar «Ninguno».
 
 ##### Fase 0 — Base y documentación
 
-- [x] Explorar la arquitectura de SinNotas y el plugin de Anki.
+- [x] Explorar la arquitectura de SinNotas.
 - [x] Confirmar que no se puede reutilizar código AGPL manteniendo MIT.
 - [x] Elegir PDFium nativo frente a PDF.js.
 - [x] Medir el impacto de tamaño por plataforma.
@@ -1435,7 +1434,7 @@ git diff -- src-tauri/src/pdf src/views/pdf-view.ts src/desktop.ts index.html sr
 **Rama de trabajo:** `master`
 **Documento principal:** `docs/SinNotas.md`
 **Checklists relacionados:** `Checklist consolidado § A1`, `Checklist consolidado § A2`
-**Origen:** plugin de Obsidian `obsidian-book-search-plugin` (carpeta hermana del repo) y petición de integrar una búsqueda equivalente, pero hecha en Rust y con controles de seguridad explícitos.
+**Origen:** implementación propia en Rust con controles de seguridad explícitos.
 
 > Este documento está pensado para **retomar el trabajo sin conexión**. Si se corta
 > internet, no hace falta recordar nada: aquí están el estado, los archivos, los
@@ -2780,7 +2779,7 @@ congelen la interfaz.
 | Intervalo máximo | Límite duro; la retención efectiva puede superar la objetivo | Es el comportamiento real de FSRS; la UI debe explicarlo en vez de ocultarlo. |
 | Fuzz | Diferido salvo que se pueda hacer opt-in y determinista | No romper vectores oficiales, snapshots ni la reproducibilidad de tests. |
 | Pasos vacíos | Graduar a Review con intervalo FSRS | Evita `state 3` con intervalo `0` y tarjetas atascadas. |
-| `Hard` con 3+ pasos | Promedio solo en el primer paso; después repetir el paso | Coincide con el comentario y con el comportamiento esperado tipo Anki. |
+| `Hard` con 3+ pasos | Promedio solo en el primer paso; después repetir el paso | Coincide con el comentario y con el comportamiento esperado. |
 | Lotes | 40 bloques por lote y guardado por lote | Equilibrio entre rendimiento y presión de I/O; el progreso se ve en la UI. |
 | Android | Acciones completas, no solo aviso | Paridad funcional y evita que la APK quede sin mantenimiento FSRS. |
 
@@ -3113,7 +3112,7 @@ npm test                                                            # suite comp
   acentos (`data-accent`); `src/style.css` redefine tokens/superficies
   y se importa SIEMPRE desde `src/desktop.ts` (línea ~18). El modo claro/oscuro
   alterna `data-theme` en `<html>`; el acento alterna `data-accent`.
-  `tema` (por defecto, actual) · `simple` (claro suave, inspiración RemNote sin
+  `tema` (por defecto, actual) · `simple` (claro suave, sin
   mencionar). El tema responde al acento vía
   `color-mix(in srgb, var(--ls-accent) …)`.
 - Carga plan (fijado): mantener el import estático de `style.css`
@@ -3907,13 +3906,13 @@ con un título largo, la zona izquierda crece y empuja o solapa `.headbar-action
 - [x] Diseño decidido (solo lectura vs. edición real) — fase 1: panel de referencia de solo lectura
 - [x] Feature flag creado (`sinnotas-split-view`)
 - [ ] Dos paneles con historial y guardado independientes — fase 2, pendiente
-- [x] Títulos truncados como en Logseq
+- [x] Títulos truncados
 - [x] Restauración tras reiniciar (panel abierto y nota de referencia)
 
 **Prioridad:** media · **Esfuerzo:** muy alto · **Riesgo:** **alto**
 
 **Objetivo:** poder tener dos (o más) notas abiertas a la vez, editables, con
-sus títulos truncados en la cabecera de cada panel, al estilo de Logseq.
+sus títulos truncados en la cabecera de cada panel.
 
 **Dónde mirar**
 
@@ -3983,7 +3982,7 @@ usuario necesita editar ambas, pasa a la fase 2.
 8. Añade un flag `sinnotas-split-view` para poder desactivar la función si algo
    falla en producción.
 
-**UI y detalles tipo Logseq**
+**UI y detalles**
 
 - Cabecera por panel con título truncado (`min-width: 0`, `overflow: hidden`,
   `text-overflow: ellipsis`, `white-space: nowrap`) y tooltip con el título
@@ -6648,3 +6647,12 @@ Los 11 archivos `CHECKLIST-*.md` originales se eliminaron el 2026-11-23. Esta ta
 - [ ] **[D2 6.4 / §D2](#d2-rendimiento-a-escala-14k-notas--200-bullets)** — Android con **vault grande**: comparar tiempos perceptibles editor-primero vs. repaso-primero.
 
 > Escritorio/Tauri de escritorio y **móvil web emulado** (`sinNotas.emulateMobile(true)`) ya verificados donde aplica; lo listado aquí es específico de **Android real**.
+
+### F25 — Recolector due-time + Sincronizar (checklist adicional)
+
+- [x] `isDue` `due<=now`, ms; `interval-days::0` no siempre vencida.
+- [x] `appendDueCards` + `scheduleFlashcardDueRecheck`/`scheduleDueRecheck`, `setTimeout`; tras `savePage` + `reviewProgress.record`; no append sync/persist/history.
+- [x] `resetReviewQueue`, `clearReviewQueue`, `applyPageFilter`, `applySnapshot`, no `appendDueCards` sync; **no reset FSRS disco**.
+- [x] `reviewProgress` rollback; `pendingReviewSave`.
+- [x] `synchronizeVaultFromDisk` pending `await`; `startFlashcardsSession` awaitable; `applySnapshot`; `sessionRevision`.
+- Manual → `docs/CHECKLIST-RECOLECCION-DUE.md`, `.agents/skills/verificacion-manual` F25, checklist `Apéndice manual`.

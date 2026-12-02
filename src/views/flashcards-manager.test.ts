@@ -1668,6 +1668,65 @@ describe("vencimiento con precisión de tiempo (due <= now)", () => {
     expect(dueManager("T #card").countDueCards()).toBe(1);
   });
 
+  it("expone pending/unique sin inflar total y resetReviewQueue sin tocar FSRS", () => {
+    const page = makePage("p-counters", "Counters", "");
+    page.blocks = ([1, 2, 3, 4] as const).map((index) => ({
+      id: `b-${index}`,
+      type: "text" as const,
+      content: `T${index} #card`,
+      children: [],
+    }));
+    const manager = new FlashcardsManager();
+    manager.setDetectedCards(manager.scanPages([page]), "new-first");
+
+    expect(manager.getPendingCount()).toBe(4);
+    expect(manager.getUniqueCardCount()).toBe(4);
+    expect(manager.getReviewedEntryCount()).toBe(0);
+    expect(manager.getRepetitionCount()).toBe(0);
+
+    manager.reveal();
+    manager.rate(3); // Bien/FSRS future no pending ahora
+    manager.reveal();
+    manager.rate(3);
+
+    expect(manager.getCardsCount()).toBe(4);
+    expect(manager.getPendingCount()).toBe(2); // no `reviewCards.length`
+    expect(manager.getUniqueCardCount()).toBe(4);
+    expect(manager.getReviewedEntryCount()).toBe(2);
+    expect(manager.getRepetitionCount()).toBe(0);
+
+    const reset = manager.resetReviewQueue("new-first");
+    expect(reset).toBe(2); // solo 2 pendientes; las 2 futuras no vencidas no entran
+    expect(manager.getPendingCount()).toBe(2);
+    expect(manager.getReviewedEntryCount()).toBe(0);
+    expect(manager.getUniqueCardCount()).toBe(2);
+  });
+
+  it("learn-ahead recolecta próximas solo si se pide; default 0 no anticipa", () => {
+    const manager = dueManager("Tarjeta real #card");
+    manager.reveal();
+    manager.rate(1); // «Otra vez» → +1 min
+    const now = Date.now();
+    const rated = manager.getAllCards()[0];
+    expect(manager.appendDueCards(new Date(now), 0)).toBe(0);
+    expect(manager.appendDueCards(new Date(now), 60_000)).toBe(1);
+    expect(manager.getNextDueMs(now, 60_000)).toBeNull();
+    expect(rated.dueMs ?? 0).toBeGreaterThan(now);
+  });
+
+  it("resetReviewQueue no reinicia FSRS ni toca el bloque", () => {
+    const manager = dueManager("T #card\nlast-reviewed:: 2026-01-01T00:00:00.000Z\ninterval-days:: 1\ndue-date:: 2026-01-02T00:00:00.000Z\ncard-s:: 9\ncard-d:: 4");
+    manager.reveal();
+    manager.rate(1);
+    const before = JSON.stringify(manager.getAllCards()[0].fsrs);
+    const dueBefore = manager.getAllCards()[0].dueMs;
+    manager.appendDueCards(new Date(Date.now() + 60_000));
+    manager.resetReviewQueue("new-first");
+    const afterCard = manager.getAllCards()[0];
+    expect(JSON.stringify(afterCard.fsrs)).toBe(before);
+    expect(afterCard.dueMs).toBe(dueBefore);
+  });
+
   it("appendDueCards no reañade no vencidas con includeAllCards (Aprendizaje)", () => {
     const manager = dueManager("T #card\ndue-date:: 2999-01-01T00:00:00.000Z");
     manager.setIncludeAllCards(true); // Aprendizaje: `applyPageFilter` incluye no-vencidas

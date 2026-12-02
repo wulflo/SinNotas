@@ -284,7 +284,7 @@ A card is born from a bullet. There are three main ways:
    selects the consecutive range and **Ctrl + click** toggles one area; **Ctrl+A**
    selects all and **G** groups. Then choose **Group selection** to ask them
    together as one card (**Ungroup** to split them). In **Mode** choose *hide one,
-   guess one* or *hide all, guess one* (Anki's *Hide One / Hide All, Guess One*).
+   guess one* or *hide all, guess one* (*Hide One / Hide All, Guess One*).
 
 You can also use the shortcuts **Alt + R** (create basic card) and
 **Alt + T** (remove markers) with the cursor in a bullet or with
@@ -574,7 +574,7 @@ Sin Notas does not download or install APKs by itself.
 **A new card does not appear in the deck creator.**
 Open **Settings › Flashcards** after creating it. The list resyncs automatically
 by rescanning only the modified notes. If it still does not appear, press **Sync
-vault changes** (↻) in the Flashcards header.
+vault changes** (↻) in the Flashcards header. It syncs the vault and **rebuilds the queue without duplicating pending cards**; **does not reset FSRS** or `due-date`, `last-reviewed`, `interval-days`, `card-s`, `card-d`, review journal. No `appendDueCards` during sync. The counter shows pending without inflating `reviewCards`; `Today`/reviews done is separate.
 
 **A note shows no cards.**
 Check that the bullet has `#card`, a `::` separator, a `==...==` highlight or

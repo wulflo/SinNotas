@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/version-0.6.2-4f7cff?style=flat-square" alt="Version 0.6.2"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.3"><img src="https://img.shields.io/badge/version-0.6.3-4f7cff?style=flat-square" alt="Version 0.6.3"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -33,9 +33,9 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.6.2:** maintenance release — the CI lint error from 0.6.1 is fixed, Rust is pinned to 1.100.0 in CI, formatting is clean, the technical index is up to date, and the log-scope selector no longer leaks into other confirmation dialogs such as «Open Review». See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.6.2).
+> **New in 0.6.3:** FSRS-7 due-time re-collection and sync correctness — `Otra vez` returns after its scheduled time, pending cards are not duplicated, **Sincronizar** rebuilds the queue without resetting FSRS, Desktop and Mobile counters agree, and UI/docs details are polished. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.6.3).
 
-> **Previous (0.6.1):** monthly shards for review and focus logs, year-by-year statistics with bar charts and year arrows, scope-aware log deletion (all / previous years / current year), an **About** tab, and paginated backlinks and snapshot history for large vaults.
+> **Previous (0.6.2):** maintenance release — CI lint fixed, Rust pinned to 1.100.0, formatting clean, technical index updated, and log-scope selection no longer leaks into other confirmation dialogs.
 
 ---
 
@@ -77,7 +77,7 @@
 - **Card types:** basic, Cloze and image-occlusion cards, scheduled with FSRS-7.
 - **FSRS-7 model:** the official 34-weight FSRS-7 scheduler from `ts-fsrs` 6.0.0, with a dual-trace memory state (stability plus fast stability) instead of an approximation. Desired retention, maximum interval, learning/relearning steps and weights are configurable **per deck**, and each deck schedules its notes with its own parameters.
 - **Learning phase:** new cards pass through short fixed steps (1 min, 10 min) before graduating to FSRS review, avoiding misleading initial interval jumps. The learning state persists across reloads.
-- **Due-time precision:** cards become due exactly when their scheduled time passes (minute-level, not per day), so a card scheduled in 2 or 5 minutes does not appear before then; a grade that postpones (e.g. Again with a 1-minute step) only returns after that time. Desktop and mobile recheck automatically every 30 seconds.
+- **Due-time precision:** cards become due exactly when their scheduled time passes (minute-level, not per day), so a card scheduled in 2 or 5 minutes does not appear before then; a grade that postpones (e.g. Again with a 1-minute step) only returns after that time. Desktop and mobile schedule an automatic recheck at the next due time.
 - **Image occlusion modes:** **Hide one, guess one** (only the asked region is hidden and revealed on answer) and **Hide all, guess one** (all regions hidden; on answer only the asked one is revealed, the rest stay hidden). Regions can be **grouped** (`cId`) to be asked together.
 - **Review tools:** focus mode, Pomodoro timer, review statistics, an annual serpentine heatmap (one square per day, curved month rows, leap-day marker) and a progress visualization that grows with your practice.
 - **Batched recalculation:** *Settings → Recalculate properties* applies each note's deck parameters and yields between batches of 40 notes, saving page by page so large vaults stay responsive.

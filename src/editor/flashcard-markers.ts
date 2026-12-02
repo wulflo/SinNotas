@@ -54,7 +54,7 @@ export function removeFlashcardMarkers(content: string): string {
     // La indentación es estructural en el outliner: se preserva tal cual.
     const indentation = line.match(/^[ \t]*/)?.[0] ?? "";
     let body = line.slice(indentation.length);
-    // Cloze estilo Anki: {{c1::texto}}, {{cloze texto}} o {{texto}} → texto.
+    // Cloze: {{c1::texto}}, {{cloze texto}} o {{texto}} → texto.
     body = body.replace(/\{\{(?:c\d+::|cloze\s+)?([^}\n]*)\}\}/gi, "$1");
     // Resaltado usado como cloze: ==texto== → texto.
     body = body.replace(/==([^=\n]+)==/g, "$1");

@@ -6,10 +6,12 @@ import {
   IMAGE_SOURCE,
   IMAGE_TEXT,
   OCCLUSION_MODES,
+  TABLE_TEXT,
   desktopCss,
   everyCardVariant,
   occlusionCardsForMode,
   reviewCss,
+  tableCardsForVariant,
 } from "./flashcard-test-matrix";
 
 describe("matriz de tarjetas: imagen con texto en el mismo bullet", () => {
@@ -26,6 +28,24 @@ describe("matriz de tarjetas: imagen con texto en el mismo bullet", () => {
       expect(card.answer.indexOf(IMAGE_TEXT)).toBeGreaterThan(card.answer.indexOf("<img"));
       expect(card.answer).not.toContain(`<li>${IMAGE_SOURCE}</li>`);
     }
+  });
+});
+
+describe("matriz de tarjetas: tabla en un bullet", () => {
+  it.each(CARD_VARIANTS)("$variant marca el <li> de la tabla", (variant) => {
+    const cards = tableCardsForVariant(variant);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      expect(card.answer).toContain('<li class="flashcard-table-item"><table class="markdown-table"');
+      expect(card.answer).toContain(TABLE_TEXT);
+    }
+  });
+
+  it("ambas superficies centran la viñeta de la tabla", () => {
+    expect(desktopCss).toMatch(/\.card-question li:is\(\.flashcard-image-item, \.flashcard-table-item\),/);
+    expect(desktopCss).toMatch(/li:is\(\.flashcard-image-item, \.flashcard-table-item\)::before/);
+    expect(reviewCss).toMatch(/\.mobile-question li:is\(\.flashcard-image-item, \.flashcard-table-item\),/);
+    expect(reviewCss).toMatch(/li:is\(\.flashcard-image-item, \.flashcard-table-item\)::before/);
   });
 });
 

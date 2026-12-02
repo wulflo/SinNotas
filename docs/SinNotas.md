@@ -1,10 +1,20 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.6.2 · **Fecha:** 2026-11-29
+**Versión:** 0.6.3 · **Fecha:** 2026-12-01
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.6.3
+
+- **Flashcards / FSRS-7 due-time:** recolector `appendDueCards` con rechequeo `setTimeout`, `scheduleFlashcardDueRecheck` / `scheduleDueRecheck`, `dueAtHint`, `learn-ahead`, `Otra vez` +1 min, sin duplicar pendiente, sin reordenar cola, sin consecutiva si hay alternativa, `appendDueCards max1 por id`, no append durante sync/persist/history, scheduling tras `savePage` + `reviewProgress.record`, `Today` separado, contadores pending/unique/new-learning-review.
+- **Sincronizar:** sync + clear recheck + `resetReviewQueue` + `applyPageFilter` / `applySnapshot`, `pendingReviewSave` await, `sessionRevision`, `flashcardScanSeq` / `mobileScanSeq`, `FlashcardLoader.cancel`, **no reinicia FSRS** ni `due-date`, `last-reviewed`, `interval-days`, `card-s`, `card-d`, diario; `historyActionInFlight`, `busy`, `diskSyncInFlight`, `vaultSyncInFlight`, `learningMode` seguros.
+- **Desktop + Mobile:** paridad `applySnapshot`, `applyScheduleSnapshot`, rollback `reviewProgress`, `applyScheduleSnapshot`, `commitUndo` / `commitRedo`, `pendingReviewSave`, `historyActionInFlight`, `renderCardProgress` pending sin `reviewCards.length`, `#flashcard-explorer-pagination`.
+- **Chasqui:** `.sinnotas/repetition/cards-index.bin`, `query_repetition_cards`, `queryFlashcardIds`, `INDEX_WINDOW_LIMIT=200`, `FlashcardLoader`, `scanPages` fallback, invalidación sync, sin schema ni deshabilitar.
+- **UI / i18n:** correcciones visuales, `Todas las páginas`, `hidden`, bordes acento, tablas `{{query}}`, celdas YAML blancas, sin caja edición, `block-row.has-table`, `flashcard-table-item`, `graph-preview`, traducciones es/en/zh.
+- **Referencias / licencias:** anonimizadas referencias no licenciales a apps externas; conservadas atribuciones open source (`ts-fsrs`, `@open-spaced-repetition/srs-kit`, `fsrs-rs`, `DOMPurify`, `KaTeX`, etc.) en `THIRD_PARTY_LICENSES.md`.
+- **CodeQL / CI:** verificación local `npx tsc --noEmit`, `npm test`, `npm run build`, `cargo test --locked`, `cargo clippy`, `cargo audit`, `git diff --check`, `node scripts/check-doc-drift.mjs`; CodeQL JS/TS no confirma XSS/SSRF en los hallazgos revisados; Rust CodeQL sin resultados.
 
 ## Cambios en 0.6.2
 
@@ -693,7 +703,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.6.2`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.6.3`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -705,12 +715,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.6.2"
-git tag -a v0.6.2 -m "v0.6.2"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.6.3"
+git tag -a v0.6.3 -m "v0.6.3"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.6.2
+git push origin v0.6.3
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -784,7 +794,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.6.2` (`versionCode 6002`)
+- Última release publicada: `0.6.3` (`versionCode 6003`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

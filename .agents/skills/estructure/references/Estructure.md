@@ -4,7 +4,7 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.6.2 (`package.json`). **Reconstruido:** 2026-11-30.
+> **Versión del código indexada:** 0.6.3 (`package.json`). **Reconstruido:** 2026-12-01.
 > **Actualizado:** 2026-12-01 para el editor de nota Mobile (F6.2); ver §11.2, §14 y §18.
 > Para mantener este índice y las skills a punto con el código, ver
 > `.agents/skills/mantenimiento-skills/references/SINCRONIZACION.md`.
@@ -197,11 +197,11 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-maintenance.ts` | `runFlashcardMaintenance()` por lotes con abort y progreso. |
 | `flashcard-index-contract.ts` / `flashcard-index-loader.ts` / `flashcard-index-loader.test.ts` | Contrato y carga del índice derivado (ventanas, epochs); prueba la carga de una ventana y el escaneo único por nota. Ver §7.4. |
 | `flashcard-decks.ts` | Árbol de mazos (`buildDeckTree()`, `flattenDeckRows()`, `searchDeckTree()`). |
-| `flashcard-test-matrix.ts` | Matriz de pruebas de tarjetas: `CARD_VARIANTS`, `OCCLUSION_MODES`, `pageForVariant()`, `cardsForVariant()`. |
+| `flashcard-test-matrix.ts` | Matriz de pruebas de tarjetas: `CARD_VARIANTS`, `OCCLUSION_MODES`, `pageForVariant()`, `cardsForVariant()`, `TABLE_TEXT`, `tableCardsForVariant()` (tabla en un bullet hijo, 3 tipos de tarjeta × 2 superficies). |
 | `review-target.ts` | `findReviewCardTarget()`, `locateReviewBlock()`, `reviewCardIdForBlock()`. |
 | `image-source.ts` | `createImageBlobUrl()`, `imageUrlLoads()`, `decodeImageSource()`. |
 | `virtual-list.ts` | `VirtualList<T>`, `computeVisibleRange()`. |
-| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-filters.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey`, `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Los filtros rápidos son Solo diarios/Solo fijadas/Creadas en 7 días/Actualizadas en 7 días (ya no existe `with-blocks`). |
+| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-filters.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey`, `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Los filtros rápidos son Solo diarios/Solo fijadas/Creadas en 7 días/Actualizadas en 7 días (ya no existe `with-blocks`). Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas, sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
 | `graph-view.ts`, `graph-physics.ts`, `graph-settings.ts`, `graph-settings-ui.ts`, `graph-labels.ts`, `graph-neighborhood.ts` | Grafo y mapa conceptual. Ver §8. |
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
@@ -406,7 +406,8 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
 Métodos públicos principales: `scanPages(pages, countOnly?)`, `setDetectedCards()`,
 `setIncludeAllCards()`, `restartWithAllCards()`, `refreshCard()`, `refreshCardSchedule()`,
 `getCardStatsByPage()`, `countDueCards()`, `refreshDueQueue()`, `appendDueCards(now)`,
-`countCardsCheap()`, `rate()`, `reveal()`, `getRatingPreviews()`.
+`resetReviewQueue()`, `getCardsCount()`, `getPendingCount()`, `getUniqueCardCount()`,
+`getReviewedEntryCount()`, `getRepetitionCount()`, `getNewCount()`, `getLearningCount()`, `getReviewCount()`, `countCardsCheap()`, `rate()`, `reveal()`, `getRatingPreviews()`.
 
 - **`scanPages()`** genera tarjetas con `includeAllCards`, filtro de páginas (`applyPageFilter()`),
   `dueCandidates()` y `countOnly` para conteos baratos.
@@ -415,11 +416,14 @@ Métodos públicos principales: `scanPages(pages, countOnly?)`, `setDetectedCard
   `max(1, grupos)` para no contar de más.
 - **Due-time:** `isDue(card, now)` privado; `due-date::` finita es la única verdad (precisión ms).
   `parseIsoMs()`, `syncNumericDates()` y `splitCardSource()` normalizan fechas y origen.
-  `appendDueCards(now)` añade tarjetas vencidas sin duplicar ni reordenar; `refreshDueQueue()`
-  reconstruye la cola. `Flashcard.dueMs` / `lastReviewedMs` (numéricos, sincronizados en
+  `appendDueCards(now, learnAheadMs, { avoidConsecutive })` añade tarjetas vencidas sin duplicar pendientes ni reordenar; rota solo `added` para evitar consecutiva si hay alternativa; `reviewCards.length`
+  puede inflarse por re-entradas y NO es total visible; `getPendingCount`, `getUniqueCardCount`,
+  `getReviewedEntryCount`, `getRepetitionCount` separan pending/unique; `resetReviewQueue()`, `clearReviewQueue`, `getSessionRevision`, `sessionRevision`; `resetReviewQueue`
+  reconstruye cola limpia sin tocar FSRS disco; `refreshDueQueue()` reconstruye la cola. No `appendDueCards`
+  durante `vaultSyncInFlight`/`diskSyncInFlight`/`historyActionInFlight`; `flashcardScanSeq`/`mobileScanSeq` + `shouldApply`; `FlashcardLoader.cancel` settle. `Flashcard.dueMs` / `lastReviewedMs` (numéricos, sincronizados en
   `syncNumericDates()`, `rate()` y `updateCardInSession()`) son la lectura rápida antes que
   `Date.parse`. En Desktop, `scheduleFlashcardDueRecheck()` / `refreshDueFlashcardQueue()`
-  (en `desktop.ts`) rechequea cada **30 s**; en Mobile hace lo mismo `review-app.ts`.
+  (en `desktop.ts`) rechequea con `setTimeout` al próximo vencimiento; `startFlashcardsSession`/`ensureFlashcardScan` awaitable; sync await; `setFlashcardLearnAheadMs` (`flashcardLearnAheadMs`, `learn-ahead`, default 0, `delay - learnAhead`, `appendDueCards`). Mobile `scheduleDueRecheck`, `learnAheadMs`.
 - **FSRS:** `rate()` usa `FSRSEngine` y actualiza `due-date::`, `interval-days::`, `ease-factor::` y
   `last-reviewed::` en el bloque; `CardScheduleSnapshot` permite deshacer la calificación.
 
@@ -683,7 +687,7 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
   Estética responsive en `mobile.css`; **Mobile no carga `style.css`**.
 - `resolveImageUrl()` usa `getWebAttachmentUrl()` en modo web; en Tauri/Android usa bytes→blob vía
   IPC. `findReviewCardTarget` con discriminador de grupo (ver §7.2).
-- Recolector due-time con rechequeo de **30 s** (`appendDueCards`), paridad con Desktop.
+- Recolector due-time con `scheduleDueRecheck` + `appendDueCards`, paridad con Desktop; `scheduleDueRecheck` tras persistir; sync reset; no `refreshCard` extra.
 - `notes-pagination.ts`: `NOTES_PER_PAGE`, `NOTES_RENDER_CHUNK`, `paginateNotes()`.
 - `mobile.css`: ver §11.2. Cambios en la UI móvil se verifican con la skill `verificacion-manual` y
   `diseno-visual`.
@@ -732,10 +736,11 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | :--- | :--- | :--- |
 | Outliner, bullets, indentación | [E] | `tree-engine.ts` → `insertBlockAfter`, `indentBlocks`, `moveBlocksTo` |
 | Markdown, tablas, matemáticas | [E] | `markdown.ts`, `markdown-table.ts`, `math.ts` |
+| Bullet con tabla y bloques `{{query}}` | [E][V][M] | `desktop.ts` → `syncBlockTableAlignment()` (añade `.block-row.has-table`); `flashcards-manager.ts` → `formatChildAnswerList()` marca `.flashcard-table-item` (básica/cloze/oclusión); `style.css` → `.block-row.has-table`, `.query-result-container` (`width:fit-content`, borde `--ls-accent`); `mobile.css` → viñeta `::before` con `left:-0.9em` (alineada con el marcador nativo) y tablas con `margin-left:0` (no centradas). Matriz en `flashcard-test-matrix.ts` → `tableCardsForVariant()` |
 | Pegado seguro | [E] | `paste-sanitizer.ts` → `sanitizePastedHtmlToMarkdown` |
 | FSRS y vencimientos | [E][V][M] | `fsrs.ts` → `computeDueDate`, `FSRSEngine`; `fsrs-settings.ts`; `flashcards-manager.ts` → `isDue` |
 | Tarjetas: scan, cola, calificación | [V][M] | `flashcards-manager.ts` → `scanPages`, `appendDueCards`, `rate`; `flashcard-loader.ts` |
-| Recolector due-time 30 s | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck` |
+| Recolector due-time | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck`, `scheduleDueRecheck` |
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |
 | Editor de oclusión Desktop | [V] | `desktop.ts` → `openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport` |
 | Editor de oclusión Mobile | [M] | `review-app.ts` → `openOcclusionEditor`, `.mobile-occlusion-editor`; `occlusion-editor-contract.ts` |
@@ -772,7 +777,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | :--- | :--- |
 | **Propiedad** | Línea `clave:: valor` dentro de un bullet. No es texto visible ni separador de tarjeta. |
 | **`#card`** | Marca una tarjeta básica. |
-| **`==texto==` / `{{c1::texto}}`** | Cloze estilo Anki. |
+| **`==texto==` / `{{c1::texto}}`** | Cloze. |
 | **`image-occlusions::`** | Bloque con oclusiones; JSON de regiones con coordenadas 0..1 y `cId`. |
 | **`occlusion-mode::`** | `hide-one` u `hide-all`. |
 | **`cId`** | Identificador de grupo de oclusión; varias regiones comparten grupo = una tarjeta. |

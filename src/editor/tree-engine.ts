@@ -378,7 +378,7 @@ export interface EnterAtEndResult {
 }
 
 /**
- * Resuelve Enter al final de un bullet, imitando el flujo de Logseq/Roam:
+ * Resuelve Enter al final de un bullet, imitando el flujo de outliners:
  *
  * 1. El primer Enter crea un bullet nuevo (hijo si el actual tiene hijos,
  *    hermano en caso contrario).

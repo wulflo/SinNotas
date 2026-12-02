@@ -450,6 +450,7 @@ class MobileReviewApp {
   private lastHistoryCardId: string | null = null;
   private lastDiskSyncAt = 0;
   private diskSyncInFlight = false;
+  private mobileScanSeq = 0;
   private historyActionInFlight = false;
   private pomodoroTimer: number | null = null;
   /** Rechequeo único del próximo vencimiento, sin sondear toda la colección. */
@@ -505,6 +506,7 @@ class MobileReviewApp {
   private toastTimer: number | null = null;
   private busy = false;
   private learningMode = false;
+  private learnAheadMs = 0;
   private updateUiReady = false;
   private lastUpdateStatus: UpdateState["status"] = "idle";
 
@@ -880,7 +882,7 @@ class MobileReviewApp {
           </label>
           <details class="mobile-fsrs-advanced">
             <summary>Parámetros FSRS-7</summary>
-            <p class="mobile-editor-hint">34 valores numéricos separados por comas. Cambiarlos manualmente sustituye la optimización automática de Anki.</p>
+            <p class="mobile-editor-hint">34 valores numéricos separados por comas. Cambiarlos manualmente sustituye la optimización automática de FSRS.</p>
             <textarea rows="3" spellcheck="false" data-fsrs-weights aria-label="Parámetros de FSRS-7"></textarea>
           </details>
           <label class="mobile-fsrs-field">
@@ -1473,10 +1475,11 @@ class MobileReviewApp {
       const wasRevealed = this.manager.isRevealed();
       const snapshot = await this.loadVault(rootPath);
       await this.reviewProgress.load(snapshot.rootPath !== previousRoot);
-      await this.applySnapshot(
+      const applied = await this.applySnapshot(
         snapshot,
         activeCardId ? { cardId: activeCardId, revealed: wasRevealed } : undefined
       );
+      if (!applied) return;
       this.render();
       if (successMessage) this.showToast(successMessage);
     } catch (error) {
@@ -1540,23 +1543,19 @@ class MobileReviewApp {
       if (JSON.stringify(snapshot.pages) === JSON.stringify(this.pages)) {
         // Las notas no cambiaron, pero otro equipo pudo editar los mazos.
         await this.refreshDecksFromDisk();
+        // No saltar reset si hay appended/repetidas o timer pendiente.
+        this.clearDueRecheck();
+        this.manager.resetReviewQueue("new-first");
+        this.render();
         return;
       }
 
-      const activeCardId = this.manager.getCurrentCard()?.id || null;
-      const wasRevealed = this.manager.isRevealed();
       await this.reviewProgress.load(true);
       this.clearDueRecheck();
-      await this.applySnapshot(snapshot);
-      if (activeCardId) {
-        const refreshed = this.manager.refreshCard(
-          this.pages,
-          activeCardId,
-          "new-first",
-          wasRevealed
-        );
-        if (!refreshed) this.manager.scanVault(this.pages, "new-first");
-      }
+      // Una sola reconstrucción: applySnapshot + reset; no `refreshCard` extra.
+      const applied = await this.applySnapshot(snapshot);
+      if (!applied) return;
+      this.manager.resetReviewQueue("new-first");
       this.render();
       this.showToast(translate("Bóveda actualizada con los últimos cambios."));
     } catch (error) {
@@ -1606,7 +1605,12 @@ class MobileReviewApp {
   private async applySnapshot(
     snapshot: VaultSnapshot,
     preserve?: { cardId: string; revealed: boolean }
-  ): Promise<void> {
+  ): Promise<boolean> {
+    // Mobile parity: descartar resultados obsoletos si hay snapshot más nuevo/sync.
+    const scanSeq = ++this.mobileScanSeq;
+    const isStale = (): boolean => scanSeq !== this.mobileScanSeq;
+    // applySnapshot siempre limpia recheck; callers pueden repetir sin daño.
+    this.clearDueRecheck();
     this.hideVaultGate();
     this.pages = snapshot.pages;
     this.vault.replaceVault(snapshot.pages, snapshot.rootPath, snapshot.vaultName);
@@ -1627,13 +1631,16 @@ class MobileReviewApp {
           )
         : null
     );
+    if (isStale()) return false;
     const cardsFromIndex = await loadFlashcardsFromIndex(
       this.vault,
       this.manager,
       this.manager.getPageFilter() ?? [],
       "new-first",
-      preserve
+      preserve,
+      () => !isStale()
     );
+    if (isStale()) return false; // no `scanVault` fallback obsoleto ni `setDetectedCards` viejo
     if (!cardsFromIndex) {
       if (import.meta.env.DEV) console.info("[chasqui] Mobile: índice vacío, fallback a scanVault");
       this.manager.scanVault(this.pages, "new-first", preserve);
@@ -1650,6 +1657,7 @@ class MobileReviewApp {
     if (snapshot.skipped && snapshot.skipped.length > 0) {
       this.showToast(`Se omitieron ${snapshot.skipped.length} notas (errores de lectura/permisos/tamaño).`);
     }
+    return true;
   }
 
   private readStoredPageFilter(): string[] | null {
@@ -2362,7 +2370,7 @@ class MobileReviewApp {
       return;
     }
     const { page, block } = target;
-    if (result.card.dueMs !== undefined) this.scheduleDueRecheck(result.card.dueMs);
+    // No `scheduleDueRecheck` hasta `savePage` + `reviewProgress.record`.
     const previousContent = block.content;
     const before = FlashcardsManager.readScheduleSnapshot(previousContent);
     block.content = FlashcardsManager.updateBlockFSRS(
@@ -2373,8 +2381,9 @@ class MobileReviewApp {
     );
     const after = FlashcardsManager.readScheduleSnapshot(block.content);
 
-    this.render();
+    // `setBusy(true)` antes de render; no append due durante persist.
     this.setBusy(true);
+    this.render();
     try {
       await this.vault.savePage(page, true);
       await this.reviewProgress.record({
@@ -2391,6 +2400,8 @@ class MobileReviewApp {
         before,
         after,
       });
+      // `scheduleDueRecheck` DESPUÉS savePage + reviewProgress.record.
+      if (result.card.dueMs !== undefined) this.scheduleDueRecheck(result.card.dueMs);
     } catch (error) {
       block.content = previousContent;
       this.clearDueRecheck();
@@ -5025,6 +5036,10 @@ class MobileReviewApp {
   }
 
   private scheduleDueRecheck(dueAtHint?: number): void {
+    // Modo Aprendizaje: no persistir ni `appendDueCards`/sync-append.
+    if (this.learningMode) return;
+    // `historyActionInFlight` bloquea scheduling/append durante undo/redo.
+    if (this.historyActionInFlight) return;
     if (dueAtHint !== undefined) {
       if (
         this.dueRecheckTimer !== null &&
@@ -5036,14 +5051,14 @@ class MobileReviewApp {
     } else {
       if (this.dueRecheckTimer !== null || this.dueScheduleChecked) return;
       this.dueScheduleChecked = true;
-      const nextDueMs = this.manager.getNextDueMs();
+      const nextDueMs = this.manager.getNextDueMs(Date.now(), this.learnAheadMs);
       if (nextDueMs === null) return;
       this.dueRecheckAt = nextDueMs;
     }
 
     const dueAt = this.dueRecheckAt;
     if (dueAt === null) return;
-    const delay = Math.min(2_147_483_647, Math.max(0, dueAt - Date.now()));
+    const delay = Math.min(2_147_483_647, Math.max(0, dueAt - this.learnAheadMs - Date.now()));
     this.dueRecheckTimer = window.setTimeout(() => {
       this.dueRecheckTimer = null;
       this.dueRecheckAt = null;
@@ -5052,7 +5067,10 @@ class MobileReviewApp {
         this.scheduleDueRecheck(Date.now() + 1000);
         return;
       }
-      if (this.manager.appendDueCards() > 0) {
+      // No reañadir durante sync/rescan; `applySnapshot` reconstruye la cola.
+      if (this.diskSyncInFlight) return;
+      if (this.historyActionInFlight) return;
+      if (this.manager.appendDueCards(new Date(), this.learnAheadMs) > 0) {
         this.render();
         return;
       }
@@ -5063,8 +5081,9 @@ class MobileReviewApp {
   private render(): void {
     const visibleCard = this.manager.getCurrentCard();
     if (visibleCard) this.manager.materializeCard(visibleCard);
-    const total = this.manager.getCardsCount();
-    const index = this.manager.getCurrentIndex();
+    // Pending/unique; no `getCardsCount` raw inflado por `appendDueCards`.
+    const totalUnique = this.manager.getUniqueCardCount();
+    const index = this.manager.getReviewedEntryCount();
     const card = this.manager.getCurrentCard();
     const revealed = this.manager.isRevealed();
 
@@ -5104,9 +5123,12 @@ class MobileReviewApp {
       // T23: si la cola terminó pero ya venció alguna tarjeta programada, se
       // reincorpora y se sigue repasando sin pulsar "Actualizar".
       if (
+        !this.diskSyncInFlight &&
+        !this.busy &&
+        !this.historyActionInFlight &&
         this.dueRecheckTimer === null &&
         !this.dueScheduleChecked &&
-        this.manager.appendDueCards() > 0
+        this.manager.appendDueCards(new Date(), this.learnAheadMs) > 0
       ) {
         this.render();
         return;
@@ -5130,11 +5152,12 @@ class MobileReviewApp {
     }
 
     this.scheduleDueRecheck();
-    const progress = total > 0 ? ((index) / total) * 100 : 0;
-    this.refs.counter.textContent = `${index + 1} / ${total}`;
+    const progress = totalUnique > 0 ? (index / totalUnique) * 100 : 0;
+    // Pending only; no `index + 1 / raw total`.
+    this.refs.counter.textContent = `${this.manager.getPendingCount()}`;
     this.refs.progress.style.width = `${progress}%`;
     this.refs.progress.parentElement?.setAttribute("aria-valuenow", String(Math.round(progress)));
-    this.ribbonCardProgress = total > 0 ? index / total : 0;
+    this.ribbonCardProgress = totalUnique > 0 ? index / totalUnique : 0;
     this.updateRibbons();
     this.refs.type.textContent = card.cardType === "image-occlusion"
       ? "IMAGEN"

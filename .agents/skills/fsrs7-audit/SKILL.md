@@ -58,7 +58,8 @@ Si se tocó Rust: `cargo test --manifest-path src-tauri/Cargo.toml --lib`.
 5. Calificar y cambiar de bóveda inmediatamente: el evento debe quedar en la bóveda original.
 6. Dos notas con el mismo título: comprobar en cuál se escribe el repaso (desktop usa `page.id`; móvil debe hacer lo mismo).
 7. Editar a mano un `hint` con `card-s:: 99` y calificar: el JSON de oclusiones debe seguir siendo válido.
-8. Esperar a que venza un paso corto (1–10 min) **con la sesión aún activa**: `desktop.ts scheduleFlashcardDueRecheck()` revisa cada 30 s y `flashcards-manager.ts appendDueCards()` la añade al final sin reordenar la cola; antes solo se rechequeaba en la pantalla de completado y hacía falta reiniciar.
+8. Esperar a que venza un paso corto (1–10 min) **con la sesión aún activa**: `scheduleFlashcardDueRecheck()` / `scheduleDueRecheck` `setTimeout`, `appendDueCards` al final sin reordenar; no antes `savePage` + `reviewProgress.record`; no si sync/persist/history. `appendDueCards` no duplica pendiente; no `reviewCards.length` total.
+9. `Sincronizar`: `resetReviewQueue` + `applyPageFilter`, `startFlashcardsSession` await, `applySnapshot`, `clearDueRecheck`, no append durante sync, **no reinicia FSRS disco**; pending counts no inflados; `Today` separado.
 
 ## 5. NO tocar sin decisión o migración
 

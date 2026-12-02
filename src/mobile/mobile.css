@@ -2428,7 +2428,7 @@ body.mobile-review-body {
   border-radius: var(--ls-radius-sm, 10px);
 }
 .mobile-task-calendar { width: 100%; max-width: none; margin-top: 8px; }
-.journal-calendar.mobile-task-calendar { width: 60%; max-width: 252px; margin: 8px auto 0; }
+.journal-calendar.mobile-task-calendar { width: 70%; max-width: 360px; margin: 8px auto 0; }
 .mobile-task-calendar .journal-calendar-day.is-selected {
   border-color: var(--mobile-accent);
   background: var(--mobile-accent);
@@ -3184,12 +3184,12 @@ body.mobile-review-body {
   font-size: calc(11px * var(--mobile-font-scale, 1));
 }
 
-/* Las tablas y listas conservan la alineación interna de sus celdas o viñetas
- * sin centrar el bloque, para mantener la jerarquía de los bullets. */
+/* Las tablas se alinean a la izquierda, igual que en Desktop: el margen
+ * automático centraba la tabla y rompía la jerarquía de los bullets. */
 .mobile-question .markdown-table,
 .mobile-answer .markdown-table {
-  margin-left: auto;
-  margin-right: auto;
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .mobile-question ul,
@@ -4492,17 +4492,18 @@ body.mobile-full-editor .workspace {
 .mobile-occlusion-editor .image-occlusion-viewport { overscroll-behavior: contain; }
 
 /* Mobile: misma viñeta centrada para bullets con imagen (básica + cloze). */
-.mobile-question li.flashcard-image-item,
-.mobile-answer li.flashcard-image-item {
+.mobile-question li:is(.flashcard-image-item, .flashcard-table-item),
+.mobile-answer li:is(.flashcard-image-item, .flashcard-table-item) {
   position: relative;
   list-style: none;
   padding-left: 1.2em;
 }
-.mobile-question li.flashcard-image-item::before,
-.mobile-answer li.flashcard-image-item::before {
+.mobile-question li:is(.flashcard-image-item, .flashcard-table-item)::before,
+.mobile-answer li:is(.flashcard-image-item, .flashcard-table-item)::before {
   content: "•";
   position: absolute;
-  left: 0;
+  /* El marcador nativo de Mobile queda más cerca del texto que en Desktop. */
+  left: -0.9em;
   top: 50%;
   transform: translateY(-50%);
   line-height: 1;
@@ -4686,9 +4687,12 @@ body.mobile-full-editor .workspace {
   font-weight: 650;
 }
 .mobile-page-editor .query-result-container {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
   margin: 0.5em 0;
   padding: 0.55em 0.7em;
-  border: 1px solid var(--mobile-border);
+  border: 1px solid var(--ls-accent);
   border-radius: var(--ls-radius-sm,10px);
   background: var(--mobile-bg-soft);
 }

@@ -157,7 +157,7 @@ export interface ImageOcclusionRegion {
   y: number;
   width: number;
   height: number;
-  /** Cloze de Anki: las regiones con el mismo cId se preguntan juntas. */
+  /** Cloze: las regiones con el mismo cId se preguntan juntas. */
   cId?: number;
   shape?: "rect" | "ellipse" | "polygon";
   points?: Array<{ x: number; y: number }>;

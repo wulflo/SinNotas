@@ -210,10 +210,15 @@ export class FlashcardLoader {
 
   public cancel(): void {
     this.generation += 1;
-    if (this.task?.timer !== null && this.task?.timer !== undefined) {
-      globalThis.clearTimeout(this.task.timer);
+    const task = this.task;
+    if (task?.timer !== null && task?.timer !== undefined) {
+      globalThis.clearTimeout(task.timer);
     }
     this.task = null;
+    // No `manager.setDetectedCards`; `finish` ve `this.task !== task`.
+    // `settle` para no colgar promesas, sin indicar éxito; stale se filtra fuera.
+    if (task) task.doneListeners.forEach((listener) => listener(task.cards));
+    task?.doneListeners.clear();
   }
 
   /**

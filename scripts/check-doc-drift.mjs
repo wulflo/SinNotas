@@ -53,8 +53,6 @@ const HISTORICAL = new Set([
   ".agents",
   "ruta/archivo.ts",
   // Documentación externa citada por las skills, no archivos del repo.
-  "help.obsidian.md",
-  "forum.obsidian.md",
   "09-seguridad.md",
   "10-seguridad-cerrada.md",
 ]);

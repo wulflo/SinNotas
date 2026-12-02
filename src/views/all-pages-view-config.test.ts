@@ -41,12 +41,29 @@ describe("all-pages-view-config", () => {
     });
     expect(config.columnOrder).toEqual(["title", "updated", "actions"]);
     expect(config.hidden).toEqual([]);
-    expect(config.widths.title).toBe(80);
+    expect(config.widths.title).toBe(48);
     expect(config.sort).toEqual(["title-asc"]);
     expect(config.propertyFilters).toEqual([
       { key: "status", operator: "equals", value: "active" },
     ]);
     expect(config.propertyFilterLogic).toBe("or");
+  });
+
+  it("usa mínimos reducidos en columnas fijas y de propiedades", () => {
+    const config = normalizeAllPagesViewConfig({
+      version: 1,
+      propertyColumns: ["status"],
+      widths: {
+        title: 5,
+        updated: 5,
+        actions: 5,
+        "property:status": 5,
+      },
+    });
+    expect(config.widths.title).toBe(48);
+    expect(config.widths.updated).toBe(56);
+    expect(config.widths.actions).toBe(40);
+    expect(config.widths["property:status"]).toBe(48);
   });
 
   it("normaliza columnas YAML personalizadas y conserva su orden y ancho", () => {

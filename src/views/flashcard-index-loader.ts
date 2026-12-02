@@ -47,7 +47,9 @@ export async function loadFlashcardsFromIndex(
   manager: CardScanner,
   allowedTitles: readonly string[],
   order: FlashcardReviewOrder,
-  preserve?: { cardId: string; revealed: boolean }
+  preserve?: { cardId: string; revealed: boolean },
+  /** Si cambia sesión/sync, no aplicar `setDetectedCards` obsoleto. */
+  shouldApply: () => boolean = () => true
 ): Promise<Flashcard[] | null> {
   const allowed = new Set(allowedTitles);
   const base: RepetitionQuery = {
@@ -101,6 +103,7 @@ export async function loadFlashcardsFromIndex(
       tarjetas: detected.length,
     });
   }
+  if (!shouldApply()) return null;
   manager.setDetectedCards(detected, order, preserve);
   return detected;
 }

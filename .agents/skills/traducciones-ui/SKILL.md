@@ -24,6 +24,10 @@ Los idiomas soportados son `es`, `en` y `zh` (además de `auto`), gestionados en
    - Si el texto lleva interpolación, construirlo con `translate(...)` para la parte fija.
    - Los días de la semana y las etiquetas derivadas de datos (`Diario`/`Página`) también pasan por
      `translate()`; las claves suelen ya existir en los tres diccionarios.
+    - **Mayúsculas en español**: en títulos y etiquetas se escribe solo la primera palabra con
+      mayúscula («Todas las páginas», no «Todas las Páginas»). Como la clave es el texto español,
+      al corregirla hay que cambiar el texto en `index.html` **y** la clave en los diccionarios
+      `en`/`zh` (y borrar la clave antigua si queda duplicada en el mismo objeto).
    - `src/i18n-coverage.test.ts` exige es/en/zh para el HTML visible y una lista de avisos
      dinámicos: ampliar esa lista al envolver un toast nuevo. Deuda pendiente: los `showToast`
      de rutas nativas/poco frecuentes en `mobile/review-app.ts` y `desktop.ts`; cerrarlos por lotes,

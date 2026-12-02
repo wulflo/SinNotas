@@ -8,7 +8,7 @@
  *
  * FSRS schedules the review phase. New and lapsed cards first go through
  * short learning/relearning steps (under one day), as recommended by the
- * official Anki/FSRS documentation. Those steps are separate from the FSRS
+ * official FSRS documentation. Those steps are separate from the FSRS
  * memory formulas and avoid treating a brand-new card as a multi-day review.
  */
 
@@ -63,7 +63,7 @@ export const defaultFSRSParams: FSRSParameters = {
   w: [...FSRS7_DEFAULT_WEIGHTS],
   requestRetention: 0.9,
   maximumInterval: 36500,
-  // Anki/FSRS default learning steps. Both are shorter than one day so the
+  // FSRS default learning steps. Both are shorter than one day so the
   // card can finish learning in the same session.
   learningSteps: [1 / 1440, 10 / 1440],
   relearningSteps: [10 / 1440],

@@ -3069,6 +3069,10 @@ con separación. La imagen conserva su tamaño. */
   display: block;
   overflow: hidden;
 }
+/* Bullet con tabla: el marcador queda centrado frente a la tabla. */
+.block-row.has-table {
+  align-items: center;
+}
 .block-image-line {
   display: flex;
   align-items: center;
@@ -3609,9 +3613,12 @@ sin necesidad de seleccionar su texto. */
   background: rgba(224, 108, 117, 0.12);
 }
 .query-result-container {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
   margin: 8px 0;
   padding: 12px;
-  border: 1px solid var(--ls-border-color);
+  border: 1px solid var(--ls-accent);
   border-radius: 8px;
   background: var(--ls-bg-secondary);
 }
@@ -8242,18 +8249,7 @@ pero con
   touch-action: none;
   user-select: none;
 }
-.graph-legend {
-  position: absolute;
-  bottom: 20px;
-  left: 20px;
-  background-color: var(--ls-menu-bg);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--ls-border-color);
-  border-radius: 8px;
-  padding: 8px 14px;
-  font-size: calc(12px * var(--ls-font-scale, 1));
-  color: var(--ls-text-muted);
-}/* Ajustes del grafo dentro de su propia vista (ya no son una pestaña de Ajustes). */
+/* Ajustes del grafo dentro de su propia vista (ya no son una pestaña de Ajustes). */
 .graph-settings-toggle {
   position: absolute;
   top: 16px;
@@ -8470,18 +8466,9 @@ pero con
 .graph-preview-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
   padding: 12px 18px;
   border-top: 1px solid var(--ls-border-color);
-}
-.graph-preview-meta {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ls-text-muted);
-  font-size: calc(10px * var(--ls-font-scale, 1));
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .graph-preview-open {
   flex: 0 0 auto;
@@ -8562,7 +8549,7 @@ pero con
   max-width: 100%;
   height: 34px;
   padding: 0 12px 0 32px;
-  border: 1px solid var(--ls-border-color);
+  border: 1px solid var(--ls-accent);
   border-radius: 999px;
   background: var(--ls-bg-secondary);
   color: var(--ls-text-primary);
@@ -9269,28 +9256,7 @@ que parecían tiras largas. */
     padding: 16px;
   }
 }
-.graph-preview-colors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.graph-color-swatch {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--ls-border-color);
-  cursor: pointer;
-  padding: 0;
-  background: var(--ls-bg-secondary);
-}
-.graph-color-swatch.is-active {
-  border-color: var(--ls-text-title);
-  box-shadow: 0 0 0 2px var(--ls-bg-primary);
-}
-.graph-color-swatch-neutral {
-  background: linear-gradient(135deg, #61afef 50%, #e5c07b 50%);
-}/* Pista cuando no hay fijadas ni recientes: misma jerarquía que una fila
+/* Pista cuando no hay fijadas ni recientes: misma jerarquía que una fila
    desactivada,
 sin parecer un botón ni ocupar un objetivo táctil. */
 .sidebar-empty-hint {
@@ -9307,6 +9273,13 @@ sin parecer un botón ni ocupar un objetivo táctil. */
   padding: 16px 0;
   border-top: 1px solid var(--ls-border-color);
   margin-top: 8px;
+}
+#flashcard-explorer-page-info {
+  color: var(--ls-text-muted);
+  font-family: inherit;
+  font-size: var(--ls-font-size-control);
+  font-weight: 500;
+  line-height: 1.25;
 }
 .btn-pagination {
   padding: 8px 16px;
@@ -11225,14 +11198,18 @@ DIARIOS Y TARJETAS ==================== */
   background: color-mix(in srgb, var(--md-surface-container-low) 54%, transparent);
   padding: 15px 12px;
 }
-.all-pages-table tbody tr td:first-child {
-  border-radius: var(--ma-radius-xl) 0 0 var(--ma-radius-xl);
-}
-.all-pages-table tbody tr td:last-child {
-  border-radius: 0 var(--ma-radius-xl) var(--ma-radius-xl) 0;
-}
 .all-pages-table tbody tr:hover td {
   background: color-mix(in srgb, var(--md-primary) 10%, var(--md-surface-container-low));
+}
+/* Todas las páginas: divisoras de acento entre columnas y filas. El token
+   --ls-table-border ya deriva del acento en claro y en oscuro. */
+.all-pages-table th,
+.all-pages-table td {
+  border-bottom: 1px solid var(--ls-table-border);
+}
+.all-pages-table th:not(:last-child),
+.all-pages-table td:not(:last-child) {
+  border-right: 1px solid var(--ls-table-border);
 }
 
 /* En ventanas medianas la barra lateral deja menos ancho útil: recortar el
@@ -11400,12 +11377,10 @@ KANBAN Y GRAFO ==================== */
   border-radius: var(--ma-radius-sm);
 }
 .graph-container,
-.graph-legend,
 .graph-preview {
   border-radius: var(--ma-radius-2xl);
 }
-.graph-preview,
-.graph-legend {
+.graph-preview {
   background: var(--ma-glass);
   border: 1px solid var(--ma-glass-border);
   box-shadow: var(--md-elevation-3);
@@ -11428,7 +11403,7 @@ KANBAN Y GRAFO ==================== */
 }
 
 /* En escritorio las secciones van en una barra lateral vertical, como en
-   Obsidian/Logseq: se gana altura útil y el contenido respira mejor. */
+   apps similares: se gana altura útil y el contenido respira mejor. */
 @media (min-width: 721px) {.settings-dropdown-menu.m3-surface:not(.shortcuts-modal) {
     display: grid;
     grid-template-columns: 178px minmax(0, 1fr);
@@ -11853,7 +11828,6 @@ así que el resultado es idéntico. */
 :root:is([data-theme], :not([data-theme])) .sync-box,
 :root:is([data-theme], :not([data-theme])) .update-box,
 :root:is([data-theme], :not([data-theme])) .graph-preview,
-:root:is([data-theme], :not([data-theme])) .graph-legend,
 :root:is([data-theme], :not([data-theme])) .toast-notification {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -12318,7 +12292,7 @@ sin superficies grises apiladas ni sombras de acento. */
   min-width: var(--ls-control-height-sm);
   height: var(--ls-control-height-sm);
   padding: 0;
-  border: 1px solid var(--ls-border-color);
+  border: 1px solid var(--ls-accent);
   border-radius: var(--ma-radius-sm);
   background: transparent;
   color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
@@ -12367,7 +12341,7 @@ sin superficies grises apiladas ni sombras de acento. */
   min-width: var(--ls-control-height-sm);
   height: var(--ls-control-height-sm);
   padding: 0;
-  border: 1px solid var(--ls-border-color);
+  border: 1px solid var(--ls-accent);
   border-radius: var(--ma-radius-sm);
   background: transparent;
   color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
@@ -12433,7 +12407,7 @@ sin superficies grises apiladas ni sombras de acento. */
   min-width: var(--ls-control-height-sm);
   height: var(--ls-control-height-sm);
   padding: 0;
-  border: 1px solid var(--ls-border-color);
+  border: 1px solid var(--ls-accent);
   border-radius: var(--ma-radius-sm);
   background: transparent;
   color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
@@ -12658,22 +12632,23 @@ sin superficies grises apiladas ni sombras de acento. */
   outline: none;
 }
 
+/* La edición se hace "en la celda": sin caja, borde ni fondo propios. */
 .all-pages-property-cell-input {
   box-sizing: border-box;
   width: 100%;
   min-height: var(--ls-control-height-sm);
-  padding: 4px 7px;
-  border: 1px solid var(--ls-accent);
-  border-radius: var(--ma-radius-sm);
-  background: var(--ls-bg-primary);
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--ls-text-primary);
   font: inherit;
   font-size: var(--ls-font-size-control);
 }
 
 .all-pages-property-cell-input:focus-visible {
-  outline: 2px solid var(--ls-accent);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: none;
 }
 
 .all-pages-table .all-pages-property-cell {
@@ -12969,21 +12944,22 @@ sin superficies grises apiladas ni sombras de acento. */
    verticalmente, igual que el editor (`.block-image-line` `align-items:center`).
    `::marker` no centra sobre `<img display:block>`. Funciona Repasar + explorador.
    ===================================================================== */
-.card-question li.flashcard-image-item,
-.card-answer li.flashcard-image-item,
-.flashcard-explorer-answer li.flashcard-image-item,
-.cloze-children-notes li.flashcard-image-item {
+.card-question li:is(.flashcard-image-item, .flashcard-table-item),
+.card-answer li:is(.flashcard-image-item, .flashcard-table-item),
+.flashcard-explorer-answer li:is(.flashcard-image-item, .flashcard-table-item),
+.cloze-children-notes li:is(.flashcard-image-item, .flashcard-table-item) {
   position: relative;
   list-style: none;
   padding-left: 1.2em;
 }
-.card-question li.flashcard-image-item::before,
-.card-answer li.flashcard-image-item::before,
-.flashcard-explorer-answer li.flashcard-image-item::before,
-.cloze-children-notes li.flashcard-image-item::before {
+.card-question li:is(.flashcard-image-item, .flashcard-table-item)::before,
+.card-answer li:is(.flashcard-image-item, .flashcard-table-item)::before,
+.flashcard-explorer-answer li:is(.flashcard-image-item, .flashcard-table-item)::before,
+.cloze-children-notes li:is(.flashcard-image-item, .flashcard-table-item)::before {
   content: "•";
   position: absolute;
-  left: 0;
+  /* Compensa el padding-left del li para alinear con el marcador nativo. */
+  left: -1.2em;
   top: 50%;
   transform: translateY(-50%);
   line-height: 1;
@@ -13204,7 +13180,6 @@ sin superficies grises apiladas ni sombras de acento. */
 #app .sidebar-footer {
   flex: none;
   padding: 8px 10px;
-  border-top: 1px solid var(--ls-border-color);
 }
 
 #app .sidebar-left.is-collapsed {
@@ -13250,9 +13225,6 @@ sin superficies grises apiladas ni sombras de acento. */
 :root:is([data-theme], :not([data-theme])) #app .sidebar-nav,
 :root:is([data-theme], :not([data-theme])) .pdf-library {
   border-right: 2px solid var(--ls-divider-color);
-}
-:root:is([data-theme], :not([data-theme])) #app .sidebar-footer {
-  border-top: 1px solid var(--ls-divider-color);
 }
 :root:is([data-theme], :not([data-theme])) .pdf-reader-toolbar {
   border-bottom: 1px solid var(--ls-divider-color);

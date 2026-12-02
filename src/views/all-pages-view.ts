@@ -22,6 +22,7 @@ import {
 import {
   ALL_PAGES_COLUMNS,
   ALL_PAGES_COLUMN_IDS,
+  ALL_PAGES_PROPERTY_MIN_WIDTH,
   ALL_PAGES_TITLE_FIT_MIN,
   persistAllPagesViewConfig,
   readAllPagesViewConfig,
@@ -154,6 +155,20 @@ let allPagesSearchTimer: number | null = null;
 let allPagesViewConfig: AllPagesViewConfig = readAllPagesViewConfig();
 let allPagesColumnWidths: Record<string, number> = allPagesViewConfig.widths;
 let allPagesRenderedWidths: Record<string, number> = { ...allPagesColumnWidths };
+/** Tras el primer arrastre/tecla se respetan los anchos exactos. El reparto
+ *  que rellena el ancho visible solo se aplica antes de que el usuario toque
+ *  ninguna columna; si no, la columna arrastrada "rebota" al soltarla. */
+let allPagesWidthsArePrecise = false;
+
+function enablePreciseAllPagesWidths(): void {
+  if (allPagesWidthsArePrecise) return;
+  for (const id of visibleAllPagesColumns()) {
+    allPagesColumnWidths[id] = allPagesRenderedWidths[id]
+      ?? allPagesColumnWidths[id]
+      ?? ALL_PAGES_PROPERTY_MIN_WIDTH;
+  }
+  allPagesWidthsArePrecise = true;
+}
 
 function removeAllPagesPropertyColumn(key: string): void {
   const id = allPagesPropertyColumnId(key);
@@ -188,7 +203,8 @@ function visibleAllPagesColumns(): AllPagesColumnId[] {
 }
 
 function minAllPagesWidth(id: AllPagesColumnId): number {
-  return ALL_PAGES_COLUMNS.find((column) => column.id === id)?.minWidth ?? 120;
+  return ALL_PAGES_COLUMNS.find((column) => column.id === id)?.minWidth
+    ?? ALL_PAGES_PROPERTY_MIN_WIDTH;
 }
 
 function primaryAllPagesSort(): AllPagesSort {
@@ -493,11 +509,27 @@ function fittedAllPagesWidths(
 export function applyAllPagesColumnWidths(): void {
   const table = document.getElementById("all-pages-table") as HTMLTableElement | null;
   if (!table) return;
-  const available = Math.max(0, allPagesTableAvailableWidth(table) - 44);
-  // Siempre se ajustan al ancho visible, también cuando el usuario ha
-  // redimensionado columnas: así la tabta nunca se queda corta a la derecha
-  // ni deja un hueco a la derecha en ventanas anchas.
-  allPagesRenderedWidths = fittedAllPagesWidths(available);
+  if (allPagesWidthsArePrecise) {
+    const widths: Record<string, number> = {};
+    let total = 44;
+    for (const id of visibleAllPagesColumns()) {
+      const width = Math.max(
+        minAllPagesWidth(id),
+        Math.min(1200, Math.round(allPagesColumnWidths[id] ?? ALL_PAGES_PROPERTY_MIN_WIDTH))
+      );
+      widths[id] = width;
+      total += width;
+    }
+    allPagesRenderedWidths = widths;
+    // Con table-layout:fixed, un <colgroup> más estrecho que la tabla se
+    // estira solo. Fijar el ancho de la tabla al de las columnas evita ese
+    // rebote y deja el desplazamiento horizontal al contenedor si hace falta.
+    table.style.width = `${total}px`;
+  } else {
+    const available = Math.max(0, allPagesTableAvailableWidth(table) - 44);
+    allPagesRenderedWidths = fittedAllPagesWidths(available);
+    table.style.width = "";
+  }
   table.querySelectorAll<HTMLTableColElement>("colgroup col[data-col]").forEach((col) => {
     const id = col.dataset.col;
     if (id === "add-column") {
@@ -563,6 +595,7 @@ document.addEventListener("keydown", (event) => {
   if (!isAllPagesColumnId(id)) return;
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   event.preventDefault();
+  enablePreciseAllPagesWidths();
   const delta = event.key === "ArrowRight" ? 20 : -20;
   allPagesColumnWidths[id] = Math.max(
     minAllPagesWidth(id),
@@ -580,6 +613,7 @@ document.addEventListener("pointerdown", (event) => {
   const id = target.dataset.col;
   if (!isAllPagesColumnId(id)) return;
   event.preventDefault();
+  enablePreciseAllPagesWidths();
   const startX = event.clientX;
   const startWidth = allPagesRenderedWidths[id];
   target.setPointerCapture(event.pointerId);

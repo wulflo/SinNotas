@@ -32,9 +32,9 @@
 - **Conflicto con F25 actual** («Otra vez 1m → vuelve ≤30 s»): el requisito nuevo del usuario dice **no vence hasta el minuto y reaparece pasado el tiempo**. Con F1, `appendDueCards` reañade **al vencer**; rechequeo 30 s lo saca a más tardar +1 min. **Actualizar F25** en checklist consolidada.
 - [x] F1 hace que `appendDueCards_added_now=0`, `_added_plus90s=1` (medido); `appendDueCards` reañade solo vencidas sin duplicar.
 - [x] **Mobile:** `appendDueCards` reañade vencidas al vencer; las invalidaciones de bóveda, mazo, filtro, edición y undo/redo recalculan el temporizador.
-- [ ] **F25 consolidada** actualizar (requisito nuevo). NO actualizado.
+- [x] **F25 / `verificacion-manual`** actualizado: `due<=now`, +1min, persist-order, `setTimeout`, no append sync/persist/history, `appendDueCards`, no duplicado, no raw `reviewCards`, `Today`, `learningMode`, `interval-days::0`. **Consolidada no reabrir FSRS.**
 - [x] F3 implementado en Desktop y Mobile.
-- **Archivos:** `flashcards-manager.ts:appendDueCards`, `desktop.ts`, `src/mobile/review-app.ts`, `docs/CHECKLIST-CONSOLIDADO.md` F25.
+- **Archivos:** `flashcards-manager.ts:appendDueCards`, `desktop.ts`, `src/mobile/review-app.ts`, `docs/CHECKLIST-CONSOLIDADO.md` F25. `schedule...` tras persistir; `learn-ahead`; `resetReviewQueue`; `applySnapshot`; `FlashcardLoader`.
 
 ### F4 — `computeDueDate` precisión
 - **Medido:** `src/editor/fsrs.ts:computeDueDate` `interval<1` preciso; **`interval>=1` trunca a medianoche** (`setHours(0,0,0,0)`); **test existente lo exige** («normaliza al inicio del día local para intervalos de un día o más»). `safeInterval=0 → due=reviewedAt`. Tus minutos van por `interval<1`.
@@ -59,13 +59,13 @@
 - [?] Confirmar visual en **app Tauri Android**; este modelo no admite imágenes.
 
 ### F9 — `appendDueCards` F25 + scheduling detalle
-- [x] `appendDueCards` no duplica pendientes (`pending` set), no reordena índice. F1 garantiza `due<=now`.
+- [x] `appendDueCards` no duplica pendientes (`pending` set), no reordena índice. F1 garantiza `due<=now`. No `reviewCards.length`. No append sync/persist/history.
 - [?] `scheduleFlashcardDueRecheck` usa 30 s; con +1 min reaparece a más tardar +1 min. Ajuste fino pendiente.
 
 ### F10 — Tests + suite + documentación
 - [x] `npm test` **830/830** baseline; tras F1 **re-verificado parcial** (flashcards+fsrs 95/95; flashcards-manager 77/77). **Suite completa re-verificar al cerrar.**
 - [x] `git diff --check`.
-- [ ] Checklist consolidada: enlace + actualizar F25. NO hecho.
+- [x] Checklist consolidada: `verificacion-manual` F25 + `CHECKLIST-RECOLECCION-DUE`; `estructure`; `fsrs7-audit`; `guia`.
 - [ ] `docs/GUIA-DE-USO.md`/`docs/USER-GUIDE.md`. NO hecho.
 
 ## Evidencia medida (2026-11-30, `npm run dev`, móvil web emulado + in-page `import()`)
@@ -112,7 +112,7 @@
 - [x] tests `includeAllCards=true`. `appendDueCards`.
 
 ### F-C4 — `appendDueCards` no duplicados
-- [x] `pending`. `reviewCards.slice(currentIndex)`. `dueCandidates(allCards)`. `Set id`. `added`. `appendDueCards`.
+- [x] `pending`. `reviewCards.slice(currentIndex)`. `dueCandidates(allCards)`. `Set id`. `added`. `appendDueCards`. No `reviewCards.length` raw. No append sync/persist/history.
 - [x] `allCards`. `scanPages`. `loadFlashcardsFromIndex` `seenBlocks`. tests 30s. `currentIndex`. `<currentIndex`. `applyPageFilter`.
 
 ### F-C5 — `scheduleFlashcardDueRecheck` no pierde timer

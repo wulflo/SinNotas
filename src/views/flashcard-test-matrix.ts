@@ -18,6 +18,7 @@ export const reviewCss = readFileSync(`${root}src/mobile/mobile.css`, "utf8");
 
 export const IMAGE_SOURCE = "assets/foto.png";
 export const IMAGE_TEXT = "texto debajo de la imagen";
+export const TABLE_TEXT = "Celda 1";
 
 export const CARD_VARIANTS = ["basic-hash", "cloze", "occlusion"] as const;
 export type CardVariant = (typeof CARD_VARIANTS)[number];
@@ -28,6 +29,15 @@ function imageChild(): BlockNode {
     type: "image",
     content: `${IMAGE_SOURCE}\n${IMAGE_TEXT}`,
     imageAlt: "foto",
+    children: [],
+  };
+}
+
+function tableChild(): BlockNode {
+  return {
+    id: "child-table",
+    type: "text",
+    content: `| Columna 1 | Columna 2 |\n| --- | --- |\n| ${TABLE_TEXT} | Celda 2 |`,
     children: [],
   };
 }
@@ -76,6 +86,14 @@ export function cardsForVariant(variant: CardVariant): Flashcard[] {
 /** Todas las variantes con sus tarjetas, para no olvidar ninguna al ampliar. */
 export function everyCardVariant(): Array<{ variant: CardVariant; cards: Flashcard[] }> {
   return CARD_VARIANTS.map((variant) => ({ variant, cards: cardsForVariant(variant) }));
+}
+
+/** Variantes con un bullet hijo que contiene una tabla Markdown. */
+export function tableCardsForVariant(variant: CardVariant): Flashcard[] {
+  const page = pageForVariant(variant);
+  page.blocks[0].children = [tableChild()];
+  const manager = new FlashcardsManager();
+  return manager.scanVault([page], "new-first");
 }
 
 export const OCCLUSION_MODES = ["hide-one", "hide-all"] as const;

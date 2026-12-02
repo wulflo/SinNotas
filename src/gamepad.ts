@@ -1,5 +1,5 @@
 /**
- * Soporte de gamepad para flashcards (estilo contanki, sin dependencias).
+ * Soporte de gamepad para flashcards (sin dependencias).
  *
  * - Presets de los mandos más populares: etiquetan los botones según el mando
  *   para que el mapeo sea entendible (A/B/X/Y, ✕/○/□/△, B/A/Y/X...).
