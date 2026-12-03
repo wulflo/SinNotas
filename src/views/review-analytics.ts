@@ -93,7 +93,8 @@ export function buildReviewAnalytics(
   for (const entry of entries) {
     if (entry.state !== "applied") continue;
     const day = parseDay(entry.date);
-    if (!day || day > now) continue;
+    // Compara por día local, no `day(noon) > now` (antes de mediodía contaba falso futuro).
+    if (!day || entry.date > todayKey) continue;
     days.add(entry.date);
     if (entry.date === todayKey) reviewsToday += 1;
     const weekday = day.getDay();
@@ -175,20 +176,21 @@ export function statsReferenceForYear(year: number, now: Date = new Date()): Dat
  */
 export function buildReviewAnalyticsFromStats(
   counters: readonly ReviewStatsDay[],
-  now: Date = new Date(),
-  year: number = now.getFullYear()
+  reference: Date = new Date(),
+  year: number = reference.getFullYear()
 ): ReviewAnalytics {
   const days = new Set<string>();
   const weekdayCounts = new Map<number, number>();
   const monthCounts = new Map<number, number>();
   const hourCounts = new Map<number, number>();
-  const todayKey = localDateKey(now);
+  const todayKey = localDateKey(reference);
   let reviewsToday = 0;
   let totalReviews = 0;
 
   for (const counter of counters) {
     const day = parseDay(counter.date);
-    if (!day || day > now) continue;
+    // Compara por día local; no reinterpreta horas UTC ni descarta hoy antes de mediodía.
+    if (!day || counter.date > todayKey) continue;
     for (let hour = 0; hour < counter.hours.length; hour += 1) {
       const bin = counter.hours[hour];
       if (!bin) continue;
@@ -227,15 +229,15 @@ export function buildReviewAnalyticsFromStats(
     shortestStreak = shortestStreak === 0 ? run : Math.min(shortestStreak, run);
   }
 
-  const today = localDateKey(now);
-  let cursor = days.has(today) ? new Date(now) : addDays(now, -1);
+  const today = todayKey;
+  let cursor = days.has(today) ? new Date(reference) : addDays(reference, -1);
   let currentStreak = 0;
   while (days.has(localDateKey(cursor))) {
     currentStreak += 1;
     cursor = addDays(cursor, -1);
   }
 
-  const sinceKey = localDateKey(addDays(now, -29));
+  const sinceKey = localDateKey(addDays(reference, -29));
   const activeDays30 = sortedDays.filter((day) => day >= sinceKey && day <= today).length;
 
   return {

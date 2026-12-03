@@ -6,6 +6,7 @@ import {
   buildReviewHeatmapYearFromStats,
   defaultHeatmapStart,
   reviewHeatmapCountsFromStats,
+  reviewHeatmapEntriesFromStats,
 } from "./review-heatmap";
 import type { ReviewStatsDay } from "../editor/review-stats";
 
@@ -129,6 +130,21 @@ describe("review heatmap — desde stats anónimas", () => {
     expect(counts.get("2026-01-04")).toBe(5);
     expect(counts.get("2026-01-05")).toBe(1);
     expect(counts.has("2026-01-06")).toBe(false);
+  });
+
+  it("F7.2 reviewHeatmapEntriesFromStats devuelve entradas desde stats anónimas", () => {
+    const entries = reviewHeatmapEntriesFromStats([
+      statDay("2026-01-04", 4, 0, "dev-a"),
+      statDay("2026-01-04", 1, 0, "dev-b"),
+      statDay("2026-01-05", 2, 1),
+      statDay("2026-01-06", 1, 1),
+    ]);
+    expect(entries).toEqual([
+      { date: "2026-01-04", count: 5, level: 3 },
+      { date: "2026-01-05", count: 1, level: 1 },
+    ]);
+    // Ninguna entrada contiene identidad de tarjeta ni ring.
+    expect(entries.every((e) => !("cardId" in e) && !("pageId" in e))).toBe(true);
   });
 
   it("buildReviewHeatmapYearFromStats aplica niveles sobre el neto", () => {

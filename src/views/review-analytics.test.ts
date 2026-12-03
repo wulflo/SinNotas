@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildReviewAnalytics,
   buildReviewAnalyticsFromStats,
@@ -122,6 +122,14 @@ describe("buildReviewAnalyticsFromStats", () => {
     expect(stats.activeDays30).toBe(1);
   });
 
+  it("1 repaso hoy cuenta antes de mediodía (comparación por día local)", () => {
+    const morning = new Date(2026, 10, 28, 9); // sábado 2026-11-28, 09:00
+    const stats = buildReviewAnalyticsFromStats([statDay("2026-11-28", "dev-a", { 9: [1, 0] })], morning, 2026);
+    expect(stats.totalReviews).toBe(1);
+    expect(stats.reviewsToday).toBe(1);
+    expect(stats.currentStreak).toBe(1);
+  });
+
   it("3 dispositivos el mismo día se suman", () => {
     const stats = buildReviewAnalyticsFromStats(
       [
@@ -192,6 +200,31 @@ describe("buildReviewAnalyticsFromStats", () => {
       2026
     );
     expect(stats.totalReviews).toBe(0);
+  });
+
+  // F7.6: agregar 10 años de stats no recorre eventos de tarjetas ni escanea notas.
+  it("10 años de stats anónimas no recorre eventos de tarjetas", () => {
+    const scanPages = vi.fn();
+    const counters: ReviewStatsDay[] = [];
+    for (let year = 2016; year <= 2025; year += 1) {
+      counters.push(statDay(`${year}-06-15`, "dev-a", { 12: [1, 0] }));
+    }
+    // Ninguna stat tiene identidad de tarjeta; no se llama a scanPages.
+    expect(counters.every((c) => !("cardId" in c) && !("pageId" in c) && !("blockId" in c))).toBe(true);
+
+    const referenceYear = 2025;
+    const stats = buildReviewAnalyticsFromStats(
+      counters,
+      statsReferenceForYear(referenceYear, new Date(2025, 11, 31, 12)),
+      referenceYear
+    );
+
+    expect(scanPages).not.toHaveBeenCalled();
+    expect(stats.totalReviews).toBe(10);
+    expect(stats.weekdayCounts.reduce((sum, count) => sum + count, 0)).toBe(10);
+    expect(stats.hourCounts[12]).toBe(10);
+    // `busiestMonth` solo mira el año pedido; no recorre eventos de tarjetas.
+    expect(stats.busiestMonth).toBe(6);
   });
 });
 

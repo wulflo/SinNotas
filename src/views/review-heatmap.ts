@@ -116,6 +116,18 @@ export function buildReviewHeatmapYear(
   return buildReviewHeatmapYearFromCounts(counts, requestedStart, requestedEnd);
 }
 
+/**
+ * F7.2: entradas de heatmap a partir de stats anónimas. No expande eventos ni
+ * lee el ring.
+ */
+export function reviewHeatmapEntriesFromStats(
+  counters: readonly ReviewStatsDay[]
+): ReviewHeatmapDay[] {
+  return [...reviewHeatmapCountsFromStats(counters).entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([date, count]) => ({ date, count, level: levelFor(count) }));
+}
+
 /** Cinta anual a partir de los contadores anónimos; no toca el ring. */
 export function buildReviewHeatmapYearFromStats(
   counters: readonly ReviewStatsDay[],

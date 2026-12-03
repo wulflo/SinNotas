@@ -214,7 +214,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
 | `kanban-view.ts`, `kanban-cleanup.ts`, `journals-view.ts` | Tareas y diarios. Ver §10. |
-| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` | Actividad, quipu y estadísticas. `review-analytics.ts`: `buildReviewAnalytics(entries)`, `buildReviewAnalyticsFromStats(counters, reference, year)`, `statsDayNet`, `statsReferenceForYear`. `review-heatmap.ts`: `buildReviewHeatmapYear`, `buildReviewHeatmapYearFromStats`, `reviewHeatmapCountsFromStats`, `buildReviewHeatmapQuipu`, `buildReviewHeatmapQuipuFromMonths`. Pruebas: `review-analytics.test.ts`, `review-heatmap.test.ts`. |
+| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` | Actividad, quipu y estadísticas. `review-analytics.ts`: `buildReviewAnalytics(entries)`, `buildReviewAnalyticsFromStats(counters, reference, year)`, `statsDayNet`, `statsReferenceForYear`. `review-heatmap.ts`: `buildReviewHeatmapYear`, `buildReviewHeatmapYearFromStats`, `reviewHeatmapCountsFromStats`, `reviewHeatmapEntriesFromStats`, `buildReviewHeatmapQuipu`, `buildReviewHeatmapQuipuFromMonths`. Pruebas: `review-analytics.test.ts`, `review-heatmap.test.ts`. |
 | `pomodoro-beads.ts` | `buildPomodoroBeads()`, `renderPomodoroBeads()`, `beadPosition()`. |
 | `pomodoro-headbar.ts` | `pomodoroHeadbarState()` → `idle` / `paused` / `complete` para el icono del Pomodoro en la topbar. |
 | `card-mini-editor.ts`, `custom-select.ts`, `ui/*` | Mini-editor de tarjetas, selector personalizado y utilidades de UI. |
@@ -404,7 +404,7 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
   `…View`, y `desktop.ts` la monta en su `#view-*`.
 - **Analíticas**: `review-heatmap.ts` (`buildReviewHeatmapQuipu()`/`buildReviewHeatmapQuipuFromMonths()`:
   12 hilos, nudo rectangular por semana; el antiguo `buildReviewHeatmapSnake` no existe;
-  `buildReviewHeatmapYearFromStats()` + `reviewHeatmapCountsFromStats()` leen `review-stats.txt` sin el
+  `buildReviewHeatmapYearFromStats()` + `reviewHeatmapCountsFromStats()` + `reviewHeatmapEntriesFromStats()` leen `review-stats.txt` sin el
   ring; `review-analytics.ts` `buildReviewAnalyticsFromStats()` + `statsReferenceForYear()`),
   `review-analytics.ts`, `focus-analytics.ts`, `stats-chart.ts` (`renderStatsChart()`).
 - **`pomodoro-beads.ts`**: las 34 cuentas se generan por longitud de arco en una cápsula 220×58;
