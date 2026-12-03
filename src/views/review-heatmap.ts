@@ -1,4 +1,5 @@
 import type { ReviewProgressEvent } from "../store/review-progress";
+import type { ReviewStatsDay } from "../editor/review-stats";
 
 export interface ReviewHeatmapDay {
   date: string | null;
@@ -42,12 +43,24 @@ function addDays(date: Date, days: number): Date {
 }
 
 /**
- * Cinta anual: agrupa los repasos por mes natural en lugar de por semanas.
- * Mantiene el detalle diario pero cabe entero en el panel de productividad
- * (12 filas cortas) y no necesita scroll ni otra vista.
+ * Conteos netos por fecha derivados de las stats anónimas. No expande un
+ * evento por repaso: suma `applied − undone` por hora y dispositivo.
  */
-export function buildReviewHeatmapYear(
-  entries: readonly Pick<ReviewProgressEvent, "date" | "state">[],
+export function reviewHeatmapCountsFromStats(
+  counters: readonly ReviewStatsDay[]
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const counter of counters) {
+    let net = 0;
+    for (const hour of counter.hours) net += Math.max(0, hour.applied - hour.undone);
+    if (net <= 0) continue;
+    counts.set(counter.date, (counts.get(counter.date) ?? 0) + net);
+  }
+  return counts;
+}
+
+function buildReviewHeatmapYearFromCounts(
+  counts: ReadonlyMap<string, number>,
   requestedStart: string,
   requestedEnd: string
 ): ReviewHeatmapMonth[] {
@@ -58,12 +71,6 @@ export function buildReviewHeatmapYear(
   const start = requested < earliest ? earliest : requested > end ? end : requested;
   const startKey = dateKey(start);
   const endKey = dateKey(end);
-
-  const counts = new Map<string, number>();
-  for (const entry of entries) {
-    if (entry.state !== "applied" || entry.date < startKey || entry.date > endKey) continue;
-    counts.set(entry.date, (counts.get(entry.date) || 0) + 1);
-  }
 
   const months: ReviewHeatmapMonth[] = [];
   const cursor = new Date(start.getFullYear(), start.getMonth(), 1, 12);
@@ -90,6 +97,36 @@ export function buildReviewHeatmapYear(
     cursor.setMonth(month + 1);
   }
   return months;
+}
+
+/**
+ * Cinta anual a partir de eventos (`date`/`state`). Se conserva para tests y
+ * compatibilidad; las superficies nuevas usan `buildReviewHeatmapYearFromStats`.
+ */
+export function buildReviewHeatmapYear(
+  entries: readonly Pick<ReviewProgressEvent, "date" | "state">[],
+  requestedStart: string,
+  requestedEnd: string
+): ReviewHeatmapMonth[] {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.state !== "applied") continue;
+    counts.set(entry.date, (counts.get(entry.date) ?? 0) + 1);
+  }
+  return buildReviewHeatmapYearFromCounts(counts, requestedStart, requestedEnd);
+}
+
+/** Cinta anual a partir de los contadores anónimos; no toca el ring. */
+export function buildReviewHeatmapYearFromStats(
+  counters: readonly ReviewStatsDay[],
+  requestedStart: string,
+  requestedEnd: string
+): ReviewHeatmapMonth[] {
+  return buildReviewHeatmapYearFromCounts(
+    reviewHeatmapCountsFromStats(counters),
+    requestedStart,
+    requestedEnd
+  );
 }
 
 /** Nudo de un quipu: una semana, teñido según los días que se estudió. */
@@ -144,7 +181,26 @@ export function buildReviewHeatmapQuipu(
   for (const entry of entries) {
     if (entry.state === "applied") studied.add(entry.date);
   }
+  return buildQuipuFromStudiedDays(months, studied);
+}
 
+/** Quipu a partir de la cinta ya construida: un día cuenta si su neto > 0. */
+export function buildReviewHeatmapQuipuFromMonths(
+  months: readonly ReviewHeatmapMonth[]
+): HeatmapQuipuResult {
+  const studied = new Set<string>();
+  for (const month of months) {
+    for (const day of month.days) {
+      if (day.date && day.count > 0) studied.add(day.date);
+    }
+  }
+  return buildQuipuFromStudiedDays(months, studied);
+}
+
+function buildQuipuFromStudiedDays(
+  months: readonly ReviewHeatmapMonth[],
+  studied: ReadonlySet<string>
+): HeatmapQuipuResult {
   const threads: HeatmapQuipuThread[] = months.map((month, monthIndex) => {
     const weeks = new Map<string, number>();
     for (const day of month.days) {

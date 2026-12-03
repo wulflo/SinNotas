@@ -188,8 +188,8 @@ import { VirtualList } from "./views/virtual-list";
 import { ConceptMapView } from "./views/concept-map-view";
 import { migrateSelect, syncCustomSelect } from "./views/custom-select";
 import {
-  buildReviewHeatmapQuipu,
-  buildReviewHeatmapYear,
+  buildReviewHeatmapQuipuFromMonths,
+  buildReviewHeatmapYearFromStats,
   defaultHeatmapStart,
 } from "./views/review-heatmap";
 import { getVisibleBlockContent, runQuery, splitTaskPrefix, type QueryResult } from "./views/query-results";
@@ -283,7 +283,10 @@ import {
   assignOcclusionGroupIds,
 } from "./editor/image-occlusion";
 import { renderMathToHtml } from "./editor/math";
-import { buildReviewAnalytics } from "./views/review-analytics";
+import {
+  buildReviewAnalyticsFromStats,
+  statsReferenceForYear,
+} from "./views/review-analytics";
 import { buildFocusAnalytics } from "./views/focus-analytics";
 import { renderStatsChart } from "./views/stats-chart";
 import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
@@ -800,12 +803,6 @@ try {
 } catch {
   localStorage.removeItem(flashcardHeatmapSettingsKey);
 }
-const flashcardPointDeltas: Record<FSRSRating, number> = {
-  1: -2, // Otra vez
-  2: 0, // Difícil
-  3: 2, // Bien
-  4: 3, // Fácil
-};
 let flashcardProgressStats: FlashcardProgressStats = {
   date: new Date().toLocaleDateString("en-CA"),
   reviewsToday: 0,
@@ -1013,7 +1010,6 @@ const chartReviewHours = document.getElementById("chart-review-hours") as HTMLEl
 const chartFocusMonths = document.getElementById("chart-focus-months") as HTMLElement | null;
 const chartFocusHours = document.getElementById("chart-focus-hours") as HTMLElement | null;
 let statsYear = new Date().getFullYear();
-let statsReviewEntries: readonly ReviewProgressEvent[] = [];
 let statsFocusEntries: readonly FocusLogEvent[] = [];
 const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTMLInputElement;
 const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLInputElement;
@@ -2183,22 +2179,15 @@ function openFocusSettings(section: FocusSettingsSection = "pomodoro"): void {
   openSettingsOverlay();
 }
 
-/** Carga los diarios del año visible sin reemplazar el diario en memoria. */
+/** Carga los diarios del año visible sin reemplazar los contadores en memoria. */
 async function loadStatsYear(year: number): Promise<void> {
   if (year === new Date().getFullYear()) {
-    statsReviewEntries = reviewProgress.getEntries();
     statsFocusEntries = getFocusEntries();
   } else {
     try {
-      const [reviews, focus] = await Promise.all([
-        Promise.resolve(reviewProgress.getRing().filter((entry) => entry.at.startsWith(String(year)))),
-        readFocusYearEntries(year),
-      ]);
-      statsReviewEntries = reviews;
-      statsFocusEntries = focus;
+      statsFocusEntries = await readFocusYearEntries(year);
     } catch (error) {
       console.warn("No se pudieron leer los registros del año:", error);
-      statsReviewEntries = [];
       statsFocusEntries = [];
     }
   }
@@ -2215,7 +2204,11 @@ statsYearNext?.addEventListener("click", () => {
 });
 
 function renderFocusStatistics(): void {
-  const review = buildReviewAnalytics(statsReviewEntries);
+  const reviewCounters = reviewProgress
+    .getStatsCounters()
+    .filter((day) => day.date.startsWith(`${statsYear}-`));
+  const reference = statsReferenceForYear(statsYear);
+  const review = buildReviewAnalyticsFromStats(reviewCounters, reference, statsYear);
   const focus = buildFocusAnalytics(statsFocusEntries);
   if (statsYearLabel) statsYearLabel.textContent = String(statsYear);
   if (statReviewsTotal) statReviewsTotal.textContent = String(review.totalReviews);
@@ -8646,7 +8639,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       taskPill.className = `task-pill ${isTodo ? "todo" : isDoing ? "doing" : "done"}`;
       taskPill.innerText = isTodo ? "TODO" : isDoing ? "DOING" : "DONE";
       taskPill.addEventListener("click", () => {
-        node.content = applyTaskCompletionReward(node.content, toggleTaskStatus(node.content));
+        node.content = toggleTaskStatus(node.content);
         void vault.savePage(page);
         renderBlocksTree();
       });
@@ -9886,7 +9879,7 @@ async function executeSlashCommand(commandId: string): Promise<void> {
   }
   if (commandId === "task") {
     setVisibleBlockContent(node, withoutCommand);
-    node.content = applyTaskCompletionReward(node.content, toggleTaskStatus(node.content));
+    node.content = toggleTaskStatus(node.content);
   } else if (commandId === "flashcard") {
     setVisibleBlockContent(node, `${withoutCommand.trim()} #card`.trim());
     ensureBlockCreatedAt(node);
@@ -11264,12 +11257,6 @@ function formatDuration(seconds: number): string {
   return `${hours}h ${minutes}m`;
 }
 
-function playCompletionProgress(): void {
-  completionProgress.classList.remove("is-active");
-  void completionProgress.offsetWidth;
-  completionProgress.classList.add("is-active");
-}
-
 completionProgress.addEventListener("animationend", () => {
   completionProgress.classList.remove("is-active");
 });
@@ -11663,7 +11650,7 @@ function ensureKanbanContentLoaded(): void {
 async function updateTaskState(task: KanbanTask, newStatus: KanbanStatus) {
   if (task.status === newStatus) return;
   const formatted = KanbanManager.formatBlockWithStatus(task.content, newStatus);
-  const newContent = applyTaskCompletionReward(task.content, formatted);
+  const newContent = formatted;
   await vault.updateBlockContent(task.pageTitle, task.blockId, newContent);
   renderKanbanBoard();
 }
@@ -12494,7 +12481,7 @@ document.getElementById("ctx-task")?.addEventListener("click", () => {
   const loc = findNodeLocation(page.blocks, contextTargetBlockId);
   if (loc) {
     const node = loc.parentList[loc.index];
-    node.content = applyTaskCompletionReward(node.content, toggleTaskStatus(node.content));
+    node.content = toggleTaskStatus(node.content);
     vault.savePage(page);
     renderBlocksTree();
   }
@@ -13892,7 +13879,6 @@ function currentLocalDate(): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-const taskCompletionPoints = 3;
 
 /**
  * Reinicia el progreso diario (repasos de hoy, tiempo de enfoque y puntos del
@@ -13927,27 +13913,6 @@ function installFlashcardDailyResetWatchers(): void {
     if (!document.hidden) resetFlashcardDailyProgress();
   });
   window.addEventListener("focus", () => resetFlashcardDailyProgress());
-}
-
-function awardProgressPoints(points: number): void {
-  if (points <= 0) return;
-  resetFlashcardDailyProgress();
-  flashcardProgressStats.points = Math.max(0, flashcardProgressStats.points + points);
-  saveFlashcardProgressStats();
-  updateFlashcardProgressPanel();
-}
-
-function applyTaskCompletionReward(previousContent: string, nextContent: string): string {
-  if (/^DONE\s+/i.test(previousContent) || !/^DONE\s+/i.test(nextContent)) {
-    return nextContent;
-  }
-  playCompletionProgress();
-  if (KanbanManager.hasCompletionReward(nextContent)) return nextContent;
-  awardProgressPoints(taskCompletionPoints);
-  showToast(
-    `${translate("Tarea completada")} · +${taskCompletionPoints} ${translate("puntos para el átomo de progreso")}`
-  );
-  return KanbanManager.markCompletionReward(nextContent);
 }
 
 function saveFlashcardProgressStats(): void {
@@ -14348,9 +14313,12 @@ function renderFlashcardHeatmap(): void {
   // Quipu colgante: cordel horizontal arriba y doce hilos verticales con un
   // nudo por semana, teñido con el acento según los días estudiados.
   const displayEnd = `${today.slice(0, 4)}-12-31`;
-  const entries = reviewProgress.getEntries();
-  const months = buildReviewHeatmapYear(entries, flashcardHeatmapStartDate, displayEnd);
-  const quipu = buildReviewHeatmapQuipu(months, entries);
+  const months = buildReviewHeatmapYearFromStats(
+    reviewProgress.getStatsCounters(),
+    flashcardHeatmapStartDate,
+    displayEnd
+  );
+  const quipu = buildReviewHeatmapQuipuFromMonths(months);
   const svgNS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNS, "svg");
   svg.setAttribute("viewBox", "0 0 260 180");
@@ -15888,18 +15856,8 @@ function applyFSRSRating(
   const result = flashcardsManager.rate(rating, persist);
   if (result) {
     // No `scheduleFlashcardDueRecheck` hasta `savePage` + `reviewProgress.record`.
-    // Si falla la escritura hay que devolver también las estadísticas: antes
-    // se sumaban aquí y el catch solo revertía el contenido del bloque.
-    const previousStats = { ...flashcardProgressStats };
-    resetFlashcardDailyProgress();
-    flashcardProgressStats.reviewsToday += 1;
-    flashcardProgressStats.totalReviews += 1;
-    flashcardProgressStats.points = Math.max(
-      0,
-      flashcardProgressStats.points + (flashcardPointDeltas[rating] ?? 0)
-    );
-    saveFlashcardProgressStats();
-    updateFlashcardProgressPanel();
+    // Las stats anónimas y el ring los escribe `record()` de forma atómica; si
+    // falla, revierte sus archivos y aquí se restaura la nota.
     const target = findReviewCardBlock(card);
     if (target) {
       const { page, block } = target;
@@ -15932,6 +15890,7 @@ function applyFSRSRating(
           if (rating === 4 && persist) launchEasyCelebration(celebrationOrigin);
           updateReviewHistoryButtons();
           renderFlashcardHeatmap();
+          renderFocusStatistics();
         })
         .catch(async (error: unknown) => {
           // Sin diario no hay deshacer posible: devuelve la tarjeta a su
@@ -15940,9 +15899,6 @@ function applyFSRSRating(
           block.content = previousContent;
           flashcardsManager.updateCardInSession(card.id, previousContent, card.id, true);
           clearFlashcardDueRecheck();
-          Object.assign(flashcardProgressStats, previousStats);
-          saveFlashcardProgressStats();
-          updateFlashcardProgressPanel();
           updateFlashcardUI();
           try {
             await vault.savePage(page, true);
@@ -15950,7 +15906,7 @@ function applyFSRSRating(
             console.error("No se pudo deshacer el repaso en la nota:", rollbackError);
             showToast(translate("No se pudo guardar el repaso. Revisa los permisos de la bóveda."));
           }
-          console.error("No se pudo guardar el repaso en .sinnotas/progress/reviews.json:", error);
+          console.error("No se pudo guardar el repaso en .sinnotas/progress/review-*.txt:", error);
           showToast(translate("No se pudo guardar el repaso. Revisa los permisos de la bóveda."));
         });
       pendingReviewSave = saveChain;
@@ -16048,25 +16004,17 @@ async function applyReviewSnapshot(
   }
 }
 
-function adjustStatsForReviewEvent(event: ReviewProgressEvent, delta: 1 | -1): void {
-  resetFlashcardDailyProgress();
-  flashcardProgressStats.totalReviews = Math.max(
-    0,
-    flashcardProgressStats.totalReviews + delta
-  );
-  if (event.date === currentLocalDate()) {
-    flashcardProgressStats.reviewsToday = Math.max(
-      0,
-      flashcardProgressStats.reviewsToday + delta
-    );
-  }
-  flashcardProgressStats.points = Math.max(
-    0,
-    flashcardProgressStats.points + (flashcardPointDeltas[event.rating] ?? 0) * delta
-  );
-  saveFlashcardProgressStats();
-  updateFlashcardProgressPanel();
+/**
+ * F5.2/F5.4: las stats ya las movió `commitUndo`/`commitRedo` en el store;
+ * solo se repinta, sin puntos ni contadores locales duplicados.
+ */
+function refreshReviewStatsViews(): void {
   renderFlashcardHeatmap();
+  if (settingsOverlay.isConnected
+    && document.querySelector<HTMLButtonElement>("[data-settings-tab].active")?.dataset.settingsTab === "focus"
+    && !document.querySelector<HTMLElement>('[data-focus-settings-content="statistics"]')?.hidden) {
+    renderFocusStatistics();
+  }
 }
 
 /**
@@ -16146,7 +16094,7 @@ async function undoLastReview(): Promise<void> {
       return;
     }
 
-    adjustStatsForReviewEvent(event, -1);
+    refreshReviewStatsViews();
     refreshFlashcardsAfterReviewChange(event, "undo");
     showToast(translate("Último repaso deshecho."));
   } finally {
@@ -16183,7 +16131,7 @@ async function redoLastReview(): Promise<void> {
       return;
     }
 
-    adjustStatsForReviewEvent(event, 1);
+    refreshReviewStatsViews();
     refreshFlashcardsAfterReviewChange(event, "redo");
     showToast(translate("Repaso rehecho."));
   } finally {

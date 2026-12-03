@@ -1,4 +1,5 @@
 import type { ReviewProgressEvent } from "../store/review-progress";
+import type { ReviewStatsDay } from "../editor/review-stats";
 
 /** Estadísticas derivadas del diario de repasos, sin tocar el texto de notas. */
 export interface ReviewAnalytics {
@@ -142,6 +143,103 @@ export function buildReviewAnalytics(
 
   return {
     totalReviews: [...weekdayCounts.values()].reduce((sum, count) => sum + count, 0),
+    reviewsToday,
+    currentStreak,
+    longestStreak,
+    shortestStreak,
+    busiestWeekday: bestKey(weekdayCounts),
+    quietestWeekday: worstKey(weekdayCounts),
+    busiestMonth: bestKey(monthCounts),
+    peakHour: bestKey(hourCounts),
+    activeDays30,
+    weekdayCounts: Array.from({ length: 7 }, (_value, index) => weekdayCounts.get(index) ?? 0),
+    monthCounts: Array.from({ length: 12 }, (_value, index) => monthCounts.get(index + 1) ?? 0),
+    hourCounts: Array.from({ length: 24 }, (_value, index) => hourCounts.get(index) ?? 0),
+  };
+}
+
+/** Neto de un día en las stats anónimas, hora a hora (`applied − undone`). */
+export function statsDayNet(day: Pick<ReviewStatsDay, "hours">): number {
+  return day.hours.reduce((total, hour) => total + Math.max(0, hour.applied - hour.undone), 0);
+}
+
+/** Referencia temporal de un año: ahora para el actual, su último día si no. */
+export function statsReferenceForYear(year: number, now: Date = new Date()): Date {
+  return year === now.getFullYear() ? now : new Date(year, 11, 31, 23, 59, 59, 999);
+}
+
+/**
+ * Analíticas a partir de los contadores anónimos (`review-stats.txt`). A
+ * diferencia de `buildReviewAnalytics(entries)`, no necesita el ring: el neto
+ * `applied − undone` ya está agregado por fecha, hora y dispositivo.
+ */
+export function buildReviewAnalyticsFromStats(
+  counters: readonly ReviewStatsDay[],
+  now: Date = new Date(),
+  year: number = now.getFullYear()
+): ReviewAnalytics {
+  const days = new Set<string>();
+  const weekdayCounts = new Map<number, number>();
+  const monthCounts = new Map<number, number>();
+  const hourCounts = new Map<number, number>();
+  const todayKey = localDateKey(now);
+  let reviewsToday = 0;
+  let totalReviews = 0;
+
+  for (const counter of counters) {
+    const day = parseDay(counter.date);
+    if (!day || day > now) continue;
+    for (let hour = 0; hour < counter.hours.length; hour += 1) {
+      const bin = counter.hours[hour];
+      if (!bin) continue;
+      const net = Math.max(0, bin.applied - bin.undone);
+      if (net === 0) continue;
+      totalReviews += net;
+      days.add(counter.date);
+      if (counter.date === todayKey) reviewsToday += net;
+      const weekday = day.getDay();
+      weekdayCounts.set(weekday, (weekdayCounts.get(weekday) ?? 0) + net);
+      if (day.getFullYear() === year) {
+        const month = day.getMonth() + 1;
+        monthCounts.set(month, (monthCounts.get(month) ?? 0) + net);
+      }
+      hourCounts.set(hour, (hourCounts.get(hour) ?? 0) + net);
+    }
+  }
+
+  const sortedDays = [...days].sort();
+  let longestStreak = 0;
+  let shortestStreak = 0;
+  if (sortedDays.length > 0) {
+    let run = 1;
+    for (let index = 1; index < sortedDays.length; index += 1) {
+      const previous = parseDay(sortedDays[index - 1])!;
+      const current = parseDay(sortedDays[index])!;
+      if (localDateKey(addDays(previous, 1)) === localDateKey(current)) {
+        run += 1;
+      } else {
+        longestStreak = Math.max(longestStreak, run);
+        shortestStreak = shortestStreak === 0 ? run : Math.min(shortestStreak, run);
+        run = 1;
+      }
+    }
+    longestStreak = Math.max(longestStreak, run);
+    shortestStreak = shortestStreak === 0 ? run : Math.min(shortestStreak, run);
+  }
+
+  const today = localDateKey(now);
+  let cursor = days.has(today) ? new Date(now) : addDays(now, -1);
+  let currentStreak = 0;
+  while (days.has(localDateKey(cursor))) {
+    currentStreak += 1;
+    cursor = addDays(cursor, -1);
+  }
+
+  const sinceKey = localDateKey(addDays(now, -29));
+  const activeDays30 = sortedDays.filter((day) => day >= sinceKey && day <= today).length;
+
+  return {
+    totalReviews,
     reviewsToday,
     currentStreak,
     longestStreak,

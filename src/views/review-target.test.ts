@@ -102,6 +102,53 @@ describe("locateReviewBlock", () => {
   });
 });
 
+describe("locateReviewBlock — F5.11 relocaliza por huella", () => {
+  const reviewedTarget = `${CONTENT}\nlast-reviewed:: ${reviewed}`;
+
+  it("insertar/borrar bullets y renombrar la nota no aplica a otra tarjeta", () => {
+    const pages2 = [
+      page("p-nota", "Nombre renombrado", [
+        block("b-9", "un bullet insertado antes"),
+        block("b-1", "B :: b #card"),
+        block("b-3", reviewedTarget),
+      ]),
+    ];
+    const ev = event("b-2", "p-nota"); // blockId viejo
+    const target = locateReviewBlock(ev, pages2, {
+      findPageByTitle: (title) => pages2.find((candidate) => candidate.title === title),
+      expected: { lastReviewDate: reviewed },
+    });
+    expect(target?.page.id).toBe("p-nota");
+    expect(target?.block.id).toBe("b-3");
+    expect(target?.block.content).toBe(reviewedTarget);
+  });
+
+  it("un evento de la tarjeta A no cae en la tarjeta B", () => {
+    const pages2 = [
+      page("p-nota", "Nota", [
+        block("b-1", "B :: b #card"),
+        block("b-2", reviewedTarget),
+      ]),
+    ];
+    const ev = event("b-1", "p-nota"); // apunta a B pero huella/instantánea de A
+    const target = locateReviewBlock(ev, pages2, {
+      findPageByTitle: (title) => pages2.find((candidate) => candidate.title === title),
+      expected: { lastReviewDate: reviewed },
+    });
+    expect(target?.block.id).toBe("b-2");
+  });
+
+  it("si la huella no existe no devuelve otra tarjeta", () => {
+    const pages2 = [page("p-nota", "Nota", [block("b-1", "B :: b #card")])];
+    const ev = event("b-1", "p-nota");
+    const target = locateReviewBlock(ev, pages2, {
+      findPageByTitle: (title) => pages2.find((candidate) => candidate.title === title),
+      expected: { lastReviewDate: reviewed },
+    });
+    expect(target).toBeNull();
+  });
+});
+
 describe("reviewCardIdForBlock", () => {
   it("sustituye solo el sufijo del bloque", () => {
     expect(reviewCardIdForBlock("fc-cloze-p-a-b-3", "b-3", "b-9")).toBe("fc-cloze-p-a-b-9");

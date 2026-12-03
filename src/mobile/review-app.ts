@@ -20,7 +20,7 @@ import { completedTasksToRemove, groupTasksByPage } from "../views/kanban-cleanu
 import { readMobileModules } from "../app-mode";
 import { getFocusEntries, loadFocusLog, recordFocusSession } from "../store/focus-log";
 import { buildFocusAnalytics } from "../views/focus-analytics";
-import { buildReviewAnalytics } from "../views/review-analytics";
+import { buildReviewAnalyticsFromStats, statsReferenceForYear } from "../views/review-analytics";
 import { renderStatsChart } from "../views/stats-chart";
 import { loadFlashcardsFromIndex } from "../views/flashcard-index-loader";
 import { buildPomodoroBeads, renderPomodoroBeads } from "../views/pomodoro-beads";
@@ -2619,9 +2619,10 @@ class MobileReviewApp {
   private async renderFocusSection(panel: HTMLElement): Promise<void> {
     await Promise.all([this.reviewProgress.load(), loadFocusLog()]);
     const reference = new Date(this.focusStatsYear, 6, 1);
-    const reviews = buildReviewAnalytics(
-      this.reviewProgress.getEntries().filter((entry) => entry.at.startsWith(String(this.focusStatsYear))),
-      reference,
+    // F5.8: analíticas desde `review-stats.txt`, no del ring de 100.
+    const reviews = buildReviewAnalyticsFromStats(
+      this.reviewProgress.getStatsCounters().filter((day) => day.date.startsWith(String(this.focusStatsYear))),
+      statsReferenceForYear(this.focusStatsYear),
       this.focusStatsYear
     );
     const focus = buildFocusAnalytics(

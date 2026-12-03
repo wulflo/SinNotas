@@ -206,7 +206,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-index-contract.ts` / `flashcard-index-loader.ts` / `flashcard-index-loader.test.ts` | Contrato y carga del índice derivado (ventanas, epochs); prueba la carga de una ventana y el escaneo único por nota. Ver §7.4. |
 | `flashcard-decks.ts` | Árbol de mazos (`buildDeckTree()`, `flattenDeckRows()`, `searchDeckTree()`). |
 | `flashcard-test-matrix.ts` | Matriz de pruebas de tarjetas: `CARD_VARIANTS`, `OCCLUSION_MODES`, `pageForVariant()`, `cardsForVariant()`, `TABLE_TEXT`, `tableCardsForVariant()` (tabla en un bullet hijo, 3 tipos de tarjeta × 2 superficies). |
-| `review-target.ts` | `findReviewCardTarget()`, `locateReviewBlock()`, `reviewCardIdForBlock()`. |
+| `review-target.ts` | `findReviewCardTarget()`, `locateReviewBlock()`, `reviewCardIdForBlock()`. F5.11: identidad derivada + huella; relocaliza por `cardFingerprint` si cambia `b-N`/título; no `card-id::`. Pruebas `review-target.test.ts`. |
 | `image-source.ts` | `createImageBlobUrl()`, `imageUrlLoads()`, `decodeImageSource()`. |
 | `virtual-list.ts` | `VirtualList<T>`, `computeVisibleRange()`. |
 | `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-filters.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey`, `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Los filtros rápidos son Solo diarios/Solo fijadas/Creadas en 7 días/Actualizadas en 7 días (ya no existe `with-blocks`). Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas, sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
@@ -214,7 +214,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
 | `kanban-view.ts`, `kanban-cleanup.ts`, `journals-view.ts` | Tareas y diarios. Ver §10. |
-| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` | Actividad, quipu y estadísticas. |
+| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` | Actividad, quipu y estadísticas. `review-analytics.ts`: `buildReviewAnalytics(entries)`, `buildReviewAnalyticsFromStats(counters, reference, year)`, `statsDayNet`, `statsReferenceForYear`. `review-heatmap.ts`: `buildReviewHeatmapYear`, `buildReviewHeatmapYearFromStats`, `reviewHeatmapCountsFromStats`, `buildReviewHeatmapQuipu`, `buildReviewHeatmapQuipuFromMonths`. Pruebas: `review-analytics.test.ts`, `review-heatmap.test.ts`. |
 | `pomodoro-beads.ts` | `buildPomodoroBeads()`, `renderPomodoroBeads()`, `beadPosition()`. |
 | `pomodoro-headbar.ts` | `pomodoroHeadbarState()` → `idle` / `paused` / `complete` para el icono del Pomodoro en la topbar. |
 | `card-mini-editor.ts`, `custom-select.ts`, `ui/*` | Mini-editor de tarjetas, selector personalizado y utilidades de UI. |
@@ -402,9 +402,11 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
 - **Vistas**: `all-pages-view.ts`, `graph-view.ts`, `pdf-view.ts`, `bibliography-view.ts`,
   `kanban-view.ts`, `journals-view.ts`. Cada vista exporta un `configure…View(host)` o una clase
   `…View`, y `desktop.ts` la monta en su `#view-*`.
-- **Analíticas**: `review-heatmap.ts` (`buildReviewHeatmapQuipu()`: 12 hilos, nudo rectangular por
-  semana; el antiguo `buildReviewHeatmapSnake` no existe), `review-analytics.ts`,
-  `focus-analytics.ts`, `stats-chart.ts` (`renderStatsChart()`).
+- **Analíticas**: `review-heatmap.ts` (`buildReviewHeatmapQuipu()`/`buildReviewHeatmapQuipuFromMonths()`:
+  12 hilos, nudo rectangular por semana; el antiguo `buildReviewHeatmapSnake` no existe;
+  `buildReviewHeatmapYearFromStats()` + `reviewHeatmapCountsFromStats()` leen `review-stats.txt` sin el
+  ring; `review-analytics.ts` `buildReviewAnalyticsFromStats()` + `statsReferenceForYear()`),
+  `review-analytics.ts`, `focus-analytics.ts`, `stats-chart.ts` (`renderStatsChart()`).
 - **`pomodoro-beads.ts`**: las 34 cuentas se generan por longitud de arco en una cápsula 220×58;
   virado escalonado de rojo→verde (enfoque), azul→verde (progresivo) y verde→rojo (descanso).
 
@@ -715,7 +717,7 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 
 ## 15. Pruebas, benchmarks y verificación
 
-- `npm test` → Vitest. Última verificación: **971 pruebas en 121 archivos** (2026-12-03), 3 tipos
+- `npm test` → Vitest. Última verificación: **985 pruebas en 121 archivos** (2026-12-03), 3 tipos
   de tarjeta × 2 superficies en la matriz (§7.5).
 - `npx tsc --noEmit`: strict, sin errores. `npm run build`: `tsc && vite build`.
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked`: últimas 161 pruebas en verde
