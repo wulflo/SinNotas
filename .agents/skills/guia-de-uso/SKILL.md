@@ -48,4 +48,4 @@ se renombra un control o se modifica un flujo visible.
 | Guía EN | `docs/USER-GUIDE.md` |
 | Visión general y atajos | `README.md` |
 | Índice técnico | skill `estructure` |
-| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md` |
+| Fases y decisiones | `docs/SinNotas.md` |

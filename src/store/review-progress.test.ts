@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   mergeReviewProgress,
@@ -7,6 +8,12 @@ import {
   type ReviewProgressEvent,
   type ReviewProgressFile,
 } from "./review-progress";
+import {
+  normalizeReviewLogEvents,
+  parseReviewLog,
+  REVIEW_LOG_MARKER,
+} from "../editor/review-log";
+import type { BlockNode, PageData } from "../types";
 
 function isoDaysAgo(days: number, extraMinutes = 0): string {
   return new Date(Date.now() - days * 86_400_000 + extraMinutes * 60_000).toISOString();
@@ -443,5 +450,94 @@ describe("ReviewProgressStore - deshacer tras una recarga", () => {
       )
     ).rejects.toBe(failure);
     expect(calls).toEqual(["apply", "persist", "rollback"]);
+  });
+});
+
+describe("ReviewProgressStore con historial en Markdown", () => {
+  const markdownStorage = new Map<string, string>();
+  const markdownLocalStorage = {
+    getItem: (key: string) => markdownStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      markdownStorage.set(key, value);
+    },
+    removeItem: (key: string) => {
+      markdownStorage.delete(key);
+    },
+    clear: () => markdownStorage.clear(),
+    key: (index: number) => [...markdownStorage.keys()][index] ?? null,
+    get length() {
+      return markdownStorage.size;
+    },
+  };
+
+  beforeEach(() => {
+    markdownStorage.clear();
+    Object.defineProperty(globalThis, "localStorage", {
+      value: markdownLocalStorage,
+      configurable: true,
+    });
+    markdownLocalStorage.setItem("sinnotas-review-log-migrated-v1", "true");
+  });
+
+  afterEach(() => {
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+
+  function makePage(): PageData {
+    const block: BlockNode = { id: "b-1", type: "text", content: "Pregunta #card", children: [] };
+    return { id: "p-1", title: "Nota", path: "pages/Nota.md", blocks: [block] };
+  }
+
+  it("record escribe el evento en el bloque y no en el JSON legacy", async () => {
+    const page = makePage();
+    const saved: PageData[] = [];
+    const store = new ReviewProgressStore({
+      getPages: () => [page],
+      savePage: async (target) => {
+        saved.push(target);
+      },
+    });
+
+    await store.record({
+      pagePath: page.path,
+      pageTitle: page.title,
+      blockId: "b-1",
+      cardId: "fc-basic-p1-b-1",
+      cardType: "basic",
+      rating: 3,
+      before: {},
+      after: { reps: 1 },
+    });
+
+    expect(page.blocks[0].content).toContain(REVIEW_LOG_MARKER);
+    expect(parseReviewLog(page.blocks[0].content).events).toHaveLength(1);
+    expect(saved).toHaveLength(1);
+    expect(localStorage.getItem("sinnotas-review-progress-v1")).toBeNull();
+  });
+
+  it("commitUndo añade el estado deshecho al log sin borrar la línea anterior", async () => {
+    const page = makePage();
+    const store = new ReviewProgressStore({
+      getPages: () => [page],
+      savePage: async () => undefined,
+    });
+    await store.record({
+      pagePath: page.path,
+      pageTitle: page.title,
+      blockId: "b-1",
+      cardId: "fc-basic-p1-b-1",
+      cardType: "basic",
+      rating: 3,
+      before: {},
+      after: { reps: 1 },
+    });
+
+    const undo = store.takeUndo()!;
+    await store.commitUndo(undo);
+
+    const rawEvents = parseReviewLog(page.blocks[0].content).events;
+    expect(rawEvents).toHaveLength(2);
+    expect(normalizeReviewLogEvents(rawEvents)).toHaveLength(1);
+    expect(normalizeReviewLogEvents(rawEvents)[0].state).toBe("undone");
   });
 });

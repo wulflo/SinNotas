@@ -247,7 +247,7 @@ scripts/benchmark-cache.sh
 # o: cargo run --release --manifest-path src-tauri/Cargo.toml --example cache_benchmark -- 5000
 ```
 
-El script imprime los milisegundos en frío/caliente y la aceleración, y borra la bóveda temporal. Consulta [docs/SinNotas.md#cache-de-metadatos-y-watcher](docs/SinNotas.md#cache-de-metadatos-y-watcher) y los resultados registrados en [docs/BENCHMARK-2026-10-29.md](docs/BENCHMARK-2026-10-29.md).
+El script imprime los milisegundos en frío/caliente y la aceleración, y borra la bóveda temporal. Consulta [docs/SinNotas.md#cache-de-metadatos-y-watcher](docs/SinNotas.md#cache-de-metadatos-y-watcher) y los resultados registrados en [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## 🏗️ Compilar desde el código
 
@@ -382,10 +382,9 @@ El backend solo acepta rutas reales dentro de la raíz activa de la bóveda. `re
 
 La guía técnica [docs/SinNotas.md](docs/SinNotas.md) cubre arquitectura, editor y bóveda, FSRS/modo Aprendizaje, mazos jerárquicos y el selector paginado de notas móvil, safe area de Android, actualizador de escritorio/Android, seguridad, rendimiento, compilación, CI/release, datos de la última release publicada y limitaciones conocidas.
 
-Checklists adicionales:
+Documentación adicional:
 
 - [Proceso de release](docs/RELEASE.md)
-- [Checklist consolidado — PDF, seguridad, bibliografía, FSRS, mazos, temas, UI, mantenimiento y rendimiento](docs/CHECKLIST-CONSOLIDADO.md)
 - [Keystores de Android](docs/KEYSTORES.md)
 
 ## 🤝 Contribuir

@@ -150,6 +150,19 @@ export function writeReviewProgressCmd(contents: string): Promise<string> {
   return invoke<string>("write_review_progress", { contents });
 }
 
+export function writeReviewOrphansCmd(contents: string): Promise<void> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<void>("write_review_orphans", { contents });
+}
+
+export function readReviewIndexCmd(deviceId?: string | null): Promise<string | null> {
+  return invoke<string | null>("read_review_index", { deviceId: deviceId ?? null });
+}
+
+export function rebuildReviewIndexCmd(deviceId?: string | null): Promise<string> {
+  return invoke<string>("rebuild_review_index", { deviceId: deviceId ?? null });
+}
+
 export function clearReviewProgressCmd(): Promise<void> {
   return invoke("clear_review_progress");
 }
@@ -160,6 +173,10 @@ export function readReviewProgressYearCmd(year: number): Promise<string | null> 
 
 export function clearReviewProgressScopeCmd(scope: string, year: number): Promise<void> {
   return invoke("clear_review_progress_scope", { scope, year });
+}
+
+export function clearReviewLogBlocksCmd(): Promise<void> {
+  return invoke("clear_review_log_blocks", {});
 }
 
 export function readFocusLogYearCmd(year: number): Promise<string | null> {

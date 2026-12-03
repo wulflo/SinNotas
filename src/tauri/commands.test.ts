@@ -12,7 +12,9 @@ import {
   readFlashcardDecksCmd,
   readNoteSnapshotsCmd,
   readPagesCachedCmd,
+  readReviewIndexCmd,
   readReviewProgressCmd,
+  rebuildReviewIndexCmd,
   renamePageCmd,
   restoreSnapshotCmd,
   savePageCmd,
@@ -22,6 +24,7 @@ import {
   writeFocusLogCmd,
   writeFlashcardDecksCmd,
   writePageRevisionsCmd,
+  writeReviewOrphansCmd,
   writeReviewProgressCmd,
 } from "./commands";
 
@@ -114,11 +117,13 @@ describe("adaptador tipado de comandos Tauri", () => {
     ]);
   });
 
-  it("progreso y mazos usan el argumento contents", async () => {
+  it("progreso, rescate y mazos usan el argumento contents", async () => {
     await writeReviewProgressCmd("{}");
+    await writeReviewOrphansCmd("{}");
     await writeFlashcardDecksCmd("{}");
     expect(invokeMock).toHaveBeenNthCalledWith(1, "write_review_progress", { contents: "{}" });
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "write_flashcard_decks", { contents: "{}" });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "write_review_orphans", { contents: "{}" });
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "write_flashcard_decks", { contents: "{}" });
   });
 
   it("el registro de enfoque usa sus propios comandos", async () => {
@@ -128,6 +133,14 @@ describe("adaptador tipado de comandos Tauri", () => {
     expect(invokeMock).toHaveBeenNthCalledWith(1, "write_focus_log", { contents: "{}" });
     expect(invokeMock).toHaveBeenNthCalledWith(2, "read_focus_log_all");
     expect(invokeMock).toHaveBeenNthCalledWith(3, "clear_focus_log");
+  });
+
+  it("índice derivado de repasos envía deviceId opcional", async () => {
+    invokeMock.mockResolvedValueOnce(null);
+    await readReviewIndexCmd("dev-1");
+    await rebuildReviewIndexCmd();
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_index", { deviceId: "dev-1" });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "rebuild_review_index", { deviceId: null });
   });
 
   it("lecturas y borrado de progreso/mazos no envían argumentos", async () => {

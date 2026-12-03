@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { escapeHtml } from "./html";
 import { renderMathToHtml } from "./math";
+import { removeReviewLogBlock } from "./review-log";
 import {
   findMarkdownTableRanges,
   type MarkdownTableModel,
@@ -158,8 +159,13 @@ export function isSystemPropertyLine(line: string): boolean {
   return systemPropertyPattern.test(line.trim());
 }
 
+/** Quita el bloque machine-owned de historial de repasos del Markdown visible. */
+export function stripReviewLogBlock(text: string): string {
+  return removeReviewLogBlock(text);
+}
+
 export function stripSystemProperties(text: string): string {
-  return text
+  return stripReviewLogBlock(text)
     .split(/\r?\n/)
     .filter((line) => !systemPropertyPattern.test(line.trim()))
     .join("\n");

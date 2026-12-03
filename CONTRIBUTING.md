@@ -426,7 +426,7 @@ If a change needs a new Tauri permission, add the narrowest scope to the relevan
 | `.github/workflows/release.yml` | Signed releases and update manifest. |
 | `.github/workflows/package-linux.yml` | Linux packages. |
 | `.github/workflows/store-msix.yml` | Microsoft Store pipeline. |
-| `docs/` | Technical reference (`SinNotas.md`), user guides, release/key store notes and feature checklists. Start with `docs/SinNotas.md` for architecture-level detail and the matching `CHECKLIST-*` before touching a subsystem. |
+| `docs/` | Technical reference (`SinNotas.md`), user guides, release/key store notes and recorded benchmarks. Start with `docs/SinNotas.md` for architecture-level detail before touching a subsystem. |
 
 Generated directories (`dist/`, `src-tauri/target/`, `src-tauri/gen/android`, `src-tauri/gen/apple`) and downloaded binaries are not committed. CI regenerates the Android project from scratch.
 

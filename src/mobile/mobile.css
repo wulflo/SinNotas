@@ -1656,13 +1656,39 @@ body.mobile-review-body {
 }
 
 .mobile-brand {
-  border: 0;
-  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 45%, var(--mobile-border));
+  background: var(--mobile-bg-elevated);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
   border-radius: 14px;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.mobile-brand:hover {
+  border-color: var(--mobile-accent);
+  background: color-mix(in srgb, var(--mobile-accent) 8%, var(--mobile-bg-elevated));
+}
+
+.mobile-brand:hover .mobile-brand-text strong,
+.mobile-brand:hover .mobile-brand-text small,
+.mobile-brand:focus-visible .mobile-brand-text strong,
+.mobile-brand:focus-visible .mobile-brand-text small,
+.mobile-brand:active .mobile-brand-text strong,
+.mobile-brand:active .mobile-brand-text small,
+.mobile-brand[aria-expanded="true"] .mobile-brand-text strong,
+.mobile-brand[aria-expanded="true"] .mobile-brand-text small {
+  color: var(--mobile-accent);
+}
+
+.mobile-brand:focus-visible {
+  outline: 2px solid var(--mobile-accent);
+  outline-offset: 2px;
 }
 
 .mobile-brand:active {
@@ -1670,7 +1696,25 @@ body.mobile-review-body {
 }
 
 .mobile-brand[aria-expanded="true"] {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-accent) 34%, transparent);
+  border-color: var(--mobile-accent);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    0 0 0 2px color-mix(in srgb, var(--mobile-accent) 34%, transparent);
+}
+
+.mobile-header .mobile-brand-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (orientation: portrait) {
+  .mobile-header .mobile-brand-text {
+    display: none;
+  }
+
+  .mobile-header .mobile-brand {
+    justify-content: center;
+  }
 }
 
 .mobile-drawer-scrim {

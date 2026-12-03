@@ -250,7 +250,7 @@ scripts/benchmark-cache.sh
 # or: cargo run --release --manifest-path src-tauri/Cargo.toml --example cache_benchmark -- 5000
 ```
 
-The script prints cold/warm milliseconds and the speedup, then deletes the temporary vault. See [docs/SinNotas.md#cache-de-metadatos-y-watcher](docs/SinNotas.md#cache-de-metadatos-y-watcher) and the recorded results in [docs/BENCHMARK-2026-10-29.md](docs/BENCHMARK-2026-10-29.md).
+The script prints cold/warm milliseconds and the speedup, then deletes the temporary vault. See [docs/SinNotas.md#cache-de-metadatos-y-watcher](docs/SinNotas.md#cache-de-metadatos-y-watcher) and the recorded results in [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## 🏗️ Building from source
 
@@ -385,10 +385,9 @@ New to Sin Notas? Start with the end-user guide in your language:
 
 The technical guide [docs/SinNotas.md](docs/SinNotas.md) covers architecture, the editor and vault, FSRS/Learning mode, hierarchical decks and the paginated mobile notes selector, Android safe area, the desktop/Android updater, security, performance, build and CI/release steps, latest published release data and known limitations.
 
-Additional checklists:
+Additional documentation:
 
 - [Release process](docs/RELEASE.md)
-- [Consolidated checklist — PDF, security, bibliography, FSRS, decks, themes, UI, maintenance and performance](docs/CHECKLIST-CONSOLIDADO.md)
 - [Android keystores](docs/KEYSTORES.md)
 
 ## 🤝 Contributing

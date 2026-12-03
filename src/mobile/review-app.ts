@@ -441,7 +441,10 @@ class MobileReviewApp {
   private readonly manager = new FlashcardsManager();
   private readonly vault = new VaultStore();
   private readonly history = new DocumentHistory();
-  private readonly reviewProgress = new ReviewProgressStore();
+  private readonly reviewProgress = new ReviewProgressStore({
+    getPages: () => this.vault.getPages(),
+    savePage: (page) => this.vault.savePage(page, true),
+  });
   private readonly historySeeded = new Set<string>();
   private readonly imageUrls = new Map<string, string>();
   private readonly imageFallbackUrls = new Map<string, string>();
@@ -5101,7 +5104,7 @@ class MobileReviewApp {
     this.refs.type.hidden = false;
     // La nota se muestra junto al bloque parental, como en Desktop.
     this.refs.source.hidden = true;
-    this.refs.fsrs.hidden = false;
+    this.refs.fsrs.hidden = true;
     this.refs.parent.hidden = true;
     this.refs.parent.textContent = "";
     const historyPage = this.currentHistoryPage();

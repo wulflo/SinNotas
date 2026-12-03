@@ -11,7 +11,7 @@ Propósito: que un cambio en la capa Tauri respete el modelo de permisos, el vau
 
 ## 1. Configuración y CSP
 
-- `src-tauri/tauri.conf.json` es la fuente de verdad; los perfiles por plataforma van en sus secciones. No relajar la CSP para permitir portadas remotas: la decisión del repo es validar hosts en código y dejar que Tauri bloquee las remotas (§A1 del checklist consolidado). Única excepción documentada: `img-src https://covers.openlibrary.org` (validada en `bibliography_lookup.rs`), sin abrir `connect-src`.
+- `src-tauri/tauri.conf.json` es la fuente de verdad; los perfiles por plataforma van en sus secciones. No relajar la CSP para permitir portadas remotas: la decisión del repo es validar hosts en código y dejar que Tauri bloquee las remotas (§A1 de la decisión registrada en `docs/SinNotas.md`). Única excepción documentada: `img-src https://covers.openlibrary.org` (validada en `bibliography_lookup.rs`), sin abrir `connect-src`.
 - `vite.config.ts` decide `desktop` vs `flashcards` con `VITE_APP_MODE` / `TAURI_ENV_PLATFORM`. Un cambio aquí afecta al APK de repaso.
 - Verificar siempre con `npm run build` y `cargo check --manifest-path src-tauri/Cargo.toml --lib`.
 
@@ -93,4 +93,4 @@ La auditoría de cierre de la fase de UI de Flashcards no añadió comandos, cap
 
 ## Referencias
 
-`src-tauri/src/lib.rs`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src/desktop.ts`, `src/types.ts`, `docs/CHECKLIST-CONSOLIDADO.md`, `docs/RELEASE.md`, `docs/KEYSTORES.md`.
+`src-tauri/src/lib.rs`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src/desktop.ts`, `src/types.ts`, `docs/SinNotas.md`, `docs/RELEASE.md`, `docs/KEYSTORES.md`.

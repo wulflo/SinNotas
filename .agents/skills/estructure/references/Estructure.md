@@ -70,10 +70,8 @@ de Desktop. El cambio entre ellas es solo por consola (`sinNotas.emulateMobile` 
 | `README.md` | Visión general, features, quick start, atajos y build por plataforma. | Primer contacto. |
 | `docs/SinNotas.md` | Guía técnica y estado: fases, decisiones, comandos. | Contexto histórico. |
 | `docs/GUIA-DE-USO.md` / `docs/USER-GUIDE.md` | Guía de usuario (es/en), pantalla por pantalla. | Cómo se usa, no dónde está. |
-| `docs/CHECKLIST-CONSOLIDADO.md` | Trazabilidad de ejecución de fases. | Por qué se hizo algo. |
-| `docs/CHECKLIST-RECOLECCION-DUE.md` | F0–F10 del recolector due-time. | Due-time. |
 | `docs/RELEASE.md`, `docs/KEYSTORES.md` | Publicación y firma. | Release / APK. |
-| `docs/BENCHMARK-2026-10-29.md`, `docs/BENCHMARK-FLASHCARDS-2026-11-29.md` | Rendimiento y caché. | Rendimiento. |
+| `docs/BENCHMARK.md`, `docs/BENCHMARK-FLASHCARDS.md` | Rendimiento y caché. | Rendimiento. |
 
 ---
 
@@ -158,7 +156,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | Archivo | Responsabilidad / símbolos |
 | :--- | :--- |
 | `tree-engine.ts` | Outliner: `generateId()`, `cloneTree()`, `findNodeLocation()`, `getFlatVisibleBlocks()`, `removeBlocks()`, `insertBlockAfter()`, `indentBlocks()`, `moveBlocksTo()`, `deleteOrMergeBlock()`, `toggleTaskStatus()`, `applyFormatting()`, `toggleCollapse()`. |
-| `markdown.ts` | `renderMarkdownToHtml()`, `renderMarkdownTableToHtml()`, `renderInlineToSafeHtml()`, `sanitizeHtml()`, `stripCardTag()`, `isSystemPropertyLine()`, `stripSystemProperties()`. |
+| `markdown.ts` | `renderMarkdownToHtml()`, `renderMarkdownTableToHtml()`, `renderInlineToSafeHtml()`, `sanitizeHtml()`, `stripCardTag()`, `isSystemPropertyLine()`, `stripSystemProperties()`, `stripReviewLogBlock()`. `stripSystemProperties()` también oculta el log de repasos. |
 | `markdown-table.ts` | `findMarkdownTableRanges()`, `editMarkdownTable()`, `editMarkdownTableCell()`, `serializeMarkdownTable()`. |
 | `fsrs.ts` | `defaultFSRSParams`, `FSRS7_WEIGHT_COUNT` (34), `computeDueDate()`, `FSRSEngine`, `DAY_MS`. |
 | `fsrs-settings.ts` | `loadFSRSParameters()`, `saveFSRSParameters()`, `normalizeFSRSParameters()`, `parseLearningSteps()`, `formatLearningSteps()`. Clave `FSRS_SETTINGS_KEY`. |
@@ -166,10 +164,11 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `occlusion-editor-contract.ts` | `OCCLUSION_EDITOR_FEATURES`, `missingOcclusionEditorFeatures()`. Contrato compartido Desktop/Mobile. |
 | `image-attachment.ts` | `parseImageAttachment()`, `buildAttachmentMarkdown()`, `resolveEditedAttachment()`, `isInlineImageSource()`. |
 | `image-bytes.ts` | `detectRasterImageMime()`, `normalizeRasterImageFile()`. |
-| `flashcard-markers.ts` | `splitBlockProperties()`, `isFlashcardBlockContent()`, `removeFlashcardMarkers()`. Única primitiva de borrado de marcadores. |
+| `flashcard-markers.ts` | `splitBlockProperties()`, `isFlashcardBlockContent()`, `removeFlashcardMarkers()`. `splitBlockProperties()` saca el bloque de historial del texto visible y lo conserva como metadata para serializar. Única primitiva de borrado de marcadores. |
 | `flashcard-target.ts` | `resolveCardTargetIds()`. |
 | `rating-keys.ts` | `DEFAULT_RATING_KEYS`, `normalizeRatingKeys()`. |
 | `history.ts` | `DocumentHistory` (undo/redo de la nota). |
+| `review-log.ts` | Formato v1 del historial dentro de Markdown: `REVIEW_LOG_MARKER`, `REVIEW_LOG_OPEN`, `REVIEW_LOG_CLOSE`, `ReviewLogEvent`, `isReviewLogEvent()`, `parseReviewLog()`, `normalizeReviewLogEvents()`, `setReviewLogEvents()`, `removeReviewLogBlock()`. Parser/serializer tolerante que conserva BOM, CRLF/LF y texto exterior; el serializer conserva todas las líneas y el dedupe se hace en `normalizeReviewLogEvents()`. El evento no guarda `pagePath`, `pageTitle` ni contenido. |
 | `html.ts`, `math.ts`, `url-safety.ts` | `escapeHtml()`, `renderMathToHtml()`, `sanitizeRemoteImageUrl()`, `isAllowedRemoteImageUrl()`, `resolveAllowedRemoteImageUrl()`. |
 | `paste-sanitizer.ts`, `plain-text-paste.ts` | `sanitizePastedHtmlToMarkdown()`, `insertPlainTextAtSelection()`. |
 | `note-search.ts`, `note-scroll-nav.ts`, `scroll-restore.ts`, `scroll-restore.test.ts` | Búsqueda en bloques plegados, navegación de scroll, `isUserScrollKey()`, `scrollTopPreservingAnchor()`. |
@@ -184,7 +183,8 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-decks.ts` | `FlashcardDeckRepository` y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`). |
 | `flashcard-deck-storage.ts` | `FLASHCARD_DECKS_INTERNAL_PATH`, persistencia en `.sinnotas/flashcards/decks.json`. |
 | `flashcard-index-store.ts` | `FlashcardIndexStore`, `entriesFromPage()` (índice derivado Fase 7). |
-| `review-progress.ts` | `ReviewProgressStore`, `parseReviewProgress()`, `mergeReviewProgress()`, `readReviewYearEntries()`, `persistReviewSnapshotTransition()`. Shards mensuales y rollback compensatorio de undo/redo. |
+| `review-progress.ts` | `ReviewProgressStore`, `ReviewProgressStoreOptions`, `loadFromMarkdown()`, `refreshIndex()`, `parseReviewProgress()`, `mergeReviewProgress()`, `readReviewYearEntries()`, `persistReviewSnapshotTransition()`. Con opciones lee índice Markdown, escribe eventos en la nota y revierte por evento fallido; sin opciones mantiene el camino legacy de shards para tests/demo. |
+| `review-log-migration.ts` | `convertLegacyReviewEvent()`, `buildReviewLogMigration()`. Migración única del diario JSON al log Markdown; devuelve updates y orphans sin tocar notas. |
 | `focus-log.ts` | `loadFocusLog()`, `recordFocusSession()`, `clearFocusLogScope()`, `readFocusYearEntries()`. |
 | `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
 
@@ -226,6 +226,7 @@ Ver §14 (Mobile), §12 (servicios) y §11 (UI). `review/card-editor.ts` exporta
 | `metadata_cache.rs` | Caché de metadatos y arranque (`is_metadata_only_boot`). |
 | `src-tauri/examples/cache_benchmark.rs` | Benchmark de arranque frío/caliente de la caché de metadatos. |
 | `repetition_index.rs` | Índice derivado de flashcards (Fase 7): `CardIndexEntry`, `card_id()`, `fingerprint()`, `entries_from_blocks()`. |
+| `review_index.rs` | Índice derivado del historial: `ReviewIndexFile`, `parse_review_log()`, `rebuild_from_storage()`, `load_from_storage()`. Lee los bloques `SINNOTAS-REVIEW-LOG:v1` de las notas. |
 | `content_search.rs` | `search_content` paginado. |
 | `remote_image.rs` | `fetch_remote_image` con IP fijada y validación. |
 | `bibliography_lookup.rs` | `bibliography_lookup` (DOI/ISBN). |
@@ -574,7 +575,7 @@ generado por `review-app.ts`.
 
 | Módulo | Comandos |
 | :--- | :--- |
-| `lib.rs` | `vault_sync_state`, `read_pages_cached`, `graph_links`, `pick_vault_root`, `load_vault`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `clear_review_progress`, `read_review_progress_all`, `write_review_progress`, `read_review_progress_year`, `clear_review_progress_scope`, `read_focus_log_all`, `write_focus_log`, `clear_focus_log`, `read_focus_log_year`, `clear_focus_log_scope`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `export_page_text`, `pdf_list`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `rename_page`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
+| `lib.rs` | `vault_sync_state`, `read_pages_cached`, `graph_links`, `pick_vault_root`, `load_vault`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `clear_review_progress`, `read_review_progress_all`, `write_review_progress`, `write_review_orphans`, `read_review_index`, `rebuild_review_index`, `read_review_progress_year`, `clear_review_progress_scope`, `read_focus_log_all`, `write_focus_log`, `clear_focus_log`, `read_focus_log_year`, `clear_focus_log_scope`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `export_page_text`, `pdf_list`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `rename_page`, `desktop_install_kind`, `set_native_scrollbar_style`, `clear_review_log_blocks, software_rendering_active`. |
 | `snapshots.rs` | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `read_note_snapshots`. |
 | `bibliography_lookup.rs` | `bibliography_lookup`. |
 | `content_search.rs` | `search_content`. |
@@ -585,8 +586,9 @@ generado por `review-app.ts`.
 `src/tauri/commands.ts` expone `savePageCmd()`, `readPagesCachedCmd()`, `readNoteSnapshotsCmd()`,
 `writePageRevisionsCmd()`, `deletePageCmd()`, `renamePageCmd()`, `findBacklinksCmd()`,
 `findBacklinksPageCmd()`, `restoreSnapshotCmd()`, `readReviewProgressCmd()`,
-`writeReviewProgressCmd()`, `readFocusLogCmd()`, `readFlashcardDecksCmd()`,
-`queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`. Todos los `invoke` nuevos deberían pasar por
+`writeReviewProgressCmd()`, `writeReviewOrphansCmd()`, `readReviewIndexCmd()`, `rebuildReviewIndexCmd()`, `readFocusLogCmd()`, `readFlashcardDecksCmd()`,
+`queryRepetitionCardsCmd(),
+				clearReviewLogBlocksCmd()`, `fetchRemoteImageCmd()`. Todos los `invoke` nuevos deberían pasar por
 este módulo.
 
 ### 13.4 Seguridad (hardening)
@@ -704,7 +706,7 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 - `git diff --check` al cerrar cualquier fase; sin commit/push sin revisión del usuario.
 - Pruebas Rust con `#[[test]]`: `lib.rs`, `metadata_cache.rs`, `pdf/engine.rs`, `pdf/storage.rs`,
   `perf_e2e_tests.rs`, `remote_image.rs`, `repetition_index.rs`, `bibliography_lookup.rs`.
-- Benchmarks: `docs/BENCHMARK-2026-10-29.md`, `docs/BENCHMARK-FLASHCARDS-2026-11-29.md`.
+- Benchmarks: `docs/BENCHMARK.md`, `docs/BENCHMARK-FLASHCARDS.md`.
 - Bóveda aislada para pruebas en navegador: `http://localhost:1421`. Nunca sobrescribir
   `localStorage["sinnotas-vault-v4"]` sin permiso.
 
@@ -725,8 +727,7 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 ## 17. Documentación existente (índice)
 
 Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
-`docs/USER-GUIDE.md`, `docs/CHECKLIST-CONSOLIDADO.md`, `docs/CHECKLIST-RECOLECCION-DUE.md`,
-`docs/RELEASE.md`, `docs/KEYSTORES.md` y benchmarks.
+`docs/USER-GUIDE.md`, `docs/RELEASE.md`, `docs/KEYSTORES.md` y benchmarks.
 
 ---
 
@@ -739,12 +740,13 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Bullet con tabla y bloques `{{query}}` | [E][V][M] | `desktop.ts` → `syncBlockTableAlignment()` (añade `.block-row.has-table`); `flashcards-manager.ts` → `formatChildAnswerList()` marca `.flashcard-table-item` (básica/cloze/oclusión); `style.css` → `.block-row.has-table`, `.query-result-container` (`width:fit-content`, borde `--ls-accent`); `mobile.css` → viñeta `::before` con `left:-0.9em` (alineada con el marcador nativo) y tablas con `margin-left:0` (no centradas). Matriz en `flashcard-test-matrix.ts` → `tableCardsForVariant()` |
 | Pegado seguro | [E] | `paste-sanitizer.ts` → `sanitizePastedHtmlToMarkdown` |
 | FSRS y vencimientos | [E][V][M] | `fsrs.ts` → `computeDueDate`, `FSRSEngine`; `fsrs-settings.ts`; `flashcards-manager.ts` → `isDue` |
+| Historial de repasos en Markdown | [E][S] | `review-log.ts` → `REVIEW_LOG_MARKER`, `ReviewLogEvent`, `isReviewLogEvent`; `review-progress.ts` → `ReviewProgressStore`. El JSON legacy se usa solo al migrar. |
 | Tarjetas: scan, cola, calificación | [V][M] | `flashcards-manager.ts` → `scanPages`, `appendDueCards`, `rate`; `flashcard-loader.ts` |
 | Recolector due-time | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck`, `scheduleDueRecheck` |
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |
 | Editor de oclusión Desktop | [V] | `desktop.ts` → `openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport` |
 | Editor de oclusión Mobile | [M] | `review-app.ts` → `openOcclusionEditor`, `.mobile-occlusion-editor`; `occlusion-editor-contract.ts` |
-| Editor de nota Mobile (Páginas y diarios) | [M] | `review-app.ts` → `renderDrawerSection`, `createNewPageNote`, `openPageEditor`, `renderNoteBlock`, `renderNoteBlockTree`, `addBlockAfterBlock`, `applyPageFormat`, `renameCurrentPage`; `note-block-render.ts` → `renderNoteBlockHtml`, `replaceMobileNoteBlockText`; `markdown.ts` → `renderMarkdownTableToHtml`; `mobile.css` → `.mobile-page-editor` |
+| Editor de nota Mobile (Páginas y diarios) | [M] | `review-app.ts` → `renderDrawerSection`, `createNewPageNote`, `openPageEditor`, `renderNoteBlock`, `renderNoteBlockTree`, `addBlockAfterBlock`, `applyPageFormat`, `renameCurrentPage`; `note-block-render.ts` + `note-block-render.test.ts` → `renderNoteBlockHtml`, `replaceMobileNoteBlockText`, ocultación del log de repasos; `markdown.ts` → `renderMarkdownTableToHtml`; `mobile.css` → `.mobile-page-editor` |
 | Diarios en Mobile | [M] | `review-app.ts` → `renderMobileJournalCalendar`, `localDateKey`; `mobile.css` → `.journal-calendar*` |
 | Imágenes en editor de nota Mobile | [M] | `review-app.ts` → `renderNoteBlock` (`block.type === "image"`), `resolveImageUrl`; `style.css` → `.block-image-preview-text` (no cargada en Mobile) |
 | Borrado de marcadores | [E][V] | `flashcard-markers.ts` → `removeFlashcardMarkers`; `flashcard-maintenance.ts` → `runFlashcardMaintenance` |

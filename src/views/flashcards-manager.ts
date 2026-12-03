@@ -15,6 +15,7 @@ import {
   stripTaskStatus,
 } from "../editor/markdown";
 import { occlusionGroupKey, parseImageOcclusions, parseOcclusionMode } from "../editor/image-occlusion";
+import { REVIEW_LOG_CLOSE, REVIEW_LOG_OPEN } from "../editor/review-log";
 import { escapeHtml } from "../editor/html";
 
 export type FlashcardReviewOrder = "new-first" | "reviews-first" | "mixed";
@@ -151,8 +152,18 @@ export function splitCardSource(content: string): {
   const textLines: string[] = [];
   const properties: string[] = [];
   let sawBody = false;
+  let inReviewLog = false;
   content.replace(/\r\n?/g, "\n").split("\n").forEach((rawLine) => {
     const line = rawLine.trim();
+    if (line === REVIEW_LOG_OPEN || line === REVIEW_LOG_CLOSE) {
+      inReviewLog = line === REVIEW_LOG_OPEN;
+      properties.push(line);
+      return;
+    }
+    if (inReviewLog) {
+      properties.push(line);
+      return;
+    }
     // Las propiedades conocidas (`card-s::`, `last-reviewed::`…) se reconocen
     // siempre. Cualquier otra línea `clave:: valor` solo se considera propiedad
     // después del cuerpo, para no confundir una tarjeta escrita como

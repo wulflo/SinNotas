@@ -197,6 +197,7 @@ import {
   fetchRemoteImageCmd,
   findBacklinksPageCmd,
   type BacklinkPage,
+  clearReviewLogBlocksCmd,
 } from "./tauri/commands";
 import {
   isFlashcardBlockContent,
@@ -465,7 +466,10 @@ let flashcardDueRecheckTimer: number | null = null;
 let flashcardDueRecheckAt: number | null = null;
 let flashcardDueScheduleChecked = false;
 /** Diario compartido en .sinnotas/progress/reviews.json para deshacer repasos. */
-const reviewProgress = new ReviewProgressStore();
+const reviewProgress = new ReviewProgressStore({
+  getPages: () => vault.getPages(),
+  savePage: (page) => vault.savePage(page, true),
+});
 let reviewHistoryActionInFlight = false;
 const storedFlashcardReviewOrder = localStorage.getItem("sinnotas-flashcard-review-order");
 let flashcardReviewOrder: FlashcardReviewOrder =
@@ -1588,6 +1592,22 @@ function confirmLogDeletion(
       appDialogScope?.focus();
     });
   });
+}
+
+/** Ejecuta la acción de borrado: limpia JSON + índice Y también bloques Markdown. */
+async function executeLogDeletion(scope: LogDeleteScope, year: number): Promise<void> {
+  if (scope === "all") {
+    // Borra los bloques Markdown SINNOTAS-REVIEW-LOG:v1 de todas las notas.
+    // En el escritorio el store siempre se inicializa con getPages/savePage.
+    if (isTauri()) {
+      try {
+        await clearReviewLogBlocksCmd();
+      } catch (error) {
+        console.warn("No se pudo borrar el log de repasos de las notas:", error);
+      }
+    }
+  }
+  await reviewProgress.clearScope(scope, year);
 }
 
 appDialogForm.addEventListener("submit", (event) => {
@@ -4298,7 +4318,7 @@ btnClearReviewLog.addEventListener("click", async () => {
   );
   if (!scope) return;
   try {
-    await reviewProgress.clearScope(scope, new Date().getFullYear());
+    await executeLogDeletion(scope, new Date().getFullYear());
     flashcardProgressStats = {
       date: currentLocalDate(),
       reviewsToday: 0,

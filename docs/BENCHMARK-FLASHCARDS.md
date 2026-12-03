@@ -65,7 +65,7 @@ bundle caliente.
 5. **Escalabilidad**: 200 → 2.000 → 10.000 tarjetas da 516 ms → 1.616 ms →
    ~4.370 ms. El crecimiento es casi lineal; no hay una meseta ni un `Promise.all`
    desbocado en esta ruta.
-6. El dato histórico de `docs/BENCHMARK-2026-10-29.md` (1.415,70 ms para 10.000
+6. El dato histórico de `docs/BENCHMARK.md` (1.415,70 ms para 10.000
    tarjetas potenciales) medía `scanPages` en un arnés de módulos; aquí se mide la
    app completa en Chromium real, con el DOM y el pintado incluidos, por lo que no
    son cifras contradictorias.

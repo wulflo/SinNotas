@@ -56,9 +56,9 @@ procedimiento de abajo, porque decidir qué símbolo documentar requiere entende
 
    En cada skill revisar: frontmatter (nombre + descripción con disparadores), enlaces y scripts,
    ejemplos contra el código actual y que la descripción prometa solo lo que el cuerpo cubre.
-5. **Registrar la trazabilidad** en la checklist vigente (actualmente
-   `docs/CHECKLIST-CONSOLIDADO.md`): fase, símbolo/ruta tocada y commit/diff. No borrar
-   el historial anterior; marcar el punto como histórico si sustituye a otro.
+5. **Registrar la trazabilidad** en `docs/SinNotas.md`: fase, símbolo/ruta
+   tocada y commit/diff. No borrar el historial anterior; marcar el punto como
+   histórico si sustituye a otro.
 6. **Cerrar** con `npx tsc --noEmit`, `npm test`, `git diff --check` y el detector en verde.
 
 ---

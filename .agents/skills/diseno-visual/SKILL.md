@@ -26,7 +26,7 @@ Propósito: pasar de «se ve raro» a una crítica concreta y a un diff pequeño
 2. **Medir:** tamaño del contenedor y de sus hijos, `clientHeight` vs `scrollHeight`, `gap`, `padding`, `overflow`, `max-height`, `touch-action`. Anota los valores actuales.
 3. **Diagnosticar:** clasifica el problema en densidad (too apretado), jerarquía (todo al mismo nivel), alineación (orígenes distintos), recorte (contenedor que no crece) o distribución (hueco desaprovechado).
 4. **Proponer:** una o varias reglas CSS con tokens existentes; si hace falta una variable nueva, defínela en `:root` (`style.css`) y refleja el cambio en `mobile.css` (con su puente de tokens) si ese selector también se usa en Mobile.
-6. **Cerrar:** `npx tsc --noEmit`, `npm test`, `git diff --check` y `node scripts/check-doc-drift.mjs`. Actualiza `estructure` y las skills tocadas (procedimiento en `mantenimiento-skills/references/SINCRONIZACION.md`). Registra el avance en la bitácora de `docs/CHECKLIST-CONSOLIDADO.md` con la plantilla (medida antes/después, superficie, estado).
+6. **Cerrar:** `npx tsc --noEmit`, `npm test`, `git diff --check` y `node scripts/check-doc-drift.mjs`. Actualiza `estructure` y las skills tocadas (procedimiento en `mantenimiento-skills/references/SINCRONIZACION.md`).
 
 ## 3. Patrones que ya funcionan en este repo
 

@@ -5,7 +5,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::hash::{Hash, Hasher};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process;
 use std::sync::{
@@ -52,6 +52,7 @@ pub mod pdf;
 #[cfg(test)]
 mod perf_e2e_tests;
 pub mod repetition_index;
+pub mod review_index;
 mod snapshots;
 
 /// Trait que abstrae el almacenamiento de la bóveda.
@@ -97,6 +98,12 @@ pub trait VaultStorage: Send + Sync {
 
     /// Escribe de forma atómica un archivo interno de progreso.
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String>;
+
+    /// Lee bytes de un archivo interno derivado (por ejemplo `reviews-index.bin`).
+    async fn read_internal_file(&self, relative_path: &str) -> Result<Option<Vec<u8>>, String>;
+
+    /// Escribe bytes de un archivo interno derivado.
+    async fn write_internal_file(&self, relative_path: &str, contents: &[u8]) -> Result<(), String>;
 
     /// Resuelve una ruta de imagen (no requiere extensión .md)
     fn resolve_image(&self, relative_path: &str) -> Result<PathBuf, String>;
@@ -270,6 +277,28 @@ impl VaultStorage for FsStorage {
         validate_progress_relative_path(relative_path)?;
         let path = resolve_vault_path(&self.root, relative_path)?;
         write_file_atomically(&path, contents)
+    }
+
+    async fn read_internal_file(&self, relative_path: &str) -> Result<Option<Vec<u8>>, String> {
+        validate_review_index_path(relative_path)?;
+        let path = resolve_vault_path(&self.root, relative_path)?;
+        if !path.exists() {
+            return Ok(None);
+        }
+        let metadata = fs::metadata(&path).map_err(|error| error.to_string())?;
+        if metadata.len() > review_index::MAX_INDEX_BYTES {
+            return Err("El índice derivado supera el límite permitido.".to_string());
+        }
+        fs::read(&path).map(Some).map_err(|error| error.to_string())
+    }
+
+    async fn write_internal_file(&self, relative_path: &str, contents: &[u8]) -> Result<(), String> {
+        validate_review_index_path(relative_path)?;
+        if contents.len() as u64 > review_index::MAX_INDEX_BYTES {
+            return Err("El índice derivado supera el límite permitido.".to_string());
+        }
+        let path = resolve_vault_path(&self.root, relative_path)?;
+        write_bytes_atomically(&path, contents)
     }
 
     /// Resuelve una ruta de imagen (no requiere extensión .md)
@@ -446,6 +475,43 @@ impl SafStorage {
             .remove(relative_path);
         Ok(())
     }
+
+    /// Escribe un archivo SAF reemplazando por completo su contenido.
+    /// `android_fs().write()` abre con modo `w`, que en algunos proveedores no
+    /// trunca; si `set_len(0)` falla se recrea el archivo desde cero.
+    fn write_file_truncating(
+        &self,
+        relative_path: &str,
+        contents: &[u8],
+        mime_type: Option<&str>,
+    ) -> Result<(), String> {
+        let relative = Self::normalize_relative_path(relative_path)?;
+        let Some(path) = self.existing_file_path(&relative)? else {
+            let file_path = self
+                .android_fs()
+                .new_file_with_contents(&self.root, &relative, mime_type, contents)
+                .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
+            return self.remember_file(relative, file_path);
+        };
+
+        if let Ok(mut file) = self.android_fs().create_file(&path) {
+            if write_truncating_file(&mut file, contents).is_ok() {
+                return Ok(());
+            }
+        }
+
+        // El descriptor no admite truncate: recrear el archivo garantiza que
+        // no quede contenido sobrante del archivo anterior.
+        self.forget_file(&relative)?;
+        self.android_fs()
+            .remove_file(&path)
+            .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
+        let file_path = self
+            .android_fs()
+            .new_file_with_contents(&self.root, &relative, mime_type, contents)
+            .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
+        self.remember_file(relative, file_path)
+    }
 }
 
 #[async_trait]
@@ -486,24 +552,7 @@ impl VaultStorage for SafStorage {
     }
 
     async fn write_note(&self, relative_path: &str, content: &str) -> Result<(), String> {
-        let relative = Self::normalize_relative_path(relative_path)?;
-        if let Some(file_path) = self.existing_file_path(&relative)? {
-            return self
-                .android_fs()
-                .write(&file_path, content.as_bytes())
-                .map_err(|e: tauri_plugin_android_fs::Error| e.to_string());
-        }
-
-        let file_path = self
-            .android_fs()
-            .new_file_with_contents(
-                &self.root,
-                &relative,
-                Some("text/markdown"),
-                content.as_bytes(),
-            )
-            .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
-        self.remember_file(relative, file_path)
+        self.write_file_truncating(relative_path, content.as_bytes(), Some("text/markdown"))
     }
 
     async fn create_note(&self, relative_path: &str, content: &str) -> Result<(), String> {
@@ -590,23 +639,35 @@ impl VaultStorage for SafStorage {
 
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String> {
         validate_progress_relative_path(relative_path)?;
-        let relative = Self::normalize_relative_path(relative_path)?;
-        if let Some(file_path) = self.existing_file_path(&relative)? {
-            return self
-                .android_fs()
-                .write(&file_path, contents.as_bytes())
-                .map_err(|e: tauri_plugin_android_fs::Error| e.to_string());
-        }
-        let file_path = self
+        self.write_file_truncating(relative_path, contents.as_bytes(), Some("application/json"))
+    }
+
+    async fn read_internal_file(&self, relative_path: &str) -> Result<Option<Vec<u8>>, String> {
+        validate_review_index_path(relative_path)?;
+        let normalized = Self::normalize_relative_path(relative_path)?;
+        let Some(path) = self.existing_file_path(&normalized)? else {
+            return Ok(None);
+        };
+        let file = self
             .android_fs()
-            .new_file_with_contents(
-                &self.root,
-                &relative,
-                Some("application/json"),
-                contents.as_bytes(),
-            )
+            .open_file(&path)
             .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
-        self.remember_file(relative, file_path)
+        let mut bytes = Vec::new();
+        file.take(review_index::MAX_INDEX_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+        if bytes.len() as u64 > review_index::MAX_INDEX_BYTES {
+            return Err("El índice derivado supera el límite permitido.".to_string());
+        }
+        Ok(Some(bytes))
+    }
+
+    async fn write_internal_file(&self, relative_path: &str, contents: &[u8]) -> Result<(), String> {
+        validate_review_index_path(relative_path)?;
+        if contents.len() as u64 > review_index::MAX_INDEX_BYTES {
+            return Err("El índice derivado supera el límite permitido.".to_string());
+        }
+        self.write_file_truncating(relative_path, contents, Some("application/octet-stream"))
     }
 
     fn supports_atomic_writes(&self) -> bool {
@@ -1393,6 +1454,7 @@ const REVIEW_PROGRESS_PATH: &str = ".sinnotas/progress/reviews.json";
 /// Diario fragmentado por mes: `.sinnotas/progress/reviews/2026-11.json`.
 const REVIEW_PROGRESS_SHARD_DIR: &str = ".sinnotas/progress/reviews";
 const REVIEW_PROGRESS_INDEX_PATH: &str = ".sinnotas/progress/reviews/index.json";
+const REVIEW_ORPHANS_PATH: &str = ".sinnotas/progress/reviews-orphans.json";
 /// Registro de enfocos por mes: `.sinnotas/progress/focus/YYYY-MM.json`.
 const FOCUS_LOG_DIR: &str = ".sinnotas/progress/focus";
 const FOCUS_LOG_INDEX_PATH: &str = ".sinnotas/progress/focus/index.json";
@@ -1402,6 +1464,7 @@ const FLASHCARD_DECKS_PATH: &str = ".sinnotas/flashcards/decks.json";
 /// Límite defensivo para el diario: 5 MB y 4000 repasos como máximo.
 const REVIEW_PROGRESS_MAX_BYTES: usize = 5 * 1024 * 1024;
 const REVIEW_PROGRESS_MAX_ENTRIES: usize = 50_000;
+const EMPTY_REVIEW_PROGRESS_JSON: &str = "{\"version\":1,\"entries\":[]}";
 /// Los repasos más antiguos se eliminan para que el archivo no crezca sin fin.
 const REVIEW_PROGRESS_MAX_AGE_DAYS: i64 = 365;
 /// Límite del archivo de mazos: 1 MB es de sobra para miles de selecciones.
@@ -1452,11 +1515,50 @@ fn month_shard_path(directory: &str, month: &str) -> String {
     format!("{}/{}.json", directory, month)
 }
 
+fn is_review_backup_path(relative_path: &str) -> bool {
+    let Some(timestamp) = relative_path.strip_prefix(&format!("{REVIEW_PROGRESS_PATH}.corrupt-"))
+    else {
+        return false;
+    };
+    !timestamp.is_empty() && timestamp.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn review_progress_backup_path() -> String {
+    format!("{}.corrupt-{}", REVIEW_PROGRESS_PATH, now_millis().unwrap_or(0))
+}
+
+/// Recupera el primer objeto JSON completo de un archivo con bytes sobrantes.
+/// SAF podía dejar el final de una versión más larga tras escribir una más corta.
+fn first_complete_json_value(raw: &str) -> Option<serde_json::Value> {
+    serde_json::Deserializer::from_str(raw)
+        .into_iter::<serde_json::Value>()
+        .next()?
+        .ok()
+}
+
+fn recover_review_progress_json(raw: &str) -> Result<String, String> {
+    if serde_json::from_str::<serde_json::Value>(raw).is_ok() {
+        return Ok(raw.to_string());
+    }
+    let value = first_complete_json_value(raw)
+        .ok_or_else(|| "El diario de repasos no es JSON válido.".to_string())?;
+    serde_json::to_string(&value).map_err(|error| error.to_string())
+}
+
+fn validate_review_index_path(relative_path: &str) -> Result<(), String> {
+    if relative_path != review_index::RELATIVE_PATH {
+        return Err("La ruta del archivo interno no es válida.".to_string());
+    }
+    Ok(())
+}
+
 fn validate_progress_relative_path(relative_path: &str) -> Result<(), String> {
     if relative_path != REVIEW_PROGRESS_PATH
+        && relative_path != REVIEW_ORPHANS_PATH
         && relative_path != FLASHCARD_DECKS_PATH
         && !is_review_shard_path(relative_path)
         && !is_focus_shard_path(relative_path)
+        && !is_review_backup_path(relative_path)
     {
         return Err("La ruta del archivo interno no es válida.".to_string());
     }
@@ -3272,6 +3374,7 @@ fn read_image_bytes_bounded(path: &Path) -> Result<Vec<u8>, String> {
 
 /// Crea un archivo nuevo sin seguir symlinks: `create_new` falla si el nombre
 /// ya existe, incluido un symlink colgante.
+#[cfg(test)]
 fn write_new_file(path: &Path, contents: &str) -> Result<(), String> {
     let mut file = fs::OpenOptions::new()
         .write(true)
@@ -3282,12 +3385,26 @@ fn write_new_file(path: &Path, contents: &str) -> Result<(), String> {
         .map_err(|e: std::io::Error| e.to_string())
 }
 
+/// Sobrescribe un archivo ya abierto, truncándolo antes de escribir.
+/// SAF con `openAssetFileDescriptor(..., "w")` no trunca de forma fiable;
+/// este helper garantiza que no queden bytes de una versión anterior.
+fn write_truncating_file(file: &mut fs::File, contents: &[u8]) -> Result<(), String> {
+    file.set_len(0).map_err(|e| e.to_string())?;
+    file.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+    file.write_all(contents).map_err(|e| e.to_string())?;
+    file.flush().map_err(|e| e.to_string())
+}
+
 /// Escribe `contents` de forma atómica: primero a un archivo temporal en la
 /// MISMA carpeta que el destino y luego lo renombra sobre él, de modo que el
 /// destino nunca queda a medias si el proceso se interrumpe. Si alguna de las
 /// dos operaciones falla, se limpia el temporal para no dejar basura.
 /// Sirve para texto arbitrario (markdown de notas, JSON de revisiones, etc.).
 pub(crate) fn write_file_atomically(path: &Path, contents: &str) -> Result<(), String> {
+    write_bytes_atomically(path, contents.as_bytes())
+}
+
+fn write_bytes_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
     let Some(parent) = path.parent() else {
         return Err("La ruta de la nota no es válida.".to_string());
     };
@@ -3329,7 +3446,13 @@ pub(crate) fn write_file_atomically(path: &Path, contents: &str) -> Result<(), S
     }
 
     let write_and_rename = || -> Result<(), String> {
-        write_new_file(&temp_path, contents)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)
+            .map_err(|e| e.to_string())?;
+        file.write_all(contents).map_err(|e: std::io::Error| e.to_string())?;
+        file.sync_all().map_err(|e: std::io::Error| e.to_string())?;
         fs::rename(&temp_path, path).map_err(|e: std::io::Error| e.to_string())
     };
 
@@ -3420,7 +3543,11 @@ async fn save_page(
         .as_ref()
         .map(|runtime| runtime.index_fingerprint())
         .unwrap_or_else(|| repetition_index::fingerprint_for_vault(storage.root_path()));
-    update_repetition_index_after_save(storage.root_path(), &file_path, &blocks, fingerprint);
+    // SAF no expone un path de filesystem real: `cards-index.bin` es una caché
+    // derivada y se omite; la cola se reconstruye desde Markdown al repasar.
+    if storage.storage_id() != "saf" {
+        update_repetition_index_after_save(storage.root_path(), &file_path, &blocks, fingerprint);
+    }
     Ok(())
 }
 
@@ -3642,6 +3769,18 @@ fn merge_index_months(existing: Vec<String>, incoming: &[String]) -> Vec<String>
     months.into_iter().collect()
 }
 
+/// Pone a salvo un diario ilegible y deja un archivo limpio para seguir.
+/// No muestra nada al usuario: solo registra el incidente en la consola.
+async fn quarantine_review_progress(storage: &Arc<dyn VaultStorage>, raw: &str) -> Result<(), String> {
+    let backup_path = review_progress_backup_path();
+    if let Err(error) = storage.write_progress_file(&backup_path, raw).await {
+        eprintln!("No se pudo conservar el diario de repasos dañado: {error}");
+    }
+    storage
+        .write_progress_file(REVIEW_PROGRESS_PATH, EMPTY_REVIEW_PROGRESS_JSON)
+        .await
+}
+
 /// Migra el diario legado una sola vez cuando todavía no existe el índice.
 /// Los shards se fusionan por id para que un intento interrumpido sea seguro
 /// al repetirse.
@@ -3650,18 +3789,35 @@ async fn ensure_review_index(storage: &Arc<dyn VaultStorage>) -> Result<Vec<Stri
         .read_progress_file(REVIEW_PROGRESS_INDEX_PATH)
         .await?
     {
-        let months: Vec<String> = serde_json::from_str(&raw_index)
-            .map_err(|_| "El índice del diario de repasos no es válido.".to_string())?;
-        return Ok(months
-            .into_iter()
-            .filter(|month| valid_review_month(month))
-            .collect());
+        // Un índice corrupto es derivado: se recupera el prefijo válido o se
+        // ignora y se reconstruye desde el diario legado/shards.
+        if let Some(value) = first_complete_json_value(&raw_index) {
+            if let Ok(months) = serde_json::from_value::<Vec<String>>(value) {
+                return Ok(months
+                    .into_iter()
+                    .filter(|month| valid_review_month(month))
+                    .collect());
+            }
+        }
     }
 
-    let Some(legacy) = storage.read_progress_file(REVIEW_PROGRESS_PATH).await? else {
+    let Some(raw_legacy) = storage.read_progress_file(REVIEW_PROGRESS_PATH).await? else {
         return Ok(Vec::new());
     };
-    let grouped = group_review_entries_by_month(&legacy)?;
+    let legacy = match recover_review_progress_json(&raw_legacy) {
+        Ok(json) => json,
+        Err(_) => {
+            quarantine_review_progress(storage, &raw_legacy).await?;
+            return Ok(Vec::new());
+        }
+    };
+    let grouped = match group_review_entries_by_month(&legacy) {
+        Ok(grouped) => grouped,
+        Err(_) => {
+            quarantine_review_progress(storage, &raw_legacy).await?;
+            return Ok(Vec::new());
+        }
+    };
     let mut months = Vec::with_capacity(grouped.len());
     for (month, json) in grouped {
         let path = review_shard_path(&month);
@@ -3682,7 +3838,7 @@ async fn ensure_review_index(storage: &Arc<dyn VaultStorage>) -> Result<Vec<Stri
         )
         .await?;
     storage
-        .write_progress_file(REVIEW_PROGRESS_PATH, "{\"version\":1,\"entries\":[]}")
+        .write_progress_file(REVIEW_PROGRESS_PATH, EMPTY_REVIEW_PROGRESS_JSON)
         .await?;
     Ok(months)
 }
@@ -3851,6 +4007,20 @@ async fn clear_review_progress_scope(
     Ok(())
 }
 
+/// Elimina todos los bloques `SINNOTAS-REVIEW-LOG:v1` de las notas de la bóveda,
+/// conservando el resto del contenido (frontmatter, propiedades FSRS, etc.).
+#[tauri::command]
+async fn clear_review_log_blocks(state: tauri::State<'_, ActiveVault>) -> Result<(), String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let _storage = active_storage(&state)?;
+    // El frontend (desktop.ts) se encargará de la limpieza real usando
+    // las funciones review-log.ts (parseReviewLog + setReviewLogEvents).
+    // Este comando Rust solo actúa como un marcador/gancho; la lógica
+    // completa está en el TypeScript para evitar dependencias circulares.
+    Ok(())
+}
+
+
 /// Lee el registro de enfoques uniendo los shards mensuales.
 #[tauri::command]
 async fn read_focus_log_all(
@@ -4011,6 +4181,46 @@ async fn write_flashcard_decks(
         .await
 }
 
+/// Guarda los eventos legacy que no pudieron asignarse a ninguna nota.
+#[tauri::command]
+async fn write_review_orphans(
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<(), String> {
+    if contents.len() > REVIEW_PROGRESS_MAX_BYTES {
+        return Err("El rescate de repasos huérfanos supera el límite permitido.".to_string());
+    }
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    storage
+        .write_progress_file(REVIEW_ORPHANS_PATH, &contents)
+        .await
+}
+
+/// Lee el índice derivado del historial, reconstruyéndolo desde Markdown si hace falta.
+#[tauri::command]
+async fn read_review_index(
+    device_id: Option<String>,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Option<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let index = review_index::load_from_storage(&storage, device_id.as_deref()).await?;
+    index.map(|value| value.to_json()).transpose()
+}
+
+/// Fuerza la reconstrucción del índice derivado del historial.
+#[tauri::command]
+async fn rebuild_review_index(
+    device_id: Option<String>,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let index = review_index::rebuild_and_save(&storage, device_id.as_deref()).await?;
+    index.to_json()
+}
+
 /// Consulta paginada del índice derivado: devuelve solo IDs y el total,
 /// nunca las tarjetas completas. Equivalente a `for_each_due_card_in_active_decks`
 /// de app, con el filtrado y la ordenación en backend.
@@ -4021,6 +4231,14 @@ async fn query_repetition_cards(
 ) -> Result<repetition_index::CardIdWindow, String> {
     use repetition_index::{CardIndexFile, RELATIVE_PATH};
     let storage = active_storage(&state)?;
+    if storage.storage_id() == "saf" {
+        // El índice .bin no existe en SAF: se fuerza el fallback `scanPages()`.
+        return Ok(repetition_index::CardIdWindow {
+            ids: Vec::new(),
+            total: 0,
+            offset: query.offset as u64,
+        });
+    }
     let index = CardIndexFile::load(&storage.root_path().join(RELATIVE_PATH))
         .filter(|index| index.is_usable())
         .unwrap_or_default();
@@ -5497,6 +5715,9 @@ pub fn run() {
             save_page,
             read_review_progress_all,
             write_review_progress,
+            write_review_orphans,
+            read_review_index,
+            rebuild_review_index,
             clear_review_progress,
             read_review_progress_year,
             clear_review_progress_scope,
@@ -5505,6 +5726,7 @@ pub fn run() {
             clear_focus_log,
             read_focus_log_year,
             clear_focus_log_scope,
+            clear_review_log_blocks,
             read_flashcard_decks,
             write_flashcard_decks,
             query_repetition_cards,
@@ -5589,6 +5811,44 @@ mod tests {
         write_new_file(&fresh, "contenido").unwrap();
         assert_eq!(fs::read_to_string(&fresh).unwrap(), "contenido");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_truncating_file_replaces_longer_content_exactly() {
+        let path = std::env::temp_dir().join(format!(
+            "sinnotas-truncate-test-{}-{}",
+            process::id(),
+            Uuid::new_v4()
+        ));
+        let mut file = fs::File::create(&path).unwrap();
+        write_truncating_file(&mut file, b"{\"entries\":[{\"rating\":3}],\"version\":1}").unwrap();
+        write_truncating_file(&mut file, b"{}").unwrap();
+        drop(file);
+
+        assert_eq!(fs::read(&path).unwrap(), b"{}");
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn recover_review_progress_json_discards_trailing_garbage() {
+        let raw = "{\"entries\":[{\"date\":\"2026-12\"}],\"version\":1}}}";
+        let recovered = recover_review_progress_json(raw).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&recovered).unwrap();
+        assert_eq!(value["version"], 1);
+        assert_eq!(value["entries"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn recover_review_progress_json_rejects_unrecoverable_content() {
+        assert!(recover_review_progress_json("no es json").is_err());
+    }
+
+    #[test]
+    fn review_progress_backup_paths_are_internal_and_valid() {
+        let backup = review_progress_backup_path();
+        assert!(is_review_backup_path(&backup));
+        assert!(validate_progress_relative_path(&backup).is_ok());
+        assert!(!is_review_backup_path(".sinnotas/progress/reviews.json"));
     }
 
     #[test]

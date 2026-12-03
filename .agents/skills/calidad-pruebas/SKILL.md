@@ -87,4 +87,4 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 | Índice técnico | skill `estructure` → `references/Estructure.md` §15; desvío docs/código: `node scripts/check-doc-drift.mjs` |
 | Matriz de tarjetas | `src/views/flashcard-test-matrix.ts`, `flashcard-image-layout.test.ts` |
 | CSS por regex | `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts` |
-| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md` |
+| Fases y decisiones | `docs/SinNotas.md` |

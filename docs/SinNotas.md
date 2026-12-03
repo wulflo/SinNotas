@@ -159,13 +159,19 @@ Rutas principales:
 | `src-tauri/src/` | Comandos Rust, sistema de archivos, caché, SAF y watcher. |
 | `.github/workflows/` | CI, APK firmada y publicación de releases. |
 
-Dentro de la bóveda, la app solo escribe datos administrados en
-`.sinnotas/`: los snapshots viven en `.sinnotas/chronos/`, el diario de
-repasos en `.sinnotas/progress/reviews.json` y el registro de documentos
-enlazados en `.sinnotas/documents/links.json`. Las carpetas antiguas `chronos/`
-y `progress/` se migran automáticamente al cargar la bóveda. El diario de
-repasos conserva como máximo 4.000 entradas, 5 MB y 365 días; los repasos más
-antiguos se descartan para que el archivo no crezca indefinidamente.
+Dentro de la bóveda, la app gestiona los datos en `.sinnotas/`:
+- **Historial de repasos**: cada nota Markdown puede contener un bloque
+  `SINNOTAS-REVIEW-LOG:v1` (machine-owned: el raw Markdown lo conserva, pero
+  nunca aparece en vistas renderizadas). La nota es la fuente de verdad; el
+  contenido del bloque se sincroniza derivadamente a `.sinnotas/progress/
+  reviews-index.bin`, que es una caché reconstruible y no la fuente crítica.
+- **Snapshots**: viven en `.sinnotas/chronos/`.
+- **Registro de documentos enlazados**: en `.sinnotas/documents/links.json`.
+- Las carpetas antiguas `chronos/` y `progress/` se migran automáticamente
+  al cargar la bóveda. El diario de repasos conserva como máximo 4.000 entradas,
+  5 MB y 365 días; los repases más antiguos se descartan para que el archivo
+  no crezca indefinidamente. El JSON legacy (`reviews.json`) queda como backup
+  opcional pero no como fuente crítica; Markdown gana siempre.
 
 ## Funcionalidad esencial
 
@@ -252,9 +258,6 @@ antiguos se descartan para que el archivo no crezca indefinidamente.
 - **Pendiente de fases posteriores:** búsqueda, TOC, enlaces, anotaciones,
   miniaturas y pruebas con PDFs de varias columnas o texto rotado.
 
-El plan detallado, las reglas de reanudación tras una interrupción y el estado
-exacto por fase viven en la [sección A2 del checklist consolidado](CHECKLIST-CONSOLIDADO.md#a2-documentos-y-lector-pdf-nativo-pdfium).
-
 ## Bibliografía y búsqueda de metadatos
 
 - La vista **Bibliografía** gestiona recursos con frontmatter `bib-*`, portadas
@@ -274,9 +277,6 @@ exacto por fase viven en la [sección A2 del checklist consolidado](CHECKLIST-CO
   host. La búsqueda es explícita, nunca en segundo plano, y el formulario manual
   sigue funcionando sin red.
 - La descarga de portadas al vault queda fuera de alcance en esta versión.
-
-El estado, el modelo de amenaza, la matriz de pruebas manuales y el punto de
-reanudación viven en la [sección A3 del checklist consolidado](CHECKLIST-CONSOLIDADO.md#a3-busqueda-de-metadatos-para-bibliografia).
 
 ## FSRS y repaso
 
@@ -596,7 +596,7 @@ scripts/benchmark-cache.sh
 # o: cargo run --release --manifest-path src-tauri/Cargo.toml --example cache_benchmark -- 5000
 ```
 
-Los resultados registrados están en [BENCHMARK-2026-10-29.md](BENCHMARK-2026-10-29.md) y el seguimiento de la tarea T9 en la [sección D1 del checklist consolidado](CHECKLIST-CONSOLIDADO.md#d1-mantenimiento-y-recuperacion).
+Los resultados registrados están en [BENCHMARK.md](BENCHMARK.md).
 
 ## Seguridad
 
@@ -884,12 +884,6 @@ declara `runFullTrust`.
 La documentación técnica y de estado vive en este archivo: `docs/SinNotas.md`.
 El README de la raíz es el punto de entrada y enlaza aquí.
 
-Las fases largas que pueden interrumpirse mantienen además un único checklist
-operativo, [`docs/CHECKLIST-CONSOLIDADO.md`](CHECKLIST-CONSOLIDADO.md), con el
-estado exacto, los archivos tocados, los pendientes consolidados y las reglas
-para reanudar sin borrar código parcial. Todo el seguimiento (PDF, seguridad de
-Documentos/Bibliografía, búsqueda de metadatos, FSRS, mazos, temas visuales,
-ajustes de interfaz, mantenimiento y rendimiento) vive en secciones con ID
-estable dentro de ese archivo; no se crean checklist nuevos por área. Su §0
-define cómo registrar cada edición, cómo ordenar las secciones y cuándo debe
-crearse una fase (o, en su defecto, registrarse su destino externo).
+Las fases largas que pueden interrumpirse registran en este archivo el estado,
+los archivos tocados, los pendientes y las reglas para reanudar sin borrar
+código parcial. No se crean checklists nuevos por área.

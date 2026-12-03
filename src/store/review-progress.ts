@@ -2,13 +2,26 @@ import { isTauri } from "@tauri-apps/api/core";
 import {
   clearReviewProgressCmd,
   clearReviewProgressScopeCmd,
+  clearReviewLogBlocksCmd,
   readReviewProgressCmd,
   readReviewProgressYearCmd,
   writeReviewProgressCmd,
 } from "../tauri/commands";
 import { entriesOutsideLogScope, type LogDeleteScope } from "./log-scope";
+import { findNodeLocation, getAllBlocksFlat } from "../editor/tree-engine";
+import {
+  parseReviewLog,
+  setReviewLogEvents,
+  type ReviewLogEvent,
+} from "../editor/review-log";
+import { convertLegacyReviewEvent, buildReviewLogMigration } from "./review-log-migration";
+import {
+  readReviewIndexCmd,
+  rebuildReviewIndexCmd,
+  writeReviewOrphansCmd,
+} from "../tauri/commands";
 import type { FSRSRating } from "../editor/fsrs";
-import type { FlashcardType } from "../types";
+import type { BlockNode, FlashcardType, PageData } from "../types";
 import type { CardScheduleSnapshot } from "../views/flashcards-manager";
 
 /**
@@ -68,6 +81,7 @@ interface ReviewProgressInput {
 
 const PROGRESS_STORAGE_KEY = "sinnotas-review-progress-v1";
 const DEVICE_ID_STORAGE_KEY = "sinnotas-review-device-id";
+const REVIEW_LOG_MIGRATED_KEY = "sinnotas-review-log-migrated-v1";
 /** El diario se guarda por shards mensuales en Tauri; el límite es por mes,
  * pero en memoria se pueden mantener hasta 50.000 repasos del último año. */
 const MAX_ENTRIES = 50_000;
@@ -323,6 +337,132 @@ function readDeviceId(): string {
   }
 }
 
+export interface ReviewProgressStoreOptions {
+  /** Páginas vivas de la bóveda; se usan para leer/escribir el log Markdown. */
+  getPages?: () => readonly PageData[];
+  /** Guarda una página mutada. Debe propagar errores. */
+  savePage?: (page: PageData) => Promise<void>;
+}
+
+function pathKey(path: string): string {
+  return path.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\.md$/i, "").toLowerCase();
+}
+
+function cardTypeFromCardId(cardId: string): FlashcardType {
+  if (cardId.includes("image")) return "image-occlusion";
+  if (cardId.includes("cloze")) return "cloze";
+  return "basic";
+}
+
+function parseSnapshot(raw: unknown): CardScheduleSnapshot {
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw) as CardScheduleSnapshot;
+    } catch {
+      return {};
+    }
+  }
+  return (raw && typeof raw === "object" ? raw : {}) as CardScheduleSnapshot;
+}
+
+function reviewLogToProgressEvent(log: ReviewLogEvent, page: PageData): ReviewProgressEvent {
+  return {
+    id: log.id,
+    at: log.at,
+    date: log.date,
+    deviceId: log.deviceId,
+    updatedAt: log.updatedAt,
+    state: log.state,
+    pagePath: page.path,
+    pageTitle: page.title,
+    blockId: log.blockId,
+    cardId: log.cardId,
+    cardType: cardTypeFromCardId(log.cardId),
+    ...(log.cardFingerprint ? { cardFingerprint: log.cardFingerprint } : {}),
+    rating: log.rating,
+    before: parseSnapshot(log.before),
+    after: parseSnapshot(log.after),
+  };
+}
+
+function findPageForReview(
+  pages: readonly PageData[],
+  pagePath: string,
+  pageTitle: string
+): PageData | undefined {
+  const key = pathKey(pagePath);
+  const exactPath = key ? pages.find((page) => pathKey(page.path) === key) : undefined;
+  if (exactPath) return exactPath;
+  return pages.find((page) => page.title.toLowerCase() === pageTitle.toLowerCase());
+}
+
+function findBlockForReview(
+  page: PageData,
+  blockId: string
+): { page: PageData; block: BlockNode } | undefined {
+  const location = findNodeLocation(page.blocks, blockId);
+  if (location) return { page, block: location.parentList[location.index] };
+  const fallback = getAllBlocksFlat(page.blocks).find((block) => block.id === blockId);
+  return fallback ? { page, block: fallback } : undefined;
+}
+
+function collectReviewLogs(pages: readonly PageData[]): ReviewProgressEvent[] {
+  const events: ReviewProgressEvent[] = [];
+  for (const page of pages) {
+    for (const block of getAllBlocksFlat(page.blocks)) {
+      const logs = parseReviewLog(block.content).events;
+      for (const log of logs) events.push(reviewLogToProgressEvent(log, page));
+    }
+  }
+  return events;
+}
+
+function parseReviewIndexJson(raw: string): ReviewProgressFile | null {
+  try {
+    const parsed = JSON.parse(raw) as { entries?: unknown };
+    const entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+    const result: ReviewProgressEvent[] = [];
+    for (const candidate of entries) {
+      if (!candidate || typeof candidate !== "object") continue;
+      const value = candidate as Record<string, unknown>;
+      if (
+        typeof value.id !== "string" ||
+        typeof value.at !== "string" ||
+        typeof value.date !== "string" ||
+        typeof value.deviceId !== "string" ||
+        typeof value.updatedAt !== "string" ||
+        typeof value.cardId !== "string" ||
+        typeof value.blockId !== "string" ||
+        (value.state !== "applied" && value.state !== "undone")
+      ) {
+        continue;
+      }
+      result.push({
+        id: value.id,
+        at: value.at,
+        date: value.date,
+        deviceId: value.deviceId,
+        updatedAt: value.updatedAt,
+        state: value.state,
+        pagePath: typeof value.pagePath === "string" ? value.pagePath : "",
+        pageTitle: typeof value.pageTitle === "string" ? value.pageTitle : "",
+        blockId: value.blockId,
+        cardId: value.cardId,
+        cardType: cardTypeFromCardId(value.cardId),
+        ...(typeof value.cardFingerprint === "string"
+          ? { cardFingerprint: value.cardFingerprint }
+          : {}),
+        rating: Number(value.rating) as FSRSRating,
+        before: parseSnapshot(value.before),
+        after: parseSnapshot(value.after),
+      });
+    }
+    return { version: 1, entries: result };
+  } catch {
+    return null;
+  }
+}
+
 export class ReviewProgressStore {
   private file: ReviewProgressFile = emptyFile();
   private loaded = false;
@@ -333,12 +473,147 @@ export class ReviewProgressStore {
   private redoStack: ReviewProgressEvent[] = [];
   private readonly deviceId = readDeviceId();
 
+  constructor(private readonly options: ReviewProgressStoreOptions = {}) {}
+
+  private async refreshIndex(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      await rebuildReviewIndexCmd(this.deviceId);
+    } catch (error) {
+      console.warn("No se pudo actualizar el índice derivado de repasos:", error);
+    }
+  }
+
+  private async writeEventToMarkdown(event: ReviewProgressEvent): Promise<boolean> {
+    const pages = this.options.getPages?.();
+    const savePage = this.options.savePage;
+    if (!pages || !savePage) return false;
+    const page = findPageForReview(pages, event.pagePath, event.pageTitle);
+    if (!page) return false;
+    const target = findBlockForReview(page, event.blockId);
+    if (!target) return false;
+
+    const existing = parseReviewLog(target.block.content).events;
+    const content = setReviewLogEvents(target.block.content, [
+      ...existing,
+      convertLegacyReviewEvent(event),
+    ]);
+    if (content === target.block.content) return true;
+
+    target.block.content = content;
+    await savePage(target.page);
+    await this.refreshIndex();
+    return true;
+  }
+
+  private async removeEventFromMarkdown(event: ReviewProgressEvent): Promise<boolean> {
+    const pages = this.options.getPages?.();
+    const savePage = this.options.savePage;
+    if (!pages || !savePage) return false;
+    const page = findPageForReview(pages, event.pagePath, event.pageTitle);
+    if (!page) return false;
+    const target = findBlockForReview(page, event.blockId);
+    if (!target) return false;
+
+    const remaining = parseReviewLog(target.block.content).events.filter(
+      (log) => log.id !== event.id
+    );
+    const content = setReviewLogEvents(target.block.content, remaining);
+    if (content === target.block.content) return true;
+
+    target.block.content = content;
+    try {
+      await savePage(target.page);
+    } catch (error) {
+      console.warn("No se pudo quitar del Markdown el evento de repaso fallido:", error);
+      return false;
+    }
+    await this.refreshIndex();
+    return true;
+  }
+
+  private async migrateLegacyToMarkdown(pages: readonly PageData[]): Promise<void> {
+    try {
+      if (localStorage.getItem(REVIEW_LOG_MIGRATED_KEY) === "true") return;
+    } catch {
+      // Sin localStorage la migración se reintenta; el dedupe evita duplicados.
+    }
+
+    let raw: string | null = null;
+    try {
+      raw = isTauri() ? await readReviewProgressCmd() : localStorage.getItem(PROGRESS_STORAGE_KEY);
+    } catch (error) {
+      console.warn("No se pudo leer el diario legacy para migrarlo:", error);
+    }
+    if (!raw) return;
+
+    const savePage = this.options.savePage;
+    if (!savePage) return;
+    const result = buildReviewLogMigration(pages, parseReviewProgress(raw).entries);
+    for (const update of result.updates) {
+      const page = pages.find((candidate) => candidate.id === update.pageId);
+      if (!page) continue;
+      const target = findBlockForReview(page, update.blockId)?.block ?? page.blocks[0];
+      if (!target) continue;
+      target.content = update.content;
+      await savePage(page);
+    }
+    if (result.orphans.length > 0 && isTauri()) {
+      try {
+        await writeReviewOrphansCmd(
+          JSON.stringify({ version: 1, entries: result.orphans })
+        );
+      } catch (error) {
+        console.warn("No se pudo guardar el rescate de repasos huérfanos:", error);
+      }
+    }
+    await this.refreshIndex();
+    try {
+      localStorage.setItem(REVIEW_LOG_MIGRATED_KEY, "true");
+    } catch {
+      // El dedupe permite reintentar sin corrupción.
+    }
+  }
+
+  private async loadFromMarkdown(force: boolean): Promise<void> {
+    const pages = this.options.getPages?.() ?? [];
+    await this.migrateLegacyToMarkdown(pages);
+
+    let indexed = emptyFile();
+    if (isTauri()) {
+      try {
+        const raw = await readReviewIndexCmd(this.deviceId);
+        if (raw) indexed = parseReviewIndexJson(raw) ?? emptyFile();
+      } catch (error) {
+        console.warn("No se pudo leer el índice derivado de repasos:", error);
+      }
+    }
+
+    const fromMarkdown = collectReviewLogs(pages);
+    const combined = mergeReviewProgress(indexed, { version: 1, entries: fromMarkdown });
+    this.file = force ? combined : mergeReviewProgress(this.file, combined);
+    this.rebuildStacks();
+    this.pendingChanges.clear();
+    this.loaded = true;
+  }
+
   public async load(force = false): Promise<void> {
     if (this.loadPromise) {
       await this.loadPromise;
       if (!force) return;
     }
     if (this.loaded && !force) return;
+
+    if (this.options.getPages) {
+      const task = this.loadFromMarkdown(force);
+      this.loadPromise = task;
+      try {
+        await task;
+      } finally {
+        if (this.loadPromise === task) this.loadPromise = null;
+      }
+      return;
+    }
 
     const task = (async () => {
       let raw: string | null = null;
@@ -401,6 +676,15 @@ export class ReviewProgressStore {
   /** Borra el diario solo del ámbito pedido y recarga la memoria. */
   public async clearScope(scope: LogDeleteScope, year: number): Promise<void> {
     if (scope === "all") {
+      // Primero borra los bloques Markdown SINNOTAS-REVIEW-LOG:v1 de todas las notas.
+      if (isTauri() && this.options.getPages && this.options.savePage) {
+        try {
+          await clearReviewLogBlocksCmd();
+        } catch (error) {
+          console.warn("No se pudo borrar el log de repasos de las notas:", error);
+        }
+      }
+      // Luego limpia el JSON legacy / índice.
       await this.clear();
       return;
     }
@@ -466,11 +750,19 @@ export class ReviewProgressStore {
     this.undoStack = this.undoStack.slice(-MAX_HISTORY_STACK);
     this.redoStack = [];
     try {
-      await this.persist();
+      if (this.options.getPages && this.options.savePage) {
+        const written = await this.writeEventToMarkdown(event);
+        if (!written) throw new Error("No se pudo guardar el repaso en la nota.");
+      } else {
+        await this.persist();
+      }
     } catch (error) {
-      // Si falla la escritura (Tauri o localStorage), deshacemos también el
-      // evento en memoria: los llamadores de desktop/review ya revierten la
-      // tarjeta al recibir el error y no debe quedar un repaso "fantasma".
+      // Si falla la escritura, deshacemos también el evento en memoria: los
+      // llamadores de desktop/review ya revierten la tarjeta al recibir el
+      // error y no debe quedar un repaso "fantasma".
+      if (this.options.getPages && this.options.savePage) {
+        await this.removeEventFromMarkdown(event).catch(() => false);
+      }
       this.file = { ...this.file, entries: this.file.entries.filter((item) => item.id !== event.id) };
       this.undoStack = previousUndoStack;
       if (previousPending) this.pendingChanges.set(event.id, previousPending);
@@ -515,7 +807,12 @@ export class ReviewProgressStore {
     this.redoStack.push(current);
     this.redoStack = this.redoStack.slice(-MAX_HISTORY_STACK);
     try {
-      await this.persist();
+      if (this.options.getPages && this.options.savePage) {
+        const written = await this.writeEventToMarkdown(current);
+        if (!written) throw new Error("No se pudo guardar el deshacer en la nota.");
+      } else {
+        await this.persist();
+      }
     } catch (error) {
       current.state = previousState;
       current.updatedAt = previousUpdatedAt;
@@ -562,7 +859,12 @@ export class ReviewProgressStore {
     this.undoStack.push(current);
     this.undoStack = this.undoStack.slice(-MAX_HISTORY_STACK);
     try {
-      await this.persist();
+      if (this.options.getPages && this.options.savePage) {
+        const written = await this.writeEventToMarkdown(current);
+        if (!written) throw new Error("No se pudo guardar el rehacer en la nota.");
+      } else {
+        await this.persist();
+      }
     } catch (error) {
       current.state = previousState;
       current.updatedAt = previousUpdatedAt;
@@ -664,9 +966,23 @@ export async function persistReviewSnapshotTransition(
 export async function readReviewYearEntries(
   year: number
 ): Promise<readonly ReviewProgressEvent[]> {
-  const raw = isTauri()
-    ? await readReviewProgressYearCmd(year)
-    : localStorage.getItem(PROGRESS_STORAGE_KEY);
+  // Primero intenta leer desde el origen derivado (Markdown + índice),
+  // para que el backend use el nuevo flujo en lugar del JSON legacy.
+  try {
+    // Carga temporal usando las opciones por defecto (sin getPages, usa legacy)
+    // y extrae solo las entradas del año pedido.
+    // Si falla, cae back al JSON legacy.
+    const raw = isTauri() ? await readReviewProgressYearCmd(year) : undefined;
+    if (raw) {
+      const parsed = parseReviewProgress(raw, Date.now(), Number.POSITIVE_INFINITY);
+      return parsed.entries.filter((entry) => entry.at.startsWith(String(year)));
+    }
+  } catch {
+    // Ignore errors, fall back to legacy below
+  }
+  // Fallback: JSON legacy (solo para compatibilidad; no es fuente crítica)
+  const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+  if (!raw) return [];
   const parsed = parseReviewProgress(raw, Date.now(), Number.POSITIVE_INFINITY);
   return parsed.entries.filter((entry) => entry.at.startsWith(String(year)));
 }

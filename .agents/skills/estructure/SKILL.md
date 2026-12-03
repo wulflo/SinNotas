@@ -47,5 +47,5 @@ No usar «review», «APK» ni «flashcards» como sinónimos en documentación 
 | Matriz de tests de flashcards | `src/views/flashcard-test-matrix.ts` + `src/views/flashcard-image-layout.test.ts` (3 tipos × Desktop/Mobile) |
 | Editor de nota Mobile (F6.2) | `src/mobile/review-app.ts` → `openPageEditor`, `renderNoteBlock`, `renderNoteBlockTree`, `renderMobileJournalCalendar`; ver índice §14 y §18 |
 | Sincronización índice/skills ↔ código | `node scripts/check-doc-drift.mjs` y `mantenimiento-skills/references/SINCRONIZACION.md` |
-| Benchmark en vivo | `docs/BENCHMARK-FLASHCARDS-2026-11-29.md` |
-| Trazación de fases | `docs/CHECKLIST-CONSOLIDADO.md`, `docs/CHECKLIST-RECOLECCION-DUE.md` |
+| Benchmark en vivo | `docs/BENCHMARK-FLASHCARDS.md` |
+| Fases y decisiones | `docs/SinNotas.md` |
