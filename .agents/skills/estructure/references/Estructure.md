@@ -612,7 +612,9 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 
 - `review-app.ts` → `mountMobileReviewApp()`: topbar común (`.mobile-header`), secciones
   (`.mobile-drawer` + `.mobile-drawer-sections`; orden: Repaso, Ajustes, Pomodoro, Mazos, Aprendizaje, Páginas y diarios, Tareas, Enfoque y repasos, Retención, Acerca de; `Aprendizaje` `.mobile-learning-toggle[data-action="toggle-learning"]`), tarjeta de repaso, calificación FSRS,
-  editor de tarjeta y editor de oclusión responsive (`.mobile-occlusion-editor`).
+  editor de tarjeta y editor de oclusión responsive (`.mobile-occlusion-editor`). Regresión del
+  menú lateral: `src/mobile/drawer-layout.test.ts` (una sola fila, sin `<small>`, abre durante la
+  carga y no desmonta la sección activa).
 - **Editor de nota Mobile (F6.2)**: `openDrawerSection()` / `renderDrawerSection()` montan la sección
   `pages` (`.mobile-pages-grid`) y el panel; `createNewPageNote()` crea notas con nombre único;
   `renderMobileJournalCalendar()` porta el calendario de diarios de Desktop (42 días, mes ±, hoy,
