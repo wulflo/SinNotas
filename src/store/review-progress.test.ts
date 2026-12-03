@@ -1,8 +1,17 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { ReviewProgressStore, type ReviewStatsRepository } from "./review-progress";
-import type { ReviewStatsFile } from "../editor/review-stats";
-import type { ReviewRingEvent, ReviewRingFile } from "../editor/review-ring";
+import {
+  parseReviewStats,
+  serializeReviewStats,
+  type ReviewStatsFile,
+} from "../editor/review-stats";
+import {
+  parseReviewRing,
+  serializeReviewRing,
+  type ReviewRingEvent,
+  type ReviewRingFile,
+} from "../editor/review-ring";
 
 function emptyStats(): ReviewStatsFile {
   return { version: 1, days: [] };
@@ -40,6 +49,50 @@ function makeEvent(overrides: Partial<ReviewRingEvent> = {}): ReviewRingEvent {
     state: "applied",
     ...overrides,
   };
+}
+
+/**
+ * Repositorio en memoria que guarda el texto plano serializado, igual que los
+ * archivos reales. Así un segundo store ejercita parseo y recarga de verdad.
+ */
+function persistentRepo(): ReviewStatsRepository {
+  let statsText: string | null = null;
+  let ringText: string | null = null;
+
+  const readStats = (): ReviewStatsFile => {
+    const parsed = parseReviewStats(statsText);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    return parsed.stats;
+  };
+  const readRing = (): ReviewRingFile => {
+    const parsed = parseReviewRing(ringText);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    return parsed.ring;
+  };
+
+  return makeRepo({
+    loadStats: vi.fn(async () => readStats()),
+    saveStats: vi.fn(async (stats: ReviewStatsFile) => {
+      statsText = serializeReviewStats(stats);
+      return readStats();
+    }),
+    loadRing: vi.fn(async () => readRing()),
+    saveRing: vi.fn(async (ring: ReviewRingFile) => {
+      ringText = serializeReviewRing(ring);
+      return readRing();
+    }),
+    clearScope: vi.fn(async () => {
+      statsText = null;
+      ringText = null;
+    }),
+    purgeCards: vi.fn(async (cardIds: readonly string[]) => {
+      ringText = serializeReviewRing({
+        version: 1,
+        events: readRing().events.filter((event) => !cardIds.includes(event.cardId)),
+      });
+      return readRing();
+    }),
+  });
 }
 
 describe("ReviewProgressStore F4", () => {
@@ -146,12 +199,89 @@ describe("ReviewProgressStore F4", () => {
     expect(store.takeUndo("dev-a")?.id).toBe("a");
   });
 
-  it("clearScope delega sin backup y recarga", async () => {
-    const repo = makeRepo();
+  it("recarga real: un segundo store lee stats y ring persistidos", async () => {
+    const repo = persistentRepo();
+    const first = new ReviewProgressStore(null, repo, "dev-a");
+    await first.record({
+      pageId: "p-1",
+      blockId: "b-1",
+      cardId: "fc-basic-p-1-b-1",
+      rating: 3,
+      before: {},
+      after: { stability: 1 },
+      at: "2026-12-03T10:00:00.000Z",
+    });
+    const persistedId = first.getRing()[0].id;
+
+    const second = new ReviewProgressStore(null, repo, "dev-a");
+    await second.load(true);
+
+    expect(second.getStatsCounters()[0].applied).toBe(1);
+    expect(second.getRing().map((event) => event.id)).toEqual([persistedId]);
+    expect(second.canUndo("dev-a")).toBe(true);
+    expect(second.canRedo("dev-a")).toBe(false);
+  });
+
+  it("reinicio conserva las pilas de deshacer y rehacer del dispositivo", async () => {
+    const repo = persistentRepo();
+    const first = new ReviewProgressStore(null, repo, "dev-a");
+    await first.record({
+      pageId: "p-1",
+      blockId: "b-old",
+      cardId: "fc-basic-p-1-b-old",
+      rating: 3,
+      before: {},
+      after: {},
+      at: "2026-12-03T09:00:00.000Z",
+    });
+    await first.record({
+      pageId: "p-1",
+      blockId: "b-new",
+      cardId: "fc-basic-p-1-b-new",
+      rating: 4,
+      before: {},
+      after: {},
+      at: "2026-12-03T10:00:00.000Z",
+    });
+    const older = first.getRing().find((event) => event.at.startsWith("2026-12-03T09"))!;
+    const newer = first.getRing().find((event) => event.at.startsWith("2026-12-03T10"))!;
+    const undone = first.takeUndo("dev-a");
+    expect(undone?.id).toBe(newer.id);
+    await first.commitUndo(undone!);
+
+    // Simula reinicio: un store nuevo reconstruye las pilas desde el ring.
+    const restarted = new ReviewProgressStore(null, repo, "dev-a");
+    await restarted.load(true);
+    expect(restarted.canUndo("dev-a")).toBe(true);
+    expect(restarted.canRedo("dev-a")).toBe(true);
+    expect(restarted.takeUndo("dev-a")?.id).toBe(older.id);
+
+    const redo = restarted.takeRedo("dev-a");
+    expect(redo?.id).toBe(newer.id);
+    await restarted.commitRedo(redo!);
+    expect(restarted.getStatsCounters()[0].applied).toBe(3);
+    expect(restarted.getStatsCounters()[0].undone).toBe(1);
+  });
+
+  it("clearScope delega, borra y recarga desde el repositorio sin backup", async () => {
+    const repo = persistentRepo();
     const store = new ReviewProgressStore(null, repo, "dev-a");
-    await store.load(true);
+    await store.record({
+      pageId: "p-1",
+      blockId: "b-1",
+      cardId: "fc-basic-p-1-b-1",
+      rating: 3,
+      before: {},
+      after: {},
+      at: "2026-12-03T09:00:00.000Z",
+    });
+    expect(store.getStatsCounters()).toHaveLength(1);
+
     await store.clearScope("all", 2026);
     expect(repo.clearScope).toHaveBeenCalledWith("all", 2026);
+    expect(store.getStatsCounters()).toEqual([]);
+    expect(store.getRing()).toHaveLength(0);
+    expect(store.canUndo("dev-a")).toBe(false);
   });
 
   it("purgeCards solo quita ring, no toca stats", async () => {

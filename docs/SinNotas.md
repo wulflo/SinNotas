@@ -160,18 +160,17 @@ Rutas principales:
 | `.github/workflows/` | CI, APK firmada y publicación de releases. |
 
 Dentro de la bóveda, la app gestiona los datos en `.sinnotas/`:
-- **Historial de repasos**: cada nota Markdown puede contener un bloque
-  `SINNOTAS-REVIEW-LOG:v1` (machine-owned: el raw Markdown lo conserva, pero
-  nunca aparece en vistas renderizadas). La nota es la fuente de verdad; el
-  contenido del bloque se sincroniza derivadamente a `.sinnotas/progress/
-  reviews-index.bin`, que es una caché reconstruible y no la fuente crítica.
+- **Progreso de repasos**: las tarjetas y su programación FSRS viven en el
+  Markdown de cada nota. Los contadores anónimos se guardan en
+  `.sinnotas/progress/review-stats.txt` y el historial acotado de
+  deshacer/rehacer en `.sinnotas/progress/review-ring.txt`; ambos son texto
+  plano, no contienen identidad de tarjeta y no sustituyen al Markdown.
 - **Snapshots**: viven en `.sinnotas/chronos/`.
 - **Registro de documentos enlazados**: en `.sinnotas/documents/links.json`.
 - Las carpetas antiguas `chronos/` y `progress/` se migran automáticamente
-  al cargar la bóveda. El diario de repasos conserva como máximo 4.000 entradas,
-  5 MB y 365 días; los repases más antiguos se descartan para que el archivo
-  no crezca indefinidamente. El JSON legacy (`reviews.json`) queda como backup
-  opcional pero no como fuente crítica; Markdown gana siempre.
+  al cargar la bóveda. La primera vez se purgan los bloques
+  `SINNOTAS-REVIEW-LOG` y los JSON legacy de repasos: no se migran, no se
+  respaldan y no se leen para estadísticas.
 
 ## Funcionalidad esencial
 

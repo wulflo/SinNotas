@@ -234,7 +234,9 @@ Ver §14 (Mobile), §12 (servicios) y §11 (UI). `review/card-editor.ts` exporta
 | `metadata_cache.rs` | Caché de metadatos y arranque (`is_metadata_only_boot`). |
 | `src-tauri/examples/cache_benchmark.rs` | Benchmark de arranque frío/caliente de la caché de metadatos. |
 | `repetition_index.rs` | Índice derivado de flashcards (Fase 7): `CardIndexEntry`, `card_id()`, `fingerprint()`, `entries_from_blocks()`. |
-| `review_index.rs` | Índice derivado del historial: `ReviewIndexFile`, `parse_review_log()`, `rebuild_from_storage()`, `load_from_storage()`. Lee los bloques `SINNOTAS-REVIEW-LOG:v1` de las notas. |
+| `review_stats.rs` / `review_ring.rs` | Contratos de texto plano de repasos: stats anónimas y ring de 100. |
+| `pomodoro_stats.rs` / `pomodoro_state.rs` | Contratos de texto plano de enfoque y estado del Pomodoro. |
+| `legacy_review_purge.rs` | Purga única de bloques `SINNOTAS-REVIEW-LOG:v1` y JSON legacy (F3). |
 | `content_search.rs` | `search_content` paginado. |
 | `remote_image.rs` | `fetch_remote_image` con IP fijada y validación. |
 | `bibliography_lookup.rs` | `bibliography_lookup` (DOI/ISBN). |
@@ -579,13 +581,14 @@ generado por `review-app.ts`.
 `snapshots.rs`, `metadata_cache.rs`, `repetition_index.rs`, `content_search.rs`,
 `remote_image.rs`, `bibliography_lookup.rs` y `pdf/` son módulos publicados desde `lib.rs`.
 Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomodoro_stats.rs`,
-`pomodoro_state.rs` y `escaped_fields.rs`.
+`pomodoro_state.rs` y `escaped_fields.rs`. La purga destructiva única vive en
+`legacy_review_purge.rs`.
 
 ### 13.2 Comandos `#[tauri::command]`
 
 | Módulo | Comandos |
 | :--- | :--- |
-| `lib.rs` | `vault_sync_state`, `read_pages_cached`, `graph_links`, `pick_vault_root`, `load_vault`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `clear_review_progress`, `read_review_progress_all`, `write_review_progress`, `write_review_orphans`, `read_review_index`, `rebuild_review_index`, `read_review_progress_year`, `clear_review_progress_scope`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `read_focus_log_all`, `write_focus_log`, `clear_focus_log`, `read_focus_log_year`, `clear_focus_log_scope`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `export_page_text`, `pdf_list`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `rename_page`, `desktop_install_kind`, `set_native_scrollbar_style`, `clear_review_log_blocks, software_rendering_active`. |
+| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_page`, `read_note_created_times`, `save_page`, `read_focus_log_all`, `write_focus_log`, `clear_focus_log`, `read_focus_log_year`, `clear_focus_log_scope`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `cancel_legacy_review_logs`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_unlink`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
 | `snapshots.rs` | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `read_note_snapshots`. |
 | `bibliography_lookup.rs` | `bibliography_lookup`. |
 | `content_search.rs` | `search_content`. |
@@ -712,14 +715,15 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 
 ## 15. Pruebas, benchmarks y verificación
 
-- `npm test` → Vitest. Última verificación: **846 pruebas en 103 archivos** (2026-12-01), 3 tipos
+- `npm test` → Vitest. Última verificación: **971 pruebas en 121 archivos** (2026-12-03), 3 tipos
   de tarjeta × 2 superficies en la matriz (§7.5).
 - `npx tsc --noEmit`: strict, sin errores. `npm run build`: `tsc && vite build`.
-- `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked`: últimas 129 pruebas en verde
-  (2026-11-30; `cargo fmt --all`, `cargo clippy --locked -- -D warnings` verde). `cargo fmt --all -- --check` limpio.
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked`: últimas 161 pruebas en verde
+  + 1 ignorada (2026-12-03; `cargo fmt --all`, `cargo clippy --locked -- -D warnings` verde). `cargo fmt --all -- --check` limpio.
 - `git diff --check` al cerrar cualquier fase; sin commit/push sin revisión del usuario.
 - Pruebas Rust con `#[[test]]`: `lib.rs`, `metadata_cache.rs`, `pdf/engine.rs`, `pdf/storage.rs`,
-  `perf_e2e_tests.rs`, `remote_image.rs`, `repetition_index.rs`, `bibliography_lookup.rs`.
+  `perf_e2e_tests.rs`, `remote_image.rs`, `repetition_index.rs`, `review_stats.rs`, `review_ring.rs`,
+  `pomodoro_stats.rs`, `pomodoro_state.rs`, `legacy_review_purge.rs`, `bibliography_lookup.rs`.
 - Benchmarks: `docs/BENCHMARK.md`, `docs/BENCHMARK-FLASHCARDS.md`.
 - Bóveda aislada para pruebas en navegador: `http://localhost:1421`. Nunca sobrescribir
   `localStorage["sinnotas-vault-v4"]` sin permiso.

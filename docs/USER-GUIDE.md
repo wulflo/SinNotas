@@ -87,7 +87,9 @@ delay so typing is not blocked.
 ├── assets/                     # images and PDF captures
 └── .sinnotas/
     ├── chronos/                # snapshots (version history)
-    ├── progress/reviews/       # review history, one file per month (YYYY-MM.json)
+    ├── progress/review-stats.txt  # anonymous review counters
+    ├── progress/review-ring.txt   # bounded undo/redo (100)
+    ├── progress/focus/            # focus log, one file per month (YYYY-MM.json)
     └── documents/links.json    # linked PDFs
 ```
 
@@ -438,7 +440,7 @@ Pomodoro settings (durations, sessions before the long break, progressive
 counter, sound, top-bar glow and pill visibility) are in **Settings › Focus ›
 Pomodoro**. **Settings › Focus › Statistics** accumulates focus minutes and
 shows streaks, busiest weekdays/months and the peak review hour, derived from
-the sharded `.sinnotas/progress/reviews/` journal. Focus minutes are logged per session in `.sinnotas/progress/focus/YYYY-MM.json` and shown by day, week, month and year.
+`.sinnotas/progress/review-stats.txt`. Focus minutes are logged per session in `.sinnotas/progress/focus/YYYY-MM.json` and shown by day, week, month and year.
 
 ## Settings
 

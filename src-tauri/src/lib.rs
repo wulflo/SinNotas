@@ -52,13 +52,12 @@ use snapshots::{
     restore_snapshot_from_root, tick_snapshots_in_root, write_note_snapshot_config,
 };
 
+pub mod legacy_review_purge;
 pub mod metadata_cache;
 pub mod pdf;
 #[cfg(test)]
 mod perf_e2e_tests;
 pub mod repetition_index;
-pub mod legacy_review_purge;
-pub mod review_index;
 mod snapshots;
 
 /// Trait que abstrae el almacenamiento de la bóveda.
@@ -98,18 +97,12 @@ pub trait VaultStorage: Send + Sync {
     /// Lee bytes de imagen (para asset protocol)
     async fn read_image(&self, relative_path: &str) -> Result<Vec<u8>, String>;
 
-    /// Lee un archivo interno de progreso (`.sinnotas/progress/reviews.json`).
+    /// Lee un archivo interno de progreso (`.sinnotas/progress/...`).
     /// No se expone como nota y la ruta siempre la valida el backend.
     async fn read_progress_file(&self, relative_path: &str) -> Result<Option<String>, String>;
 
     /// Escribe de forma atómica un archivo interno de progreso.
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String>;
-
-    /// Lee bytes de un archivo interno derivado (por ejemplo `reviews-index.bin`).
-    async fn read_internal_file(&self, relative_path: &str) -> Result<Option<Vec<u8>>, String>;
-
-    /// Escribe bytes de un archivo interno derivado.
-    async fn write_internal_file(&self, relative_path: &str, contents: &[u8]) -> Result<(), String>;
 
     /// Borra un archivo interno o directorio legacy. No se expone como nota y
     /// la ruta siempre se valida dentro de `.sinnotas/progress`.
@@ -287,28 +280,6 @@ impl VaultStorage for FsStorage {
         validate_progress_relative_path(relative_path)?;
         let path = resolve_vault_path(&self.root, relative_path)?;
         write_file_atomically(&path, contents)
-    }
-
-    async fn read_internal_file(&self, relative_path: &str) -> Result<Option<Vec<u8>>, String> {
-        validate_review_index_path(relative_path)?;
-        let path = resolve_vault_path(&self.root, relative_path)?;
-        if !path.exists() {
-            return Ok(None);
-        }
-        let metadata = fs::metadata(&path).map_err(|error| error.to_string())?;
-        if metadata.len() > review_index::MAX_INDEX_BYTES {
-            return Err("El índice derivado supera el límite permitido.".to_string());
-        }
-        fs::read(&path).map(Some).map_err(|error| error.to_string())
-    }
-
-    async fn write_internal_file(&self, relative_path: &str, contents: &[u8]) -> Result<(), String> {
-        validate_review_index_path(relative_path)?;
-        if contents.len() as u64 > review_index::MAX_INDEX_BYTES {
-            return Err("El índice derivado supera el límite permitido.".to_string());
-        }
-        let path = resolve_vault_path(&self.root, relative_path)?;
-        write_bytes_atomically(&path, contents)
     }
 
     async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
@@ -661,34 +632,6 @@ impl VaultStorage for SafStorage {
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String> {
         validate_progress_relative_path(relative_path)?;
         self.write_file_truncating(relative_path, contents.as_bytes(), Some("application/json"))
-    }
-
-    async fn read_internal_file(&self, relative_path: &str) -> Result<Option<Vec<u8>>, String> {
-        validate_review_index_path(relative_path)?;
-        let normalized = Self::normalize_relative_path(relative_path)?;
-        let Some(path) = self.existing_file_path(&normalized)? else {
-            return Ok(None);
-        };
-        let file = self
-            .android_fs()
-            .open_file(&path)
-            .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
-        let mut bytes = Vec::new();
-        file.take(review_index::MAX_INDEX_BYTES + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
-        if bytes.len() as u64 > review_index::MAX_INDEX_BYTES {
-            return Err("El índice derivado supera el límite permitido.".to_string());
-        }
-        Ok(Some(bytes))
-    }
-
-    async fn write_internal_file(&self, relative_path: &str, contents: &[u8]) -> Result<(), String> {
-        validate_review_index_path(relative_path)?;
-        if contents.len() as u64 > review_index::MAX_INDEX_BYTES {
-            return Err("El índice derivado supera el límite permitido.".to_string());
-        }
-        self.write_file_truncating(relative_path, contents, Some("application/octet-stream"))
     }
 
     async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
@@ -1483,12 +1426,6 @@ pub(crate) fn is_safe_note_component(component: &str) -> bool {
     true
 }
 
-/// Archivo interno donde vive el diario de repasos.
-const REVIEW_PROGRESS_PATH: &str = ".sinnotas/progress/reviews.json";
-/// Diario fragmentado por mes: `.sinnotas/progress/reviews/2026-11.json`.
-const REVIEW_PROGRESS_SHARD_DIR: &str = ".sinnotas/progress/reviews";
-const REVIEW_PROGRESS_INDEX_PATH: &str = ".sinnotas/progress/reviews/index.json";
-const REVIEW_ORPHANS_PATH: &str = ".sinnotas/progress/reviews-orphans.json";
 /// Registro de enfocos por mes: `.sinnotas/progress/focus/YYYY-MM.json`.
 const FOCUS_LOG_DIR: &str = ".sinnotas/progress/focus";
 const FOCUS_LOG_INDEX_PATH: &str = ".sinnotas/progress/focus/index.json";
@@ -1504,10 +1441,10 @@ const MAX_REVIEW_STATS_BYTES: usize = review_stats::MAX_BYTES;
 const MAX_REVIEW_RING_BYTES: usize = review_ring::MAX_BYTES;
 const MAX_FOCUS_STATS_BYTES: usize = pomodoro_stats::MAX_BYTES;
 const MAX_POMODORO_STATE_BYTES: usize = pomodoro_state::MAX_BYTES;
-/// Límite defensivo para el diario: 5 MB y 4000 repasos como máximo.
+/// Límite defensivo de los archivos internos JSON (incluidos los shards de
+/// enfoque): 5 MB y 50 000 entradas como máximo.
 const REVIEW_PROGRESS_MAX_BYTES: usize = 5 * 1024 * 1024;
 const REVIEW_PROGRESS_MAX_ENTRIES: usize = 50_000;
-const EMPTY_REVIEW_PROGRESS_JSON: &str = "{\"version\":1,\"entries\":[]}";
 /// Los repasos más antiguos se eliminan para que el archivo no crezca sin fin.
 const REVIEW_PROGRESS_MAX_AGE_DAYS: i64 = 365;
 /// Límite del archivo de mazos: 1 MB es de sobra para miles de selecciones.
@@ -1530,10 +1467,6 @@ fn valid_review_month(month: &str) -> bool {
     (1..=12).contains(&number)
 }
 
-fn review_shard_path(month: &str) -> String {
-    format!("{}/{}.json", REVIEW_PROGRESS_SHARD_DIR, month)
-}
-
 fn is_month_shard_path(path: &str, directory: &str, index_path: &str) -> bool {
     path == index_path
         || path
@@ -1546,53 +1479,12 @@ fn is_month_shard_path(path: &str, directory: &str, index_path: &str) -> bool {
             .unwrap_or(false)
 }
 
-fn is_review_shard_path(path: &str) -> bool {
-    is_month_shard_path(path, REVIEW_PROGRESS_SHARD_DIR, REVIEW_PROGRESS_INDEX_PATH)
-}
-
 fn is_focus_shard_path(path: &str) -> bool {
     is_month_shard_path(path, FOCUS_LOG_DIR, FOCUS_LOG_INDEX_PATH)
 }
 
 fn month_shard_path(directory: &str, month: &str) -> String {
     format!("{}/{}.json", directory, month)
-}
-
-fn is_review_backup_path(relative_path: &str) -> bool {
-    let Some(timestamp) = relative_path.strip_prefix(&format!("{REVIEW_PROGRESS_PATH}.corrupt-"))
-    else {
-        return false;
-    };
-    !timestamp.is_empty() && timestamp.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-fn review_progress_backup_path() -> String {
-    format!("{}.corrupt-{}", REVIEW_PROGRESS_PATH, now_millis().unwrap_or(0))
-}
-
-/// Recupera el primer objeto JSON completo de un archivo con bytes sobrantes.
-/// SAF podía dejar el final de una versión más larga tras escribir una más corta.
-fn first_complete_json_value(raw: &str) -> Option<serde_json::Value> {
-    serde_json::Deserializer::from_str(raw)
-        .into_iter::<serde_json::Value>()
-        .next()?
-        .ok()
-}
-
-fn recover_review_progress_json(raw: &str) -> Result<String, String> {
-    if serde_json::from_str::<serde_json::Value>(raw).is_ok() {
-        return Ok(raw.to_string());
-    }
-    let value = first_complete_json_value(raw)
-        .ok_or_else(|| "El diario de repasos no es JSON válido.".to_string())?;
-    serde_json::to_string(&value).map_err(|error| error.to_string())
-}
-
-fn validate_review_index_path(relative_path: &str) -> Result<(), String> {
-    if relative_path != review_index::RELATIVE_PATH {
-        return Err("La ruta del archivo interno no es válida.".to_string());
-    }
-    Ok(())
 }
 
 /// Tope de lectura por archivo interno. El ring y el estado del Pomodoro son
@@ -1612,7 +1504,9 @@ fn validate_legacy_progress_path(relative_path: &str) -> Result<(), String> {
     if relative_path.contains('\0')
         || relative_path.contains("://")
         || !relative_path.starts_with(".sinnotas/progress/")
-        || relative_path.split(['/', '\\']).any(|part| part == ".." || part.is_empty())
+        || relative_path
+            .split(['/', '\\'])
+            .any(|part| part == ".." || part.is_empty())
     {
         return Err("La ruta legacy interna no es válida.".to_string());
     }
@@ -1627,16 +1521,12 @@ fn validate_legacy_progress_path(relative_path: &str) -> Result<(), String> {
 }
 
 fn validate_progress_relative_path(relative_path: &str) -> Result<(), String> {
-    if relative_path != REVIEW_PROGRESS_PATH
-        && relative_path != REVIEW_ORPHANS_PATH
-        && relative_path != FLASHCARD_DECKS_PATH
+    if relative_path != FLASHCARD_DECKS_PATH
         && relative_path != REVIEW_STATS_PATH
         && relative_path != REVIEW_RING_PATH
         && relative_path != FOCUS_STATS_PATH
         && relative_path != POMODORO_STATE_PATH
-        && !is_review_shard_path(relative_path)
         && !is_focus_shard_path(relative_path)
-        && !is_review_backup_path(relative_path)
     {
         return Err("La ruta del archivo interno no es válida.".to_string());
     }
@@ -3529,7 +3419,8 @@ fn write_bytes_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
             .create_new(true)
             .open(&temp_path)
             .map_err(|e| e.to_string())?;
-        file.write_all(contents).map_err(|e: std::io::Error| e.to_string())?;
+        file.write_all(contents)
+            .map_err(|e: std::io::Error| e.to_string())?;
         file.sync_all().map_err(|e: std::io::Error| e.to_string())?;
         fs::rename(&temp_path, path).map_err(|e: std::io::Error| e.to_string())
     };
@@ -3847,178 +3738,6 @@ fn merge_index_months(existing: Vec<String>, incoming: &[String]) -> Vec<String>
     months.into_iter().collect()
 }
 
-/// Pone a salvo un diario ilegible y deja un archivo limpio para seguir.
-/// No muestra nada al usuario: solo registra el incidente en la consola.
-async fn quarantine_review_progress(storage: &Arc<dyn VaultStorage>, raw: &str) -> Result<(), String> {
-    let backup_path = review_progress_backup_path();
-    if let Err(error) = storage.write_progress_file(&backup_path, raw).await {
-        eprintln!("No se pudo conservar el diario de repasos dañado: {error}");
-    }
-    storage
-        .write_progress_file(REVIEW_PROGRESS_PATH, EMPTY_REVIEW_PROGRESS_JSON)
-        .await
-}
-
-/// Migra el diario legado una sola vez cuando todavía no existe el índice.
-/// Los shards se fusionan por id para que un intento interrumpido sea seguro
-/// al repetirse.
-async fn ensure_review_index(storage: &Arc<dyn VaultStorage>) -> Result<Vec<String>, String> {
-    if let Some(raw_index) = storage
-        .read_progress_file(REVIEW_PROGRESS_INDEX_PATH)
-        .await?
-    {
-        // Un índice corrupto es derivado: se recupera el prefijo válido o se
-        // ignora y se reconstruye desde el diario legado/shards.
-        if let Some(value) = first_complete_json_value(&raw_index) {
-            if let Ok(months) = serde_json::from_value::<Vec<String>>(value) {
-                return Ok(months
-                    .into_iter()
-                    .filter(|month| valid_review_month(month))
-                    .collect());
-            }
-        }
-    }
-
-    let Some(raw_legacy) = storage.read_progress_file(REVIEW_PROGRESS_PATH).await? else {
-        return Ok(Vec::new());
-    };
-    let legacy = match recover_review_progress_json(&raw_legacy) {
-        Ok(json) => json,
-        Err(_) => {
-            quarantine_review_progress(storage, &raw_legacy).await?;
-            return Ok(Vec::new());
-        }
-    };
-    let grouped = match group_review_entries_by_month(&legacy) {
-        Ok(grouped) => grouped,
-        Err(_) => {
-            quarantine_review_progress(storage, &raw_legacy).await?;
-            return Ok(Vec::new());
-        }
-    };
-    let mut months = Vec::with_capacity(grouped.len());
-    for (month, json) in grouped {
-        let path = review_shard_path(&month);
-        let existing = storage.read_progress_file(&path).await?;
-        let merged = merge_review_progress_json_max(
-            existing.as_deref(),
-            &json,
-            REVIEW_PROGRESS_MAX_ENTRIES,
-        )?;
-        storage.write_progress_file(&path, &merged).await?;
-        months.push(month);
-    }
-    let months = merge_index_months(Vec::new(), &months);
-    storage
-        .write_progress_file(
-            REVIEW_PROGRESS_INDEX_PATH,
-            &serde_json::to_string(&months).map_err(|error| error.to_string())?,
-        )
-        .await?;
-    storage
-        .write_progress_file(REVIEW_PROGRESS_PATH, EMPTY_REVIEW_PROGRESS_JSON)
-        .await?;
-    Ok(months)
-}
-
-async fn clear_review_progress_storage(storage: &Arc<dyn VaultStorage>) -> Result<(), String> {
-    let months = ensure_review_index(storage).await?;
-    let empty = "{\"version\":1,\"entries\":[]}";
-    for month in months {
-        storage
-            .write_progress_file(&review_shard_path(&month), empty)
-            .await?;
-    }
-    storage
-        .write_progress_file(REVIEW_PROGRESS_PATH, empty)
-        .await?;
-    storage
-        .write_progress_file(REVIEW_PROGRESS_INDEX_PATH, "[]")
-        .await?;
-    Ok(())
-}
-
-async fn write_review_progress_storage(
-    storage: &Arc<dyn VaultStorage>,
-    contents: &str,
-) -> Result<(), String> {
-    let mut months = ensure_review_index(storage).await?;
-    let indexed: BTreeSet<String> = months.iter().cloned().collect();
-    for (month, json) in group_review_entries_by_month(contents)? {
-        let path = review_shard_path(&month);
-        // Unlisted shards are orphans (for example after an interrupted old
-        // clear); do not merge them back into the active history.
-        let existing = if indexed.contains(&month) {
-            storage.read_progress_file(&path).await?
-        } else {
-            None
-        };
-        let merged = merge_review_progress_json_max(
-            existing.as_deref(),
-            &json,
-            REVIEW_PROGRESS_MAX_ENTRIES,
-        )?;
-        if merged.len() > REVIEW_PROGRESS_MAX_BYTES {
-            return Err("El shard del diario supera el límite permitido.".to_string());
-        }
-        storage.write_progress_file(&path, &merged).await?;
-        months.push(month);
-    }
-    let months = merge_index_months(Vec::new(), &months);
-    storage
-        .write_progress_file(
-            REVIEW_PROGRESS_INDEX_PATH,
-            &serde_json::to_string(&months).map_err(|error| error.to_string())?,
-        )
-        .await?;
-    Ok(())
-}
-
-/// Borra todos los shards del diario y su índice.
-#[tauri::command]
-async fn clear_review_progress(state: tauri::State<'_, ActiveVault>) -> Result<(), String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    clear_review_progress_storage(&storage).await
-}
-
-/// Lee el diario completo uniendo los shards mensuales en un solo JSON.
-#[tauri::command]
-async fn read_review_progress_all(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let mut combined: Option<String> = None;
-    for month in ensure_review_index(&storage).await? {
-        let path = review_shard_path(&month);
-        if let Some(raw) = storage.read_progress_file(&path).await? {
-            combined = Some(merge_review_progress_json_max(
-                combined.as_deref(),
-                &raw,
-                REVIEW_PROGRESS_MAX_ENTRIES,
-            )?);
-        }
-    }
-    Ok(combined)
-}
-
-/// Guarda el diario por shards mensuales. Cada archivo se fusiona por id y se
-/// escribe de forma atómica; el índice solo guarda los meses existentes.
-#[tauri::command]
-async fn write_review_progress(
-    contents: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    if contents.len() > REVIEW_PROGRESS_MAX_BYTES {
-        return Err("El diario de repasos supera el límite permitido.".to_string());
-    }
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    write_review_progress_storage(&storage, &contents).await?;
-    Ok(contents)
-}
-
 /// Meses del índice que pertenecen al año pedido.
 fn months_of_year(months: Vec<String>, year: i32) -> Vec<String> {
     let prefix = format!("{year:04}-");
@@ -4043,48 +3762,6 @@ fn months_for_scope(months: Vec<String>, scope: &str, year: i32) -> Vec<String> 
         .collect()
 }
 
-/// Lee solo los shards de un año para no cargar todo el historial en memoria.
-#[tauri::command]
-async fn read_review_progress_year(
-    year: i32,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let months = months_of_year(ensure_review_index(&storage).await?, year);
-    let mut combined: Option<String> = None;
-    for month in months {
-        let path = review_shard_path(&month);
-        if let Some(raw) = storage.read_progress_file(&path).await? {
-            combined = Some(merge_review_progress_json_max(
-                combined.as_deref(),
-                &raw,
-                REVIEW_PROGRESS_MAX_ENTRIES,
-            )?);
-        }
-    }
-    Ok(combined)
-}
-
-/// Borra el diario según el ámbito: all | previous | current.
-#[tauri::command]
-async fn clear_review_progress_scope(
-    scope: String,
-    year: i32,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<(), String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let months = months_for_scope(ensure_review_index(&storage).await?, &scope, year);
-    let empty = "{\"version\":1,\"entries\":[]}";
-    for month in months {
-        storage
-            .write_progress_file(&review_shard_path(&month), empty)
-            .await?;
-    }
-    Ok(())
-}
-
 /// Purga destructiva única (F3): elimina bloques `SINNOTAS-REVIEW-LOG:v1` y JSON legacy.
 /// Conserva BOM, CRLF/LF, frontmatter y texto exterior. No hay migración ni backup.
 #[tauri::command]
@@ -4102,7 +3779,6 @@ async fn purge_legacy_review_logs(
 fn cancel_legacy_review_logs() {
     legacy_review_purge::cancel();
 }
-
 
 /// Lee el registro de enfoques uniendo los shards mensuales.
 #[tauri::command]
@@ -4239,9 +3915,7 @@ async fn clear_focus_log_scope(
 
 /// Lee `.sinnotas/progress/review-stats.txt` sin interpretarlo en el backend.
 #[tauri::command]
-async fn read_review_stats(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
+async fn read_review_stats(state: tauri::State<'_, ActiveVault>) -> Result<Option<String>, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
     storage.read_progress_file(REVIEW_STATS_PATH).await
@@ -4268,9 +3942,7 @@ async fn write_review_stats(
 
 /// Lee `.sinnotas/progress/review-ring.txt`.
 #[tauri::command]
-async fn read_review_ring(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
+async fn read_review_ring(state: tauri::State<'_, ActiveVault>) -> Result<Option<String>, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
     storage.read_progress_file(REVIEW_RING_PATH).await
@@ -4355,9 +4027,7 @@ async fn purge_review_ring_cards(
 
 /// Lee `.sinnotas/progress/focus-stats.txt`.
 #[tauri::command]
-async fn read_focus_stats(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
+async fn read_focus_stats(state: tauri::State<'_, ActiveVault>) -> Result<Option<String>, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
     storage.read_progress_file(FOCUS_STATS_PATH).await
@@ -4459,46 +4129,6 @@ async fn write_flashcard_decks(
     storage
         .write_progress_file(FLASHCARD_DECKS_PATH, &contents)
         .await
-}
-
-/// Guarda los eventos legacy que no pudieron asignarse a ninguna nota.
-#[tauri::command]
-async fn write_review_orphans(
-    contents: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<(), String> {
-    if contents.len() > REVIEW_PROGRESS_MAX_BYTES {
-        return Err("El rescate de repasos huérfanos supera el límite permitido.".to_string());
-    }
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    storage
-        .write_progress_file(REVIEW_ORPHANS_PATH, &contents)
-        .await
-}
-
-/// Lee el índice derivado del historial, reconstruyéndolo desde Markdown si hace falta.
-#[tauri::command]
-async fn read_review_index(
-    device_id: Option<String>,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let index = review_index::load_from_storage(&storage, device_id.as_deref()).await?;
-    index.map(|value| value.to_json()).transpose()
-}
-
-/// Fuerza la reconstrucción del índice derivado del historial.
-#[tauri::command]
-async fn rebuild_review_index(
-    device_id: Option<String>,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let index = review_index::rebuild_and_save(&storage, device_id.as_deref()).await?;
-    index.to_json()
 }
 
 /// Consulta paginada del índice derivado: devuelve solo IDs y el total,
@@ -6114,28 +5744,6 @@ mod tests {
     }
 
     #[test]
-    fn recover_review_progress_json_discards_trailing_garbage() {
-        let raw = "{\"entries\":[{\"date\":\"2026-12\"}],\"version\":1}}}";
-        let recovered = recover_review_progress_json(raw).unwrap();
-        let value: serde_json::Value = serde_json::from_str(&recovered).unwrap();
-        assert_eq!(value["version"], 1);
-        assert_eq!(value["entries"].as_array().unwrap().len(), 1);
-    }
-
-    #[test]
-    fn recover_review_progress_json_rejects_unrecoverable_content() {
-        assert!(recover_review_progress_json("no es json").is_err());
-    }
-
-    #[test]
-    fn review_progress_backup_paths_are_internal_and_valid() {
-        let backup = review_progress_backup_path();
-        assert!(is_review_backup_path(&backup));
-        assert!(validate_progress_relative_path(&backup).is_ok());
-        assert!(!is_review_backup_path(".sinnotas/progress/reviews.json"));
-    }
-
-    #[test]
     fn check_byte_limit_rejects_only_above_the_max() {
         assert!(check_byte_limit(10, 10, "La nota").is_ok());
         assert!(check_byte_limit(11, 10, "La nota").is_err());
@@ -7398,26 +7006,6 @@ mod tests {
             // Test root_path
             assert_eq!(storage.root_path(), root);
 
-            // Test the internal progress file (creates progress/ automatically)
-            assert!(storage
-                .read_progress_file(REVIEW_PROGRESS_PATH)
-                .await
-                .unwrap()
-                .is_none());
-            storage
-                .write_progress_file(REVIEW_PROGRESS_PATH, "{\"version\":1,\"entries\":[]}")
-                .await
-                .unwrap();
-            assert_eq!(
-                storage
-                    .read_progress_file(REVIEW_PROGRESS_PATH)
-                    .await
-                    .unwrap()
-                    .as_deref(),
-                Some("{\"version\":1,\"entries\":[]}")
-            );
-            assert!(root.join(REVIEW_PROGRESS_PATH).is_file());
-
             // El archivo de mazos usa el mismo almacén interno atómico.
             assert!(storage
                 .read_progress_file(FLASHCARD_DECKS_PATH)
@@ -7547,20 +7135,10 @@ mod tests {
     }
 
     #[test]
-    fn review_shard_paths_are_validated() {
+    fn review_and_focus_month_paths_are_validated() {
         assert!(valid_review_month("2026-11"));
         assert!(!valid_review_month("2026-13"));
         assert!(!valid_review_month("2026-1"));
-        assert!(is_review_shard_path(REVIEW_PROGRESS_INDEX_PATH));
-        assert!(is_review_shard_path(
-            ".sinnotas/progress/reviews/2026-11.json"
-        ));
-        assert!(!is_review_shard_path(
-            ".sinnotas/progress/reviews/2026-13.json"
-        ));
-        assert!(!is_review_shard_path(
-            ".sinnotas/progress/reviews/../../lib.rs"
-        ));
         assert!(is_focus_shard_path(FOCUS_LOG_INDEX_PATH));
         assert!(is_focus_shard_path(".sinnotas/progress/focus/2026-11.json"));
         assert!(!is_focus_shard_path(
@@ -7619,7 +7197,7 @@ mod tests {
             MAX_POMODORO_STATE_BYTES
         );
         assert_eq!(
-            progress_file_max_bytes(REVIEW_PROGRESS_PATH),
+            progress_file_max_bytes(FOCUS_LOG_INDEX_PATH),
             REVIEW_PROGRESS_MAX_BYTES
         );
     }
@@ -7687,168 +7265,6 @@ mod tests {
         assert_eq!(grouped.len(), 2);
         assert_eq!(grouped.get("2026-10").unwrap().matches("\"id\"").count(), 2);
         assert_eq!(grouped.get("2026-11").unwrap().matches("\"id\"").count(), 1);
-        assert_eq!(
-            review_shard_path("2026-11"),
-            ".sinnotas/progress/reviews/2026-11.json"
-        );
-    }
-
-    #[test]
-    fn legacy_review_progress_migrates_idempotently_to_monthly_shards() {
-        let rt = tokio::runtime::Runtime::new().unwrap();
-        let root = snapshot_test_root("review-progress-migration");
-        let storage: Arc<dyn VaultStorage> = Arc::new(FsStorage::new(
-            root.clone(),
-            "test".to_string(),
-            "Test Vault".to_string(),
-        ));
-        let date = format!("{}-02", current_year_month());
-        let month = date[..7].to_string();
-        let at = format!("{date}T10:00:00.000Z");
-        let legacy = serde_json::json!({
-            "version": 1,
-            "entries": [{
-                "id": "legacy",
-                "date": date,
-                "at": at,
-                "updatedAt": at,
-                "state": "applied"
-            }]
-        })
-        .to_string();
-
-        rt.block_on(async {
-            storage
-                .write_progress_file(REVIEW_PROGRESS_PATH, &legacy)
-                .await
-                .unwrap();
-            let first = ensure_review_index(&storage).await.unwrap();
-            let second = ensure_review_index(&storage).await.unwrap();
-            assert_eq!(first, vec![month.clone()]);
-            assert_eq!(second, first);
-            assert_eq!(
-                storage
-                    .read_progress_file(REVIEW_PROGRESS_PATH)
-                    .await
-                    .unwrap()
-                    .as_deref(),
-                Some("{\"version\":1,\"entries\":[]}")
-            );
-            let shard = storage
-                .read_progress_file(&review_shard_path(&month))
-                .await
-                .unwrap()
-                .unwrap();
-            let parsed: serde_json::Value = serde_json::from_str(&shard).unwrap();
-            assert_eq!(parsed["entries"].as_array().unwrap().len(), 1);
-            assert_eq!(parsed["entries"][0]["id"], "legacy");
-
-            clear_review_progress_storage(&storage).await.unwrap();
-            let cleared: serde_json::Value = serde_json::from_str(
-                &storage
-                    .read_progress_file(&review_shard_path(&month))
-                    .await
-                    .unwrap()
-                    .unwrap(),
-            )
-            .unwrap();
-            assert!(cleared["entries"].as_array().unwrap().is_empty());
-        });
-
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn clear_and_rewrite_do_not_resurrect_old_review_shard_entries() {
-        let rt = tokio::runtime::Runtime::new().unwrap();
-        let root = snapshot_test_root("review-progress-clear");
-        let storage: Arc<dyn VaultStorage> = Arc::new(FsStorage::new(
-            root.clone(),
-            "test".to_string(),
-            "Test Vault".to_string(),
-        ));
-        let old_entry = serde_json::json!({
-            "id": "old",
-            "date": "2026-11-02",
-            "at": "2026-11-02T10:00:00.000Z",
-            "updatedAt": "2026-11-02T10:00:00.000Z",
-            "state": "applied"
-        });
-        let fresh_entry = serde_json::json!({
-            "id": "fresh",
-            "date": "2026-11-03",
-            "at": "2026-11-03T10:00:00.000Z",
-            "updatedAt": "2026-11-03T10:00:00.000Z",
-            "state": "applied"
-        });
-        let legacy = serde_json::json!({
-            "version": 1,
-            "entries": [old_entry.clone()]
-        })
-        .to_string();
-
-        rt.block_on(async {
-            storage
-                .write_progress_file(REVIEW_PROGRESS_INDEX_PATH, "[\"2020-01\",\"2026-11\"]")
-                .await
-                .unwrap();
-            storage
-                .write_progress_file(
-                    &review_shard_path("2020-01"),
-                    "{\"version\":1,\"entries\":[]}",
-                )
-                .await
-                .unwrap();
-            storage
-                .write_progress_file(
-                    &review_shard_path("2026-11"),
-                    &serde_json::json!({ "version": 1, "entries": [old_entry] }).to_string(),
-                )
-                .await
-                .unwrap();
-            storage
-                .write_progress_file(REVIEW_PROGRESS_PATH, &legacy)
-                .await
-                .unwrap();
-
-            clear_review_progress_storage(&storage).await.unwrap();
-            assert_eq!(
-                storage
-                    .read_progress_file(REVIEW_PROGRESS_INDEX_PATH)
-                    .await
-                    .unwrap()
-                    .as_deref(),
-                Some("[]")
-            );
-            for month in ["2020-01", "2026-11"] {
-                let shard = storage
-                    .read_progress_file(&review_shard_path(month))
-                    .await
-                    .unwrap()
-                    .unwrap();
-                let parsed: serde_json::Value = serde_json::from_str(&shard).unwrap();
-                assert!(parsed["entries"].as_array().unwrap().is_empty());
-            }
-
-            let update = serde_json::json!({
-                "version": 1,
-                "entries": [fresh_entry]
-            })
-            .to_string();
-            write_review_progress_storage(&storage, &update)
-                .await
-                .unwrap();
-            let shard = storage
-                .read_progress_file(&review_shard_path("2026-11"))
-                .await
-                .unwrap()
-                .unwrap();
-            let parsed: serde_json::Value = serde_json::from_str(&shard).unwrap();
-            assert_eq!(parsed["entries"].as_array().unwrap().len(), 1);
-            assert_eq!(parsed["entries"][0]["id"], "fresh");
-        });
-
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -7877,7 +7293,7 @@ mod tests {
     fn review_progress_merge_rejects_invalid_files_and_unsafe_path_is_fixed() {
         assert!(merge_review_progress_json(None, "no json").is_err());
         assert!(merge_review_progress_json(None, "{\"version\":1}").is_err());
-        assert!(validate_progress_relative_path(".sinnotas/progress/reviews.json").is_ok());
+        assert!(validate_progress_relative_path(".sinnotas/progress/reviews.json").is_err());
         assert!(validate_progress_relative_path(".sinnotas/flashcards/decks.json").is_ok());
         assert!(validate_progress_relative_path("../reviews.json").is_err());
         assert!(validate_progress_relative_path("progress/other.json").is_err());

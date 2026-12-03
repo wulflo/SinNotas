@@ -90,7 +90,9 @@ en disco con una pequeña demora para no bloquear la escritura.
 ├── assets/                     # imágenes y capturas de PDF
 └── .sinnotas/
     ├── chronos/                # snapshots (historial de versiones)
-    ├── progress/reviews/       # historial de repasos por mes (YYYY-MM.json)
+    ├── progress/review-stats.txt  # contadores anónimos de repaso
+    ├── progress/review-ring.txt   # deshacer/rehacer acotado (100)
+    ├── progress/focus/            # registro de enfoques por mes (YYYY-MM.json)
     └── documents/links.json    # PDFs enlazados
 ```
 
@@ -443,7 +445,7 @@ contador progresivo, sonido, iluminación de la barra superior y visibilidad de
 la pastilla) están en **Ajustes › Enfoque › Pomodoro**. En
 **Ajustes › Enfoque › Estadísticas** se acumulan los minutos de enfoque y se
 muestran las rachas, los días y meses con más repasos y la franja horaria más
-activa, calculados desde el diario fragmentado `.sinnotas/progress/reviews/`. Los minutos de enfoque se registran por tramo en `.sinnotas/progress/focus/YYYY-MM.json` y se muestran por día, semana, mes y año.
+activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de enfoque se registran por tramo en `.sinnotas/progress/focus/YYYY-MM.json` y se muestran por día, semana, mes y año.
 
 ## Ajustes
 

@@ -368,11 +368,13 @@ Inside any vault, app-managed data lives under `.sinnotas/`:
 ├── assets/                     # images and PDF captures
 └── .sinnotas/
     ├── chronos/                # page snapshots
-    ├── progress/reviews.json   # review journal
+    ├── progress/review-stats.txt  # anonymous review counters
+    ├── progress/review-ring.txt   # bounded undo/redo (100)
+    ├── progress/focus/         # focus log, one file per month (YYYY-MM.json)
     └── documents/links.json    # linked PDF documents
 ```
 
-Legacy `chronos/` and `progress/` folders are migrated on load. Review progress keeps at most 4,000 events, 5 MB and 365 days of history, so the journal cannot grow without bound.
+Legacy `chronos/` and `progress/` folders are migrated on load. The first run purges old `SINNOTAS-REVIEW-LOG` blocks and legacy review JSON without migrating or backing them up. Review progress is stored as bounded plain text: `review-stats.txt` is capped at 5 MB / 50,000 lines and `review-ring.txt` keeps at most 100 events.
 
 The backend only accepts real paths inside the active vault root. `resolve_vault_path` rejects `..`, absolute paths outside the root, NUL bytes, symlinks escaping the vault and Android URIs (`content://`, `file://`, `http://`, etc.). Android SAF folders are handled by the native `tauri-plugin-android-fs` storage backend (`SafStorage`), not by treating the scoped URI as a filesystem path, so access is limited to the tree the user authorized.
 
