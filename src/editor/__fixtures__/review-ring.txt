@@ -1,0 +1,3 @@
+SINNOTAS-REVIEW-RING:v1
+R3|fixture-1|2026-12-03T10:00:00.000Z|2026-12-03T09:59:00.000Z|2026-12-03|dev-fixture-a|p-1|b-1|fc-basic-p-1-b-1|3|fp-1|card-s=1.2;card-d=5;due-date=2026-12-04T00:00:00.000Z;card-state=2|card-s=1.5;card-d=5;due-date=2026-12-06T00:00:00.000Z;card-state=2|applied
+R3|fixture-2|2026-12-03T11:00:00.000Z|2026-12-03T10:59:00.000Z|2026-12-03|dev-fixture-a|p-1|b-2|fc-basic-p-1-b-2|2|fp-2|card-s=0.9;card-d=4|card-s=1.1;card-d=4;card-reps=1|undone

@@ -3,10 +3,34 @@ import {
   clearReviewProgressCmd,
   clearReviewProgressScopeCmd,
   clearReviewLogBlocksCmd,
+  clearReviewScopeCmd,
+  purgeReviewRingCardsCmd,
   readReviewProgressCmd,
   readReviewProgressYearCmd,
+  readReviewRingCmd,
+  readReviewStatsCmd,
   writeReviewProgressCmd,
+  writeReviewRingCmd,
+  writeReviewStatsCmd,
 } from "../tauri/commands";
+import {
+  parseReviewStats,
+  serializeReviewStats,
+  type ReviewStatsFile,
+} from "../editor/review-stats";
+import {
+  parseReviewRing,
+  serializeReviewRing,
+  type ReviewRingFile,
+} from "../editor/review-ring";
+import {
+  clearReviewScopeWeb,
+  loadReviewRingWeb,
+  loadReviewStatsWeb,
+  purgeReviewRingCardsWeb,
+  saveReviewRingWeb,
+  saveReviewStatsWeb,
+} from "./review-stats-web";
 import { entriesOutsideLogScope, type LogDeleteScope } from "./log-scope";
 import { findNodeLocation, getAllBlocksFlat } from "../editor/tree-engine";
 import {
@@ -985,4 +1009,56 @@ export async function readReviewYearEntries(
   if (!raw) return [];
   const parsed = parseReviewProgress(raw, Date.now(), Number.POSITIVE_INFINITY);
   return parsed.entries.filter((entry) => entry.at.startsWith(String(year)));
+}
+
+/**
+ * Repositorio de los archivos planos de repaso: estadísticas anónimas y ring
+ * de deshacer/rehacer. En Tauri usa los comandos con lock y merge en Rust; en
+ * la demo web reutiliza `review-stats-web.ts`. No interpreta el JSON legacy.
+ */
+export class ReviewStatsRepository {
+  constructor(private readonly rootPath: string | null = null) {}
+
+  public async loadStats(): Promise<ReviewStatsFile> {
+    if (!isTauri()) return loadReviewStatsWeb(this.rootPath);
+    const result = parseReviewStats(await readReviewStatsCmd());
+    if (!result.ok) throw new Error(result.error.message);
+    return result.stats;
+  }
+
+  public async saveStats(stats: ReviewStatsFile): Promise<ReviewStatsFile> {
+    if (!isTauri()) return saveReviewStatsWeb(this.rootPath, stats);
+    const result = parseReviewStats(await writeReviewStatsCmd(serializeReviewStats(stats)));
+    if (!result.ok) throw new Error(result.error.message);
+    return result.stats;
+  }
+
+  public async loadRing(): Promise<ReviewRingFile> {
+    if (!isTauri()) return loadReviewRingWeb(this.rootPath);
+    const result = parseReviewRing(await readReviewRingCmd());
+    if (!result.ok) throw new Error(result.error.message);
+    return result.ring;
+  }
+
+  public async saveRing(ring: ReviewRingFile): Promise<ReviewRingFile> {
+    if (!isTauri()) return saveReviewRingWeb(this.rootPath, ring);
+    const result = parseReviewRing(await writeReviewRingCmd(serializeReviewRing(ring)));
+    if (!result.ok) throw new Error(result.error.message);
+    return result.ring;
+  }
+
+  public async clearScope(scope: LogDeleteScope, year: number): Promise<void> {
+    if (isTauri()) {
+      await clearReviewScopeCmd(scope, year);
+      return;
+    }
+    clearReviewScopeWeb(this.rootPath, scope, year);
+  }
+
+  public async purgeCards(cardIds: readonly string[]): Promise<ReviewRingFile> {
+    if (!isTauri()) return purgeReviewRingCardsWeb(this.rootPath, cardIds);
+    const result = parseReviewRing(await purgeReviewRingCardsCmd(cardIds));
+    if (!result.ok) throw new Error(result.error.message);
+    return result.ring;
+  }
 }

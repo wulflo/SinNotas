@@ -189,7 +189,10 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-decks.ts` | `FlashcardDeckRepository` y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`). |
 | `flashcard-deck-storage.ts` | `FLASHCARD_DECKS_INTERNAL_PATH`, persistencia en `.sinnotas/flashcards/decks.json`. |
 | `flashcard-index-store.ts` | `FlashcardIndexStore`, `entriesFromPage()` (índice derivado Fase 7). |
-| `review-progress.ts` | `ReviewProgressStore`, `ReviewProgressStoreOptions`, `loadFromMarkdown()`, `refreshIndex()`, `parseReviewProgress()`, `mergeReviewProgress()`, `readReviewYearEntries()`, `persistReviewSnapshotTransition()`. Con opciones lee índice Markdown, escribe eventos en la nota y revierte por evento fallido; sin opciones mantiene el camino legacy de shards para tests/demo. |
+| `review-progress.ts` | `ReviewProgressStore`, `ReviewProgressStoreOptions`, `ReviewStatsRepository`, `loadFromMarkdown()`, `refreshIndex()`, `parseReviewProgress()`, `mergeReviewProgress()`, `readReviewYearEntries()`, `persistReviewSnapshotTransition()`. Con opciones lee índice Markdown, escribe eventos en la nota y revierte por evento fallido; sin opciones mantiene el camino legacy de shards para tests/demo. `ReviewStatsRepository` elige comandos Tauri o espejo web para stats/ring. |
+| `review-stats-web.ts` | Espejo web de `review-stats.txt` y `review-ring.txt` en `localStorage`: `loadReviewStatsWeb()`, `saveReviewStatsWeb()`, `loadReviewRingWeb()`, `saveReviewRingWeb()`, `clearReviewScopeWeb()`, `purgeReviewRingCardsWeb()`. |
+| `pomodoro.ts` | `PomodoroStore`: estado compartido, progreso y estadísticas de enfoque; comandos Tauri o espejo web. |
+| `pomodoro-web.ts` | Espejo web de `focus-stats.txt` y `pomodoro-state.txt`: `loadFocusStatsWeb()`, `saveFocusStatsWeb()`, `clearFocusScopeWeb()`, `loadPomodoroStateWeb()`, `savePomodoroStateWeb()`. |
 | `review-log-migration.ts` | `convertLegacyReviewEvent()`, `buildReviewLogMigration()`. Migración única del diario JSON al log Markdown; devuelve updates y orphans sin tocar notas. |
 | `focus-log.ts` | `loadFocusLog()`, `recordFocusSession()`, `clearFocusLogScope()`, `readFocusYearEntries()`. |
 | `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
@@ -576,12 +579,14 @@ generado por `review-app.ts`.
 `lib.rs` registra los comandos y aloja el watcher, SAF, imágenes, progreso y escritorio;
 `snapshots.rs`, `metadata_cache.rs`, `repetition_index.rs`, `content_search.rs`,
 `remote_image.rs`, `bibliography_lookup.rs` y `pdf/` son módulos publicados desde `lib.rs`.
+Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomodoro_stats.rs`,
+`pomodoro_state.rs` y `escaped_fields.rs`.
 
 ### 13.2 Comandos `#[tauri::command]`
 
 | Módulo | Comandos |
 | :--- | :--- |
-| `lib.rs` | `vault_sync_state`, `read_pages_cached`, `graph_links`, `pick_vault_root`, `load_vault`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `clear_review_progress`, `read_review_progress_all`, `write_review_progress`, `write_review_orphans`, `read_review_index`, `rebuild_review_index`, `read_review_progress_year`, `clear_review_progress_scope`, `read_focus_log_all`, `write_focus_log`, `clear_focus_log`, `read_focus_log_year`, `clear_focus_log_scope`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `export_page_text`, `pdf_list`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `rename_page`, `desktop_install_kind`, `set_native_scrollbar_style`, `clear_review_log_blocks, software_rendering_active`. |
+| `lib.rs` | `vault_sync_state`, `read_pages_cached`, `graph_links`, `pick_vault_root`, `load_vault`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `clear_review_progress`, `read_review_progress_all`, `write_review_progress`, `write_review_orphans`, `read_review_index`, `rebuild_review_index`, `read_review_progress_year`, `clear_review_progress_scope`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `read_focus_log_all`, `write_focus_log`, `clear_focus_log`, `read_focus_log_year`, `clear_focus_log_scope`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `export_page_text`, `pdf_list`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `rename_page`, `desktop_install_kind`, `set_native_scrollbar_style`, `clear_review_log_blocks, software_rendering_active`. |
 | `snapshots.rs` | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `read_note_snapshots`. |
 | `bibliography_lookup.rs` | `bibliography_lookup`. |
 | `content_search.rs` | `search_content`. |
@@ -592,10 +597,12 @@ generado por `review-app.ts`.
 `src/tauri/commands.ts` expone `savePageCmd()`, `readPagesCachedCmd()`, `readNoteSnapshotsCmd()`,
 `writePageRevisionsCmd()`, `deletePageCmd()`, `renamePageCmd()`, `findBacklinksCmd()`,
 `findBacklinksPageCmd()`, `restoreSnapshotCmd()`, `readReviewProgressCmd()`,
-`writeReviewProgressCmd()`, `writeReviewOrphansCmd()`, `readReviewIndexCmd()`, `rebuildReviewIndexCmd()`, `readFocusLogCmd()`, `readFlashcardDecksCmd()`,
-`queryRepetitionCardsCmd(),
-				clearReviewLogBlocksCmd()`, `fetchRemoteImageCmd()`. Todos los `invoke` nuevos deberían pasar por
-este módulo.
+`writeReviewProgressCmd()`, `writeReviewOrphansCmd()`, `readReviewIndexCmd()`, `rebuildReviewIndexCmd()`,
+`readReviewStatsCmd()`, `writeReviewStatsCmd()`, `readReviewRingCmd()`, `writeReviewRingCmd()`,
+`clearReviewScopeCmd()`, `purgeReviewRingCardsCmd()`, `readFocusStatsCmd()`, `writeFocusStatsCmd()`,
+`clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`, `readFocusLogCmd()`,
+`readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `clearReviewLogBlocksCmd()`, `fetchRemoteImageCmd()`.
+Todos los `invoke` nuevos deberían pasar por este módulo.
 
 ### 13.4 Seguridad (hardening)
 - **XSS**: `src/editor/markdown.ts` `renderMarkdownToHtml`, `renderInlineToSafeHtml`, `sanitizeHtml` (`DOMPurify` `MARKDOWN_SANITIZE_CONFIG`, `sanitizeStyleAttributeValue`, `FORBID_TAGS`, `ALLOW_UNKNOWN_PROTOCOLS=false`); `src/mobile/note-block-render.ts` `renderNoteBlockHtml`; `src/editor/paste-sanitizer.ts` `sanitizePastedHtmlToMarkdown`; `src/editor/math.ts` `renderMathToHtml` (`trust:false`); `src/security-innerhtml.test.ts` (`innerHTML` + `insertAdjacentHTML` + `outerHTML` + `setHTMLUnsafe`); `printVaultAsPdf()` `escapeHtml`. No `csp:null`; `window.open(..., "noopener,noreferrer")`, `opener=null`.

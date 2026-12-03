@@ -5,9 +5,11 @@ import {
   parseReviewProgress,
   persistReviewSnapshotTransition,
   ReviewProgressStore,
+  ReviewStatsRepository,
   type ReviewProgressEvent,
   type ReviewProgressFile,
 } from "./review-progress";
+import { incrementReviewStats } from "../editor/review-stats";
 import {
   normalizeReviewLogEvents,
   parseReviewLog,
@@ -539,5 +541,20 @@ describe("ReviewProgressStore con historial en Markdown", () => {
     expect(rawEvents).toHaveLength(2);
     expect(normalizeReviewLogEvents(rawEvents)).toHaveLength(1);
     expect(normalizeReviewLogEvents(rawEvents)[0].state).toBe("undone");
+  });
+
+  it("ReviewStatsRepository usa el espejo web y respeta los ámbitos", async () => {
+    localStorage.clear();
+    const repository = new ReviewStatsRepository("/vault");
+    const stats = incrementReviewStats(
+      { version: 1, days: [] },
+      { date: "2026-12-03", deviceId: "dev-a", hour: 8, kind: "applied" }
+    );
+    await repository.saveStats(stats);
+    expect((await repository.loadStats()).days[0].hours[8].applied).toBe(1);
+    expect((await repository.loadRing()).events).toEqual([]);
+
+    await repository.clearScope("all", 2026);
+    expect((await repository.loadStats()).days).toEqual([]);
   });
 });

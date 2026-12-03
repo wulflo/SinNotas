@@ -20,8 +20,19 @@ import {
   savePageCmd,
   clearReviewProgressCmd,
   clearFocusLogCmd,
+  clearFocusScopeCmd,
+  clearReviewScopeCmd,
+  purgeReviewRingCardsCmd,
   readFocusLogCmd,
+  readFocusStatsCmd,
+  readPomodoroStateCmd,
+  readReviewRingCmd,
+  readReviewStatsCmd,
   writeFocusLogCmd,
+  writeFocusStatsCmd,
+  writePomodoroStateCmd,
+  writeReviewRingCmd,
+  writeReviewStatsCmd,
   writeFlashcardDecksCmd,
   writePageRevisionsCmd,
   writeReviewOrphansCmd,
@@ -150,5 +161,41 @@ describe("adaptador tipado de comandos Tauri", () => {
     expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_progress_all");
     expect(invokeMock).toHaveBeenNthCalledWith(2, "read_flashcard_decks");
     expect(invokeMock).toHaveBeenNthCalledWith(3, "clear_review_progress");
+  });
+
+  it("las estadísticas y el ring de repasos usan comandos propios", async () => {
+    await readReviewStatsCmd();
+    await writeReviewStatsCmd("stats");
+    await readReviewRingCmd();
+    await writeReviewRingCmd("ring");
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_stats");
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "write_review_stats", { contents: "stats" });
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "read_review_ring");
+    expect(invokeMock).toHaveBeenNthCalledWith(4, "write_review_ring", { contents: "ring" });
+  });
+
+  it("borrado por ámbito, purga y Pomodoro envían argumentos exactos", async () => {
+    await clearReviewScopeCmd("current", 2026);
+    await purgeReviewRingCardsCmd(["fc-a", "fc-b"]);
+    await readFocusStatsCmd();
+    await writeFocusStatsCmd("focus");
+    await clearFocusScopeCmd("previous", 2025);
+    await readPomodoroStateCmd();
+    await writePomodoroStateCmd("state");
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "clear_review_scope", {
+      scope: "current",
+      year: 2026,
+    });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "purge_review_ring_cards", {
+      cardIds: ["fc-a", "fc-b"],
+    });
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "read_focus_stats");
+    expect(invokeMock).toHaveBeenNthCalledWith(4, "write_focus_stats", { contents: "focus" });
+    expect(invokeMock).toHaveBeenNthCalledWith(5, "clear_focus_scope", {
+      scope: "previous",
+      year: 2025,
+    });
+    expect(invokeMock).toHaveBeenNthCalledWith(6, "read_pomodoro_state");
+    expect(invokeMock).toHaveBeenNthCalledWith(7, "write_pomodoro_state", { contents: "state" });
   });
 });

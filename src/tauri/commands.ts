@@ -200,6 +200,55 @@ export function clearFocusLogCmd(): Promise<void> {
   return invoke("clear_focus_log");
 }
 
+export function readReviewStatsCmd(): Promise<string | null> {
+  return invoke<string | null>("read_review_stats");
+}
+
+export function writeReviewStatsCmd(contents: string): Promise<string> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<string>("write_review_stats", { contents });
+}
+
+export function readReviewRingCmd(): Promise<string | null> {
+  return invoke<string | null>("read_review_ring");
+}
+
+export function writeReviewRingCmd(contents: string): Promise<string> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<string>("write_review_ring", { contents });
+}
+
+export function clearReviewScopeCmd(scope: string, year: number): Promise<void> {
+  return invoke("clear_review_scope", { scope, year });
+}
+
+export function purgeReviewRingCardsCmd(cardIds: readonly string[]): Promise<string> {
+  assertRequired({ cardIds }, ["cardIds"]);
+  return invoke<string>("purge_review_ring_cards", { cardIds });
+}
+
+export function readFocusStatsCmd(): Promise<string | null> {
+  return invoke<string | null>("read_focus_stats");
+}
+
+export function writeFocusStatsCmd(contents: string): Promise<string> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<string>("write_focus_stats", { contents });
+}
+
+export function clearFocusScopeCmd(scope: string, year: number): Promise<void> {
+  return invoke("clear_focus_scope", { scope, year });
+}
+
+export function readPomodoroStateCmd(): Promise<string | null> {
+  return invoke<string | null>("read_pomodoro_state");
+}
+
+export function writePomodoroStateCmd(contents: string): Promise<string> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<string>("write_pomodoro_state", { contents });
+}
+
 export function readFlashcardDecksCmd(): Promise<string | null> {
   return invoke<string | null>("read_flashcard_decks");
 }

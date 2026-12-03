@@ -27,7 +27,12 @@ use walkdir::WalkDir;
 
 pub mod bibliography_lookup;
 pub mod content_search;
+pub mod escaped_fields;
+pub mod pomodoro_state;
+pub mod pomodoro_stats;
 pub mod remote_image;
+pub mod review_ring;
+pub mod review_stats;
 #[cfg(test)]
 use content_search::{count_folded_occurrences, folded_bytes_to_utf16_index};
 use content_search::{
@@ -270,7 +275,7 @@ impl VaultStorage for FsStorage {
             return Ok(None);
         }
         let file = fs::File::open(&path).map_err(|error| error.to_string())?;
-        read_text_bounded(file, REVIEW_PROGRESS_MAX_BYTES).map(Some)
+        read_text_bounded(file, progress_file_max_bytes(relative_path)).map(Some)
     }
 
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String> {
@@ -634,7 +639,7 @@ impl VaultStorage for SafStorage {
             .android_fs()
             .open_file(&file_path)
             .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
-        read_text_bounded(file, REVIEW_PROGRESS_MAX_BYTES).map(Some)
+        read_text_bounded(file, progress_file_max_bytes(relative_path)).map(Some)
     }
 
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String> {
@@ -1461,6 +1466,15 @@ const FOCUS_LOG_INDEX_PATH: &str = ".sinnotas/progress/focus/index.json";
 /// Archivo interno donde viven los mazos personalizados de flashcards.
 /// Viaja con el vault y se sincroniza entre escritorio y Android.
 const FLASHCARD_DECKS_PATH: &str = ".sinnotas/flashcards/decks.json";
+/// Archivos de texto plano de repasos y Pomodoro (sin JSON).
+const REVIEW_STATS_PATH: &str = review_stats::RELATIVE_PATH;
+const REVIEW_RING_PATH: &str = review_ring::RELATIVE_PATH;
+const FOCUS_STATS_PATH: &str = pomodoro_stats::RELATIVE_PATH;
+const POMODORO_STATE_PATH: &str = pomodoro_state::RELATIVE_PATH;
+const MAX_REVIEW_STATS_BYTES: usize = review_stats::MAX_BYTES;
+const MAX_REVIEW_RING_BYTES: usize = review_ring::MAX_BYTES;
+const MAX_FOCUS_STATS_BYTES: usize = pomodoro_stats::MAX_BYTES;
+const MAX_POMODORO_STATE_BYTES: usize = pomodoro_state::MAX_BYTES;
 /// Límite defensivo para el diario: 5 MB y 4000 repasos como máximo.
 const REVIEW_PROGRESS_MAX_BYTES: usize = 5 * 1024 * 1024;
 const REVIEW_PROGRESS_MAX_ENTRIES: usize = 50_000;
@@ -1552,10 +1566,26 @@ fn validate_review_index_path(relative_path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Tope de lectura por archivo interno. El ring y el estado del Pomodoro son
+/// pequeños; las estadísticas comparten el límite de 5 MB del diario.
+fn progress_file_max_bytes(relative_path: &str) -> usize {
+    match relative_path {
+        REVIEW_STATS_PATH => MAX_REVIEW_STATS_BYTES,
+        REVIEW_RING_PATH => MAX_REVIEW_RING_BYTES,
+        FOCUS_STATS_PATH => MAX_FOCUS_STATS_BYTES,
+        POMODORO_STATE_PATH => MAX_POMODORO_STATE_BYTES,
+        _ => REVIEW_PROGRESS_MAX_BYTES,
+    }
+}
+
 fn validate_progress_relative_path(relative_path: &str) -> Result<(), String> {
     if relative_path != REVIEW_PROGRESS_PATH
         && relative_path != REVIEW_ORPHANS_PATH
         && relative_path != FLASHCARD_DECKS_PATH
+        && relative_path != REVIEW_STATS_PATH
+        && relative_path != REVIEW_RING_PATH
+        && relative_path != FOCUS_STATS_PATH
+        && relative_path != POMODORO_STATE_PATH
         && !is_review_shard_path(relative_path)
         && !is_focus_shard_path(relative_path)
         && !is_review_backup_path(relative_path)
@@ -4154,6 +4184,203 @@ async fn clear_focus_log_scope(
     Ok(())
 }
 
+/// Lee `.sinnotas/progress/review-stats.txt` sin interpretarlo en el backend.
+#[tauri::command]
+async fn read_review_stats(
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Option<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    storage.read_progress_file(REVIEW_STATS_PATH).await
+}
+
+/// Fusiona y escribe las estadísticas de repaso; el merge es idempotente.
+#[tauri::command]
+async fn write_review_stats(
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let existing = storage.read_progress_file(REVIEW_STATS_PATH).await?;
+    let merged = review_stats::merge_text(existing.as_deref(), &contents)?;
+    if merged.len() > MAX_REVIEW_STATS_BYTES {
+        return Err("Las estadísticas de repaso superan el límite permitido.".to_string());
+    }
+    storage
+        .write_progress_file(REVIEW_STATS_PATH, &merged)
+        .await?;
+    Ok(merged)
+}
+
+/// Lee `.sinnotas/progress/review-ring.txt`.
+#[tauri::command]
+async fn read_review_ring(
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Option<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    storage.read_progress_file(REVIEW_RING_PATH).await
+}
+
+/// Fusiona y escribe el ring de deshacer/rehacer (máximo 100 eventos).
+#[tauri::command]
+async fn write_review_ring(
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let existing = storage.read_progress_file(REVIEW_RING_PATH).await?;
+    let merged = review_ring::merge_text(existing.as_deref(), &contents)?;
+    if merged.len() > MAX_REVIEW_RING_BYTES {
+        return Err("El ring de repasos supera el límite permitido.".to_string());
+    }
+    storage
+        .write_progress_file(REVIEW_RING_PATH, &merged)
+        .await?;
+    Ok(merged)
+}
+
+/// Borra estadísticas y ring según el ámbito, conservando lo que sobrevive.
+#[tauri::command]
+async fn clear_review_scope(
+    scope: String,
+    year: i32,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<(), String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let stats = review_stats::parse(
+        storage
+            .read_progress_file(REVIEW_STATS_PATH)
+            .await?
+            .as_deref()
+            .unwrap_or(""),
+    )?;
+    let stats = review_stats::filter_scope(&stats, &scope, year)?;
+    storage
+        .write_progress_file(REVIEW_STATS_PATH, &review_stats::serialize(&stats)?)
+        .await?;
+
+    let ring = review_ring::parse(
+        storage
+            .read_progress_file(REVIEW_RING_PATH)
+            .await?
+            .as_deref()
+            .unwrap_or(""),
+    )?;
+    let ring = review_ring::filter_scope(&ring, &scope, year)?;
+    storage
+        .write_progress_file(REVIEW_RING_PATH, &review_ring::serialize(&ring)?)
+        .await?;
+    Ok(())
+}
+
+/// Purga del ring los eventos de tarjetas cuyo FSRS se ha reiniciado.
+#[tauri::command]
+async fn purge_review_ring_cards(
+    card_ids: Vec<String>,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let ring = review_ring::parse(
+        storage
+            .read_progress_file(REVIEW_RING_PATH)
+            .await?
+            .as_deref()
+            .unwrap_or(""),
+    )?;
+    let ring = review_ring::purge_cards(&ring, &card_ids);
+    let serialized = review_ring::serialize(&ring)?;
+    storage
+        .write_progress_file(REVIEW_RING_PATH, &serialized)
+        .await?;
+    Ok(serialized)
+}
+
+/// Lee `.sinnotas/progress/focus-stats.txt`.
+#[tauri::command]
+async fn read_focus_stats(
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Option<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    storage.read_progress_file(FOCUS_STATS_PATH).await
+}
+
+/// Fusiona y escribe las estadísticas de enfoque.
+#[tauri::command]
+async fn write_focus_stats(
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let existing = storage.read_progress_file(FOCUS_STATS_PATH).await?;
+    let merged = pomodoro_stats::merge_text(existing.as_deref(), &contents)?;
+    if merged.len() > MAX_FOCUS_STATS_BYTES {
+        return Err("Las estadísticas de enfoque superan el límite permitido.".to_string());
+    }
+    storage
+        .write_progress_file(FOCUS_STATS_PATH, &merged)
+        .await?;
+    Ok(merged)
+}
+
+/// Borra las estadísticas de enfoque según el ámbito.
+#[tauri::command]
+async fn clear_focus_scope(
+    scope: String,
+    year: i32,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<(), String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let stats = pomodoro_stats::parse(
+        storage
+            .read_progress_file(FOCUS_STATS_PATH)
+            .await?
+            .as_deref()
+            .unwrap_or(""),
+    )?;
+    let stats = pomodoro_stats::filter_scope(&stats, &scope, year)?;
+    storage
+        .write_progress_file(FOCUS_STATS_PATH, &pomodoro_stats::serialize(&stats)?)
+        .await?;
+    Ok(())
+}
+
+/// Lee el estado compartido del Pomodoro.
+#[tauri::command]
+async fn read_pomodoro_state(
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Option<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    storage.read_progress_file(POMODORO_STATE_PATH).await
+}
+
+/// Fusiona y escribe el estado compartido del Pomodoro (último escritor gana).
+#[tauri::command]
+async fn write_pomodoro_state(
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let existing = storage.read_progress_file(POMODORO_STATE_PATH).await?;
+    let merged = pomodoro_state::merge_text(existing.as_deref(), &contents)?;
+    if merged.len() > MAX_POMODORO_STATE_BYTES {
+        return Err("El estado del Pomodoro supera el límite permitido.".to_string());
+    }
+    storage
+        .write_progress_file(POMODORO_STATE_PATH, &merged)
+        .await?;
+    Ok(merged)
+}
+
 /// Lee los mazos personalizados de `.sinnotas/flashcards/decks.json`.
 #[tauri::command]
 async fn read_flashcard_decks(
@@ -5726,6 +5953,17 @@ pub fn run() {
             clear_focus_log,
             read_focus_log_year,
             clear_focus_log_scope,
+            read_review_stats,
+            write_review_stats,
+            read_review_ring,
+            write_review_ring,
+            clear_review_scope,
+            purge_review_ring_cards,
+            read_focus_stats,
+            write_focus_stats,
+            clear_focus_scope,
+            read_pomodoro_state,
+            write_pomodoro_state,
             clear_review_log_blocks,
             read_flashcard_decks,
             write_flashcard_decks,
@@ -7302,6 +7540,41 @@ mod tests {
         assert_eq!(
             months_of_year(vec!["2025-01".into(), "2026-01".into()], 2026),
             ["2026-01"]
+        );
+    }
+
+    #[test]
+    fn plain_text_progress_paths_are_allowlisted_with_their_own_limits() {
+        for path in [
+            REVIEW_STATS_PATH,
+            REVIEW_RING_PATH,
+            FOCUS_STATS_PATH,
+            POMODORO_STATE_PATH,
+        ] {
+            assert!(validate_progress_relative_path(path).is_ok());
+        }
+        assert!(validate_progress_relative_path(".sinnotas/progress/otro.txt").is_err());
+        assert!(validate_progress_relative_path(".sinnotas/progress/../lib.rs").is_err());
+        assert!(validate_progress_relative_path("/tmp/review-stats.txt").is_err());
+        assert_eq!(
+            progress_file_max_bytes(REVIEW_STATS_PATH),
+            MAX_REVIEW_STATS_BYTES
+        );
+        assert_eq!(
+            progress_file_max_bytes(REVIEW_RING_PATH),
+            MAX_REVIEW_RING_BYTES
+        );
+        assert_eq!(
+            progress_file_max_bytes(FOCUS_STATS_PATH),
+            MAX_FOCUS_STATS_BYTES
+        );
+        assert_eq!(
+            progress_file_max_bytes(POMODORO_STATE_PATH),
+            MAX_POMODORO_STATE_BYTES
+        );
+        assert_eq!(
+            progress_file_max_bytes(REVIEW_PROGRESS_PATH),
+            REVIEW_PROGRESS_MAX_BYTES
         );
     }
 
