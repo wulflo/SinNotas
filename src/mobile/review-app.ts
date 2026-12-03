@@ -952,39 +952,37 @@ class MobileReviewApp {
           <div class="mobile-drawer-layout">
             <nav class="mobile-drawer-sections" aria-label="${translate("Secciones")}">
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="review">
-                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>${translate("Repaso")}</strong><small>${translate("Volver a las tarjetas")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>${translate("Repaso")}</strong>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section mobile-drawer-action--accent" data-section="settings">
-                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Ajustes")}</strong><small>${translate("Tema e idioma")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Ajustes")}</strong>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pomodoro">
-                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>${translate("Pomodoro")}</strong><small>${translate("Configuración de enfoque")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>${translate("Pomodoro")}</strong>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="decks">
-                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>${translate("Mazos")}</strong><small>${translate("Elegir, crear o editar mazos")}</small><span class="mobile-filter-badge" data-decks-badge hidden></span>
+                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>${translate("Mazos")}</strong><span class="mobile-filter-badge" data-decks-badge hidden></span>
               </button>
               <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="${translate("Aprendizaje")}">
                 <span aria-hidden="true">${MOBILE_ICONS.learning}</span>
                 <strong>${translate("Aprendizaje")}</strong>
-                <small>${translate("Repasa sin guardar el progreso FSRS")}</small>
                 <span class="mobile-switch" aria-hidden="true"></span>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pages">
-                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>${translate("Páginas y diarios")}</strong><small>${translate("Buscar y editar notas")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>${translate("Páginas y diarios")}</strong>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="tasks">
-                <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>${translate("Tareas")}</strong><small>${translate("Ver y cambiar el estado de las tareas")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>${translate("Tareas")}</strong>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="focus">
-                <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>${translate("Enfoque y repasos")}</strong><small>${translate("Estadísticas de la bóveda")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>${translate("Enfoque y repasos")}</strong>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="retention">
-                <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong><small>${translate("Retención, intervalos y pasos del algoritmo")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong>
               </button>
               <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="about">
-                <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong><small>${translate("Versión y licencia")}</small>
+                <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong>
               </button>
-</button>
             </nav>
             <div class="mobile-drawer-cleanup" data-drawer-cleanup hidden>
               <strong>${translate("Borrar tareas completadas")}</strong>
@@ -1203,8 +1201,10 @@ class MobileReviewApp {
   private bindEvents(): void {
     this.root.addEventListener("click", (event) => {
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]");
-      if (!target || this.busy) return;
+      if (!target) return;
       const action = target.dataset.action;
+      // El menú es navegación: debe abrir aunque la bóveda esté cargando.
+      if (this.busy && action !== "menu" && action !== "close-drawer") return;
       if (action === "reveal") this.reveal();
       else if (action === "edit") this.openEditor();
       else if (action === "undo") {
@@ -4633,10 +4633,8 @@ class MobileReviewApp {
   }
 
   private openDrawer(): void {
-    if (this.busy) return;
-    const previous = this.currentSection;
-    this.closeDrawerSection();
-    this.currentSection = previous;
+    // No desmontar la sección activa: eso revelaría la vista de Repaso debajo
+    // del menú y produciría el parpadeo al pasar a otra sección.
     this.refs.drawerCleanup.hidden = true;
     this.refs.drawer.hidden = false;
     this.root
