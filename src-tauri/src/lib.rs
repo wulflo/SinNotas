@@ -57,6 +57,7 @@ pub mod pdf;
 #[cfg(test)]
 mod perf_e2e_tests;
 pub mod repetition_index;
+pub mod legacy_review_purge;
 pub mod review_index;
 mod snapshots;
 
@@ -109,6 +110,10 @@ pub trait VaultStorage: Send + Sync {
 
     /// Escribe bytes de un archivo interno derivado.
     async fn write_internal_file(&self, relative_path: &str, contents: &[u8]) -> Result<(), String>;
+
+    /// Borra un archivo interno o directorio legacy. No se expone como nota y
+    /// la ruta siempre se valida dentro de `.sinnotas/progress`.
+    async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String>;
 
     /// Resuelve una ruta de imagen (no requiere extensión .md)
     fn resolve_image(&self, relative_path: &str) -> Result<PathBuf, String>;
@@ -304,6 +309,17 @@ impl VaultStorage for FsStorage {
         }
         let path = resolve_vault_path(&self.root, relative_path)?;
         write_bytes_atomically(&path, contents)
+    }
+
+    async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
+        validate_legacy_progress_path(relative_path)?;
+        let path = resolve_vault_path(&self.root, relative_path)?;
+        if path.is_dir() {
+            fs::remove_dir_all(&path).map_err(|error| error.to_string())?;
+        } else if path.exists() {
+            fs::remove_file(&path).map_err(|error| error.to_string())?;
+        }
+        Ok(())
     }
 
     /// Resuelve una ruta de imagen (no requiere extensión .md)
@@ -673,6 +689,19 @@ impl VaultStorage for SafStorage {
             return Err("El índice derivado supera el límite permitido.".to_string());
         }
         self.write_file_truncating(relative_path, contents, Some("application/octet-stream"))
+    }
+
+    async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
+        validate_legacy_progress_path(relative_path)?;
+        let normalized = Self::normalize_relative_path(relative_path)?;
+        // Borra archivos legacy conocidos; SAF no expone remove_dir recursivo.
+        if let Some(file_path) = self.existing_file_path(&normalized)? {
+            self.android_fs()
+                .remove_file(&file_path)
+                .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
+            let _ = self.forget_file(&normalized);
+        }
+        Ok(())
     }
 
     fn supports_atomic_writes(&self) -> bool {
@@ -1575,6 +1604,25 @@ fn progress_file_max_bytes(relative_path: &str) -> usize {
         FOCUS_STATS_PATH => MAX_FOCUS_STATS_BYTES,
         POMODORO_STATE_PATH => MAX_POMODORO_STATE_BYTES,
         _ => REVIEW_PROGRESS_MAX_BYTES,
+    }
+}
+
+fn validate_legacy_progress_path(relative_path: &str) -> Result<(), String> {
+    // Sólo rutas internas legacy fijas bajo `.sinnotas/progress`; sin `..`, sin rutas absolutas.
+    if relative_path.contains('\0')
+        || relative_path.contains("://")
+        || !relative_path.starts_with(".sinnotas/progress/")
+        || relative_path.split(['/', '\\']).any(|part| part == ".." || part.is_empty())
+    {
+        return Err("La ruta legacy interna no es válida.".to_string());
+    }
+    match relative_path {
+        crate::legacy_review_purge::LEGACY_REVIEWS_SHARD_DIR
+        | crate::legacy_review_purge::LEGACY_REVIEWS_JSON_PATH
+        | crate::legacy_review_purge::LEGACY_REVIEWS_ORPHANS_PATH
+        | crate::legacy_review_purge::LEGACY_REVIEW_LOG_BACKUP_PATH
+        | crate::legacy_review_purge::LEGACY_REVIEWS_INDEX_BIN_PATH => Ok(()),
+        _ => Err("La ruta legacy interna no es válida.".to_string()),
     }
 }
 
@@ -4037,17 +4085,22 @@ async fn clear_review_progress_scope(
     Ok(())
 }
 
-/// Elimina todos los bloques `SINNOTAS-REVIEW-LOG:v1` de las notas de la bóveda,
-/// conservando el resto del contenido (frontmatter, propiedades FSRS, etc.).
+/// Purga destructiva única (F3): elimina bloques `SINNOTAS-REVIEW-LOG:v1` y JSON legacy.
+/// Conserva BOM, CRLF/LF, frontmatter y texto exterior. No hay migración ni backup.
 #[tauri::command]
-async fn clear_review_log_blocks(state: tauri::State<'_, ActiveVault>) -> Result<(), String> {
+async fn purge_legacy_review_logs(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<legacy_review_purge::LegacyReviewPurgeResult, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let _storage = active_storage(&state)?;
-    // El frontend (desktop.ts) se encargará de la limpieza real usando
-    // las funciones review-log.ts (parseReviewLog + setReviewLogEvents).
-    // Este comando Rust solo actúa como un marcador/gancho; la lógica
-    // completa está en el TypeScript para evitar dependencias circulares.
-    Ok(())
+    let storage = active_storage(&state)?;
+    legacy_review_purge::purge(app, storage).await
+}
+
+/// Cancela una purga legacy en curso. La purga es idempotente y no crea backups.
+#[tauri::command]
+fn cancel_legacy_review_logs() {
+    legacy_review_purge::cancel();
 }
 
 
@@ -5940,14 +5993,6 @@ pub fn run() {
             read_page,
             read_note_created_times,
             save_page,
-            read_review_progress_all,
-            write_review_progress,
-            write_review_orphans,
-            read_review_index,
-            rebuild_review_index,
-            clear_review_progress,
-            read_review_progress_year,
-            clear_review_progress_scope,
             read_focus_log_all,
             write_focus_log,
             clear_focus_log,
@@ -5964,7 +6009,8 @@ pub fn run() {
             clear_focus_scope,
             read_pomodoro_state,
             write_pomodoro_state,
-            clear_review_log_blocks,
+            purge_legacy_review_logs,
+            cancel_legacy_review_logs,
             read_flashcard_decks,
             write_flashcard_decks,
             query_repetition_cards,

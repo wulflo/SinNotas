@@ -12,13 +12,9 @@ import {
   readFlashcardDecksCmd,
   readNoteSnapshotsCmd,
   readPagesCachedCmd,
-  readReviewIndexCmd,
-  readReviewProgressCmd,
-  rebuildReviewIndexCmd,
   renamePageCmd,
   restoreSnapshotCmd,
   savePageCmd,
-  clearReviewProgressCmd,
   clearFocusLogCmd,
   clearFocusScopeCmd,
   clearReviewScopeCmd,
@@ -35,8 +31,6 @@ import {
   writeReviewStatsCmd,
   writeFlashcardDecksCmd,
   writePageRevisionsCmd,
-  writeReviewOrphansCmd,
-  writeReviewProgressCmd,
 } from "./commands";
 
 describe("adaptador tipado de comandos Tauri", () => {
@@ -128,13 +122,9 @@ describe("adaptador tipado de comandos Tauri", () => {
     ]);
   });
 
-  it("progreso, rescate y mazos usan el argumento contents", async () => {
-    await writeReviewProgressCmd("{}");
-    await writeReviewOrphansCmd("{}");
+  it("mazos usan el argumento contents", async () => {
     await writeFlashcardDecksCmd("{}");
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "write_review_progress", { contents: "{}" });
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "write_review_orphans", { contents: "{}" });
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "write_flashcard_decks", { contents: "{}" });
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "write_flashcard_decks", { contents: "{}" });
   });
 
   it("el registro de enfoque usa sus propios comandos", async () => {
@@ -146,21 +136,9 @@ describe("adaptador tipado de comandos Tauri", () => {
     expect(invokeMock).toHaveBeenNthCalledWith(3, "clear_focus_log");
   });
 
-  it("índice derivado de repasos envía deviceId opcional", async () => {
-    invokeMock.mockResolvedValueOnce(null);
-    await readReviewIndexCmd("dev-1");
-    await rebuildReviewIndexCmd();
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_index", { deviceId: "dev-1" });
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "rebuild_review_index", { deviceId: null });
-  });
-
-  it("lecturas y borrado de progreso/mazos no envían argumentos", async () => {
-    await readReviewProgressCmd();
+  it("mazos no envían argumentos", async () => {
     await readFlashcardDecksCmd();
-    await clearReviewProgressCmd();
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_progress_all");
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "read_flashcard_decks");
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "clear_review_progress");
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_flashcard_decks");
   });
 
   it("las estadísticas y el ring de repasos usan comandos propios", async () => {

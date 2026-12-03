@@ -1,6 +1,6 @@
 import { occlusionGroupKey, parseImageOcclusions } from "../editor/image-occlusion";
 import { findNodeLocation, getAllBlocksFlat } from "../editor/tree-engine";
-import type { ReviewProgressEvent } from "../store/review-progress";
+import type { ReviewRingEvent } from "../editor/review-ring";
 import type { BlockNode, Flashcard, PageData } from "../types";
 import { FlashcardsManager, type CardScheduleSnapshot } from "./flashcards-manager";
 
@@ -71,9 +71,15 @@ export function findReviewCardTarget(
   return fallback ? { page, block: fallback } : null;
 }
 
+function cardTypeFromCardId(cardId: string): "basic" | "cloze" | "image-occlusion" {
+  if (cardId.includes("image")) return "image-occlusion";
+  if (cardId.includes("cloze")) return "cloze";
+  return "basic";
+}
+
 /** Localiza el bloque de un repaso del diario validando instantánea y huella. */
 export function locateReviewBlock(
-  event: ReviewProgressEvent,
+  event: ReviewRingEvent,
   pages: PageData[],
   lookup: Pick<ReviewTargetLookup, "findPageByTitle"> & {
     expected?: CardScheduleSnapshot;
@@ -87,11 +93,9 @@ export function locateReviewBlock(
     );
   const matchesFingerprint = (block: BlockNode): boolean =>
     !!event.cardFingerprint &&
-    FlashcardsManager.cardFingerprint(block.content, event.cardType) === event.cardFingerprint;
+    FlashcardsManager.cardFingerprint(block.content, cardTypeFromCardId(event.cardId)) === event.cardFingerprint;
 
-  const preferredPage =
-    pages.find((candidate) => candidate.path === event.pagePath) ||
-    lookup.findPageByTitle(event.pageTitle);
+  const preferredPage = pages.find((candidate) => candidate.id === event.pageId);
   if (preferredPage) {
     const location = findNodeLocation(preferredPage.blocks, event.blockId);
     if (location) {

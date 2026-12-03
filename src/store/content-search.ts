@@ -1,4 +1,4 @@
-import { stripReviewLogBlock } from "../editor/markdown";
+
 import { PageData, BlockNode } from "../types";
 import type { VaultVersionView } from "./vault";
 
@@ -51,7 +51,7 @@ export function collectTextBlocks(nodes: readonly BlockNode[]): BlockNode[] {
  * [[enlaces]], prefijos TODO) se busca tal cual.
  */
 export function visibleBlockText(content: string): string {
-  return stripReviewLogBlock(content)
+  return content
     .split(/\r?\n/)
     .filter((line) => !PROPERTY_LINE_PATTERN.test(line.trim()))
     .join("\n");

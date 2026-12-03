@@ -8,7 +8,6 @@ import {
   replaceMobileNoteBlockText,
 } from "./note-block-render";
 import type { PageData } from "../types";
-import { REVIEW_LOG_CLOSE, REVIEW_LOG_OPEN } from "../editor/review-log";
 
 const css = readFileSync(join(process.cwd(), "src/mobile/mobile.css"), "utf8");
 const mobileApp = readFileSync(join(process.cwd(), "src/mobile/review-app.ts"), "utf8");
@@ -54,21 +53,6 @@ describe("editor de nota Mobile: preparación del bloque", () => {
     expect(parts.raw).toContain("created-at::");
   });
 
-  it("oculta el log de repasos en Páginas y diarios pero lo conserva al editar", () => {
-    const logLine = '{"id":"event-1","rating":3}';
-    const raw = `Anverso Hijos #card\ncard-s:: 2.5\n${REVIEW_LOG_OPEN}\n${logLine}\n${REVIEW_LOG_CLOSE}`;
-    const parts = parseMobileNoteBlock({ content: raw });
-    expect(parts.visible).toBe("Anverso Hijos #card");
-    expect(parts.raw).toContain(REVIEW_LOG_OPEN);
-    expect(parts.raw).toContain(logLine);
-
-    const block = { content: raw };
-    replaceMobileNoteBlockText(block, "Texto editado");
-    expect(block.content).toContain("Texto editado");
-    expect(block.content).toContain(REVIEW_LOG_OPEN);
-    expect(block.content).toContain(logLine);
-    expect(block.content).toContain("card-s:: 2.5");
-  });
 
   it("actualiza texto visible sin borrar propiedades del bloque", () => {
     const block = { content: "TODO texto viejo\ncreated-at:: 2026-12-01\ncustom:: valor" };

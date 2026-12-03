@@ -5,24 +5,13 @@
  * mantenimiento y ajustes avanzados) usen exactamente la misma primitiva.
  */
 import { isSystemPropertyLine, stripCardTag } from "./markdown";
-import { REVIEW_LOG_CLOSE, REVIEW_LOG_OPEN } from "./review-log";
 
 /** Separa las líneas `clave:: valor` del texto visible de un bloque. */
 export function splitBlockProperties(content: string): { text: string; properties: string[] } {
   const textLines: string[] = [];
   const properties: string[] = [];
-  let inReviewLog = false;
   content.split(/\r?\n/).forEach((line) => {
     const trimmed = line.trim();
-    if (trimmed === REVIEW_LOG_OPEN || trimmed === REVIEW_LOG_CLOSE) {
-      inReviewLog = trimmed === REVIEW_LOG_OPEN;
-      properties.push(line);
-      return;
-    }
-    if (inReviewLog) {
-      properties.push(line);
-      return;
-    }
     if (/^[\w-]+::\s*.*$/i.test(trimmed)) properties.push(trimmed);
     else textLines.push(line);
   });

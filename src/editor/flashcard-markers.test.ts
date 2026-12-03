@@ -4,7 +4,6 @@ import {
   removeFlashcardMarkers,
   splitBlockProperties,
 } from "./flashcard-markers";
-import { REVIEW_LOG_CLOSE, REVIEW_LOG_OPEN } from "./review-log";
 
 describe("splitBlockProperties", () => {
   it("separa propiedades sin perder el orden ni las líneas de texto", () => {
@@ -14,14 +13,6 @@ describe("splitBlockProperties", () => {
     });
   });
 
-  it("oculta el log de repasos del texto visible pero lo conserva como metadata", () => {
-    const logLine = '{"id":"event-1","rating":3}';
-    const parts = splitBlockProperties(
-      `Pregunta #card\ncard-s:: 2.5\n${REVIEW_LOG_OPEN}\n${logLine}\n${REVIEW_LOG_CLOSE}`
-    );
-    expect(parts.text).toBe("Pregunta #card");
-    expect(parts.properties).toEqual(["card-s:: 2.5", REVIEW_LOG_OPEN, logLine, REVIEW_LOG_CLOSE]);
-  });
 });
 
 describe("isFlashcardBlockContent", () => {
@@ -68,16 +59,6 @@ describe("removeFlashcardMarkers", () => {
     expect(removeFlashcardMarkers("clave:: valor #card\n  - hijo")).toBe("clave:: valor\n  - hijo");
   });
 
-  it("conserva el bloque de historial al quitar marcadores de tarjeta", () => {
-    const logLine = '{"id":"event-1","rating":3}';
-    const cleaned = removeFlashcardMarkers(
-      `Pregunta #card\ncard-s:: 2.5\n${REVIEW_LOG_OPEN}\n${logLine}\n${REVIEW_LOG_CLOSE}`
-    );
-    expect(cleaned).toContain(REVIEW_LOG_OPEN);
-    expect(cleaned).toContain(logLine);
-    expect(cleaned).toContain(REVIEW_LOG_CLOSE);
-    expect(cleaned).not.toContain("card-s::");
-  });
 
   it("no modifica un bloque sin marcadores", () => {
     expect(removeFlashcardMarkers("Texto sin marcards")).toBe("Texto sin marcards");

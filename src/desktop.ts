@@ -74,9 +74,9 @@ import {
 import {
   ReviewProgressStore,
   persistReviewSnapshotTransition,
-  readReviewYearEntries,
   type ReviewProgressEvent,
 } from "./store/review-progress";
+import { purgeLegacyReviewLogsOnce } from "./store/legacy-review-purge";
 import {
   FLASHCARD_DECK_NAME_MAX_LENGTH,
   addFlashcardDeck,
@@ -197,7 +197,6 @@ import {
   fetchRemoteImageCmd,
   findBacklinksPageCmd,
   type BacklinkPage,
-  clearReviewLogBlocksCmd,
 } from "./tauri/commands";
 import {
   isFlashcardBlockContent,
@@ -465,11 +464,8 @@ let flashcardLoading = false;
 let flashcardDueRecheckTimer: number | null = null;
 let flashcardDueRecheckAt: number | null = null;
 let flashcardDueScheduleChecked = false;
-/** Diario compartido en .sinnotas/progress/reviews.json para deshacer repasos. */
-const reviewProgress = new ReviewProgressStore({
-  getPages: () => vault.getPages(),
-  savePage: (page) => vault.savePage(page, true),
-});
+/** Store de stats anónimas + ring de 100 en `.sinnotas/progress/`. */
+const reviewProgress = new ReviewProgressStore(vault.getActiveRootPath());
 let reviewHistoryActionInFlight = false;
 const storedFlashcardReviewOrder = localStorage.getItem("sinnotas-flashcard-review-order");
 let flashcardReviewOrder: FlashcardReviewOrder =
@@ -1596,17 +1592,6 @@ function confirmLogDeletion(
 
 /** Ejecuta la acción de borrado: limpia JSON + índice Y también bloques Markdown. */
 async function executeLogDeletion(scope: LogDeleteScope, year: number): Promise<void> {
-  if (scope === "all") {
-    // Borra los bloques Markdown SINNOTAS-REVIEW-LOG:v1 de todas las notas.
-    // En el escritorio el store siempre se inicializa con getPages/savePage.
-    if (isTauri()) {
-      try {
-        await clearReviewLogBlocksCmd();
-      } catch (error) {
-        console.warn("No se pudo borrar el log de repasos de las notas:", error);
-      }
-    }
-  }
   await reviewProgress.clearScope(scope, year);
 }
 
@@ -2206,7 +2191,7 @@ async function loadStatsYear(year: number): Promise<void> {
   } else {
     try {
       const [reviews, focus] = await Promise.all([
-        readReviewYearEntries(year),
+        Promise.resolve(reviewProgress.getRing().filter((entry) => entry.at.startsWith(String(year)))),
         readFocusYearEntries(year),
       ]);
       statsReviewEntries = reviews;
@@ -15932,11 +15917,9 @@ function applyFSRSRating(
         .savePage(page, true)
         .then(() =>
           reviewProgress.record({
-            pagePath: page.path,
-            pageTitle: page.title,
+            pageId: page.id,
             blockId: card.blockId,
             cardId: card.id,
-            cardType: card.cardType,
             cardFingerprint: FlashcardsManager.cardFingerprint(previousContent, card.cardType),
             at: result.fsrs.lastReviewDate,
             rating,
@@ -16140,7 +16123,7 @@ async function undoLastReview(): Promise<void> {
   reviewHistoryActionInFlight = true;
   updateReviewHistoryButtons();
   try {
-    const event = reviewProgress.takeUndo();
+    const event = reviewProgress.takeUndo(reviewProgress.getDeviceId());
     if (!event) {
       showToast(translate("No hay ningún repaso reciente que deshacer."));
       return;
@@ -16177,7 +16160,7 @@ async function redoLastReview(): Promise<void> {
   reviewHistoryActionInFlight = true;
   updateReviewHistoryButtons();
   try {
-    const event = reviewProgress.takeRedo();
+    const event = reviewProgress.takeRedo(reviewProgress.getDeviceId());
     if (!event) {
       showToast(translate("No hay ningún repaso que rehacer."));
       return;
@@ -16212,8 +16195,8 @@ async function redoLastReview(): Promise<void> {
 function updateReviewHistoryButtons(): void {
   const inFlashcards = currentView === "flashcards";
   const blocked = !inFlashcards || reviewHistoryActionInFlight || vaultSyncInFlight;
-  if (flashcardReviewUndo) flashcardReviewUndo.disabled = blocked || !reviewProgress.canUndo();
-  if (flashcardReviewRedo) flashcardReviewRedo.disabled = blocked || !reviewProgress.canRedo();
+  if (flashcardReviewUndo) flashcardReviewUndo.disabled = blocked || !reviewProgress.canUndo(reviewProgress.getDeviceId());
+  if (flashcardReviewRedo) flashcardReviewRedo.disabled = blocked || !reviewProgress.canRedo(reviewProgress.getDeviceId());
 }
 
 /* ==================== GRAPH VIEW ==================== */
@@ -16797,6 +16780,12 @@ async function openVaultAtPath(rootPath: string): Promise<void> {
     clearResolvedImages();
     vault.replaceVault(snapshot.pages, snapshot.rootPath, snapshot.vaultName);
     flashcardLoader.invalidate();
+    await purgeLegacyReviewLogsOnce({
+      rootPath: snapshot.rootPath,
+      pages: vault.getPages(),
+      savePage: (page) => vault.savePage(page, true),
+      tauri: isTauri(),
+    });
     await reviewProgress.load(true);
     updateReviewHistoryButtons();
     renderFlashcardHeatmap();

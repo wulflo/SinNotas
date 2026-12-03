@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   renderMarkdownToHtml,
   sanitizeStyleAttributeValue,
-  stripReviewLogBlock,
   stripSystemProperties,
 } from "./markdown";
-import { REVIEW_LOG_CLOSE, REVIEW_LOG_OPEN } from "./review-log";
 
 describe("renderMarkdownToHtml math", () => {
   it("renders inline math with KaTeX without turning it into a block", () => {
@@ -150,18 +148,9 @@ describe("stripSystemProperties", () => {
     expect(visible).toBe("Texto del PDF");
   });
 
-  it("hides the review log block and keeps visible content", () => {
-    const content = [
-      "Pregunta #card",
-      "card-s:: 2.5",
-      REVIEW_LOG_OPEN,
-      '{"id":"event-1","rating":3}',
-      REVIEW_LOG_CLOSE,
-      "Respuesta",
-    ].join("\n");
-
+  it("keeps visible content and removes system property lines", () => {
+    const content = ["Pregunta #card", "card-s:: 2.5", "Respuesta"].join("\n");
     expect(stripSystemProperties(content)).toBe("Pregunta #card\nRespuesta");
-    expect(stripReviewLogBlock(content)).toBe("Pregunta #card\ncard-s:: 2.5\nRespuesta");
   });
 });
 

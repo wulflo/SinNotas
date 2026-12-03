@@ -29,7 +29,7 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 7. **Una programación por bloque**: las tarjetas de oclusión del mismo bloque comparten estado; al calificar se sincronizan todas en memoria y se registra un solo evento.
 8. **Rollback**: si falla `savePage` o `record`, se revierten contenido **en disco**, estadísticas y celebración; si falla `persist` en undo/redo, se restauran el evento y las pilas.
 9. **Teclas de calificación**: cuatro teclas no vacías, únicas y comparables (`normalizeRatingKeys`).
-10. **Identidad**: `card.id = fc-<tipo>-<page.id>-<b-N>`; la huella ignora propiedades FSRS y espacios. No cambiarla sin migrar el diario. El diario persiste en **`.sinnotas/progress/reviews/YYYY-MM.json`** (shards mensuales) + **`.sinnotas/progress/reviews/index.json`**, con el **legado `.sinnotas/progress/reviews.json`** como entrada de migración. El índice derivado usa IDs distintos (`ci-<page_path>::<block_id>`); no mezclar ambos al resolver colas.
+10. **Identidad**: `card.id = fc-<tipo>-<page.id>-<b-N>`; la huella ignora propiedades FSRS y espacios. No cambiarla sin migrar el diario. El diario de repaso persiste en **`.sinnotas/progress/review-stats.txt`** (stats anónimas) + **`.sinnotas/progress/review-ring.txt`** (ring de 100). No hay JSON de repasos, no hay bloque `SINNOTAS-REVIEW-LOG`, no hay migración. Markdown sigue siendo fuente de verdad de tarjetas/FSRS. El índice derivado de flashcards usa IDs distintos (`ci-<page_path>::<block_id>`); no mezclar con `card.id` al resolver colas.
 11. **Fechas numéricas (Fase 7)**: `Flashcard.dueMs` y `lastReviewedMs` deben sincronizarse en `scanPages()`, `rate()` y `updateCardInSession()`; `isDue`, `orderReviewCards` y el orden del explorador las consultan primero. Todo el manager usa `parseIsoMs()` (componentes + `Date.UTC`), **nunca `Date.parse` en la ruta de escaneo**; hay un test con 10.000 tarjetas y `vi.spyOn(Date,"parse")` que exige 0 llamadas. Si se cambia el formato de `due-date`/`last-reviewed`, actualizar `parseIsoMs()`, `syncNumericDates()` y el índice (`CardIndexEntry.due`) a la vez.
 12. **Atajos de creación/borrado**: sin selección de bullets, el objetivo es el `.block-editor` enfocado (incluso si `cursorState` apunta a otro bullet por un clic previo); solo se usa el cursor guardado cuando no hay foco en un editor. Con selección gana la raíz de mayor jerarquía. No añadir `#card` si `isFlashcardBlockContent()` ya es `true` (`::`, cloze, oclusión): cambiaría la pregunta y la huella. Quitar marcadores conserva el contenido y la indentación. Los avisos están traducidos a en/zh.
 
@@ -53,7 +53,7 @@ Si se tocó Rust: `cargo test --manifest-path src-tauri/Cargo.toml --lib`.
 
 1. Calificar con `1-4`, con teclas reconfiguradas, con gamepad y en modo focus; verificar que no se salta tarjeta al revelar.
 2. Bloque con dos oclusiones: calificar una, cerrar y reabrir; comprobar estado compartido y deshacer.
-3. Forzar fallo de escritura (`reviews.json` de solo lectura), calificar y abrir el `.md`: no debe quedar programación nueva; contadores intactos.
+3. Forzar fallo de escritura (`review-stats.txt` o `review-ring.txt` de solo lectura), calificar y abrir el `.md`: no debe quedar programación nueva; contadores intactos; memoria no adelantada.
 4. Deshacer/rehacer varias veces forzando fallo de `write_review_progress`.
 5. Calificar y cambiar de bóveda inmediatamente: el evento debe quedar en la bóveda original.
 6. Dos notas con el mismo título: comprobar en cuál se escribe el repaso (desktop usa `page.id`; móvil debe hacer lo mismo).

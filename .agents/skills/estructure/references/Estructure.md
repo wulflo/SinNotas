@@ -168,7 +168,6 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-target.ts` | `resolveCardTargetIds()`. |
 | `rating-keys.ts` | `DEFAULT_RATING_KEYS`, `normalizeRatingKeys()`. |
 | `history.ts` | `DocumentHistory` (undo/redo de la nota). |
-| `review-log.ts` | Formato v1 del historial dentro de Markdown: `REVIEW_LOG_MARKER`, `REVIEW_LOG_OPEN`, `REVIEW_LOG_CLOSE`, `ReviewLogEvent`, `isReviewLogEvent()`, `parseReviewLog()`, `normalizeReviewLogEvents()`, `setReviewLogEvents()`, `removeReviewLogBlock()`. Parser/serializer tolerante que conserva BOM, CRLF/LF y texto exterior; el serializer conserva todas las líneas y el dedupe se hace en `normalizeReviewLogEvents()`. El evento no guarda `pagePath`, `pageTitle` ni contenido. |
 | `review-stats.ts` | Contrato de `.sinnotas/progress/review-stats.txt`: `REVIEW_STATS_HEADER`, `parseReviewStats()`, `serializeReviewStats()`, `mergeReviewStats()`, `incrementReviewStats()`, `netReviewStats()`, `filterReviewStatsScope()`. Contadores anónimos por fecha/dispositivo/hora; sin identidad de tarjeta. |
 | `review-ring.ts` | Contrato de `.sinnotas/progress/review-ring.txt`: `REVIEW_RING_LIMIT` (100), `parseReviewRing()`, `serializeReviewRing()`, `mergeReviewRing()`, `appendReviewRing()`, `filterReviewRingScope()`, `purgeReviewRingCards()`. Prefijo `R3`; dedupe por `id`/`updatedAt`. |
 | `fsrs-snapshot-format.ts` | `serializeCompactSnapshot()`, `parseCompactSnapshot()`. Snapshot FSRS compacto (`card-s=…;due-date=…`) para el ring, sin texto de tarjeta. |
@@ -189,11 +188,11 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-decks.ts` | `FlashcardDeckRepository` y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`). |
 | `flashcard-deck-storage.ts` | `FLASHCARD_DECKS_INTERNAL_PATH`, persistencia en `.sinnotas/flashcards/decks.json`. |
 | `flashcard-index-store.ts` | `FlashcardIndexStore`, `entriesFromPage()` (índice derivado Fase 7). |
-| `review-progress.ts` | `ReviewProgressStore`, `ReviewProgressStoreOptions`, `ReviewStatsRepository`, `loadFromMarkdown()`, `refreshIndex()`, `parseReviewProgress()`, `mergeReviewProgress()`, `readReviewYearEntries()`, `persistReviewSnapshotTransition()`. Con opciones lee índice Markdown, escribe eventos en la nota y revierte por evento fallido; sin opciones mantiene el camino legacy de shards para tests/demo. `ReviewStatsRepository` elige comandos Tauri o espejo web para stats/ring. |
+| `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `ReviewProgressState`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 100; no JSON legacy, no bloques Markdown, no migración. |
+| `legacy-review-purge.ts` | `purgeLegacyReviewLogsOnce()`, `purgeLegacyReviewLogsWeb()`, `removeLegacyReviewLogBlock()`, `LEGACY_REVIEW_PURGE_FLAG`. Purga destructiva única `sinnotas-legacy-review-purged-v1`; no migración/backup. |
 | `review-stats-web.ts` | Espejo web de `review-stats.txt` y `review-ring.txt` en `localStorage`: `loadReviewStatsWeb()`, `saveReviewStatsWeb()`, `loadReviewRingWeb()`, `saveReviewRingWeb()`, `clearReviewScopeWeb()`, `purgeReviewRingCardsWeb()`. |
 | `pomodoro.ts` | `PomodoroStore`: estado compartido, progreso y estadísticas de enfoque; comandos Tauri o espejo web. |
 | `pomodoro-web.ts` | Espejo web de `focus-stats.txt` y `pomodoro-state.txt`: `loadFocusStatsWeb()`, `saveFocusStatsWeb()`, `clearFocusScopeWeb()`, `loadPomodoroStateWeb()`, `savePomodoroStateWeb()`. |
-| `review-log-migration.ts` | `convertLegacyReviewEvent()`, `buildReviewLogMigration()`. Migración única del diario JSON al log Markdown; devuelve updates y orphans sin tocar notas. |
 | `focus-log.ts` | `loadFocusLog()`, `recordFocusSession()`, `clearFocusLogScope()`, `readFocusYearEntries()`. |
 | `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
 
@@ -283,7 +282,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | Bóveda y superficie | `sinnotas-vault-v4`, `sinnotas-vault-registry-v1`, `sinnotas-active-vault-root`, `sinnotas-active-vault-name`, `sinnotas-review-mode`, `sinnotas-mobile-full-mode`, `sinnotas-mobile-modules`, `sinnotas-review-device-id`. |
 | Flashcards | `sinnotas-flashcard-decks-v1`, `sinnotas-flashcard-active-deck-v1`, `sinnotas-flashcard-pages`, `sinnotas-flashcard-review-order`, `sinnotas-flashcard-progress`, `sinnotas-flashcard-settings-section`, `sinnotas-flashcard-sort`, `sinnotas-flashcard-explorer-sort`, `sinnotas-flashcard-heatmap-settings`, `sinnotas-flashcard-productivity-panel-hidden`, `sinnotas-repetition-index-v1`, teclas `sinnotas-flashcard-key-{again,hard,good,easy}`. |
 | FSRS y mazos | `sinnotas-fsrs-settings`. |
-| Progreso y foco (espejo local) | `sinnotas-review-progress-v1`, `sinnotas-focus-log-v1`. |
+| Progreso y foco (espejo local) | `sinnotas-review-stats-v1`, `sinnotas-review-ring-v1`, `sinnotas-focus-stats-v1`, `sinnotas-pomodoro-state-v1`, `sinnotas-focus-log-v1`. |
 | Tema y tipografía | `sinnotas-theme`, `sinnotas-visual` (clave heredada que el arranque limpia), `sinnotas-accent`, `sinnotas-font`, `sinnotas-system-font`, `sinnotas-font-size-*`, `sinnotas-font-defaults-version`, `sinnotas-page-width`, `sinnotas-glow-intensity`. |
 | Vistas | `sinnotas-last-view`, `sinnotas-last-page-id`, `sinnotas-sidebar-collapsed`, `sinnotas-sidebar-width`, `sinnotas-sidebar-panel` (`recent` / `pinned`; el valor heredado `index` se migra a `pinned`), `sinnotas-settings-tab`, `sinnotas-all-pages-sort`, `sinnotas-all-pages-widths`, `sinnotas-all-pages-view-v1` (columnas y filtros de propiedades), `sinnotas-kanban-hide-completed`, `sinnotas-journals-page`, `sinnotas-journals-page-size`, `sinnotas-graph-settings`, `sinnotas-graph-settings-v2`, `sinnotas-graph-node-colors`, `sinnotas-pdf-editor-split`, `sinnotas-pdf-editor-split-ratio`, `sinnotas-pdf-retention`, `sinnotas-split-view`, `sinnotas-split-open`, `sinnotas-split-reference-page(s)`. |
 | Pomodoro / gamepad / i18n | `sinnotas-pomodoro-*`, `sinnotas-gamepad-*`, `sinnotas-language`, `sinnotas-custom-shortcuts`, `sinnotas-learning-mode`, `sinnotas-web-attachments`, `sinnotas-revisions-*`. |
@@ -293,7 +292,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | Ruta | Contenido |
 | :--- | :--- |
 | `.sinnotas/` | Metadatos internos. `.sinnotas/flashcards/decks.json` (mazos), `.sinnotas/documents/links.json`, `.sinnotas/chronos/` (config por nota), `.sinnotas/revisions/*.json` (snapshots). |
-| `.sinnotas/progress/reviews/YYYY-MM.json` + `index.json` | Diario de repasos en shards mensuales (≤5 MB por archivo; en memoria se acota a 365 días / 50.000 entradas). Legacy: `.sinnotas/progress/reviews.json`. |
+| `.sinnotas/progress/review-stats.txt` + `.sinnotas/progress/review-ring.txt` | Repasos sin JSON: stats anónimas + ring de 100. Purga única `sinnotas-legacy-review-purged-v1`. |
 | `.sinnotas/progress/focus/YYYY-MM.json` + `index.json` | Shards equivalentes para el registro de foco. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. |
 | `.sinnotas/incremental/.sinnotas_cache.bin`, `.sinnotas/incremental/.sinnotas_cache_delta.log` | Caché de metadatos y delta del watcher. Los archivos antiguos en la raíz se migran al cargarse la bóveda. |
@@ -377,8 +376,8 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
   (`CardIdWindow`, `INDEX_WINDOW_LIMIT`) y epochs para consultas paginadas en Rust.
   `due` conserva fecha+minutos+ms (`due-date` `toISOString`, no solo `YYYY-MM-DD`); `due_before` = `due <= before`.
   `appendDueCards` no reañade no-vencidas con `includeAllCards`. `scheduleFlashcardDueRecheck`.
-- **`ReviewProgressStore`** (`review-progress.ts`): shards mensuales; `mergeReviewProgress()`
-  fusiona cambios sin perder los de otro dispositivo; `readReviewYearEntries()` para analíticas.
+- **`ReviewProgressStore`** (`review-progress.ts`): stats anónimas + ring de 100;
+  `getStatsCounters()`, `readYearStats()`, `clearScope()`, `purgeCards()`, `getRing()`.
 - **`focus-log.ts`** y **`log-scope.ts`**: registro de foco y borrado por ámbito (día/mes/año/todo).
 - **`export.ts`** + `export.test.ts` (CSV injection): `exportVaultAsMarkdownZip()`, `exportVaultAsJson()`, `exportVaultAsCsv()`, `safeCsvCell()`,
   `printVaultAsPdf()` (`noopener,noreferrer`, `opener=null`).
@@ -596,12 +595,12 @@ Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomo
 
 `src/tauri/commands.ts` expone `savePageCmd()`, `readPagesCachedCmd()`, `readNoteSnapshotsCmd()`,
 `writePageRevisionsCmd()`, `deletePageCmd()`, `renamePageCmd()`, `findBacklinksCmd()`,
-`findBacklinksPageCmd()`, `restoreSnapshotCmd()`, `readReviewProgressCmd()`,
-`writeReviewProgressCmd()`, `writeReviewOrphansCmd()`, `readReviewIndexCmd()`, `rebuildReviewIndexCmd()`,
+`findBacklinksPageCmd()`, `restoreSnapshotCmd()`,
 `readReviewStatsCmd()`, `writeReviewStatsCmd()`, `readReviewRingCmd()`, `writeReviewRingCmd()`,
 `clearReviewScopeCmd()`, `purgeReviewRingCardsCmd()`, `readFocusStatsCmd()`, `writeFocusStatsCmd()`,
 `clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`, `readFocusLogCmd()`,
-`readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `clearReviewLogBlocksCmd()`, `fetchRemoteImageCmd()`.
+`purgeLegacyReviewLogsCmd()`, `cancelLegacyReviewLogsCmd()`, `LegacyReviewPurgeResult`,
+`readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`.
 Todos los `invoke` nuevos deberían pasar por este módulo.
 
 ### 13.4 Seguridad (hardening)
@@ -755,7 +754,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Bullet con tabla y bloques `{{query}}` | [E][V][M] | `desktop.ts` → `syncBlockTableAlignment()` (añade `.block-row.has-table`); `flashcards-manager.ts` → `formatChildAnswerList()` marca `.flashcard-table-item` (básica/cloze/oclusión); `style.css` → `.block-row.has-table`, `.query-result-container` (`width:fit-content`, borde `--ls-accent`); `mobile.css` → viñeta `::before` con `left:-0.9em` (alineada con el marcador nativo) y tablas con `margin-left:0` (no centradas). Matriz en `flashcard-test-matrix.ts` → `tableCardsForVariant()` |
 | Pegado seguro | [E] | `paste-sanitizer.ts` → `sanitizePastedHtmlToMarkdown` |
 | FSRS y vencimientos | [E][V][M] | `fsrs.ts` → `computeDueDate`, `FSRSEngine`; `fsrs-settings.ts`; `flashcards-manager.ts` → `isDue` |
-| Historial de repasos en Markdown | [E][S] | `review-log.ts` → `REVIEW_LOG_MARKER`, `ReviewLogEvent`, `isReviewLogEvent`; `review-progress.ts` → `ReviewProgressStore`. El JSON legacy se usa solo al migrar. |
+| Historial de repasos | [E][S] | `review-stats.txt` + `review-ring.txt`; `review-progress.ts` → `ReviewProgressStore`. Purga única `legacy-review-purge.ts`. No JSON, no `SINNOTAS-REVIEW-LOG`, no migración. |
 | Tarjetas: scan, cola, calificación | [V][M] | `flashcards-manager.ts` → `scanPages`, `appendDueCards`, `rate`; `flashcard-loader.ts` |
 | Recolector due-time | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck`, `scheduleDueRecheck` |
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |

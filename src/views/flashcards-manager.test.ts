@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { FlashcardsManager } from "./flashcards-manager";
 import { BlockNode, PageData } from "../types";
 import { FSRS7_DEFAULT_WEIGHTS } from "ts-fsrs/models/fsrs-7";
-import { REVIEW_LOG_CLOSE, REVIEW_LOG_MARKER, REVIEW_LOG_OPEN } from "../editor/review-log";
 
 function makePage(id: string, title: string, cardContent: string): PageData {
   const block: BlockNode = { id: `${id}-b1`, type: "text", content: cardContent, children: [] };
@@ -1031,28 +1030,7 @@ describe("FlashcardsManager - respuestas con jerarquía", () => {
     );
   });
 
-  it("no muestra el log de repasos en la tarjeta renderizada", () => {
-    const logLine = '{"id":"event-1","rating":3}';
-    const page: PageData = {
-      id: "p-log",
-      title: "Con log",
-      path: "notes/Con log.md",
-      blocks: [
-        {
-          id: "b-log",
-          type: "text",
-          content: `Pregunta #card\ncard-s:: 2.5\n${REVIEW_LOG_OPEN}\n${logLine}\n${REVIEW_LOG_CLOSE}`,
-          children: [{ id: "b-log-1", type: "text", content: "Respuesta", children: [] }],
-        },
-      ],
-    };
 
-    const [card] = new FlashcardsManager().scanVault([page], "new-first");
-    expect(card.question).toBe("Pregunta");
-    expect(card.question).not.toContain(REVIEW_LOG_MARKER);
-    expect(card.answer).not.toContain(REVIEW_LOG_MARKER);
-    expect(card.answer).not.toContain(logLine);
-  });
 
   it("genera una lista anidada en las notas hijas de una tarjeta cloze", () => {
     const page: PageData = {

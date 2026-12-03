@@ -141,42 +141,24 @@ export function restoreSnapshotCmd(filePath: string, snapshotId: string): Promis
   return invoke<RestoredSnapshot>("restore_snapshot", { filePath, snapshotId });
 }
 
-export function readReviewProgressCmd(): Promise<string | null> {
-  return invoke<string | null>("read_review_progress_all");
+
+export interface LegacyReviewPurgeResult {
+  totalNotes: number;
+  processedNotes: number;
+  changedNotes: number;
+  removedBlocks: number;
+  batches: number;
+  cancelled: boolean;
+  deletedFiles: string[];
 }
 
-export function writeReviewProgressCmd(contents: string): Promise<string> {
-  assertRequired({ contents }, ["contents"]);
-  return invoke<string>("write_review_progress", { contents });
+/** Purga destructiva única de `SINNOTAS-REVIEW-LOG:v1` y JSON legacy. */
+export function purgeLegacyReviewLogsCmd(): Promise<LegacyReviewPurgeResult> {
+  return invoke<LegacyReviewPurgeResult>("purge_legacy_review_logs", {});
 }
 
-export function writeReviewOrphansCmd(contents: string): Promise<void> {
-  assertRequired({ contents }, ["contents"]);
-  return invoke<void>("write_review_orphans", { contents });
-}
-
-export function readReviewIndexCmd(deviceId?: string | null): Promise<string | null> {
-  return invoke<string | null>("read_review_index", { deviceId: deviceId ?? null });
-}
-
-export function rebuildReviewIndexCmd(deviceId?: string | null): Promise<string> {
-  return invoke<string>("rebuild_review_index", { deviceId: deviceId ?? null });
-}
-
-export function clearReviewProgressCmd(): Promise<void> {
-  return invoke("clear_review_progress");
-}
-
-export function readReviewProgressYearCmd(year: number): Promise<string | null> {
-  return invoke<string | null>("read_review_progress_year", { year });
-}
-
-export function clearReviewProgressScopeCmd(scope: string, year: number): Promise<void> {
-  return invoke("clear_review_progress_scope", { scope, year });
-}
-
-export function clearReviewLogBlocksCmd(): Promise<void> {
-  return invoke("clear_review_log_blocks", {});
+export function cancelLegacyReviewLogsCmd(): Promise<void> {
+  return invoke("cancel_legacy_review_logs", {});
 }
 
 export function readFocusLogYearCmd(year: number): Promise<string | null> {

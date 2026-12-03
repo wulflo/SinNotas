@@ -56,6 +56,7 @@ import {
   ReviewProgressStore,
   type ReviewProgressEvent,
 } from "../store/review-progress";
+import { purgeLegacyReviewLogsOnce } from "../store/legacy-review-purge";
 import {
   addFlashcardDeck,
   deleteFlashcardDeck,
@@ -441,10 +442,7 @@ class MobileReviewApp {
   private readonly manager = new FlashcardsManager();
   private readonly vault = new VaultStore();
   private readonly history = new DocumentHistory();
-  private readonly reviewProgress = new ReviewProgressStore({
-    getPages: () => this.vault.getPages(),
-    savePage: (page) => this.vault.savePage(page, true),
-  });
+  private readonly reviewProgress = new ReviewProgressStore();
   private readonly historySeeded = new Set<string>();
   private readonly imageUrls = new Map<string, string>();
   private readonly imageFallbackUrls = new Map<string, string>();
@@ -1617,6 +1615,12 @@ class MobileReviewApp {
     this.hideVaultGate();
     this.pages = snapshot.pages;
     this.vault.replaceVault(snapshot.pages, snapshot.rootPath, snapshot.vaultName);
+    await purgeLegacyReviewLogsOnce({
+      rootPath: snapshot.rootPath,
+      pages: this.vault.getPages(),
+      savePage: (page) => this.vault.savePage(page, true),
+      tauri: isTauri(),
+    });
     this.history.clearAll();
     this.historySeeded.clear();
     // Los mazos viven en la bóveda: cargarlos antes de aplicar el filtro. Si es
@@ -2390,11 +2394,9 @@ class MobileReviewApp {
     try {
       await this.vault.savePage(page, true);
       await this.reviewProgress.record({
-        pagePath: page.path,
-        pageTitle: page.title,
+        pageId: page.id,
         blockId: result.card.blockId,
         cardId: result.card.id,
-        cardType: result.card.cardType,
         cardFingerprint:
           result.card.fingerprint ||
           FlashcardsManager.cardFingerprint(previousContent, result.card.cardType),
@@ -3223,8 +3225,8 @@ class MobileReviewApp {
 
   private updateHistoryButtons(): void {
     const page = this.currentHistoryPage();
-    const canUndoReview = this.reviewProgress.canUndo();
-    const canRedoReview = this.reviewProgress.canRedo();
+    const canUndoReview = this.reviewProgress.canUndo(this.reviewProgress.getDeviceId());
+    const canRedoReview = this.reviewProgress.canRedo(this.reviewProgress.getDeviceId());
     this.refs.undoButton.disabled =
       this.busy ||
       this.historyActionInFlight ||
@@ -3327,7 +3329,7 @@ class MobileReviewApp {
   }
 
   private async undoLastReview(): Promise<boolean> {
-    const event = this.reviewProgress.takeUndo();
+    const event = this.reviewProgress.takeUndo(this.reviewProgress.getDeviceId());
     if (!event) {
       this.updateHistoryButtons();
       return false;
@@ -3362,7 +3364,7 @@ class MobileReviewApp {
   }
 
   private async redoLastReview(): Promise<boolean> {
-    const event = this.reviewProgress.takeRedo();
+    const event = this.reviewProgress.takeRedo(this.reviewProgress.getDeviceId());
     if (!event) {
       this.updateHistoryButtons();
       return false;
