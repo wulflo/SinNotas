@@ -28,6 +28,7 @@ function makeRepo(overrides: Partial<ReviewStatsRepository> = {}): ReviewStatsRe
     loadRing: vi.fn(async () => emptyRing()),
     saveRing: vi.fn(async (r: ReviewRingFile) => r),
     clearScope: vi.fn(async () => undefined),
+    clearStats: vi.fn(async () => emptyStats()),
     purgeCards: vi.fn(async () => emptyRing()),
     ...overrides,
   } as unknown as ReviewStatsRepository;
@@ -282,6 +283,53 @@ describe("ReviewProgressStore F4", () => {
     expect(store.getStatsCounters()).toEqual([]);
     expect(store.getRing()).toHaveLength(0);
     expect(store.canUndo("dev-a")).toBe(false);
+  });
+
+  // F6.6: borrar todo deja solo cabecera; recargar no resucita datos.
+  it("clearScope all vacía stats+ring y una recarga no resucita datos", async () => {
+    const repo = persistentRepo();
+    const store = new ReviewProgressStore(null, repo, "dev-a");
+    await store.record({
+      pageId: "p-1",
+      blockId: "b-1",
+      cardId: "fc-basic-p-1-b-1",
+      rating: 3,
+      before: {},
+      after: {},
+      at: "2026-12-03T09:00:00.000Z",
+    });
+    expect(store.getStatsCounters()).toHaveLength(1);
+    expect(store.getRing()).toHaveLength(1);
+
+    await store.clearScope("all", 2026);
+    expect(store.getStatsCounters()).toEqual([]);
+    expect(store.getRing()).toHaveLength(0);
+
+    // Recarga real desde el texto serializado persistido.
+    const restarted = new ReviewProgressStore(null, repo, "dev-a");
+    await restarted.load(true);
+    expect(restarted.getStatsCounters()).toEqual([]);
+    expect(restarted.getRing()).toHaveLength(0);
+    expect(restarted.canUndo("dev-a")).toBe(false);
+  });
+
+  // F6.3: `#btn-clear-flashcard-stats` borra solo stats; no ring, no FSRS, no Pomodoro.
+  it("clearStats borra solo estadísticas de repaso, no toca ring", async () => {
+    const ring: ReviewRingFile = { version: 1, events: [makeEvent({ cardId: "fc-basic-p-1-b-1" })] };
+    const repo = makeRepo({
+      loadRing: vi.fn(async () => ring),
+      clearStats: vi.fn(async () => emptyStats()),
+    });
+    const store = new ReviewProgressStore(null, repo, "dev-a");
+    await store.load(true);
+    expect(store.getRing()).toHaveLength(1);
+
+    await store.clearStats("all", 2026);
+    expect(repo.clearStats).toHaveBeenCalledWith("all", 2026);
+    expect(store.getStatsCounters()).toEqual([]);
+    // No se llama purgeCards ni se reescribe el ring.
+    expect(repo.purgeCards).not.toHaveBeenCalled();
+    expect(store.getRing()).toHaveLength(1);
   });
 
   it("purgeCards solo quita ring, no toca stats", async () => {

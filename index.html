@@ -832,8 +832,8 @@
                 <p class="settings-help">Estadísticas, programación FSRS y tarjetas del repaso.</p>
 
                 <div class="settings-section-title">Datos de repaso</div>
-                <p class="settings-help"><strong>Borrar estadísticas de repaso</strong> reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.</p>
-                <p class="settings-help"><strong>Borrar historial de repasos</strong> elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.</p>
+                <p class="settings-help"><strong>Borrar estadísticas de repaso</strong> borra solo las estadísticas de repaso. No borra el historial (ring de deshacer/rehacer), no toca Pomodoro y no cambia la programación FSRS.</p>
+                <p class="settings-help"><strong>Borrar historial de repasos</strong> elimina `.sinnotas/progress/review-stats.txt` y `.sinnotas/progress/review-ring.txt` por ámbito, con todas las rachas, días y franjas horarias. No se puede deshacer, no cambia la programación FSRS y no toca Pomodoro.</p>
                 <p class="settings-help"><strong>Borrar logs de minutos de enfoque</strong> elimina los shards de `.sinnotas/progress/focus/` con las sesiones registradas. No cambia los contadores ni la programación FSRS.</p>
                 <div class="advanced-actions">
                   <button class="font-option-btn" id="btn-clear-flashcard-stats" type="button" data-i18n="Borrar estadísticas de repaso">Borrar estadísticas de repaso</button>

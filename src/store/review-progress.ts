@@ -18,6 +18,7 @@ import {
   writeReviewStatsCmd,
 } from "../tauri/commands";
 import {
+  filterReviewStatsScope,
   incrementReviewStats,
   parseReviewStats,
   serializeReviewStats,
@@ -212,6 +213,16 @@ export class ReviewStatsRepository {
       return;
     }
     clearReviewScopeWeb(this.rootPath, scope, year);
+  }
+
+  /**
+   * F6.3: borra solo estadísticas de repaso por ámbito; no toca el ring, FSRS
+   * ni Pomodoro. Escritura atómica por archivo.
+   */
+  public async clearStats(scope: LogDeleteScope, year: number): Promise<ReviewStatsFile> {
+    const stats = await this.loadStats();
+    const next = filterReviewStatsScope(stats, scope, year);
+    return this.saveStats(next);
   }
 
   public async purgeCards(cardIds: readonly string[]): Promise<ReviewRingFile> {
@@ -487,6 +498,14 @@ export class ReviewProgressStore {
   public async clearScope(scope: LogDeleteScope, year: number): Promise<void> {
     await this.repo.clearScope(scope, year);
     await this.load(true);
+  }
+
+  /**
+   * F6.3: borra solo estadísticas de repaso; no toca ring, FSRS ni Pomodoro.
+   */
+  public async clearStats(scope: LogDeleteScope, year: number): Promise<void> {
+    const saved = await this.repo.clearStats(scope, year);
+    this.stats = saved;
   }
 
   /** Solo quita del ring las entradas de esos `cardId`; no toca stats. */

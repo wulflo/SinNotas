@@ -30,6 +30,11 @@ export interface FlashcardMaintenanceProgress {
 
 export interface FlashcardMaintenanceResult extends FlashcardMaintenanceProgress {
   done: boolean;
+  /**
+   * F6.4: `card.id` afectados por `action: "reset"`, recolectados antes de
+   * borrar propiedades FSRS. Sirve para `reviewProgress.purgeCards(ids)`.
+   */
+  resetCardIds: string[];
 }
 
 export interface FlashcardMaintenanceOptions {
@@ -60,6 +65,11 @@ export interface FlashcardMaintenanceOptions {
   /** Guarda una página modificada. Se llama una vez por página y lote. */
   savePage: (page: PageData) => Promise<void>;
   onProgress?: (progress: FlashcardMaintenanceProgress) => void;
+  /**
+   * F6.4: reset FSRS purga del ring esos `card.id`. No toca stats anónimas.
+   * Se llama una vez por lote con los `card.id` realmente restablecidos.
+   */
+  purgeCards?: (cardIds: string[]) => Promise<void> | void;
 }
 
 const DEFAULT_BATCH_SIZE = 40;
@@ -187,6 +197,8 @@ export async function runFlashcardMaintenance(
   let processed = 0;
   let updatedCards = 0;
   let pastDueCards = 0;
+  /** F6.4: `card.id` restablecidos, recolectados antes de borrar propiedades FSRS. */
+  const resetCardIds: string[] = [];
 
   const buildProgress = (cancelled: boolean): FlashcardMaintenanceProgress => ({
     processed,
@@ -201,12 +213,14 @@ export async function runFlashcardMaintenance(
     if (options.signal?.aborted) {
       const progress = buildProgress(true);
       options.onProgress?.(progress);
-      return { ...progress, done: false };
+      return { ...progress, done: false, resetCardIds: [...resetCardIds] };
     }
 
     const batch = blocks.slice(start, start + batchSize);
     const updates: Array<{ block: BlockNode; content: string; page: PageData; cards: Flashcard[] }> = [];
     let aborted = false;
+    /** F6.4: ids restablecidos en este lote; recolectados antes de `applyAction`. */
+    const batchResetCardIds: string[] = [];
 
     for (const entry of batch) {
       // La señal también se comprueba dentro del lote: si llega a mitad, el
@@ -215,16 +229,20 @@ export async function runFlashcardMaintenance(
         aborted = true;
         break;
       }
+      // Recolecta `card.id` afectados ANTES de borrar propiedades FSRS.
+      const candidateCardIds =
+        options.action === "reset" ? entry.cards.map((card) => card.id) : [];
       const content = applyAction(options.action, entry.block.content, options, entry.page);
       processed += 1;
       if (content === null || content === entry.block.content) continue;
       updates.push({ block: entry.block, content, page: entry.page, cards: entry.cards });
+      if (options.action === "reset") batchResetCardIds.push(...candidateCardIds);
     }
 
     if (aborted) {
       const progress = buildProgress(true);
       options.onProgress?.(progress);
-      return { ...progress, done: false };
+      return { ...progress, done: false, resetCardIds: [...resetCardIds] };
     }
 
     const pagesToSave = new Map<string, PageData>();
@@ -243,11 +261,17 @@ export async function runFlashcardMaintenance(
       pagesToSave.forEach((_page, key) => savedPageKeys.add(key));
     }
 
+    // F6.4: reset FSRS purga del ring solo esas tarjetas; no toca stats.
+    if (options.action === "reset" && batchResetCardIds.length > 0) {
+      resetCardIds.push(...batchResetCardIds);
+      await options.purgeCards?.(batchResetCardIds);
+    }
+
     options.onProgress?.(buildProgress(false));
 
     if (start + batchSize < total) await yieldControl();
   }
 
   const progress = buildProgress(false);
-  return { ...progress, done: true };
+  return { ...progress, done: true, resetCardIds: [...resetCardIds] };
 }

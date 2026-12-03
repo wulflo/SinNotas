@@ -209,6 +209,39 @@ describe("runFlashcardMaintenance - acciones", () => {
     expect(page.blocks[0].content).toBe("Pregunta #card");
   });
 
+  // F6.4/F6.6: reset FSRS purga del ring solo esa tarjeta; conserva stats; no afecta a otras.
+  it("reset FSRS recolecta card.id antes de borrar y purga solo esa tarjeta", async () => {
+    const withFsrs = (q: string): string =>
+      [q, "card-s:: 10", "card-d:: 5", "card-state:: 2", "last-reviewed:: 2026-01-01T00:00:00.000Z"].join("\n");
+    const pageA = makePage("pA", "A", [withFsrs("Pregunta A #card")]);
+    const pageB = makePage("pB", "B", [withFsrs("Pregunta B #card")]);
+    const manager = new FlashcardsManager();
+    const cards = manager.scanPages([pageA, pageB]);
+    const target = cards.find((card) => card.pageTitle === "A");
+    expect(target).toBeTruthy();
+
+    const purged: string[][] = [];
+    const result = await runFlashcardMaintenance({
+      action: "reset",
+      parameters,
+      pages: [pageA, pageB],
+      manager,
+      cards: target ? [target] : [],
+      savePage: async () => {},
+      purgeCards: async (ids) => { purged.push(ids); },
+    });
+
+    // `card.id` recolectado ANTES de borrar propiedades FSRS.
+    expect(result.resetCardIds).toEqual([target!.id]);
+    expect(purged.flat()).toEqual([target!.id]);
+    // `purgeCards` no toca stats; no recibe ids de otras tarjetas.
+    expect(purged.flat()).not.toContain(cards.find((card) => card.pageTitle === "B")!.id);
+    // La otra tarjeta no se modifica.
+    expect(pageB.blocks[0].content).toBe(withFsrs("Pregunta B #card"));
+    // La tarjeta restablecida pierde propiedades FSRS pero no su texto.
+    expect(pageA.blocks[0].content).toBe("Pregunta A #card");
+  });
+
   it("convert añade el rastro rápido de FSRS-7", async () => {
     const page = makePage("p1", "Convertir", [
       [

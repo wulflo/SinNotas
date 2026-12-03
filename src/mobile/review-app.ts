@@ -1245,6 +1245,8 @@ class MobileReviewApp {
         this.saveFSRSSettings();
       } else if (action === "fsrs-defaults") {
         this.restoreFSRSDefaults();
+      } else if (action === "clear-review-log") {
+        void this.clearReviewLog();
       } else if (action === "apply-recalc") {
         void this.applyFlashcardMaintenance();
       } else if (action === "decks") {
@@ -2616,6 +2618,24 @@ class MobileReviewApp {
 
   /* ==================== ENFOQUE Y REPASOS: ESTADÍSTICAS ==================== */
 
+  /** F6.2: borrar historial de repasos (stats + ring); refresca Enfoque y repasos. */
+  private async clearReviewLog(): Promise<void> {
+    const confirmed = await this.confirmDestructive(
+      translate("Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.")
+    );
+    if (!confirmed) return;
+    try {
+      // Mismo `clearScope` que Desktop; ámbito `all`, sin backup.
+      await this.reviewProgress.clearScope("all", new Date().getFullYear());
+      const panel = this.root.querySelector<HTMLElement>("[data-section-view-body]");
+      if (panel) await this.renderFocusSection(panel);
+      this.showToast(translate("Historial de repasos borrado."));
+    } catch (error) {
+      console.error("No se pudo borrar el historial de repasos:", error);
+      this.showToast(translate("No se pudo borrar el historial de repasos."));
+    }
+  }
+
   private async renderFocusSection(panel: HTMLElement): Promise<void> {
     await Promise.all([this.reviewProgress.load(), loadFocusLog()]);
     const reference = new Date(this.focusStatsYear, 6, 1);
@@ -2654,6 +2674,12 @@ class MobileReviewApp {
       void this.renderFocusSection(panel);
     });
     header.append(previous, label, next);
+
+    const clearReviewLogButton = document.createElement("button");
+    clearReviewLogButton.type = "button";
+    clearReviewLogButton.className = "mobile-secondary";
+    clearReviewLogButton.setAttribute("data-action", "clear-review-log");
+    clearReviewLogButton.textContent = translate("Borrar historial de repasos");
 
     const metrics = document.createElement("div");
     metrics.className = "mobile-stats-metrics";
@@ -2708,7 +2734,7 @@ class MobileReviewApp {
       charts.appendChild(card);
     });
 
-    panel.append(header, metrics, charts);
+    panel.append(header, clearReviewLogButton, metrics, charts);
   }
 
   /* ==================== PÁGINAS: HOJA DE EDICIÓN ==================== */
@@ -4429,6 +4455,11 @@ class MobileReviewApp {
   }
 
   /** Confirmación de borrado de nota con diálogo propio estilo app (no diálogo del SO). */
+  /** F6.2: confirmación destructiva simple para borrado de historial. */
+  private async confirmDestructive(message: string): Promise<boolean> {
+    return window.confirm(message);
+  }
+
   private confirmDeleteNote(title: string): Promise<boolean> {
     return new Promise((resolve) => {
       const message = `${translate("¿Eliminar la nota?")} ${title}\n${translate("Esta acción no se puede deshacer.")}`;
@@ -4873,6 +4904,8 @@ class MobileReviewApp {
           this.refs.fsrsAnchor.value === "last-reviewed" ? "last-reviewed" : "today",
         now: new Date(),
         savePage: (page) => this.vault.savePage(page, true),
+        // F6.4: reset FSRS purga del ring esas tarjetas; no toca stats.
+        purgeCards: (ids) => this.reviewProgress.purgeCards(ids),
         onProgress: (progress) => {
           this.refs.fsrsRecalcStatus.textContent = `${translate("Procesando...")} ${progress.processed}/${progress.total} · ${progress.updatedCards} ${translate("actualizadas")}`;
         },

@@ -1586,7 +1586,7 @@ function confirmLogDeletion(
   });
 }
 
-/** Ejecuta la acción de borrado: limpia JSON + índice Y también bloques Markdown. */
+/** Ejecuta la acción de borrado: stats + ring por ámbito, sin backup; no toca FSRS. */
 async function executeLogDeletion(scope: LogDeleteScope, year: number): Promise<void> {
   await reviewProgress.clearScope(scope, year);
 }
@@ -3719,6 +3719,8 @@ btnFlashcardRecalc.addEventListener("click", async () => {
       now: new Date(),
       // propagateError: el informe debe contar solo páginas realmente escritas.
       savePage: (page) => vault.savePage(page, true),
+      // F6.4: reset FSRS purga del ring esas tarjetas; no toca stats.
+      purgeCards: (ids) => reviewProgress.purgeCards(ids),
       onProgress: (progress) => {
         flashcardRecalcStatus.textContent = `${translate("Procesando...")} ${progress.processed}/${progress.total} · ${progress.updatedCards} ${translate("actualizadas")}`;
       },
@@ -4266,57 +4268,43 @@ btnAddBullet.addEventListener("click", () => {
 });
 
 btnClearFlashcardStats.addEventListener("click", async () => {
+  // F6.3: borra solo estadísticas de repaso; no toca ring, FSRS ni Pomodoro.
   const confirmed = await confirmAction(
-    "Se borrarán las estadísticas de repaso: repasos de hoy, repasos totales, minutos de enfoque, sesiones completadas y los puntos del átomo de progreso. La programación FSRS de las tarjetas no se modificará. ¿Continuar?",
-    "Borrar estadísticas"
+    translate("Se borrarán las estadísticas de repaso. No se borrará el historial (ring de deshacer/rehacer), no se tocará Pomodoro y la programación FSRS de las tarjetas no se modificará. ¿Continuar?"),
+    translate("Borrar estadísticas")
   );
   if (!confirmed) return;
-
-  flashcardProgressStats = {
-    date: currentLocalDate(),
-    reviewsToday: 0,
-    totalReviews: 0,
-    focusSeconds: 0,
-    totalFocusSeconds: 0,
-    points: 0,
-  };
-  pomodoroTotalSessions = 0;
-  pomodoroSessionFocusSeconds = 0;
-  localStorage.setItem("sinnotas-pomodoro-total-sessions", "0");
-  saveFlashcardProgressStats();
-  updateFlashcardProgressPanel();
-  renderFocusStatistics();
-  showToast(translate("Estadísticas de repaso borradas."));
+  try {
+    await reviewProgress.clearStats("all", new Date().getFullYear());
+    renderFocusStatistics();
+    renderFlashcardHeatmap();
+    updateReviewHistoryButtons();
+    updateFlashcardProgressPanel();
+    showToast(translate("Estadísticas de repaso borradas."));
+  } catch (error) {
+    console.error("No se pudieron borrar las estadísticas de repaso:", error);
+    showToast(translate("No se pudieron borrar las estadísticas de repaso."));
+  }
 });
 
 btnClearReviewLog.addEventListener("click", async () => {
+  // F6.1: borra stats + ring por ámbito; sin backup; no toca FSRS ni Pomodoro.
   const scope = await confirmLogDeletion(
-    translate("Se borrará el historial de repasos (.sinnotas/progress/reviews/), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican."),
+    translate("Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro."),
     translate("Borrar historial de repasos")
   );
   if (!scope) return;
   try {
     await executeLogDeletion(scope, new Date().getFullYear());
-    flashcardProgressStats = {
-      date: currentLocalDate(),
-      reviewsToday: 0,
-      totalReviews: 0,
-      focusSeconds: 0,
-      totalFocusSeconds: 0,
-      points: 0,
-    };
-    pomodoroTotalSessions = 0;
-    pomodoroSessionFocusSeconds = 0;
-    localStorage.setItem("sinnotas-pomodoro-total-sessions", "0");
-    saveFlashcardProgressStats();
+    // Refresca panel, heatmap, historial y contadores.
     updateFlashcardProgressPanel();
     renderFocusStatistics();
     updateReviewHistoryButtons();
     renderFlashcardHeatmap();
-    showToast("Historial de repasos borrado.");
+    showToast(translate("Historial de repasos borrado."));
   } catch (error) {
     console.error("No se pudo borrar el historial de repasos:", error);
-    showToast("No se pudo borrar el historial de repasos.");
+    showToast(translate("No se pudo borrar el historial de repasos."));
   }
 });
 
@@ -4610,6 +4598,8 @@ btnClearFsrsProperties.addEventListener("click", async () => {
       cards: selectedCards,
       // propagateError: el informe debe contar solo páginas realmente escritas.
       savePage: (page) => vault.savePage(page, true),
+      // F6.4: reset FSRS purga del ring esas tarjetas; no toca stats.
+      purgeCards: (ids) => reviewProgress.purgeCards(ids),
       onProgress: (progress) => {
         fsrsClearStatus.textContent = `${translate("Tarjetas procesadas:")} ${progress.processed}/${progress.total} · ${progress.updatedCards} ${translate("actualizadas")}`;
       },

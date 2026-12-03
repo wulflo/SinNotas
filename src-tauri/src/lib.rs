@@ -3976,6 +3976,15 @@ async fn clear_review_scope(
 ) -> Result<(), String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
+    clear_review_scope_in_storage(storage.as_ref(), &scope, year).await
+}
+
+/// F6.5: borra solo `.sinnotas/progress/`; no modifica notas ni propiedades FSRS.
+async fn clear_review_scope_in_storage(
+    storage: &dyn VaultStorage,
+    scope: &str,
+    year: i32,
+) -> Result<(), String> {
     let stats = review_stats::parse(
         storage
             .read_progress_file(REVIEW_STATS_PATH)
@@ -3983,7 +3992,7 @@ async fn clear_review_scope(
             .as_deref()
             .unwrap_or(""),
     )?;
-    let stats = review_stats::filter_scope(&stats, &scope, year)?;
+    let stats = review_stats::filter_scope(&stats, scope, year)?;
     storage
         .write_progress_file(REVIEW_STATS_PATH, &review_stats::serialize(&stats)?)
         .await?;
@@ -3995,7 +4004,7 @@ async fn clear_review_scope(
             .as_deref()
             .unwrap_or(""),
     )?;
-    let ring = review_ring::filter_scope(&ring, &scope, year)?;
+    let ring = review_ring::filter_scope(&ring, scope, year)?;
     storage
         .write_progress_file(REVIEW_RING_PATH, &review_ring::serialize(&ring)?)
         .await?;
@@ -4010,6 +4019,14 @@ async fn purge_review_ring_cards(
 ) -> Result<String, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
+    purge_review_ring_cards_in_storage(storage.as_ref(), &card_ids).await
+}
+
+/// F6.5: purga solo del ring; no toca stats ni notas FSRS.
+async fn purge_review_ring_cards_in_storage(
+    storage: &dyn VaultStorage,
+    card_ids: &[String],
+) -> Result<String, String> {
     let ring = review_ring::parse(
         storage
             .read_progress_file(REVIEW_RING_PATH)
@@ -4017,7 +4034,7 @@ async fn purge_review_ring_cards(
             .as_deref()
             .unwrap_or(""),
     )?;
-    let ring = review_ring::purge_cards(&ring, &card_ids);
+    let ring = review_ring::purge_cards(&ring, card_ids);
     let serialized = review_ring::serialize(&ring)?;
     storage
         .write_progress_file(REVIEW_RING_PATH, &serialized)
@@ -5686,6 +5703,159 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn f6_temp_vault() -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sinnotas-f6-{}-{}", process::id(), Uuid::new_v4()));
+        fs::create_dir_all(dir.join(".sinnotas/progress")).unwrap();
+        dir
+    }
+
+    /// F6.5: `clear_review_scope` real; no modifica notas ni propiedades FSRS.
+    #[tokio::test]
+    async fn clear_review_scope_only_touches_progress_files() {
+        let root = f6_temp_vault();
+        let storage = FsStorage::new(root.clone(), "f6".into(), "f6".into());
+        let note = "Pregunta #card\ncard-s:: 10\ncard-d:: 5\nlast-reviewed:: 2026-01-01T00:00:00.000Z\ndue-date:: 2026-01-02T00:00:00.000Z\n";
+        fs::write(root.join("note.md"), note).unwrap();
+
+        let hours = vec![
+            review_stats::HourCounts {
+                applied: 1,
+                undone: 0
+            };
+            review_stats::HOURS
+        ];
+        let stats = review_stats::ReviewStats {
+            days: vec![review_stats::DayStats {
+                date: "2026-12-03".into(),
+                device_id: "dev-a".into(),
+                applied: 1,
+                undone: 0,
+                hours,
+            }],
+        };
+        storage
+            .write_progress_file(REVIEW_STATS_PATH, &review_stats::serialize(&stats).unwrap())
+            .await
+            .unwrap();
+
+        let ring = review_ring::ReviewRing {
+            events: vec![review_ring::RingEvent {
+                id: "e1".into(),
+                updated_at: "2026-12-03T09:00:00.000Z".into(),
+                at: "2026-12-03T09:00:00.000Z".into(),
+                date: "2026-12-03".into(),
+                device_id: "dev-a".into(),
+                page_id: "p-1".into(),
+                block_id: "b-1".into(),
+                card_id: "fc-basic-p-1-b-1".into(),
+                rating: 3,
+                fingerprint: "".into(),
+                before: "".into(),
+                after: "".into(),
+                state: review_ring::RingState::Applied,
+            }],
+        };
+        storage
+            .write_progress_file(REVIEW_RING_PATH, &review_ring::serialize(&ring).unwrap())
+            .await
+            .unwrap();
+
+        clear_review_scope_in_storage(&storage, "current", 2026)
+            .await
+            .unwrap();
+
+        // FSRS/nota intacta.
+        assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
+
+        let stats_after = review_stats::parse(
+            storage
+                .read_progress_file(REVIEW_STATS_PATH)
+                .await
+                .unwrap()
+                .as_deref()
+                .unwrap_or(""),
+        )
+        .unwrap();
+        assert!(
+            stats_after.days.is_empty(),
+            "borrar el año conserva otros años; aquí no queda nada"
+        );
+        let ring_after = review_ring::parse(
+            storage
+                .read_progress_file(REVIEW_RING_PATH)
+                .await
+                .unwrap()
+                .as_deref()
+                .unwrap_or(""),
+        )
+        .unwrap();
+        assert!(ring_after.events.is_empty());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// F6.5: `purge_review_ring_cards` solo toca el ring; no toca stats ni FSRS.
+    #[tokio::test]
+    async fn purge_review_ring_cards_only_touches_ring() {
+        let root = f6_temp_vault();
+        let storage = FsStorage::new(root.clone(), "f6".into(), "f6".into());
+        let note = "Pregunta #card\ncard-s:: 10\n";
+        fs::write(root.join("note.md"), note).unwrap();
+
+        let ring = review_ring::ReviewRing {
+            events: vec![
+                review_ring::RingEvent {
+                    id: "e1".into(),
+                    updated_at: "2026-12-03T09:00:00.000Z".into(),
+                    at: "2026-12-03T09:00:00.000Z".into(),
+                    date: "2026-12-03".into(),
+                    device_id: "dev-a".into(),
+                    page_id: "p-1".into(),
+                    block_id: "b-1".into(),
+                    card_id: "fc-basic-p-1-b-1".into(),
+                    rating: 3,
+                    fingerprint: "".into(),
+                    before: "".into(),
+                    after: "".into(),
+                    state: review_ring::RingState::Applied,
+                },
+                review_ring::RingEvent {
+                    id: "e2".into(),
+                    updated_at: "2026-12-03T10:00:00.000Z".into(),
+                    at: "2026-12-03T10:00:00.000Z".into(),
+                    date: "2026-12-03".into(),
+                    device_id: "dev-a".into(),
+                    page_id: "p-1".into(),
+                    block_id: "b-2".into(),
+                    card_id: "fc-basic-p-1-b-2".into(),
+                    rating: 3,
+                    fingerprint: "".into(),
+                    before: "".into(),
+                    after: "".into(),
+                    state: review_ring::RingState::Applied,
+                },
+            ],
+        };
+        storage
+            .write_progress_file(REVIEW_RING_PATH, &review_ring::serialize(&ring).unwrap())
+            .await
+            .unwrap();
+
+        let serialized =
+            purge_review_ring_cards_in_storage(&storage, &["fc-basic-p-1-b-1".to_string()])
+                .await
+                .unwrap();
+        let after = review_ring::parse(&serialized).unwrap();
+        assert_eq!(after.events.len(), 1);
+        assert_eq!(after.events[0].card_id, "fc-basic-p-1-b-2");
+
+        // FSRS/nota intacta.
+        assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
+
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn detects_virtualization_markers_without_flagging_real_hardware() {

@@ -452,6 +452,9 @@ confundan al buscar el bloque (tanto en Desktop como en Mobile).
 `runFlashcardMaintenance()` procesa lotes con `FlashcardMaintenanceProgress`, soporta abort y
 devuelve `FlashcardMaintenanceResult`. Lo usan el explorador, el menú contextual y los ajustes
 avanzados para borrar marcadores con `removeFlashcardMarkers()`.
+F6.4: `action: "reset"` recolecta `card.id` antes de borrar propiedades FSRS, devuelve
+`resetCardIds` y llama `purgeCards` (`reviewProgress.purgeCards(ids)`); no toca `review-stats.txt`.
+Pruebas `src/views/flashcard-maintenance.test.ts`.
 
 ### 7.4 Índice derivado (Fase 7)
 
