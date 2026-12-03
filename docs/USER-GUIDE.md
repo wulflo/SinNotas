@@ -481,7 +481,7 @@ shows streaks, busiest weekdays/months and the peak review hour, derived from
 
 ### Review data
 
-The three buttons sit together with an explanation: **Clear review statistics** resets counters/minutes/sessions/points without touching logs; **Delete review history (logs)** and **Delete focus minute logs** open a dialog with **Scope**: all years, previous years only (keeps the current year) or current year only.
+The three buttons sit together with an explanation: **Clear review statistics** clears only review statistics (not the undo/redo history ring, not Pomodoro, not FSRS); **Delete review history (logs)** clears statistics + ring by scope without backup (not Pomodoro, not FSRS); **Delete focus minute logs** opens a dialog with **Scope**: all years, previous years only (keeps the current year) or current year only.
 
 ### Saving
 

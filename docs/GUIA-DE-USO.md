@@ -492,7 +492,7 @@ activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de e
 
 ### Datos de repaso
 
-Los tres botones están juntos y explicados: **Borrar estadísticas de repaso** reinicia contadores/minutos/sesiones/puntos sin tocar los logs; **Borrar historial de repasos (logs)** y **Borrar logs de minutos de enfoque** abren un diálogo con **Ámbito**: todos los años, solo años anteriores (conserva el año presente) o solo el año actual.
+Los tres botones están juntos y explicados: **Borrar estadísticas de repaso** borra solo las estadísticas de repaso (no el historial/ring de deshacer-rehacer, no Pomodoro, no FSRS); **Borrar historial de repasos (logs)** borra estadísticas + ring por ámbito sin backup (no Pomodoro, no FSRS); **Borrar logs de minutos de enfoque** abre un diálogo con **Ámbito**: todos los años, solo años anteriores (conserva el año presente) o solo el año actual.
 
 ### Guardado
 
