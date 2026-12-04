@@ -1,16 +1,17 @@
 /**
- * ReviewProgressStore — stats anónimas + ring de 100 (F4).
+ * ReviewProgressStore — stats anónimas mensuales + ring de 10.
  *
- * Sustituye el diario JSON legacy y el bloque `SINNOTAS-REVIEW-LOG`. Markdown
- * sigue siendo la fuente de verdad de tarjetas/FSRS; este store solo persiste
- * `.sinnotas/progress/review-stats.txt` y `.sinnotas/progress/review-ring.txt`
- * (texto plano, merge atómico por archivo) o el mismo texto en `localStorage`
- * en modo web. No se leen formatos viejos.
+ * Fuente única: `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` (se leen todos,
+ * se escribe solo el mes presente). El ring `.sinnotas/progress/review-ring.txt`
+ * es independiente y es la fuente de undo/redo. Markdown sigue siendo la
+ * fuente de verdad de tarjetas/FSRS. En modo web se usan claves mensuales
+ * equivalentes en `localStorage`. No se leen formatos viejos.
  */
 
 import { isTauri } from "@tauri-apps/api/core";
 import {
   clearReviewScopeCmd,
+  clearReviewStatsScopeCmd,
   purgeReviewRingCardsCmd,
   readReviewRingCmd,
   readReviewStatsCmd,
@@ -18,7 +19,6 @@ import {
   writeReviewStatsCmd,
 } from "../tauri/commands";
 import {
-  filterReviewStatsScope,
   incrementReviewStats,
   parseReviewStats,
   serializeReviewStats,
@@ -26,6 +26,7 @@ import {
   type ReviewStatsFile,
 } from "../editor/review-stats";
 import {
+  REVIEW_RING_LIMIT,
   appendReviewRing,
   parseReviewRing,
   serializeReviewRing,
@@ -35,6 +36,7 @@ import {
 } from "../editor/review-ring";
 import {
   clearReviewScopeWeb,
+  clearReviewStatsWeb,
   loadReviewRingWeb,
   loadReviewStatsWeb,
   purgeReviewRingCardsWeb,
@@ -67,7 +69,7 @@ export interface ReviewRecordInput {
 
 const DEVICE_ID_STORAGE_KEY = "sinnotas-review-device-id";
 const MAX_ID_LENGTH = 256;
-const MAX_HISTORY_STACK = 100;
+const MAX_HISTORY_STACK = REVIEW_RING_LIMIT;
 
 function randomId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -157,12 +159,6 @@ function emptyRing(): ReviewRingFile {
   return { version: 1, events: [] };
 }
 
-function hourOf(event: ReviewRingEvent): number {
-  const parsed = Date.parse(event.at);
-  if (Number.isFinite(parsed)) return new Date(parsed).getHours();
-  return 0;
-}
-
 function eventSort(left: ReviewRingEvent, right: ReviewRingEvent): number {
   return (
     left.at.localeCompare(right.at) ||
@@ -186,9 +182,17 @@ export class ReviewStatsRepository {
     return result.stats;
   }
 
-  public async saveStats(stats: ReviewStatsFile): Promise<ReviewStatsFile> {
-    if (!isTauri()) return saveReviewStatsWeb(this.rootPath, stats);
-    const result = parseReviewStats(await writeReviewStatsCmd(serializeReviewStats(stats)));
+  /**
+   * Escribe SOLO el mes presente (hora local). El backend filtra los días por
+   * `YYYY-MM` y sobrescribe ese único archivo; el pasado nunca se reescribe.
+   */
+  public async saveStats(stats: ReviewStatsFile, at: Date = new Date()): Promise<ReviewStatsFile> {
+    const year = at.getFullYear();
+    const month = at.getMonth() + 1;
+    if (!isTauri()) return saveReviewStatsWeb(this.rootPath, stats, year, month);
+    const result = parseReviewStats(
+      await writeReviewStatsCmd(serializeReviewStats(stats), year, month)
+    );
     if (!result.ok) throw new Error(result.error.message);
     return result.stats;
   }
@@ -217,12 +221,14 @@ export class ReviewStatsRepository {
 
   /**
    * F6.3: borra solo estadísticas de repaso por ámbito; no toca el ring, FSRS
-   * ni Pomodoro. Escritura atómica por archivo.
+   * ni Pomodoro. Los meses afectados se eliminan, nunca se reescriben.
    */
-  public async clearStats(scope: LogDeleteScope, year: number): Promise<ReviewStatsFile> {
-    const stats = await this.loadStats();
-    const next = filterReviewStatsScope(stats, scope, year);
-    return this.saveStats(next);
+  public async clearStats(scope: LogDeleteScope, year: number): Promise<void> {
+    if (isTauri()) {
+      await clearReviewStatsScopeCmd(scope, year);
+      return;
+    }
+    clearReviewStatsWeb(this.rootPath, scope, year);
   }
 
   public async purgeCards(cardIds: readonly string[]): Promise<ReviewRingFile> {
@@ -390,19 +396,24 @@ export class ReviewProgressStore {
     }
   }
 
-  /** `undone++`, `state=undone`, persiste ring+stats. */
+  /**
+   * `undone++`, `state=undone`, persiste ring+stats. Con `undone-target=a` el
+   * contador se registra en el MES ACTUAL: `event.date` puede ser un mes
+   * pasado, que permanece inmutable.
+   */
   public async commitUndo(event: ReviewRingEvent): Promise<void> {
     const prevStats = this.stats;
     const prevRing = this.ring;
     const prevUndo = [...this.undoStack];
     const prevRedo = [...this.redoStack];
 
-    const updated: ReviewRingEvent = { ...event, state: "undone", updatedAt: new Date().toISOString() };
+    const now = new Date();
+    const updated: ReviewRingEvent = { ...event, state: "undone", updatedAt: now.toISOString() };
     const nextRing = replaceRingEvent(prevRing, updated);
     const nextStats = incrementReviewStats(prevStats, {
-      date: event.date,
+      date: localDate(now),
       deviceId: event.deviceId,
-      hour: hourOf(event),
+      hour: now.getHours(),
       kind: "undone",
     });
 
@@ -440,19 +451,20 @@ export class ReviewProgressStore {
     }
   }
 
-  /** `applied++`, `state=applied`, simétrico a `commitUndo`. */
+  /** `applied++`, `state=applied`, simétrico a `commitUndo` (mes actual). */
   public async commitRedo(event: ReviewRingEvent): Promise<void> {
     const prevStats = this.stats;
     const prevRing = this.ring;
     const prevUndo = [...this.undoStack];
     const prevRedo = [...this.redoStack];
 
-    const updated: ReviewRingEvent = { ...event, state: "applied", updatedAt: new Date().toISOString() };
+    const now = new Date();
+    const updated: ReviewRingEvent = { ...event, state: "applied", updatedAt: now.toISOString() };
     const nextRing = replaceRingEvent(prevRing, updated);
     const nextStats = incrementReviewStats(prevStats, {
-      date: event.date,
+      date: localDate(now),
       deviceId: event.deviceId,
-      hour: hourOf(event),
+      hour: now.getHours(),
       kind: "applied",
     });
 
@@ -504,8 +516,8 @@ export class ReviewProgressStore {
    * F6.3: borra solo estadísticas de repaso; no toca ring, FSRS ni Pomodoro.
    */
   public async clearStats(scope: LogDeleteScope, year: number): Promise<void> {
-    const saved = await this.repo.clearStats(scope, year);
-    this.stats = saved;
+    await this.repo.clearStats(scope, year);
+    await this.load(true);
   }
 
   /** Solo quita del ring las entradas de esos `cardId`; no toca stats. */

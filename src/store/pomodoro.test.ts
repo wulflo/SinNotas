@@ -154,7 +154,7 @@ describe("PomodoroStore en modo web", () => {
         hours: Array.from({ length: 24 }, () => ({ applied: 0, undone: 0 })),
       }],
     };
-    saveReviewStatsWeb(ROOT, review);
+    saveReviewStatsWeb(ROOT, review, 2026, 12);
     const store = new PomodoroStore(ROOT, "dev-a");
     await store.loadPomodoro();
     await store.recordFocusSeconds(600, new Date(2026, 11, 3, 9, 0, 0));

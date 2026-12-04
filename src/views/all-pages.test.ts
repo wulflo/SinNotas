@@ -5,6 +5,7 @@ import {
   formatPageDate,
   isAllPagesSort,
   nextAllPagesSort,
+  nextPropertySort,
   pageCreatedMs,
   pageUpdatedMs,
   parseAllPagesSort,
@@ -81,6 +82,26 @@ describe("parseAllPagesSort", () => {
     expect(parseAllPagesSort("desconocido")).toEqual({ key: "updated", direction: "desc" });
     expect(parseAllPagesSort("created-asc")).toEqual({ key: "updated", direction: "desc" });
   });
+
+  it("admite propiedades creadas con clave `property:<clave>`", () => {
+    expect(isAllPagesSort("property:status-asc")).toBe(true);
+    expect(isAllPagesSort("property:status-desc")).toBe(true);
+    expect(isAllPagesSort("property:-asc")).toBe(false);
+    expect(isAllPagesSort("property:status")).toBe(false);
+    expect(parseAllPagesSort("property:status-asc")).toEqual({ key: "property:status", direction: "asc" });
+    expect(parseAllPagesSort("property:status-desc")).toEqual({ key: "property:status", direction: "desc" });
+  });
+
+  it("no confunde guiones dentro de la clave con la dirección", () => {
+    // clave `mi-estado` + dirección `asc`
+    expect(parseAllPagesSort("property:mi-estado-asc"))
+      .toEqual({ key: "property:mi-estado", direction: "asc" });
+    // clave `mi-estado-asc` + dirección `asc`
+    expect(parseAllPagesSort("property:mi-estado-asc-asc"))
+      .toEqual({ key: "property:mi-estado-asc", direction: "asc" });
+    // `isAllPagesSort("created-asc")` sigue siendo falso
+    expect(isAllPagesSort("created-asc")).toBe(false);
+  });
 });
 
 describe("pageUpdatedMs y pageCreatedMs", () => {
@@ -122,6 +143,19 @@ describe("nextAllPagesSort", () => {
     expect(nextAllPagesSort("updated-asc", "updated")).toBe("updated-desc");
     expect(nextAllPagesSort("updated-desc", "title")).toBe("title-asc");
     expect(nextAllPagesSort("title-asc", "updated")).toBe("updated-asc");
+  });
+});
+
+describe("nextPropertySort", () => {
+  it("ciclo apagado → A→Z → Z→A → apagado en la propiedad padre", () => {
+    const key = "property:status" as const;
+    expect(nextPropertySort("updated-desc", key)).toBe("property:status-asc");
+    expect(nextPropertySort("property:status-asc", key)).toBe("property:status-desc");
+    expect(nextPropertySort("property:status-desc", key)).toBeNull();
+  });
+
+  it("una propiedad distinta empieza alfabética A→Z", () => {
+    expect(nextPropertySort("property:otra-asc", "property:status")).toBe("property:status-asc");
   });
 });
 
@@ -182,5 +216,20 @@ describe("sortAllPages", () => {
     const original = [...pages];
     sortAllPages(pages, "title-desc", displayTitle, createdAtOf);
     expect(pages).toEqual(original);
+  });
+
+  it("ordena alfabéticamente por propiedad creada; lo vacío va al final", () => {
+    const withProps = [
+      page("a", "Alfa", undefined, { frontmatter: ["status: Pendiente"] }),
+      page("b", "Beta", undefined, { frontmatter: ["status: aprobado"] }),
+      page("c", "Gamma", undefined, { frontmatter: ["status: Borrador"] }),
+      page("d", "Delta", undefined, { frontmatter: ["otra: 1"] }),
+      page("e", "Epsilon", undefined, { frontmatter: ["status:"] }),
+    ];
+    // alfabético sin distinguir mayúsculas/acentos; `b`(aprobado) < `c`(Borrador) < `a`(Pendiente)
+    expect(sortAllPages(withProps, "property:status-asc", displayTitle, createdAtOf).map((p) => p.id))
+      .toEqual(["b", "c", "a", "d", "e"]);
+    expect(sortAllPages(withProps, "property:status-desc", displayTitle, createdAtOf).map((p) => p.id))
+      .toEqual(["a", "c", "b", "d", "e"]);
   });
 });

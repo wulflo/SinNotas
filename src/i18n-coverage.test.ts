@@ -80,7 +80,20 @@ describe("cobertura de traducciones", () => {
   it("los textos dinámicos del panel de productividad están en los tres idiomas", () => {
     const dynamic = [
       "Focus", "Selección anterior", "punto", "puntos", "pt", "pts", "repaso", "repasos",
-      "min de enfoque hoy", "Protón", "Pausar", "entre", "y",
+      "min de enfoque hoy", "Pausar", "entre", "y",
+    ];
+    for (const text of dynamic) {
+      expect(english.has(text), `falta en inglés: ${text}`).toBe(true);
+      expect(chinese.has(text), `falta en chino: ${text}`).toBe(true);
+    }
+  });
+
+  it("los textos dinámicos del mantenimiento de progreso están en los tres idiomas", () => {
+    const dynamic = [
+      "Sin archivos corruptos.", "Archivos corruptos:", "Archivos regenerados:",
+      "No se pudo completar la detección.", "No se pudo completar la regeneración.",
+      "La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.",
+      "Detectar archivos de progreso corruptos", "Regenerar archivos de progreso",
     ];
     for (const text of dynamic) {
       expect(english.has(text), `falta en inglés: ${text}`).toBe(true);

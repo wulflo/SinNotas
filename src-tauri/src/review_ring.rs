@@ -1,6 +1,6 @@
 //! Ring global de deshacer/rehacer — `.sinnotas/progress/review-ring.txt`.
 //!
-//! Máximo 100 eventos y 1 MB. Misma semántica que `src/editor/review-ring.ts`:
+//! Máximo 10 eventos y 1 MB. Misma semántica que `src/editor/review-ring.ts`:
 //! dedupe por `id`/`updatedAt`, snapshots opacos y prefijo `R3`.
 
 use crate::escaped_fields::{escape_field, split_escaped_fields, unescape_field};
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 pub const RELATIVE_PATH: &str = ".sinnotas/progress/review-ring.txt";
 pub const HEADER: &str = "SINNOTAS-REVIEW-RING:v1";
 pub const PREFIX: &str = "R3";
-pub const LIMIT: usize = 100;
+pub const LIMIT: usize = 10;
 pub const MAX_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -365,7 +365,7 @@ pub fn merge_text(existing: Option<&str>, incoming: &str) -> Result<String, Stri
 #[cfg(test)]
 mod tests {
     use super::{
-        filter_scope, merge, merge_text, parse, purge_cards, serialize, RingEvent, RingState,
+        filter_scope, merge, merge_text, parse, purge_cards, serialize, RingEvent, RingState, LIMIT,
     };
 
     const FIXTURE: &str = include_str!("../../src/editor/__fixtures__/review-ring.txt");
@@ -414,8 +414,8 @@ mod tests {
     }
 
     #[test]
-    fn keeps_only_the_newest_100() {
-        let events: Vec<RingEvent> = (0..101)
+    fn keeps_only_the_newest_10() {
+        let events: Vec<RingEvent> = (0..LIMIT + 1)
             .map(|index| {
                 event(
                     &format!("r-{index}"),
@@ -424,7 +424,7 @@ mod tests {
             })
             .collect();
         let normalized = super::normalize(events);
-        assert_eq!(normalized.events.len(), 100);
+        assert_eq!(normalized.events.len(), LIMIT);
         assert!(!normalized.events.iter().any(|entry| entry.id == "r-0"));
     }
 

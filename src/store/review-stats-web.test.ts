@@ -4,13 +4,14 @@ import { incrementReviewStats, serializeReviewStats } from "../editor/review-sta
 import { serializeReviewRing, type ReviewRingEvent } from "../editor/review-ring";
 import {
   clearReviewScopeWeb,
+  clearReviewStatsWeb,
   loadReviewRingWeb,
   loadReviewStatsWeb,
   purgeReviewRingCardsWeb,
   saveReviewRingWeb,
   saveReviewStatsWeb,
   webReviewRingKey,
-  webReviewStatsKey,
+  webReviewStatsMonthlyKey,
 } from "./review-stats-web";
 
 const ROOT = "/vault/demo";
@@ -38,36 +39,56 @@ describe("espejo web de repasos", () => {
     localStorage.clear();
   });
 
-  it("guarda y lee el mismo texto plano por bóveda", () => {
+  it("guarda el mes actual y lo lee como fuente única", () => {
     const stats = incrementReviewStats(
       { version: 1, days: [] },
       { date: "2026-12-03", deviceId: "dev-a", hour: 8, kind: "applied" }
     );
-    saveReviewStatsWeb(ROOT, stats);
-    expect(localStorage.getItem(webReviewStatsKey(ROOT))).toBe(serializeReviewStats(stats));
+    saveReviewStatsWeb(ROOT, stats, 2026, 12);
+    expect(localStorage.getItem(webReviewStatsMonthlyKey(ROOT, 2026, 12))).toBe(
+      serializeReviewStats(stats)
+    );
     expect(loadReviewStatsWeb(ROOT).days[0].hours[8].applied).toBe(1);
     expect(loadReviewStatsWeb("/otra")).toEqual({ version: 1, days: [] });
   });
 
-  it("el guardado mezcla por máximo y es idempotente", () => {
-    const first = incrementReviewStats(
+  it("la lectura fusiona meses y el guardado no reescribe el pasado", () => {
+    const past = incrementReviewStats(
       { version: 1, days: [] },
-      { date: "2026-12-03", deviceId: "dev-a", hour: 8, kind: "applied" }
+      { date: "2025-11-03", deviceId: "dev-a", hour: 8, kind: "applied" }
     );
-    saveReviewStatsWeb(ROOT, first);
-    const second = incrementReviewStats(
+    saveReviewStatsWeb(ROOT, past, 2025, 11);
+    const present = incrementReviewStats(
       { version: 1, days: [] },
-      { date: "2026-12-03", deviceId: "dev-a", hour: 8, kind: "applied" }
+      { date: "2026-12-03", deviceId: "dev-a", hour: 9, kind: "applied" }
     );
-    saveReviewStatsWeb(ROOT, second);
-    expect(loadReviewStatsWeb(ROOT).days[0].hours[8].applied).toBe(1);
+    saveReviewStatsWeb(ROOT, present, 2026, 12);
+    expect(loadReviewStatsWeb(ROOT).days.map((day) => day.date)).toEqual([
+      "2025-11-03",
+      "2026-12-03",
+    ]);
+    expect(localStorage.getItem(webReviewStatsMonthlyKey(ROOT, 2025, 11))).toBe(
+      serializeReviewStats(past)
+    );
   });
 
-  it("no reescribe un archivo corrupto", () => {
-    const key = webReviewStatsKey(ROOT);
+  it("no reescribe un mes corrupto", () => {
+    const key = webReviewStatsMonthlyKey(ROOT, 2026, 12);
     localStorage.setItem(key, "basura");
     expect(() => loadReviewStatsWeb(ROOT)).toThrow();
     expect(localStorage.getItem(key)).toBe("basura");
+  });
+
+  it("borra meses por ámbito sin tocar el ring", () => {
+    const stats = incrementReviewStats(
+      { version: 1, days: [] },
+      { date: "2025-11-03", deviceId: "dev-a", hour: 8, kind: "applied" }
+    );
+    saveReviewStatsWeb(ROOT, stats, 2025, 11);
+    saveReviewStatsWeb(ROOT, stats, 2026, 12);
+    clearReviewStatsWeb(ROOT, "previous", 2026);
+    expect(localStorage.getItem(webReviewStatsMonthlyKey(ROOT, 2025, 11))).toBeNull();
+    expect(localStorage.getItem(webReviewStatsMonthlyKey(ROOT, 2026, 12))).not.toBeNull();
   });
 
   it("guarda el ring, lo purga por tarjeta y aplica ámbitos", () => {

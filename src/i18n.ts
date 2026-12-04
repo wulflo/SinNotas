@@ -189,6 +189,14 @@ const englishBySpanish: Record<string, string> = {
   "que no estén referenciadas en ninguna nota.": "that are not referenced by any note.",
   "Borrar propiedades de los bullets": "Clear bullet properties",
   "Borrar caché": "Clear cache",
+  "Detectar archivos de progreso corruptos": "Detect corrupt progress files",
+  "Regenerar archivos de progreso": "Regenerate progress files",
+  "La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.": "Regeneration repairs syntax if the numbers survived; it does NOT recover lost counters.",
+  "Sin archivos corruptos.": "No corrupt files.",
+  "Archivos corruptos:": "Corrupt files:",
+  "Archivos regenerados:": "Files regenerated:",
+  "No se pudo completar la detección.": "Detection could not be completed.",
+  "No se pudo completar la regeneración.": "Regeneration could not be completed.",
   "Borrar estadísticas de repaso": "Clear review statistics",
   "Borrar estadísticas": "Clear statistics",
   "Se borrarán las estadísticas de repaso. No se borrará el historial (ring de deshacer/rehacer), no se tocará Pomodoro y la programación FSRS de las tarjetas no se modificará. ¿Continuar?": "Review statistics will be cleared. The history (undo/redo ring) will not be deleted, Pomodoro will not be touched and card FSRS scheduling will not change. Continue?",
@@ -197,7 +205,7 @@ const englishBySpanish: Record<string, string> = {
   "Historial de repasos borrado.": "Review history cleared.",
   "No se pudo borrar el historial de repasos.": "Could not clear review history.",
   "borra solo las estadísticas de repaso. No borra el historial (ring de deshacer/rehacer), no toca Pomodoro y no cambia la programación FSRS.": "clears only review statistics. It does not delete history (undo/redo ring), does not touch Pomodoro and does not change FSRS scheduling.",
-  "elimina `.sinnotas/progress/review-stats.txt` y `.sinnotas/progress/review-ring.txt` por ámbito, con todas las rachas, días y franjas horarias. No se puede deshacer, no cambia la programación FSRS y no toca Pomodoro.": "removes `.sinnotas/progress/review-stats.txt` and `.sinnotas/progress/review-ring.txt` by scope, including all streaks, weekdays and peak hours. It cannot be undone, does not change FSRS scheduling and does not touch Pomodoro.",
+  "elimina `.sinnotas/progress/reviews/YYYY/MM.txt` y `.sinnotas/progress/review-ring.txt` por ámbito, con todas las rachas, días y franjas horarias. No se puede deshacer, no cambia la programación FSRS y no toca Pomodoro.": "removes `.sinnotas/progress/reviews/YYYY/MM.txt` and `.sinnotas/progress/review-ring.txt` by scope, including all streaks, weekdays and peak hours. It cannot be undone, does not change FSRS scheduling and does not touch Pomodoro.",
   "Licencia": "License",
   "Creador": "Creator",
   "Versión": "Version",
@@ -207,8 +215,8 @@ const englishBySpanish: Record<string, string> = {
   "Acerca de": "About",
   "elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "deletes the monthly shards in `.sinnotas/progress/reviews/`, including all streaks, weekdays and peak hours, and also resets the counters. It cannot be undone and does not change FSRS scheduling.",
   "Borrar historial de repasos": "Clear review history",
-  "Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "Review history will be cleared (.sinnotas/progress/review-stats.txt and .sinnotas/progress/review-ring.txt), including other devices' records in the chosen scope. This cannot be undone. Card FSRS properties are not modified. Pomodoro is not touched.",
-  "Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "Review history will be cleared (.sinnotas/progress/review-stats.txt and .sinnotas/progress/review-ring.txt), including other devices' records. This cannot be undone. Card FSRS properties are not modified. Pomodoro is not touched.",
+  "Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "Review history will be cleared (.sinnotas/progress/reviews/YYYY/MM.txt and .sinnotas/progress/review-ring.txt), including other devices' records in the chosen scope. This cannot be undone. Card FSRS properties are not modified. Pomodoro is not touched.",
+  "Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "Review history will be cleared (.sinnotas/progress/reviews/YYYY/MM.txt and .sinnotas/progress/review-ring.txt), including other devices' records. This cannot be undone. Card FSRS properties are not modified. Pomodoro is not touched.",
   "reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.": "resets today's and total counters, focus minutes, completed sessions and points. It does not erase the history or FSRS scheduling.",
   "Datos de repaso": "Review data",
   "Borrar historial de repasos elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "Clear review history deletes the monthly shards in `.sinnotas/progress/reviews/`, including all streaks, weekdays and peak hours, and also resets the counters. It cannot be undone and does not change FSRS scheduling.",
@@ -550,7 +558,6 @@ const englishBySpanish: Record<string, string> = {
   "Sin snapshots previos aún.": "No previous snapshots yet.",
   "Tareas activas": "Active tasks",
   "Tarea completada": "Task completed",
-  "puntos para el átomo de progreso": "points for the progress atom",
   "Por hacer": "TODO",
   "Haciendo": "DOING",
   "Hecho": "DONE",
@@ -1235,7 +1242,6 @@ const englishBySpanish: Record<string, string> = {
   "Parámetros de FSRS-7": "FSRS-7 parameters",
   "Personaliza el inicio del periodo y la paleta del heatmap. El historial local del repaso conserva hasta un año.": "Customize the period start and the heatmap palette. The local review history keeps up to one year.",
   "Por hacer (TODO / LATER)": "To do (TODO / LATER)",
-  "Progreso de repasos": "Review progress",
   "Quitar color": "Remove color",
   "Quitar flashcard (conserva el contenido)": "Remove flashcard (keeps the content)",
   "Redimensionar columna Acciones": "Resize Actions column",
@@ -1267,11 +1273,11 @@ const englishBySpanish: Record<string, string> = {
   "Días activos (30 días)": "Active days (30 days)",
   "Mostrar más snapshots": "Show more snapshots",
   "Mostrar más retroenlaces": "Show more backlinks",
-  "Se borrará .sinnotas/progress/focus-stats.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS.": "Focus statistics in .sinnotas/progress/focus-stats.txt for the selected scope will be deleted. This cannot be undone. It does not touch review statistics or FSRS scheduling.",
+  "Se borrará .sinnotas/progress/focus/YYYY/MM.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS.": "Focus statistics in .sinnotas/progress/focus/YYYY/MM.txt for the selected scope will be deleted. This cannot be undone. It does not touch review statistics or FSRS scheduling.",
   "Se borrará el historial de repasos (.sinnotas/progress/reviews/), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican.": "The review history (.sinnotas/progress/reviews/) will be deleted, including records from other devices. This cannot be undone. FSRS scheduling on notes is unchanged.",
   "Borrar logs de enfoque": "Delete focus logs",
   "Confirmar borrado": "Confirm deletion",
-  "elimina `.sinnotas/progress/focus-stats.txt` del ámbito elegido. No toca las estadísticas de repaso ni la programación FSRS.": "deletes `.sinnotas/progress/focus-stats.txt` for the selected scope. It does not touch review statistics or FSRS scheduling.",
+  "elimina `.sinnotas/progress/focus/YYYY/MM.txt` del ámbito elegido. No toca las estadísticas de repaso ni la programación FSRS.": "deletes `.sinnotas/progress/focus/YYYY/MM.txt` for the selected scope. It does not touch review statistics or FSRS scheduling.",
   "Borrar logs de minutos de enfoque": "Delete focus minute logs",
   "Solo el año actual": "Current year only",
   "Solo años anteriores": "Previous years only",
@@ -1312,7 +1318,6 @@ const englishBySpanish: Record<string, string> = {
   "repaso": "review",
   "repasos": "reviews",
   "min de enfoque hoy": "{n} min of focus today",
-  "Protón": "Proton",
   "entre": "between",
   "y": "and",
   "0 min de enfoque hoy": "0 min of focus today",
@@ -1574,6 +1579,14 @@ const chineseBySpanish: Record<string, string> = {
   "que no estén referenciadas en ninguna nota.": "未被任何页面引用的图片。",
   "Borrar propiedades de los bullets": "清除项目符号属性",
   "Borrar caché": "清除缓存",
+  "Detectar archivos de progreso corruptos": "检测损坏的进度文件",
+  "Regenerar archivos de progreso": "重新生成进度文件",
+  "La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.": "重新生成仅在数字仍存在时修复语法；不会恢复丢失的计数。",
+  "Sin archivos corruptos.": "没有损坏的文件。",
+  "Archivos corruptos:": "损坏的文件：",
+  "Archivos regenerados:": "已重新生成的文件：",
+  "No se pudo completar la detección.": "无法完成检测。",
+  "No se pudo completar la regeneración.": "无法完成重新生成。",
   "Borrar estadísticas de repaso": "清除复习统计",
   "Borrar estadísticas": "清除统计",
   "Se borrarán las estadísticas de repaso. No se borrará el historial (ring de deshacer/rehacer), no se tocará Pomodoro y la programación FSRS de las tarjetas no se modificará. ¿Continuar?": "将清除复习统计。不会删除历史记录（撤销/重做环），不会触及 Pomodoro，卡片的 FSRS 调度也不会改变。是否继续？",
@@ -1582,7 +1595,7 @@ const chineseBySpanish: Record<string, string> = {
   "Historial de repasos borrado.": "复习历史已清除。",
   "No se pudo borrar el historial de repasos.": "无法清除复习历史。",
   "borra solo las estadísticas de repaso. No borra el historial (ring de deshacer/rehacer), no toca Pomodoro y no cambia la programación FSRS.": "仅清除复习统计。不会删除历史记录（撤销/重做环），不会触及 Pomodoro，也不会改变 FSRS 调度。",
-  "elimina `.sinnotas/progress/review-stats.txt` y `.sinnotas/progress/review-ring.txt` por ámbito, con todas las rachas, días y franjas horarias. No se puede deshacer, no cambia la programación FSRS y no toca Pomodoro.": "按范围删除 `.sinnotas/progress/review-stats.txt` 和 `.sinnotas/progress/review-ring.txt`，包括所有连续天数、星期和时间段。此操作不可撤销，不会改变 FSRS 调度，也不会触及 Pomodoro。",
+  "elimina `.sinnotas/progress/reviews/YYYY/MM.txt` y `.sinnotas/progress/review-ring.txt` por ámbito, con todas las rachas, días y franjas horarias. No se puede deshacer, no cambia la programación FSRS y no toca Pomodoro.": "按范围删除 `.sinnotas/progress/reviews/YYYY/MM.txt` 和 `.sinnotas/progress/review-ring.txt`，包括所有连续天数、星期和时间段。此操作不可撤销，不会改变 FSRS 调度，也不会触及 Pomodoro。",
   "Licencia": "许可证",
   "Creador": "创建者",
   "Versión": "版本",
@@ -1592,8 +1605,8 @@ const chineseBySpanish: Record<string, string> = {
   "Acerca de": "关于",
   "elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "删除 `.sinnotas/progress/reviews/` 中的月度分片，包括所有连续天数、星期和时间段，并重置计数器。此操作不可撤销，也不会更改 FSRS 调度。",
   "Borrar historial de repasos": "清除复习历史",
-  "Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "将清除复习历史（.sinnotas/progress/review-stats.txt 和 .sinnotas/progress/review-ring.txt），包括所选范围内其他设备的记录。此操作不可撤销。不会修改卡片的 FSRS 属性。不会触及 Pomodoro。",
-  "Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "将清除复习历史（.sinnotas/progress/review-stats.txt 和 .sinnotas/progress/review-ring.txt），包括其他设备的记录。此操作不可撤销。不会修改卡片的 FSRS 属性。不会触及 Pomodoro。",
+  "Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "将清除复习历史（.sinnotas/progress/reviews/YYYY/MM.txt 和 .sinnotas/progress/review-ring.txt），包括所选范围内其他设备的记录。此操作不可撤销。不会修改卡片的 FSRS 属性。不会触及 Pomodoro。",
+  "Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.": "将清除复习历史（.sinnotas/progress/reviews/YYYY/MM.txt 和 .sinnotas/progress/review-ring.txt），包括其他设备的记录。此操作不可撤销。不会修改卡片的 FSRS 属性。不会触及 Pomodoro。",
   "reinicia los contadores de hoy, totales, minutos de enfoque, sesiones completadas y puntos. No borra el historial ni la programación FSRS.": "重置今日/总复习数、专注分钟、已完成会话和点数。不会删除历史记录或 FSRS 调度。",
   "Datos de repaso": "复习数据",
   "Borrar historial de repasos elimina los shards mensuales de `.sinnotas/progress/reviews/`, con todas las rachas, días y franjas horarias, y también reinicia los contadores. No se puede deshacer y no cambia la programación FSRS.": "清除复习历史会删除 `.sinnotas/progress/reviews/` 中的月度分片，包括所有连续天数、星期和时间段，并重置计数器。此操作不可撤销，也不会更改 FSRS 调度。",
@@ -1898,7 +1911,6 @@ const chineseBySpanish: Record<string, string> = {
   "Sin snapshots previos aún.": "尚无历史快照。",
   "Tareas activas": "活动任务",
   "Tarea completada": "任务已完成",
-  "puntos para el átomo de progreso": "进度原子点数",
   "Añadir tarea": "添加任务",
   "Nueva tarea": "新任务",
   "Título de la tarea": "任务标题",
@@ -2581,7 +2593,6 @@ const chineseBySpanish: Record<string, string> = {
   "Parámetros de FSRS-7": "FSRS-7 参数",
   "Personaliza el inicio del periodo y la paleta del heatmap. El historial local del repaso conserva hasta un año.": "自定义周期起点和热力图配色。本地复习历史最多保留一年。",
   "Por hacer (TODO / LATER)": "待办 (TODO / LATER)",
-  "Progreso de repasos": "复习进度",
   "Quitar color": "移除颜色",
   "Quitar flashcard (conserva el contenido)": "移除卡片（保留内容）",
   "Redimensionar columna Acciones": "调整“操作”列宽",
@@ -2613,11 +2624,11 @@ const chineseBySpanish: Record<string, string> = {
   "Días activos (30 días)": "活跃天数（30 天）",
   "Mostrar más snapshots": "显示更多快照",
   "Mostrar más retroenlaces": "显示更多反向链接",
-  "Se borrará .sinnotas/progress/focus-stats.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS.": "所选范围内的 .sinnotas/progress/focus-stats.txt 将被删除。此操作无法撤销，不会影响复习统计或 FSRS 调度。",
+  "Se borrará .sinnotas/progress/focus/YYYY/MM.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS.": "所选范围内的 .sinnotas/progress/focus/YYYY/MM.txt 将被删除。此操作无法撤销，不会影响复习统计或 FSRS 调度。",
   "Se borrará el historial de repasos (.sinnotas/progress/reviews/), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican.": "复习记录（.sinnotas/progress/reviews/）将被删除，包括其他设备上的记录。此操作无法撤销，笔记的 FSRS 排期不会改变。",
   "Borrar logs de enfoque": "删除专注日志",
   "Confirmar borrado": "确认删除",
-  "elimina `.sinnotas/progress/focus-stats.txt` del ámbito elegido. No toca las estadísticas de repaso ni la programación FSRS.": "按范围删除 `.sinnotas/progress/focus-stats.txt`。不会影响复习统计或 FSRS 调度。",
+  "elimina `.sinnotas/progress/focus/YYYY/MM.txt` del ámbito elegido. No toca las estadísticas de repaso ni la programación FSRS.": "按范围删除 `.sinnotas/progress/focus/YYYY/MM.txt`。不会影响复习统计或 FSRS 调度。",
   "Borrar logs de minutos de enfoque": "删除专注分钟日志",
   "Solo el año actual": "仅今年",
   "Solo años anteriores": "仅往年",
@@ -2658,7 +2669,6 @@ const chineseBySpanish: Record<string, string> = {
   "repaso": "次复习",
   "repasos": "次复习",
   "min de enfoque hoy": "今日专注 {n} 分钟",
-  "Protón": "质子",
   "entre": "至",
   "y": "和",
   "0 min de enfoque hoy": "今日专注 0 分钟",
@@ -2821,10 +2831,6 @@ function localizedText(value: string): string {
     if (pageCardCountMatch) {
       return `${pageCardCountMatch[1]} (${pageCardCountMatch[2]} card${pageCardCountMatch[2] === "1" ? "" : "s"})`;
     }
-    const atomProgressMatch = canonical.match(/^(\d+) puntos? · (.+) \(Z=(\d+)\)$/);
-    if (atomProgressMatch) {
-      return `${atomProgressMatch[1]} point${atomProgressMatch[1] === "1" ? "" : "s"} · ${atomProgressMatch[2]} (Z=${atomProgressMatch[3]})`;
-    }
     const vaultMatch = canonical.match(/^Vault activo: (.+)$/);
     if (vaultMatch) return `Active vault: ${vaultMatch[1]}`;
     const vaultActiveToastMatch = canonical.match(/^Bóveda activa: (.+)$/);
@@ -2921,10 +2927,6 @@ function localizedText(value: string): string {
     const pageCardCountMatch = canonical.match(/^(.+) \((\d+) tarjetas?\)$/);
     if (pageCardCountMatch) {
       return `${pageCardCountMatch[1]}（${pageCardCountMatch[2]} 张卡片）`;
-    }
-    const atomProgressMatch = canonical.match(/^(\d+) puntos? · (.+) \(Z=(\d+)\)$/);
-    if (atomProgressMatch) {
-      return `${atomProgressMatch[1]} 点 · ${atomProgressMatch[2]} (Z=${atomProgressMatch[3]})`;
     }
     const vaultMatch = canonical.match(/^Vault activo: (.+)$/);
     if (vaultMatch) return `当前库：${vaultMatch[1]}`;

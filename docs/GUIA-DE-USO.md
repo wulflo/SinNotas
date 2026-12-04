@@ -217,15 +217,19 @@ convertirlas en tarjetas.
 ### Todas las páginas
 
 Lista todas las notas con título y última modificación; ambas cabeceras permiten
-ordenar. Los filtros rápidos se muestran como iconos con texto accesible al pasar
-el cursor. Para filtrar por propiedades, escribe en el buscador del diálogo: los
-resultados se muestran por tandas y **Mostrar más propiedades** amplía la lista.
+ordenar. Sobre la tabla hay una barra compacta a la izquierda: solo dos botones
+(**Filtrar por propiedades** y **Columnas** para ocultar/mostrar columnas) junto
+al buscador de ancho corto y esquinas suaves. Para filtrar por propiedades, escribe en el buscador
+del diálogo: los resultados se muestran por tandas y **Mostrar más propiedades**
+amplía la lista.
 Para añadir una columna YAML, pulsa **+** y selecciona una propiedad
 existente o escribe el nombre de una nueva. Edita los valores desde las celdas;
-se guardan en el frontmatter de cada nota. Quitar una columna solo la elimina de
-la vista, no borra los datos. El icono de propiedades de cada fila sigue
-permitiendo editar el YAML completo. Los filtros y columnas quedan guardados en
-la configuración local de la vista.
+se guardan en el frontmatter de cada nota. Las columnas de propiedad creadas
+también se pueden ordenar alfabéticamente pulsando su cabecera: el ciclo es
+apagado → A→Z → Z→A → apagado, y las páginas sin valor quedan al final. Quitar
+una columna solo la elimina de la vista, no borra los datos. El icono de
+propiedades de cada fila sigue permitiendo editar el YAML completo. Los filtros
+y columnas quedan guardados en la configuración local de la vista.
 
 ### Grafo y mapa conceptual
 
@@ -429,15 +433,16 @@ actualiza su caché reescaneando únicamente las notas modificadas.
 
 ## Panel de productividad y Pomodoro
 
-En escritorio, debajo de la flashcard hay un panel horizontal con tres bloques:
+En escritorio, el Panel de productividad es una **sección independiente** con un
+botón propio en la barra lateral (icono de cronómetro, encima de **Ajustes** y
+separado de **Documentos**), con tres bloques:
 
 - **Pomodoro:** temporizador de enfoque y descansos, con inicio, reinicio,
   descanso corto y descanso largo.
 - **Actividad:** mapa de calor de repasos y minutos de enfoque del día.
 - **Progreso:** puntos y etapa del átomo.
 
-El interruptor **Panel de productividad**, situado justo debajo de la tarjeta,
-muestra u oculta el panel. La preferencia se guarda en el dispositivo. En modo
+El panel no está dentro de Flashcards; se abre desde su botón de sección. En modo
 focus el panel sigue disponible y se desplaza si no cabe.
 
 Los ajustes de Pomodoro (duraciones, sesiones antes del descanso largo,
@@ -604,8 +609,8 @@ Es intencional: el actualizador está oculto en Android. Descarga el APK de la
 última release e instálalo manualmente.
 
 **No veo el panel de productividad.**
-En escritorio, activa el interruptor **Panel de productividad** debajo de la
-tarjeta. En el editor completo de Android está oculto por diseño.
+En escritorio, pulsa el botón **Panel de productividad** (icono de cronómetro)
+encima de **Ajustes**. En el editor completo de Android está oculto por diseño.
 
 **La bóveda de Android no abre.**
 Vuelve a elegir la carpeta desde la pantalla de inicio o desde **Ajustes ›

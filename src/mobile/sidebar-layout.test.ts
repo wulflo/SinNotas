@@ -25,7 +25,7 @@ describe("Sidebar de Mobile (F9)", () => {
 
   it("aria-expanded cambia al abrir y cerrar", () => {
     const open = app.match(/private openSidebar\(\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
-    const close = app.match(/private closeSidebar\(\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
+    const close = app.match(/private closeSidebar\([^)]*\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
     expect(open).toContain('setAttribute("aria-expanded", "true")');
     expect(close).toContain('setAttribute("aria-expanded", "false")');
     expect(open).toContain('setSidebarLabel("Cerrar secciones")');
@@ -36,10 +36,9 @@ describe("Sidebar de Mobile (F9)", () => {
     expect(app).toContain("else this.openSidebar();");
   });
 
-  it("Escape cierra solo en modo overlay", () => {
+  it("Escape cierra la sidebar off-canvas", () => {
     expect(app).toContain("this.sidebarExpanded && this.isSidebarOverlay()");
     expect(app).toContain('window.matchMedia("(max-width: 479px)").matches');
-    expect(app).toContain('window.matchMedia("(min-width: 480px) and (max-width: 719px)").matches');
   });
 
   it("una sola barra de scroll: la sidebar y el contenido no duplican scroll", () => {
@@ -54,10 +53,7 @@ describe("Sidebar de Mobile (F9)", () => {
 
   it("tokens y breakpoints de la sidebar", () => {
     expect(css).toContain("--mobile-sidebar-width:");
-    expect(css).toContain("--mobile-sidebar-rail-width:");
     expect(css).toContain("--mobile-sidebar-scrim:");
-    expect(css).toContain("@media (min-width: 480px) and (max-width: 719px)");
-    expect(css).toContain("@media (min-width: 720px)");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
     expect(css).toMatch(/\.mobile-sidebar-action\s*\{[^}]*min-height:\s*44px/m);
     expect(css).toContain("--mobile-safe-area-top");

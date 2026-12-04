@@ -52,6 +52,7 @@ export function readLastNavigation(): { view: ViewType; pageId: string } | null 
       "all-pages",
       "bibliography",
       "pdf",
+      "productivity",
     ];
     if (!validViews.includes(view as ViewType)) return null;
     return { view: view as ViewType, pageId };

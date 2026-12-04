@@ -75,7 +75,7 @@ describe("review-ring", () => {
     expect(serializeReviewRing(parsed.ring)).toBe(raw);
   });
 
-  it("conserva exactamente 100 eventos", () => {
+  it("conserva exactamente 10 eventos", () => {
     let current = ring();
     for (let index = 0; index < REVIEW_RING_LIMIT; index += 1) {
       current = appendReviewRing(
@@ -104,7 +104,7 @@ describe("review-ring", () => {
     }
     expect(current.events).toHaveLength(REVIEW_RING_LIMIT);
     expect(current.events.some((entry) => entry.id === "r-0")).toBe(false);
-    expect(current.events.some((entry) => entry.id === "r-100")).toBe(true);
+    expect(current.events.some((entry) => entry.id === `r-${REVIEW_RING_LIMIT}`)).toBe(true);
   });
 
   it("deduplica por id y gana el updatedAt mayor", () => {

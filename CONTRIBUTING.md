@@ -277,7 +277,6 @@ View modules render into a container and receive a small `host` interface for ca
 | `typography.ts` | Font-size definitions, storage, clamping, migration and per-target application. |
 | `app-mode.ts` | Surface selection and the saved review/editor requests. |
 | `gamepad.ts` | Controller presets and the `GamepadListener` used by the review mode. |
-| `periodic-elements.ts` | Chemistry data and molecule stage definitions. |
 | `deck-title.ts` | Deck-path parsing, normalization and validation. |
 | `splash.ts` | Hides the boot splash. |
 | `vite-env.d.ts` | Vite environment types. |

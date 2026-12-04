@@ -17,6 +17,7 @@ import {
   savePageCmd,
   clearFocusScopeCmd,
   clearReviewScopeCmd,
+  clearReviewStatsScopeCmd,
   purgeReviewRingCardsCmd,
   readFocusStatsCmd,
   readPomodoroStateCmd,
@@ -28,6 +29,12 @@ import {
   writeReviewStatsCmd,
   writeFlashcardDecksCmd,
   writePageRevisionsCmd,
+  loadFocusStatsMonthlyCmd,
+  saveFocusStatsMonthlyCmd,
+  appendFocusStatsMonthlyCmd,
+  loadReviewStatsMonthlyCmd,
+  saveReviewStatsMonthlyCmd,
+  appendReviewStatsMonthlyCmd,
 } from "./commands";
 
 describe("adaptador tipado de comandos Tauri", () => {
@@ -131,20 +138,25 @@ describe("adaptador tipado de comandos Tauri", () => {
 
   it("las estadísticas y el ring de repasos usan comandos propios", async () => {
     await readReviewStatsCmd();
-    await writeReviewStatsCmd("stats");
+    await writeReviewStatsCmd("stats", 2026, 12);
     await readReviewRingCmd();
     await writeReviewRingCmd("ring");
     expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_stats");
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "write_review_stats", { contents: "stats" });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "write_review_stats", {
+      contents: "stats",
+      year: 2026,
+      month: 12,
+    });
     expect(invokeMock).toHaveBeenNthCalledWith(3, "read_review_ring");
     expect(invokeMock).toHaveBeenNthCalledWith(4, "write_review_ring", { contents: "ring" });
   });
 
   it("borrado por ámbito, purga y Pomodoro envían argumentos exactos", async () => {
     await clearReviewScopeCmd("current", 2026);
+    await clearReviewStatsScopeCmd("all", 2026);
     await purgeReviewRingCardsCmd(["fc-a", "fc-b"]);
     await readFocusStatsCmd();
-    await writeFocusStatsCmd("focus");
+    await writeFocusStatsCmd("focus", 2026, 12);
     await clearFocusScopeCmd("previous", 2025);
     await readPomodoroStateCmd();
     await writePomodoroStateCmd("state");
@@ -152,16 +164,45 @@ describe("adaptador tipado de comandos Tauri", () => {
       scope: "current",
       year: 2026,
     });
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "purge_review_ring_cards", {
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "clear_review_stats_scope", {
+      scope: "all",
+      year: 2026,
+    });
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "purge_review_ring_cards", {
       cardIds: ["fc-a", "fc-b"],
     });
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "read_focus_stats");
-    expect(invokeMock).toHaveBeenNthCalledWith(4, "write_focus_stats", { contents: "focus" });
-    expect(invokeMock).toHaveBeenNthCalledWith(5, "clear_focus_scope", {
+    expect(invokeMock).toHaveBeenNthCalledWith(4, "read_focus_stats");
+    expect(invokeMock).toHaveBeenNthCalledWith(5, "write_focus_stats", {
+      contents: "focus",
+      year: 2026,
+      month: 12,
+    });
+    expect(invokeMock).toHaveBeenNthCalledWith(6, "clear_focus_scope", {
       scope: "previous",
       year: 2025,
     });
-    expect(invokeMock).toHaveBeenNthCalledWith(6, "read_pomodoro_state");
-    expect(invokeMock).toHaveBeenNthCalledWith(7, "write_pomodoro_state", { contents: "state" });
+    expect(invokeMock).toHaveBeenNthCalledWith(7, "read_pomodoro_state");
+    expect(invokeMock).toHaveBeenNthCalledWith(8, "write_pomodoro_state", { contents: "state" });
   });
+
+
+describe("F13 comandos mensuais", () => {
+  beforeEach(() => invokeMock.mockReset().mockResolvedValue("ok"));
+
+  it("chama os 6 comandos Rust mensuais com argumentos corretos", async () => {
+    await loadFocusStatsMonthlyCmd(2026, 1);
+    await saveFocusStatsMonthlyCmd(2026, 1, "SINNOTAS-FOCUS-STATS:v1");
+    await appendFocusStatsMonthlyCmd(2026, 1, "2026-01-15|dev-a|0|1|0/0,0/0");
+    await loadReviewStatsMonthlyCmd(2026, 2);
+    await saveReviewStatsMonthlyCmd(2026, 2, "SINNOTAS-REVIEW-STATS:v1");
+    await appendReviewStatsMonthlyCmd(2026, 2, "2026-02-10|dev-a|1|0|0/0/0");
+
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "load_focus_stats_monthly", { year: 2026, month: 1 });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "save_focus_stats_monthly", { year: 2026, month: 1, contents: "SINNOTAS-FOCUS-STATS:v1" });
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "append_focus_stats_monthly", { year: 2026, month: 1, line: "2026-01-15|dev-a|0|1|0/0,0/0" });
+    expect(invokeMock).toHaveBeenNthCalledWith(4, "load_review_stats_monthly", { year: 2026, month: 2 });
+    expect(invokeMock).toHaveBeenNthCalledWith(5, "save_review_stats_monthly", { year: 2026, month: 2, contents: "SINNOTAS-REVIEW-STATS:v1" });
+    expect(invokeMock).toHaveBeenNthCalledWith(6, "append_review_stats_monthly", { year: 2026, month: 2, line: "2026-02-10|dev-a|1|0|0/0/0" });
+  });
+});
 });

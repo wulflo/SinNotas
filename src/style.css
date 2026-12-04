@@ -7126,12 +7126,11 @@ sin borde
   padding-top: 18px;
   border-top: 0;
   border-radius: 0 0 12px 12px;
-}/* Pomodoro,
-actividad y progreso son tres tarjetas separadas debajo de la
- * flashcard; el espacio entre ellas deja respirar el humo de cada una. */
+}/* Pomodoro y actividad son dos tarjetas separadas debajo de la flashcard;
+ * el espacio entre ellas deja respirar el humo de cada una. */
 .flashcard-review-tools {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
   gap: 10px;
   padding: 0;
@@ -7148,8 +7147,7 @@ actividad y progreso son tres tarjetas separadas debajo de la
 .flashcard-review-tools[hidden] {
   display: none;
 }/* En la APK de Android el editor completo no muestra el panel de
- * productividad (Pomodoro,
-actividad y progreso del átomo). */
+ * productividad (Pomodoro y actividad). */
 body.mobile-full-editor .flashcard-productivity-bar,
 body.mobile-full-editor .flashcard-review-tools {
   display: none !important;
@@ -7528,12 +7526,7 @@ sin texto nuevo que traducir. */
 .heatmap-cell[data-level="4"] {
   background: color-mix(in srgb, var(--heatmap-ink) 92%, transparent);
 }
-.focus-tree-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}/* Humo de acento en los tres paneles: dos velos radiales desplazados en tono
+/* Humo de acento en los dos paneles: dos velos radiales desplazados en tono
  * detrás del contenido. Opacidad baja y hue distinto por panel. */
 .focus-panel::before,
 .focus-panel::after {
@@ -7566,8 +7559,6 @@ sin texto nuevo que traducir. */
 .focus-panel:nth-child(1)::after { filter: blur(36px) hue-rotate(-4deg); }
 .focus-panel:nth-child(2)::before { filter: blur(30px) hue-rotate(2deg); }
 .focus-panel:nth-child(2)::after { filter: blur(36px) hue-rotate(30deg); }
-.focus-panel:nth-child(3)::before { filter: blur(30px) hue-rotate(26deg); }
-.focus-panel:nth-child(3)::after { filter: blur(36px) hue-rotate(52deg); }
 .focus-panel > * {
   position: relative;
   z-index: 1;
@@ -7611,15 +7602,8 @@ se parte en palabras dentro de su propia píldula en vez de
 .focus-panel-title-group .focus-panel-settings {
   flex: 0 0 auto;
 }
-.focus-tree-panel .focus-panel-heading {
-  margin-bottom: 2px;
-}
-.focus-tree-panel .focus-panel-heading h3 {
-  margin: 0;
-}/* Capa de tema integrada: tokens y componentes visuales. */
 .focus-panel-heading > span,
 .focus-panel-heading > strong,
-.focus-panel-heading > #flashcard-points-badge,
 .focus-panel-heading > #flashcard-heatmap-total {
   display: inline-flex;
   flex: 0 1 auto;
@@ -7649,119 +7633,13 @@ se parte en palabras dentro de su propia píldula en vez de
 :root:is([data-theme], :not([data-theme])) {
   --ls-accent-hue-1: oklch(from var(--ls-accent) l c calc(h + 12));
   --ls-accent-hue-2: oklch(from var(--ls-accent) l c calc(h - 12));
-}/* Cada helper usa un giro distinto: Pomodoro,
-Actividad y Progreso dejan de
- * competir por el mismo tono exacto. */
+}/* Cada helper usa un giro distinto: Pomodoro y
+Actividad no compiten por el mismo tono exacto. */
 .focus-panel:nth-child(1) .focus-panel-heading > span,
 .focus-panel:nth-child(1) .focus-panel-heading > strong {
   color: var(--ls-accent-hue-1);
   background: color-mix(in srgb, var(--ls-accent-hue-1) 14%, transparent);
   border-color: color-mix(in srgb, var(--ls-accent-hue-1) 42%, var(--ls-border-color));
-}
-.focus-panel:nth-child(3) .focus-panel-heading > span,
-.focus-panel:nth-child(3) .focus-panel-heading > strong,
-.focus-panel:nth-child(3) .focus-panel-heading > #flashcard-points-badge {
-  color: var(--ls-accent-hue-2);
-  background: color-mix(in srgb, var(--ls-accent-hue-2) 14%, transparent);
-  border-color: color-mix(in srgb, var(--ls-accent-hue-2) 42%, var(--ls-border-color));
-}/* Las tres visualizaciones comparten ancho máximo y centrado para que pesen
- * igual dentro de sus tarjetas. */
-.focus-tree {
-  width: 100%;
-  max-width: 420px;
-  height: 210px;
-  margin-inline: auto;
-}
-.focus-tree .atom-nucleus-glow {
-  fill: var(--ls-accent-subtle);
-}
-.focus-tree .atom-orbit {
-  fill: none;
-  stroke: var(--ls-accent);
-  stroke-width: 1;
-  opacity: 0.3;
-}
-.focus-tree .atom-proton {
-  fill: var(--ls-accent);
-  stroke: var(--ls-card-bg);
-  stroke-width: 1.2;
-}
-.focus-tree .atom-proton-label {
-  fill: var(--ls-accent-foreground);
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-.focus-tree .atom-electron-halo {
-  fill: var(--ls-accent);
-  opacity: 0.16;
-}
-.focus-tree .atom-electron-body {
-  fill: var(--ls-card-bg);
-  stroke: var(--ls-accent);
-  stroke-width: 1.4;
-}
-.focus-tree .atom-electron-label {
-  fill: var(--ls-accent);
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-.focus-tree .atom-neutron {
-  fill: var(--ls-text-muted);
-  stroke: var(--ls-card-bg);
-  stroke-width: 1;
-}
-.focus-tree .atom-neutron-label {
-  fill: var(--ls-text-title);
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: central;
-  opacity: 0.75;
-}
-.focus-tree .molecule-halo {
-  fill: var(--ls-accent);
-  opacity: 0.06;
-}
-.focus-tree .molecule-bond {
-  stroke: var(--ls-text-muted);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  opacity: 0.55;
-}
-.focus-tree .mol-atom {
-  stroke: var(--ls-card-bg);
-  stroke-width: 1.5;
-}
-.focus-tree .mol-atom-H {
-  fill: #e2e8f0;
-  stroke: #94a3b8;
-}
-.focus-tree .mol-atom-C {
-  fill: #64748b;
-}
-.focus-tree .mol-atom-N {
-  fill: #3b82f6;
-}
-.focus-tree .mol-atom-O {
-  fill: #ef4444;
-}
-.focus-tree .mol-atom-P {
-  fill: #f59e0b;
-}
-.focus-tree .mol-atom-label {
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: central;
-  pointer-events: none;
-}
-.focus-tree .mol-atom-label-C,
-.focus-tree .mol-atom-label-N,
-.focus-tree .mol-atom-label-O {
-  fill: #ffffff;
-}
-.focus-tree .mol-atom-label-P {
-  fill: #1f2937;
 }
 #app.flashcard-focus-mode .sidebar-left,
 #app.flashcard-focus-mode > .main-container > .headbar {
@@ -8562,7 +8440,10 @@ pero con
 }
 .all-pages-search input:focus {
   border-color: var(--ls-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ls-accent) 22%, transparent);
+  box-shadow: none;
+}
+.all-pages-search input:active {
+  box-shadow: none;
 }
 .all-pages-empty {
   padding: 28px 16px !important;
@@ -8583,7 +8464,7 @@ pero con
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  border-collapse: separate;
+  border-collapse: collapse;
   border-spacing: 0;
   font-size: calc(14px * var(--ls-font-scale, 1));
   /* Necesario para que los anchos de `<colgroup>` se respeten al arrastrar. */
@@ -9209,9 +9090,9 @@ que parecían tiras largas. */
 }
 
 /* Una sola fila (≥981 px): cada panel se ajusta a su contenido en vez de
- * estirarse por igual. En dos o tres filas se mantiene el ancho completo. */
+ * estirarse por igual. En dos filas se mantiene el ancho completo. */
 @media (min-width: 981px) {.flashcard-review-tools {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
 .flashcard-review-tools .focus-panel {
@@ -9221,15 +9102,9 @@ que parecían tiras largas. */
 @media (max-width: 980px) {.flashcard-review-tools {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-.flashcard-review-tools .focus-tree-panel {
-    grid-column: 1 / -1;
-  }
 }
 @media (max-width: 640px) {.flashcard-review-tools {
     grid-template-columns: minmax(0, 1fr);
-  }
-.flashcard-review-tools .focus-tree-panel {
-    grid-column: auto;
   }
 #app.flashcard-focus-mode .flashcard-review-tools {
     overflow-y: auto;
@@ -11170,7 +11045,7 @@ DIARIOS Y TARJETAS ==================== */
   max-width: none;
 }
 .all-pages-table {
-  border-spacing: 0 6px;
+  border-spacing: 0;
   /* El título se recorta dentro del ancho disponible; los anchos de columna
      los controla el `<colgroup>` (ver `style.css`). */
   table-layout: fixed;
@@ -11584,7 +11459,6 @@ se normalizan aquí con la misma escala "suave": al ser el
  * último archivo importado,
 con la misma especificidad gana este bloque.
  */
-#flashcard-points-badge,
 #kanban-total-count,
 .editor-tag,
 .outgoing-broken-badge,
@@ -12262,11 +12136,16 @@ sin superficies grises apiladas ni sombras de acento. */
 .all-pages-toolbar {
   width: 100%;
   gap: 8px;
+  justify-content: flex-start;
+  background: none;
+  background-color: transparent;
 }
 
 .all-pages-toolbar .all-pages-search {
-  flex: 1 1 240px;
-  min-width: 180px;
+  flex: 0 1 240px;
+  min-width: 140px;
+  max-width: 240px;
+  /* buscador ancho corto; los 2 botones quedan junto a él */
 }
 
 .all-pages-toolbar .all-pages-search input {
@@ -12274,6 +12153,8 @@ sin superficies grises apiladas ni sombras de acento. */
   width: 100%;
   height: var(--ls-control-height-sm);
   font-size: var(--ls-font-size-control);
+  /* más suave, no tan circular */
+  border-radius: var(--ma-radius-md);
 }
 
 .all-pages-quick-filters {
@@ -12343,7 +12224,8 @@ sin superficies grises apiladas ni sombras de acento. */
   border: 1px solid var(--ls-accent);
   border-radius: var(--ma-radius-sm);
   background: transparent;
-  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+  color: var(--ls-accent);
+  accent-color: var(--ls-accent);
   cursor: pointer;
 }
 
@@ -12398,6 +12280,8 @@ sin superficies grises apiladas ni sombras de acento. */
   flex: none;
 }
 
+/* Todas las páginas: botones + buscador agrupados a la izquierda. */
+
 .all-pages-columns-button {
   display: inline-grid;
   place-items: center;
@@ -12409,7 +12293,8 @@ sin superficies grises apiladas ni sombras de acento. */
   border: 1px solid var(--ls-accent);
   border-radius: var(--ma-radius-sm);
   background: transparent;
-  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
+  color: var(--ls-accent);
+  accent-color: var(--ls-accent);
   cursor: pointer;
 }
 
@@ -13450,4 +13335,18 @@ sin superficies grises apiladas ni sombras de acento. */
 #settings-overlay .settings-tab:focus-visible::after {
   opacity: 1;
   transform: translate(0, -50%);
+}
+
+/* ==================== PANEL DE PRODUCTIVIDAD (sección independiente) ==================== */
+#view-productivity .productivity-view {
+  padding: 24px 32px;
+}
+#view-productivity .productivity-view-title {
+  margin: 0 0 20px;
+  font-size: calc(22px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  color: var(--ls-text-title);
+}
+#view-productivity #flashcard-review-tools {
+  width: 100%;
 }

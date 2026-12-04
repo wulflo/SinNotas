@@ -219,11 +219,14 @@ cards.
 ### All pages
 
 Lists every note with its title and last modification date; both headers are
-sortable. Quick filters appear as icons with accessible text on hover. Property
-filters use a search box with paged results: type to find a property and press
-**Show more properties** when there are many. Click **+**
+sortable. Above the table there is a compact bar on the left with only two buttons
+(**Filter by properties** and **Columns** to show/hide columns) next to a short
+search box with soft corners. Property filters use a search box with paged results: type
+to find a property and press **Show more properties** when there are many. Click **+**
 to add a YAML column by selecting an existing property or entering a new property
 name. Edit values in the cells; they are saved to each page's frontmatter.
+Created property columns can also be sorted alphabetically by clicking their
+header: the cycle is off → A→Z → Z→A → off, and pages without a value go last.
 Removing a column only removes it from the view, not from the notes. The
 properties icon in each row still lets you edit the full YAML frontmatter. Filters
 and columns are saved in the view's local configuration.
@@ -425,16 +428,17 @@ by rescanning only the modified notes.
 
 ## Productivity panel and Pomodoro
 
-On desktop, below the flashcard there is a horizontal panel with three blocks:
+On desktop, the productivity panel is an **independent section** with its own
+button in the sidebar (stopwatch icon, above **Settings** and separated from
+**Documents**), with three blocks:
 
 - **Pomodoro:** focus and break timer, with start, reset, short break and long
   break.
 - **Activity:** review heatmap and focus minutes for the day.
 - **Progress:** points and atom stage.
 
-The **Productivity panel** switch, placed right below the card, shows or hides the
-panel. The preference is stored on the device. In focus mode the panel remains
-available and scrolls if it does not fit.
+The panel is not inside Flashcards; open it from its section button. In focus
+mode the panel remains available and scrolls if it does not fit.
 
 Pomodoro settings (durations, sessions before the long break, progressive
 counter, sound, top-bar glow and pill visibility) are in **Settings › Focus ›

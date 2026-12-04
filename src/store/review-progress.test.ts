@@ -28,7 +28,7 @@ function makeRepo(overrides: Partial<ReviewStatsRepository> = {}): ReviewStatsRe
     loadRing: vi.fn(async () => emptyRing()),
     saveRing: vi.fn(async (r: ReviewRingFile) => r),
     clearScope: vi.fn(async () => undefined),
-    clearStats: vi.fn(async () => emptyStats()),
+    clearStats: vi.fn(async () => undefined),
     purgeCards: vi.fn(async () => emptyRing()),
     ...overrides,
   } as unknown as ReviewStatsRepository;
@@ -86,6 +86,9 @@ function persistentRepo(): ReviewStatsRepository {
       statsText = null;
       ringText = null;
     }),
+    clearStats: vi.fn(async () => {
+      statsText = null;
+    }),
     purgeCards: vi.fn(async (cardIds: readonly string[]) => {
       ringText = serializeReviewRing({
         version: 1,
@@ -128,7 +131,7 @@ describe("ReviewProgressStore F4", () => {
     expect(store.getStatsCounters()[0].applied).toBe(1);
   });
 
-  it("101 repasos → 100 en ring", async () => {
+  it("101 repasos → 10 en ring", async () => {
     let savedRing = emptyRing();
     const repo = makeRepo({
       saveRing: vi.fn(async (r: ReviewRingFile) => { savedRing = r; return r; }),
@@ -146,8 +149,8 @@ describe("ReviewProgressStore F4", () => {
         at: `2026-12-03T09:${String(i % 60).padStart(2, "0")}:00.000Z`,
       });
     }
-    expect(savedRing.events).toHaveLength(100);
-    expect(store.getRing()).toHaveLength(100);
+    expect(savedRing.events).toHaveLength(10);
+    expect(store.getRing()).toHaveLength(10);
   });
 
   it("undo/redo stats netas", async () => {
@@ -170,19 +173,48 @@ describe("ReviewProgressStore F4", () => {
       at: "2026-12-03T09:00:00.000Z",
     });
 
+    const appliedTotal = (): number => stats.days.reduce((sum, day) => sum + day.applied, 0);
+    const undoneTotal = (): number => stats.days.reduce((sum, day) => sum + day.undone, 0);
+
     const undoEvent = store.takeUndo("dev-a");
     expect(undoEvent).not.toBeNull();
     await store.commitUndo(undoEvent!);
-    expect(stats.days[0].applied).toBe(1);
-    expect(stats.days[0].undone).toBe(1);
+    expect(appliedTotal()).toBe(1);
+    expect(undoneTotal()).toBe(1);
     expect(store.canRedo("dev-a")).toBe(true);
 
     const redoEvent = store.takeRedo("dev-a");
     expect(redoEvent).not.toBeNull();
     await store.commitRedo(redoEvent!);
-    expect(stats.days[0].applied).toBe(2);
-    expect(stats.days[0].undone).toBe(1);
+    expect(appliedTotal()).toBe(2);
+    expect(undoneTotal()).toBe(1);
     expect(store.canUndo("dev-a")).toBe(true);
+  });
+
+  it("undone-target=a: undone de mes pasado se cuenta en el mes actual", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 15, 10, 0, 0));
+    try {
+      let stats = emptyStats();
+      const ring: ReviewRingFile = {
+        version: 1,
+        events: [makeEvent({ date: "2025-12-20", at: "2025-12-20T09:00:00.000Z" })],
+      };
+      const repo = makeRepo({
+        loadStats: vi.fn(async () => stats),
+        saveStats: vi.fn(async (s: ReviewStatsFile) => { stats = s; return s; }),
+        loadRing: vi.fn(async () => ring),
+      });
+      const store = new ReviewProgressStore(null, repo, "dev-a");
+      await store.load(true);
+      const event = store.takeUndo("dev-a");
+      expect(event?.date).toBe("2025-12-20");
+      await store.commitUndo(event!);
+      expect(stats.days.map((day) => day.date)).toEqual(["2026-01-15"]);
+      expect(stats.days[0].undone).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("dos dispositivos no se deshacen cruzados", async () => {
@@ -260,8 +292,9 @@ describe("ReviewProgressStore F4", () => {
     const redo = restarted.takeRedo("dev-a");
     expect(redo?.id).toBe(newer.id);
     await restarted.commitRedo(redo!);
-    expect(restarted.getStatsCounters()[0].applied).toBe(3);
-    expect(restarted.getStatsCounters()[0].undone).toBe(1);
+    const counters = restarted.getStatsCounters();
+    expect(counters.reduce((sum, day) => sum + day.applied, 0)).toBe(3);
+    expect(counters.reduce((sum, day) => sum + day.undone, 0)).toBe(1);
   });
 
   it("clearScope delega, borra y recarga desde el repositorio sin backup", async () => {
@@ -318,7 +351,7 @@ describe("ReviewProgressStore F4", () => {
     const ring: ReviewRingFile = { version: 1, events: [makeEvent({ cardId: "fc-basic-p-1-b-1" })] };
     const repo = makeRepo({
       loadRing: vi.fn(async () => ring),
-      clearStats: vi.fn(async () => emptyStats()),
+      clearStats: vi.fn(async () => undefined),
     });
     const store = new ReviewProgressStore(null, repo, "dev-a");
     await store.load(true);

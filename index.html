@@ -185,7 +185,6 @@
               <path d="M9 7h6"></path>
             </svg>
           </a>
-          <span class="sidebar-nav-separator" aria-hidden="true"></span>
           <a class="nav-item" id="nav-pdf" role="button" tabindex="0" aria-label="Documentos" data-tooltip="Documentos">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -195,6 +194,16 @@
             </svg>
           </a>
           <span class="sidebar-nav-separator" aria-hidden="true"></span>
+          <!-- Productividad: sección independiente; separada de Documentos y sobre Ajustes -->
+          <a class="nav-item" id="nav-productivity" role="button" tabindex="0" aria-label="Panel de productividad" data-tooltip="Panel de productividad" data-i18n="Panel de productividad">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="14" r="7"></circle>
+              <path d="M12 10v4l2.5 1.5"></path>
+              <path d="M9 2h6"></path>
+              <path d="M12 2v3"></path>
+              <path d="M18.5 5.5 17 7"></path>
+            </svg>
+          </a>
           <!-- Settings Menu Trigger (Gear Icon) -->
           <button class="nav-item" id="btn-settings-toggle" type="button" title="Ajustes y Apariencia" aria-label="Ajustes y Apariencia" data-tooltip="Ajustes y Apariencia">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -833,8 +842,8 @@
 
                 <div class="settings-section-title">Datos de repaso</div>
                 <p class="settings-help"><strong>Borrar estadísticas de repaso</strong> borra solo las estadísticas de repaso. No borra el historial (ring de deshacer/rehacer), no toca Pomodoro y no cambia la programación FSRS.</p>
-                <p class="settings-help"><strong>Borrar historial de repasos</strong> elimina `.sinnotas/progress/review-stats.txt` y `.sinnotas/progress/review-ring.txt` por ámbito, con todas las rachas, días y franjas horarias. No se puede deshacer, no cambia la programación FSRS y no toca Pomodoro.</p>
-                <p class="settings-help"><strong>Borrar logs de minutos de enfoque</strong> elimina `.sinnotas/progress/focus-stats.txt` del ámbito elegido. No toca las estadísticas de repaso ni la programación FSRS.</p>
+                <p class="settings-help"><strong>Borrar historial de repasos</strong> elimina `.sinnotas/progress/reviews/YYYY/MM.txt` y `.sinnotas/progress/review-ring.txt` por ámbito, con todas las rachas, días y franjas horarias. No se puede deshacer, no cambia la programación FSRS y no toca Pomodoro.</p>
+                <p class="settings-help"><strong>Borrar logs de minutos de enfoque</strong> elimina `.sinnotas/progress/focus/YYYY/MM.txt` del ámbito elegido. No toca las estadísticas de repaso ni la programación FSRS.</p>
                 <div class="advanced-actions">
                   <button class="font-option-btn" id="btn-clear-flashcard-stats" type="button" data-i18n="Borrar estadísticas de repaso">Borrar estadísticas de repaso</button>
                   <button class="font-option-btn snapshot-danger" id="btn-clear-review-log" type="button" data-i18n="Borrar historial de repasos (logs)">Borrar historial de repasos (logs)</button>
@@ -907,9 +916,13 @@
                   <button class="font-option-btn" id="btn-clean-unused-attachments" type="button">Eliminar imágenes no usadas de assets</button>
                   <button class="font-option-btn" id="btn-clear-cache" type="button">Borrar caché</button>
                   <button class="font-option-btn snapshot-danger" id="btn-delete-all-snapshots" type="button">Borrar todos los snapshots</button>
+                  <button class="font-option-btn" id="btn-detect-progress-corruption" type="button" data-i18n="Detectar archivos de progreso corruptos">Detectar archivos de progreso corruptos</button>
+                  <button class="font-option-btn" id="btn-repair-progress-corruption" type="button" data-i18n="Regenerar archivos de progreso">Regenerar archivos de progreso</button>
                   <button class="font-option-btn" id="btn-reload-app" type="button">Recargar aplicación</button>
                 </div>
+                <p class="settings-help" data-i18n="La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.">La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.</p>
                 <p class="settings-help" id="unused-attachments-status" role="status" aria-live="polite"></p>
+                <p class="settings-help" id="progress-maintenance-status" role="status" aria-live="polite"></p>
               </section>
 
               <section class="settings-tab-panel" role="tabpanel" data-settings-panel="shortcuts" hidden>
@@ -1138,15 +1151,50 @@
                 </div>
               </div>
 
-              <div class="flashcard-productivity-bar" id="flashcard-productivity-bar">
-                <label class="flashcard-productivity-switch" for="flashcard-productivity-toggle">
-                  <span>Panel de productividad</span>
-                  <input type="checkbox" id="flashcard-productivity-toggle" role="switch" aria-label="Mostrar panel de productividad" checked />
-                  <span class="flashcard-productivity-track" aria-hidden="true"></span>
-                </label>
-              </div>
 
-              <aside class="flashcard-review-tools" id="flashcard-review-tools" aria-label="Estadísticas y temporizador">
+            </div>
+            <div class="flashcard-explorer" id="flashcard-explorer-pane" role="tabpanel" hidden>
+              <div class="flashcard-explorer-header">
+                <div class="flashcard-explorer-title-group">
+                  <h3>Explorador de tarjetas</h3>
+                  <span class="flashcard-progress" id="flashcard-explorer-count">0 tarjetas</span>
+                </div>
+                <div class="flashcard-explorer-controls">
+                  <label class="flashcard-explorer-search" for="flashcard-explorer-search">
+                    <span class="visually-hidden">Buscar tarjetas</span>
+                    <input
+                      id="flashcard-explorer-search"
+                      type="search"
+                      placeholder="Buscar en pregunta, respuesta o nota…"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                  </label>
+                  <label class="flashcard-explorer-sort" for="flashcard-explorer-sort">
+                    Ordenar por
+                    <select id="flashcard-explorer-sort">
+                      <option value="due-date">Próximo repaso</option>
+                      <option value="last-reviewed">Último repaso</option>
+                      <option value="created-at">Fecha de creación</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <div class="flashcard-explorer-list" id="flashcard-explorer-list"></div>
+              <div class="table-pagination flashcard-explorer-pagination" id="flashcard-explorer-pagination" hidden>
+                <button class="btn-pagination" id="flashcard-explorer-prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span data-i18n="Anterior">Anterior</span></button>
+                <span id="flashcard-explorer-page-info">Página 1 de 1</span>
+                <button class="btn-pagination" id="flashcard-explorer-next" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span data-i18n="Siguiente">Siguiente</span></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECCIÓN: PANEL DE PRODUCTIVIDAD (independiente) -->
+        <section class="view-panel" id="view-productivity" aria-label="Panel de productividad">
+          <div class="productivity-view">
+            <h2 class="productivity-view-title" data-i18n="Panel de productividad">Panel de productividad</h2>
+<aside class="flashcard-review-tools" id="flashcard-review-tools" aria-label="Estadísticas y temporizador">
                 <section class="focus-panel">
                   <div class="focus-panel-heading">
                     <div class="focus-panel-title-group">
@@ -1214,49 +1262,7 @@
                     </div>
                   </div>
                 </section>
-                <section class="focus-panel focus-tree-panel">
-                  <div class="focus-panel-heading">
-                    <h3><span class="focus-panel-full">Progreso</span><span class="focus-panel-abbr">Pg</span></h3>
-                    <span id="flashcard-points-badge">0 pts</span>
-                  </div>
-                  <svg class="focus-tree" id="flashcard-growth-tree" viewBox="0 0 160 160" role="img" aria-label="Progreso de repasos"></svg>
-                </section>
               </aside>
-            </div>
-            <div class="flashcard-explorer" id="flashcard-explorer-pane" role="tabpanel" hidden>
-              <div class="flashcard-explorer-header">
-                <div class="flashcard-explorer-title-group">
-                  <h3>Explorador de tarjetas</h3>
-                  <span class="flashcard-progress" id="flashcard-explorer-count">0 tarjetas</span>
-                </div>
-                <div class="flashcard-explorer-controls">
-                  <label class="flashcard-explorer-search" for="flashcard-explorer-search">
-                    <span class="visually-hidden">Buscar tarjetas</span>
-                    <input
-                      id="flashcard-explorer-search"
-                      type="search"
-                      placeholder="Buscar en pregunta, respuesta o nota…"
-                      autocomplete="off"
-                      spellcheck="false"
-                    />
-                  </label>
-                  <label class="flashcard-explorer-sort" for="flashcard-explorer-sort">
-                    Ordenar por
-                    <select id="flashcard-explorer-sort">
-                      <option value="due-date">Próximo repaso</option>
-                      <option value="last-reviewed">Último repaso</option>
-                      <option value="created-at">Fecha de creación</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-              <div class="flashcard-explorer-list" id="flashcard-explorer-list"></div>
-              <div class="table-pagination flashcard-explorer-pagination" id="flashcard-explorer-pagination" hidden>
-                <button class="btn-pagination" id="flashcard-explorer-prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span data-i18n="Anterior">Anterior</span></button>
-                <span id="flashcard-explorer-page-info">Página 1 de 1</span>
-                <button class="btn-pagination" id="flashcard-explorer-next" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span data-i18n="Siguiente">Siguiente</span></button>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -1523,6 +1529,17 @@
                 <span class="badge-tag" id="all-pages-count">0 páginas</span>
               </div>
               <div class="table-view-toolbar all-pages-toolbar">
+                <div class="all-pages-columns-control">
+                  <button class="all-pages-columns-button" id="all-pages-columns-button" type="button" aria-label="Columnas" title="Columnas" aria-expanded="false" aria-controls="all-pages-columns-menu">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"></rect><path d="M10 5v14M14 5v14"></path></svg>
+                  </button>
+                  <div class="all-pages-columns-menu" id="all-pages-columns-menu" role="group" aria-label="Columnas" hidden></div>
+                </div>
+                <button class="all-pages-property-filter-button" id="all-pages-property-filter-button" type="button" aria-label="Filtrar por propiedades" title="Filtrar por propiedades">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16l-6 7v7l-4 2v-9z" /></svg>
+                  <span class="all-pages-property-filter-count" id="all-pages-property-filter-count" aria-hidden="true"></span>
+                </button>
+                <div class="all-pages-property-filter-chips" id="all-pages-property-filter-chips"></div>
                 <div class="all-pages-search">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="7"></circle>
@@ -1537,18 +1554,6 @@
                     spellcheck="false"
                   />
                 </div>
-                <div class="all-pages-quick-filters" id="all-pages-quick-filters" role="group" aria-label="Filtros rápidos"></div>
-                <div class="all-pages-columns-control">
-                  <button class="all-pages-columns-button" id="all-pages-columns-button" type="button" aria-label="Columnas" title="Columnas" aria-expanded="false" aria-controls="all-pages-columns-menu">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"></rect><path d="M10 5v14M14 5v14"></path></svg>
-                  </button>
-                  <div class="all-pages-columns-menu" id="all-pages-columns-menu" role="group" aria-label="Columnas" hidden></div>
-                </div>
-                <button class="all-pages-property-filter-button" id="all-pages-property-filter-button" type="button" aria-label="Filtrar por propiedades" title="Filtrar por propiedades">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16l-6 7v7l-4 2v-9z" /></svg>
-                  <span class="all-pages-property-filter-count" id="all-pages-property-filter-count" aria-hidden="true"></span>
-                </button>
-                <div class="all-pages-property-filter-chips" id="all-pages-property-filter-chips"></div>
               </div>
             </div>
             <table class="all-pages-table" id="all-pages-table">

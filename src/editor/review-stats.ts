@@ -261,13 +261,19 @@ export function incrementReviewStats(
   return next;
 }
 
-/** Neto real de repasos: `max(0, applied − undone)` por hora y dispositivo. */
+/**
+ * Neto real de repasos con `undone-target=a`: el `undone` se contabiliza en el
+ * mes actual aunque su `applied` original viva en un mes pasado inmutable, así
+ * que la compensación es global y no puede hacerse bin a bin.
+ */
 export function netReviewStats(stats: ReviewStatsFile): number {
-  let total = 0;
+  let applied = 0;
+  let undone = 0;
   for (const day of stats.days) {
-    for (const hour of day.hours) total += Math.max(0, hour.applied - hour.undone);
+    applied += day.applied;
+    undone += day.undone;
   }
-  return total;
+  return Math.max(0, applied - undone);
 }
 
 /**

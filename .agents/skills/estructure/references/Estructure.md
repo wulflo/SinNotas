@@ -55,7 +55,7 @@
 
 | Nombre | Qué es | Archivo de entrada |
 | :--- | :--- | :--- |
-| **Desktop** | Editor completo de la bóveda: outliner, 8 vistas, flashcards, ajustes, productividad. `document.documentElement.dataset.appMode = "desktop"`. | `src/desktop.ts` (vía `src/main.ts`) |
+| **Desktop** | Editor completo de la bóveda: outliner, 9 vistas, flashcards, ajustes, productividad. `document.documentElement.dataset.appMode = "desktop"`. | `src/desktop.ts` (vía `src/main.ts`) |
 | **Mobile** | Experiencia de repaso compacta (Android/iOS y emulación): tarjeta, calificación, mazos, FSRS y editor de oclusión responsive. `dataset.appMode = "flashcards"`. | `src/mobile/review-app.ts` (vía `src/main.ts`) |
 
 Desktop y Mobile son **superficies**, no sinónimos de «editor de tarjetas» ni de la vista Flashcards
@@ -80,7 +80,7 @@ de Desktop. El cambio entre ellas es solo por consola (`sinNotas.emulateMobile` 
 ### 1.1 Capas
 
 ```
-index.html  — DOM maestro: 8 vistas + modales + menús contextuales
+index.html  — DOM maestro: 9 vistas + modales + menús contextuales
      │  <script type="module" src="/src/main.ts">
 src/main.ts → src/app-mode.ts  — decide superficie
      ├── Desktop → src/desktop.ts ──┐
@@ -111,7 +111,7 @@ src/main.ts → src/app-mode.ts  — decide superficie
 
 | Archivo | Rol |
 | :--- | :--- |
-| `index.html` | Documento único: barra lateral con rail, pestañas Recientes/Fijadas y toggle en la esquina (`#btn-toggle-sidebar-corner`); `#btn-toggle-sidebar` sigue en la headbar para Mobile. Incluye panel de ajustes, 8 vistas (`#view-editor`, `#view-all-pages`, `#view-flashcards`, `#view-graph`, `#view-pdf`, `#view-bibliography`, `#view-kanban`, `#view-journals`), 4 menús contextuales, modales y splash. |
+| `index.html` | Documento único: barra lateral con rail, pestañas Recientes/Fijadas y toggle en la esquina (`#btn-toggle-sidebar-corner`); `#btn-toggle-sidebar` sigue en la headbar para Mobile. Incluye panel de ajustes, 9 vistas (`#view-editor`, `#view-all-pages`, `#view-flashcards`, `#view-graph`, `#view-pdf`, `#view-bibliography`, `#view-kanban`, `#view-journals`, `#view-productivity`), 4 menús contextuales, modales y splash. La 9ª vista `#view-productivity` (`nav-productivity`, `ViewType` `"productivity"`, título + `#flashcard-review-tools`, botón `.nav-item` con icono de cronómetro sobre Ajustes y separado de Documentos) aloja el antiguo Panel de productividad, que ya no vive dentro de `#view-flashcards`. |
 | `src/main.ts` | `bootstrap()`: escribe `__APP_MODE__` en `dataset.appMode`, importa `app-mode`, decide superficie y carga dinámicamente `desktop` o `mobile/review-app`. |
 | `src/app-mode.ts` | `resolveAppMode()`, `resolveSurfaceMode()`, `shouldUseMobileFullEditor()`, `readSurfaceRequest()`, `requestMobileMode()`, `requestDesktopMode()`, `requestReviewMode()`, `requestDesktopEditor()`, `isFlashcardsMode()`. Claves `REVIEW_MODE_STORAGE_KEY`, `FULL_EDITOR_STORAGE_KEY`, `MOBILE_MODULES_KEY`. |
 | `src/boot-invariants.ts` | `shouldRenderEditorOnBoot()`, `needsEditorHydration()`. |
@@ -142,13 +142,13 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | :--- | :--- |
 | `main.ts` | Bootstrap y elección de superficie. |
 | `app-mode.ts` | Modos de app y preferencias de superficie (ver §1.2). |
-| `desktop.ts` | Aplicación Desktop completa. Contiene las 8 vistas, ajustes, menús, atajos, editor de bloques, editor de oclusiones (`openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport`), repaso (`selectOcclusionMasks`), Pomodoro, etc. Es un módulo grande: buscar siempre por símbolo. |
+| `desktop.ts` | Aplicación Desktop completa. Contiene las 9 vistas, ajustes, menús, atajos, editor de bloques, editor de oclusiones (`openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport`), repaso (`selectOcclusionMasks`), Pomodoro, etc. Es un módulo grande: buscar siempre por símbolo. |
 | `i18n.ts` | `translate()`, `currentLanguage()`, `setLanguagePreference()`, `onLanguageChange()`, `initializeLocalization()`. Idiomas: `es`, `en`, `zh` + preferencia `auto`. |
 | `types.ts` | `BlockNode`, `PageData`, `PageRevision`, `Flashcard`, `FlashcardType`, `OcclusionMode`, `ImageOcclusionRegion`, `KanbanStatus`, `KanbanTask`, `ViewType`, `Backlink`, `CursorState`, tipos de grafo, PDF y snapshots. |
 | `typography.ts` | `FONT_SIZE_DEFINITIONS`, `readFontSizes()`, `writeFontSize()`, `applyFontSizes()`, `activeFontFamily()`, `mobileFontScale()`. |
 | `shortcuts.ts` | `SHORTCUT_DEFINITIONS`, `EDITABLE_SHORTCUT_IDS`, `matchesShortcut()`, `assignBinding()`, `resetBinding()`, `loadCustomBindings()`. |
 | `gamepad.ts` | `GamepadListener`, `GamepadStateTracker`, `CONTROLLER_PRESETS`, `parseGamepadProfile()`, perfiles y bindings. |
-| `periodic-elements.ts` | `CHEMICAL_ELEMENTS`, `MOLECULE_STAGES`, `progressStageFromPoints()` (visualización de progreso). |
+| `periodic-elements.ts` / `periodic-elements.test.ts` | **Eliminado** (átomo de progreso removido en FASE 5); no existe. |
 | `boot-invariants.ts`, `splash.ts`, `deck-title.ts` | Invariantes de arranque, splash, normalización de títulos de mazo (`splitDeckTitle`, `sanitizeDeckTitle`). |
 
 ### 2.2 `src/editor/`
@@ -168,12 +168,15 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-target.ts` | `resolveCardTargetIds()`. |
 | `rating-keys.ts` | `DEFAULT_RATING_KEYS`, `normalizeRatingKeys()`. |
 | `history.ts` | `DocumentHistory` (undo/redo de la nota). |
-| `review-stats.ts` | Contrato de `.sinnotas/progress/review-stats.txt`: `REVIEW_STATS_HEADER`, `parseReviewStats()`, `serializeReviewStats()`, `mergeReviewStats()`, `incrementReviewStats()`, `netReviewStats()`, `filterReviewStatsScope()`. Contadores anónimos por fecha/dispositivo/hora; sin identidad de tarjeta. |
-| `review-ring.ts` | Contrato de `.sinnotas/progress/review-ring.txt`: `REVIEW_RING_LIMIT` (100), `parseReviewRing()`, `serializeReviewRing()`, `mergeReviewRing()`, `appendReviewRing()`, `filterReviewRingScope()`, `purgeReviewRingCards()`. Prefijo `R3`; dedupe por `id`/`updatedAt`. |
+| `review-stats.ts` | Contrato del formato de stats de repaso (mensual o plano): `REVIEW_STATS_HEADER`, `parseReviewStats()`, `serializeReviewStats()`, `mergeReviewStats()`, `incrementReviewStats()`, `netReviewStats()` (neto global con `undone-target=a`), `filterReviewStatsScope()`. Contadores anónimos por fecha/dispositivo/hora; sin identidad de tarjeta. Tests `review-stats.test.ts`. |
+| `review-ring.ts` | Contrato de `.sinnotas/progress/review-ring.txt`: `REVIEW_RING_LIMIT` (10), `parseReviewRing()`, `serializeReviewRing()`, `mergeReviewRing()`, `appendReviewRing()`, `filterReviewRingScope()`, `purgeReviewRingCards()`. Prefijo `R3`; dedupe por `id`/`updatedAt`. Tests `review-ring.test.ts`. |
 | `fsrs-snapshot-format.ts` | `serializeCompactSnapshot()`, `parseCompactSnapshot()`. Snapshot FSRS compacto (`card-s=…;due-date=…`) para el ring, sin texto de tarjeta. |
-| `pomodoro-stats.ts` | Contrato de `.sinnotas/progress/focus-stats.txt`: `parseFocusStats()`, `serializeFocusStats()`, `mergeFocusStats()`, `incrementFocusStats()`, `filterFocusStatsScope()`. Segundos, sesiones y 24 bins anónimos. |
+| `pomodoro-stats.ts` | Contrato de `.sinnotas/progress/focus/<YYYY>/<MM>.txt` (formato; fuente mensual): `parseFocusStats()`, `serializeFocusStats()`, `mergeFocusStats()`, `incrementFocusStats()`, `filterFocusStatsScope()`. Segundos, sesiones y 24 bins anónimos. |
 | `pomodoro-state.ts` | Contrato de `.sinnotas/progress/pomodoro-state.txt`: `PomodoroState`, `parsePomodoroState()`, `serializePomodoroState()`, `mergePomodoroState()`, `pomodoroProgress()`, `pomodoroRemainingSeconds()`, `normalizeStalePomodoroState()`. Heartbeat de 12 h y último escritor gana. |
 | `escaped-fields.ts` | `escapeField()`, `unescapeField()`, `splitEscapedFields()`, `joinEscapedFields()`. Campos de texto delimitados sin JSON. |
+| `progress-maintenance.ts` (`src/editor`) | F5 mantenimiento puro reusando `parse*`: `detectProgressCorruption`, `statusOf`, `repairProgressFile`, `ProgressFileStatus`, `ProgressFileKind`. |
+| `progress-maintenance.ts` (`src/store`) | F5 orquestación `detectProgressProblems`, `repairProgressProblems`, `progressMaintenanceBackend`, `tauriProgressMaintenanceBackend`, `webProgressMaintenanceBackend`, `ProgressMaintenanceBackend`, backup + rollback. Comandos `listProgressFilesCmd`, `repairMonthlyStatsFileCmd`, `repairReviewRingFileCmd`. |
+| `monthly-stats.ts` | F13: `getFocusMonthPath`, `getReviewMonthPath`, `parseFocusMonthly`, `serializeFocusMonthly`, `parseReviewMonthly`, `serializeReviewMonthly`, `filterDaysByMonth`, `monthKeyOf`, `FOCUS_MONTHLY_BASE`, `REVIEW_MONTHLY_BASE`. Puro, sin `fs`; rutas `.sinnotas/progress/focus|reviews/<YYYY>/<MM>.txt`. Tests `monthly-stats.test.ts`. |
 | `html.ts`, `math.ts`, `url-safety.ts` | `escapeHtml()`, `renderMathToHtml()`, `sanitizeRemoteImageUrl()`, `isAllowedRemoteImageUrl()`, `resolveAllowedRemoteImageUrl()`. |
 | `paste-sanitizer.ts`, `plain-text-paste.ts` | `sanitizePastedHtmlToMarkdown()`, `insertPlainTextAtSelection()`. |
 | `note-search.ts`, `note-scroll-nav.ts`, `scroll-restore.ts`, `scroll-restore.test.ts` | Búsqueda en bloques plegados, navegación de scroll, `isUserScrollKey()`, `scrollTopPreservingAnchor()`. |
@@ -188,12 +191,12 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-decks.ts` | `FlashcardDeckRepository` y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`). |
 | `flashcard-deck-storage.ts` | `FLASHCARD_DECKS_INTERNAL_PATH`, persistencia en `.sinnotas/flashcards/decks.json`. |
 | `flashcard-index-store.ts` | `FlashcardIndexStore`, `entriesFromPage()` (índice derivado Fase 7). |
-| `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `ReviewProgressState`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 100; no JSON legacy, no bloques Markdown, no migración. |
+| `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `ReviewProgressState`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4.2 `ReviewStatsRepository.saveStatsMonthly` (espejo mensual aditivo best-effort; no toca `saveStats`/rollback). F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 10; no JSON legacy, no bloques Markdown, no migración. |
 | `legacy-review-purge.ts` | `purgeLegacyReviewLogsOnce()`, `purgeLegacyReviewLogsWeb()`, `removeLegacyReviewLogBlock()`, `LEGACY_REVIEW_PURGE_FLAG`. Purga destructiva única `sinnotas-legacy-review-purged-v1`; no migración/backup. |
-| `review-stats-web.ts` | Espejo web de `review-stats.txt` y `review-ring.txt` en `localStorage`: `loadReviewStatsWeb()`, `saveReviewStatsWeb()`, `loadReviewRingWeb()`, `saveReviewRingWeb()`, `clearReviewScopeWeb()`, `purgeReviewRingCardsWeb()`. |
+| `review-stats-web.ts` | Espejo web de la fuente mensual de repasos y del ring en `localStorage`: `loadReviewStatsWeb()`, `saveReviewStatsWeb()`, `loadReviewRingWeb()`, `saveReviewRingWeb()`, `clearReviewScopeWeb()`, `clearReviewStatsWeb()`, `purgeReviewRingCardsWeb()`, `webReviewStatsMonthlyKey()`, `webReviewMonthlyKeys()`, `setReviewStatsMonthlyWeb()`, `setReviewRingWeb()`. Tests `review-stats-web.test.ts` y `monthly-source.test.ts` (contrato Tauri con `year`/`month`). |
 | `pomodoro.ts` | `PomodoroStore`: `PomodoroListener`, `loadPomodoro()`, `getPomodoroState()`, `startPomodoro()`, `pausePomodoro()`, `resumePomodoro()`, `resetPomodoro()`, `takePomodoroOwnership()`, `heartbeat()`, `recordFocusSeconds()`, `recordCompletedSession()`, `clearFocusScope()`, `subscribe()`; comandos Tauri o espejo web. Pruebas `pomodoro.test.ts`. |
-| `pomodoro-web.ts` | Espejo web de `focus-stats.txt` y `pomodoro-state.txt`: `loadFocusStatsWeb()`, `saveFocusStatsWeb()`, `clearFocusScopeWeb()`, `loadPomodoroStateWeb()`, `savePomodoroStateWeb()`. |
-| F8.7 eliminados focus-log.ts y focus-log.test.ts; el foco usa pomodoro.ts + focus-stats.txt. |
+| `pomodoro-web.ts` | Espejo web de la fuente mensual de foco y del estado del Pomodoro: `loadFocusStatsWeb()`, `saveFocusStatsWeb()`, `clearFocusScopeWeb()`, `webFocusStatsMonthlyKey()`, `webFocusMonthlyKeys()`, `setFocusStatsMonthlyWeb()`, `loadPomodoroStateWeb()`, `savePomodoroStateWeb()`. Tests `pomodoro-web.test.ts`. |
+| F8.7 eliminados focus-log.ts y focus-log.test.ts; el foco usa pomodoro.ts + focus mensual. |
 | `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
 
 ### 2.4 `src/views/`
@@ -209,7 +212,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `review-target.ts` | `findReviewCardTarget()`, `locateReviewBlock()`, `reviewCardIdForBlock()`. F5.11: identidad derivada + huella; relocaliza por `cardFingerprint` si cambia `b-N`/título; no `card-id::`. Pruebas `review-target.test.ts`. |
 | `image-source.ts` | `createImageBlobUrl()`, `imageUrlLoads()`, `decodeImageSource()`. |
 | `virtual-list.ts` | `VirtualList<T>`, `computeVisibleRange()`. |
-| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-filters.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey`, `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Los filtros rápidos son Solo diarios/Solo fijadas/Creadas en 7 días/Actualizadas en 7 días (ya no existe `with-blocks`). Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas, sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
+| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-filters.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey` (`updated`/`title` + `property:<clave>`, orden `…-asc`/`…-desc`; propiedades creadas ordenables alfabéticamente pulsando la cabecera padre, ciclo `nextPropertySort()` apagado→A→Z→Z→A→apagado, `ALL_PAGES_PROPERTY_SORT_PREFIX`, `propertyKeyFromSortKey()`, `compareOptionalStrings()`, lo vacío al final), `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Barra superior compacta sin `background`, solo 2 botones junto al buscador corto, agrupados a la izquierda (`#all-pages-columns-button` ocultar columnas, `#all-pages-property-filter-button` filtrar; `justify-content:flex-start`, `gap:8px`, sin `margin-left:auto`); buscador `border-radius: var(--ma-radius-md)`; se eliminaron los 4 botones de filtros rápidos (`#all-pages-quick-filters`, `renderAllPagesQuickFilters`, `QUICK_FILTER_ICON_PATHS`) y no se aplica `applyAllPagesQuickFilters` (`quickFilters` se deja vacío; `all-pages-filters.ts` conserva `ALL_PAGES_QUICK_FILTERS`/`applyAllPagesQuickFilters` por compatibilidad/tests); sin `box-shadow` en `.all-pages-search input:focus/:active`. Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas con `border-collapse: collapse` + `border-spacing: 0` (líneas verticales continuas en intersecciones; sin `border-spacing` vertical), sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
 | `graph-view.ts`, `graph-physics.ts`, `graph-settings.ts`, `graph-settings-ui.ts`, `graph-labels.ts`, `graph-neighborhood.ts` | Grafo y mapa conceptual. Ver §8. |
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
@@ -234,7 +237,7 @@ Ver §14 (Mobile), §12 (servicios) y §11 (UI). `review/card-editor.ts` exporta
 | `metadata_cache.rs` | Caché de metadatos y arranque (`is_metadata_only_boot`). |
 | `src-tauri/examples/cache_benchmark.rs` | Benchmark de arranque frío/caliente de la caché de metadatos. |
 | `repetition_index.rs` | Índice derivado de flashcards (Fase 7): `CardIndexEntry`, `card_id()`, `fingerprint()`, `entries_from_blocks()`. |
-| `review_stats.rs` / `review_ring.rs` | Contratos de texto plano de repasos: stats anónimas y ring de 100. |
+| `review_stats.rs` / `review_ring.rs` | Contratos de texto plano de repasos: stats anónimas y ring de 10. |
 | `pomodoro_stats.rs` / `pomodoro_state.rs` | Contratos de texto plano de enfoque y estado del Pomodoro. |
 | `legacy_review_purge.rs` | Purga única de bloques `SINNOTAS-REVIEW-LOG:v1` y JSON legacy (F3). |
 | `content_search.rs` | `search_content` paginado. |
@@ -282,9 +285,9 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | Grupo | Claves |
 | :--- | :--- |
 | Bóveda y superficie | `sinnotas-vault-v4`, `sinnotas-vault-registry-v1`, `sinnotas-active-vault-root`, `sinnotas-active-vault-name`, `sinnotas-review-mode`, `sinnotas-mobile-full-mode`, `sinnotas-mobile-modules`, `sinnotas-review-device-id`. |
-| Flashcards | `sinnotas-flashcard-decks-v1`, `sinnotas-flashcard-active-deck-v1`, `sinnotas-flashcard-pages`, `sinnotas-flashcard-review-order`, `sinnotas-flashcard-progress`, `sinnotas-flashcard-settings-section`, `sinnotas-flashcard-sort`, `sinnotas-flashcard-explorer-sort`, `sinnotas-flashcard-heatmap-settings`, `sinnotas-flashcard-productivity-panel-hidden`, `sinnotas-repetition-index-v1`, teclas `sinnotas-flashcard-key-{again,hard,good,easy}`. |
+| Flashcards | `sinnotas-flashcard-decks-v1`, `sinnotas-flashcard-active-deck-v1`, `sinnotas-flashcard-pages`, `sinnotas-flashcard-review-order`, `sinnotas-flashcard-progress`, `sinnotas-flashcard-settings-section`, `sinnotas-flashcard-sort`, `sinnotas-flashcard-explorer-sort`, `sinnotas-flashcard-heatmap-settings`, `sinnotas-repetition-index-v1`, teclas `sinnotas-flashcard-key-{again,hard,good,easy}`. |
 | FSRS y mazos | `sinnotas-fsrs-settings`. |
-| Progreso y foco (espejo local) | `sinnotas-review-stats-v1`, `sinnotas-review-ring-v1`, `sinnotas-focus-stats-v1`, `sinnotas-pomodoro-state-v1`. |
+| Progreso y foco (espejo local) | `sinnotas-review-stats-monthly-v1:<vault>:<YYYY-MM>`, `sinnotas-focus-stats-monthly-v1:<vault>:<YYYY-MM>`, `sinnotas-review-ring-v1`, `sinnotas-pomodoro-state-v1`. |
 | Tema y tipografía | `sinnotas-theme`, `sinnotas-visual` (clave heredada que el arranque limpia), `sinnotas-accent`, `sinnotas-font`, `sinnotas-system-font`, `sinnotas-font-size-*`, `sinnotas-font-defaults-version`, `sinnotas-page-width`, `sinnotas-glow-intensity`. |
 | Vistas | `sinnotas-last-view`, `sinnotas-last-page-id`, `sinnotas-sidebar-collapsed`, `sinnotas-sidebar-width`, `sinnotas-sidebar-panel` (`recent` / `pinned`; el valor heredado `index` se migra a `pinned`), `sinnotas-settings-tab`, `sinnotas-all-pages-sort`, `sinnotas-all-pages-widths`, `sinnotas-all-pages-view-v1` (columnas y filtros de propiedades), `sinnotas-kanban-hide-completed`, `sinnotas-journals-page`, `sinnotas-journals-page-size`, `sinnotas-graph-settings`, `sinnotas-graph-settings-v2`, `sinnotas-graph-node-colors`, `sinnotas-pdf-editor-split`, `sinnotas-pdf-editor-split-ratio`, `sinnotas-pdf-retention`, `sinnotas-split-view`, `sinnotas-split-open`, `sinnotas-split-reference-page(s)`. |
 | Pomodoro / gamepad / i18n | `sinnotas-pomodoro-*`, `sinnotas-gamepad-*`, `sinnotas-language`, `sinnotas-custom-shortcuts`, `sinnotas-learning-mode`, `sinnotas-web-attachments`, `sinnotas-revisions-*`. |
@@ -294,8 +297,8 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | Ruta | Contenido |
 | :--- | :--- |
 | `.sinnotas/` | Metadatos internos. `.sinnotas/flashcards/decks.json` (mazos), `.sinnotas/documents/links.json`, `.sinnotas/chronos/` (config por nota), `.sinnotas/revisions/*.json` (snapshots). |
-| `.sinnotas/progress/review-stats.txt` + `.sinnotas/progress/review-ring.txt` | Repasos sin JSON: stats anónimas + ring de 100. Purga única `sinnotas-legacy-review-purged-v1`. |
-| `.sinnotas/progress/focus-stats.txt` + `.sinnotas/progress/pomodoro-state.txt` | Foco y Pomodoro compartidos: contadores anónimos y estado con heartbeat; sin JSON. |
+| `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` + `.sinnotas/progress/review-ring.txt` | Fuente única de repasos: stats mensuales anónimas (se leen todas, se escribe solo el mes actual); ring de 10 separado. Purga única `sinnotas-legacy-review-purged-v1`. |
+| `.sinnotas/progress/focus/<YYYY>/<MM>.txt` + `.sinnotas/progress/pomodoro-state.txt` | Fuente única de foco: contadores mensuales anónimos y estado con heartbeat; sin JSON. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. |
 | `.sinnotas/incremental/.sinnotas_cache.bin`, `.sinnotas/incremental/.sinnotas_cache_delta.log` | Caché de metadatos y delta del watcher. Los archivos antiguos en la raíz se migran al cargarse la bóveda. |
 | `assets/seed-occlusion.png` | Imagen de la tarjeta de oclusión de las notas instaladas por defecto (`initialVaultPages`, cubierta por `seed-vault.test.ts`). Se siembra una sola vez desde `src/assets/seed-occlusion.png` (`ensureSeedImage` en `desktop.ts`, `ensureMobileSeedImage` en `review-app.ts`; flag `sinnotas-seed-image-v1`). En web va a IndexedDB con `saveWebAttachmentAt`; en Tauri, a la bóveda con `save_image`. |
@@ -378,9 +381,9 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
   (`CardIdWindow`, `INDEX_WINDOW_LIMIT`) y epochs para consultas paginadas en Rust.
   `due` conserva fecha+minutos+ms (`due-date` `toISOString`, no solo `YYYY-MM-DD`); `due_before` = `due <= before`.
   `appendDueCards` no reañade no-vencidas con `includeAllCards`. `scheduleFlashcardDueRecheck`.
-- **`ReviewProgressStore`** (`review-progress.ts`): stats anónimas + ring de 100;
+- **`ReviewProgressStore`** (`review-progress.ts`): stats anónimas + ring de 10;
   `getStatsCounters()`, `readYearStats()`, `clearScope()`, `purgeCards()`, `getRing()`.
-- **`log-scope.ts`**: borrado por ámbito (día/mes/año/todo); el registro de foco ya vive en `pomodoro.ts` + `focus-stats.txt`.
+- **`log-scope.ts`**: borrado por ámbito (día/mes/año/todo); el registro de foco ya vive en `pomodoro.ts` + focus mensual.
 - **`export.ts`** + `export.test.ts` (CSV injection): `exportVaultAsMarkdownZip()`, `exportVaultAsJson()`, `exportVaultAsCsv()`, `safeCsvCell()`,
   `printVaultAsPdf()` (`noopener,noreferrer`, `opener=null`).
 
@@ -404,7 +407,7 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
   `…View`, y `desktop.ts` la monta en su `#view-*`.
 - **Analíticas**: `review-heatmap.ts` (`buildReviewHeatmapQuipu()`/`buildReviewHeatmapQuipuFromMonths()`:
   12 hilos, nudo rectangular por semana; el antiguo `buildReviewHeatmapSnake` no existe;
-  `buildReviewHeatmapYearFromStats()` + `reviewHeatmapCountsFromStats()` + `reviewHeatmapEntriesFromStats()` leen `review-stats.txt` sin el
+  `buildReviewHeatmapYearFromStats()` + `reviewHeatmapCountsFromStats()` + `reviewHeatmapEntriesFromStats()` leen stats mensuales sin el
   ring; `review-analytics.ts` `buildReviewAnalyticsFromStats()` + `statsReferenceForYear()`),
   `review-analytics.ts`, `focus-analytics.ts`, `stats-chart.ts` (`renderStatsChart()`).
 - **`pomodoro-beads.ts`**: las 34 cuentas se generan por longitud de arco en una cápsula 220×58;
@@ -453,7 +456,7 @@ confundan al buscar el bloque (tanto en Desktop como en Mobile).
 devuelve `FlashcardMaintenanceResult`. Lo usan el explorador, el menú contextual y los ajustes
 avanzados para borrar marcadores con `removeFlashcardMarkers()`.
 F6.4: `action: "reset"` recolecta `card.id` antes de borrar propiedades FSRS, devuelve
-`resetCardIds` y llama `purgeCards` (`reviewProgress.purgeCards(ids)`); no toca `review-stats.txt`.
+`resetCardIds` y llama `purgeCards` (`reviewProgress.purgeCards(ids)`); no toca stats mensuales.
 Pruebas `src/views/flashcard-maintenance.test.ts`.
 
 ### 7.4 Índice derivado (Fase 7)
@@ -510,8 +513,6 @@ Pruebas `src/views/flashcard-maintenance.test.ts`.
   `kanbanPageFor()`; el paginador se oculta cuando `totalPages <= 1`. `views/kanban-cleanup.ts`
   agrupa tareas completadas por página para borrarlas en lote.
 - `views/journals-view.ts` → `configureJournalsView()`, `localDateKey()`, `renderJournalsView()`.
-- `src/periodic-elements.ts`: `CHEMICAL_ELEMENTS`, `MOLECULE_STAGES`, `progressStageFromPoints()`
-  (visualización de progreso por etapas).
 - `views/pomodoro-beads.ts` y los controles del Pomodoro en `desktop.ts` / `review-app.ts`.
 - `views/review-heatmap.ts` (quipu de actividad anual), `focus-analytics.ts`, `stats-chart.ts`.
 
@@ -605,7 +606,8 @@ Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomo
 `writePageRevisionsCmd()`, `deletePageCmd()`, `renamePageCmd()`, `findBacklinksCmd()`,
 `findBacklinksPageCmd()`, `restoreSnapshotCmd()`,
 `readReviewStatsCmd()`, `writeReviewStatsCmd()`, `readReviewRingCmd()`, `writeReviewRingCmd()`,
-`clearReviewScopeCmd()`, `purgeReviewRingCardsCmd()`, `readFocusStatsCmd()`, `writeFocusStatsCmd()`,
+`clearReviewScopeCmd()`, `clearReviewStatsScopeCmd()`, `purgeReviewRingCardsCmd()`, `listProgressFilesCmd()`, `repairMonthlyStatsFileCmd()`, `repairReviewRingFileCmd()`,
+`readFocusStatsCmd()`, `writeFocusStatsCmd()`,
 `clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`,
 `purgeLegacyReviewLogsCmd()`, `cancelLegacyReviewLogsCmd()`, `LegacyReviewPurgeResult`,
 `readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`.
@@ -635,11 +637,19 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
   editor de tarjeta y editor de oclusión responsive (`.mobile-occlusion-editor`). Regresión del
   menú lateral: `src/mobile/sidebar-layout.test.ts` (diez secciones, sin `role="dialog"`, `aria-expanded`,
   una sola barra de scroll y breakpoints 480/720). F9 sustituye la prueba antigua drawer-layout.test por la nueva sidebar-layout.test.ts.
-- **F9 sidebar**: `.mobile-shell` reparte sidebar y contenido; `openSidebar()`/`closeSidebar()` con
-  `aria-expanded` y retorno de foco; `openSidebarSection()`/`closeSidebarSection()`/`renderSidebarSection()`;
-  tokens `--mobile-sidebar-width`, `--mobile-sidebar-rail-width`, `--mobile-sidebar-scrim`; persistente ≥720 px,
-  rail 480–719 px, off-canvas <480 px con scrim corto. `src/mobile/tasks-layout.test.ts` cubre el
+- **F9 sidebar**: `.mobile-shell` reparte sidebar y contenido; `openSidebar()`/`closeSidebar(fromHistory)` con
+  `aria-expanded`, retorno de foco, **sin título «Inicio»**, **scrim siempre activo** (pulsar fuera cierra), **`popstate` + `history.pushState`** (botón atrás cierra; `history.back()` al cerrar); `openSidebarSection()`/`closeSidebarSection()`/`renderSidebarSection()`;
+  tokens `--mobile-sidebar-width`, `--mobile-sidebar-scrim`; sidebar **siempre off-canvas oculta** (nunca
+  rail de iconos), ancho completo `--mobile-sidebar-width` al pulsar, se muestra por botón, con scrim corto;
+  sin `@media` 480/720 ni `isSidebarRail`. Fondo de `.mobile-sidebar` con `linear-gradient(180deg, color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg-elevated)), color-mix(in srgb, var(--mobile-accent) 5%, var(--mobile-bg)))` (sin `::before` ni filtros, cubre también el scroll); `.mobile-sidebar-action` `background: var(--mobile-bg-elevated)`, `border:1px solid var(--sidebar-tone)`, `opacity:1`. `src/mobile/tasks-layout.test.ts` cubre el
   contenedor `.mobile-sidebar-cleanup` en Tareas.
+- **Pomodoro Mobile**: `.mobile-pomodoro-clock` mide `min(80vw, 100%)` en vertical y
+  `clamp(340px, 55%, 520px)` en horizontal; las cuentas se recolocan con el ancho real
+  (`layoutPomodoroBeads()` + `buildPomodoroBeads()`). Los seis controles usan `width: fit-content`,
+  centrados en dos filas (una en horizontal), y los campos numéricos usan `field-sizing: content`
+  con reserva `6ch` de fallback. Las opciones (contador progresivo, glow y sonido) forman una
+  tarjeta con interruptores en vertical y tres tarjetas en fila en horizontal.
+  `src/mobile/pomodoro-layout.test.ts` fija estas reglas.
 - **Editor de nota Mobile (F6.2)**: `openSidebarSection()` / `renderSidebarSection()` montan la sección
   `pages` (`.mobile-pages-grid`) y el panel; `createNewPageNote()` crea notas con nombre único;
   `renderMobileJournalCalendar()` porta el calendario de diarios de Desktop (42 días, mes ±, hoy,
@@ -768,7 +778,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Bullet con tabla y bloques `{{query}}` | [E][V][M] | `desktop.ts` → `syncBlockTableAlignment()` (añade `.block-row.has-table`); `flashcards-manager.ts` → `formatChildAnswerList()` marca `.flashcard-table-item` (básica/cloze/oclusión); `style.css` → `.block-row.has-table`, `.query-result-container` (`width:fit-content`, borde `--ls-accent`); `mobile.css` → viñeta `::before` con `left:-0.9em` (alineada con el marcador nativo) y tablas con `margin-left:0` (no centradas). Matriz en `flashcard-test-matrix.ts` → `tableCardsForVariant()` |
 | Pegado seguro | [E] | `paste-sanitizer.ts` → `sanitizePastedHtmlToMarkdown` |
 | FSRS y vencimientos | [E][V][M] | `fsrs.ts` → `computeDueDate`, `FSRSEngine`; `fsrs-settings.ts`; `flashcards-manager.ts` → `isDue` |
-| Historial de repasos | [E][S] | `review-stats.txt` + `review-ring.txt`; `review-progress.ts` → `ReviewProgressStore`. Purga única `legacy-review-purge.ts`. No JSON, no `SINNOTAS-REVIEW-LOG`, no migración. |
+| Historial de repasos | [E][S] | fuente mensual `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` + ring `review-ring.txt`; `review-progress.ts` → `ReviewProgressStore`. Purga única `legacy-review-purge.ts`. No JSON, no `SINNOTAS-REVIEW-LOG`, no migración. No plano, no espejo. Ring de 10. `.sinnotas/progress/focus|reviews/<YYYY>/<MM>.txt` (`monthly-stats.ts`, `loadFocusStatsMonthlyCmd`, `saveFocusStatsMonthlyCmd`, `appendFocusStatsMonthlyCmd`, `loadReviewStatsMonthlyCmd`, `saveReviewStatsMonthlyCmd`, `appendReviewStatsMonthlyCmd`, `load_focus_stats_monthly`, `save_focus_stats_monthly`, `append_focus_stats_monthly`, `load_review_stats_monthly`, `save_review_stats_monthly`, `append_review_stats_monthly`). |
 | Tarjetas: scan, cola, calificación | [V][M] | `flashcards-manager.ts` → `scanPages`, `appendDueCards`, `rate`; `flashcard-loader.ts` |
 | Recolector due-time | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck`, `scheduleDueRecheck` |
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |

@@ -79,7 +79,7 @@ describe("review-stats", () => {
     expect(stats.days[0].undone).toBe(1);
   });
 
-  it("el neto resta deshechos por hora y nunca baja de cero", () => {
+  it("el neto compensa deshechos globalmente y nunca baja de cero", () => {
     let stats = add(emptyStats(), 8);
     stats = add(stats, 8);
     stats = add(stats, 8, "undone");
@@ -87,6 +87,12 @@ describe("review-stats", () => {
 
     const onlyUndone = add(emptyStats(), 9, "undone");
     expect(netReviewStats(onlyUndone)).toBe(0);
+
+    // undone-target=a: applied en mes pasado y undone en el actual, cada uno
+    // en una hora distinta; el neto global sigue siendo correcto.
+    const pastApplied = add(emptyStats(), 8);
+    const currentUndone = add(emptyStats(), 9, "undone");
+    expect(netReviewStats(mergeReviewStats(pastApplied, currentUndone))).toBe(0);
   });
 
   it("el merge es idempotente", () => {

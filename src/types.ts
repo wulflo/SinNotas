@@ -183,7 +183,7 @@ export interface KanbanTask {
 
 export type TypographyType = "sans" | "serif" | "mono" | "dyslexic" | "custom" | "system";
 
-export type ViewType = "editor" | "journals" | "flashcards" | "graph" | "kanban" | "all-pages" | "bibliography" | "pdf";
+export type ViewType = "editor" | "journals" | "flashcards" | "graph" | "kanban" | "all-pages" | "bibliography" | "pdf" | "productivity";
 
 /** Documento PDF dentro de `assets/pdfs/` o enlazado desde fuera del vault. */
 export interface PdfListItem {

@@ -17,7 +17,7 @@ import { escapeField, splitEscapedFields, unescapeField } from "./escaped-fields
 export const REVIEW_RING_VERSION = 1;
 export const REVIEW_RING_PATH = ".sinnotas/progress/review-ring.txt";
 export const REVIEW_RING_HEADER = `SINNOTAS-REVIEW-RING:v${REVIEW_RING_VERSION}`;
-export const REVIEW_RING_LIMIT = 100;
+export const REVIEW_RING_LIMIT = 10;
 export const MAX_REVIEW_RING_BYTES = 1024 * 1024;
 export const REVIEW_RING_PREFIX = "R3";
 
@@ -227,7 +227,7 @@ function normalizeRing(events: readonly ReviewRingEvent[]): ReviewRingFile {
   return { version: 1, events: ordered.slice(-REVIEW_RING_LIMIT) };
 }
 
-/** Serializa como máximo 100 eventos; lanza si supera 1 MB. */
+/** Serializa como máximo 10 eventos; lanza si supera 1 MB. */
 export function serializeReviewRing(ring: ReviewRingFile): string {
   const normalized = normalizeRing(ring.events);
   const lines = normalized.events.map((event) =>

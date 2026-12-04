@@ -59,6 +59,11 @@ import {
 } from "../store/review-progress";
 import { purgeLegacyReviewLogsOnce } from "../store/legacy-review-purge";
 import {
+  detectProgressProblems,
+  progressMaintenanceBackend,
+  repairProgressProblems,
+} from "../store/progress-maintenance";
+import {
   addFlashcardDeck,
   deleteFlashcardDeck,
   deckFSRSSettings,
@@ -323,6 +328,14 @@ const MOBILE_ICONS = {
   minus: `
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M8 12h8"/>
+    </svg>`,
+  shortBreak: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 9h2a2 2 0 0 1 0 4h-2"/><path d="M8 3v2M12 3v2"/>
+    </svg>`,
+  longBreak: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
     </svg>`,
   cards: `
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -621,10 +634,7 @@ class MobileReviewApp {
     this.root.className = "mobile-review";
     this.root.innerHTML = `
       <div class="mobile-shell">
-        <aside class="mobile-sidebar" id="mobile-sidebar" data-sidebar aria-labelledby="mobile-sidebar-title">
-          <header class="mobile-editor-header">
-            <h2 id="mobile-sidebar-title">${translate("Inicio")}</h2>
-          </header>
+        <aside class="mobile-sidebar" id="mobile-sidebar" data-sidebar aria-label="${translate("Secciones")}">
           <div class="mobile-sidebar-layout" data-sidebar-layout>
             <nav class="mobile-sidebar-sections" aria-label="${translate("Secciones")}">
               <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="review">
@@ -674,7 +684,7 @@ class MobileReviewApp {
         <div class="mobile-content">
       <header class="mobile-header">
         <button class="mobile-brand" type="button" data-action="menu" aria-controls="mobile-sidebar" aria-label="${translate("Abrir secciones")}" aria-expanded="false" title="${translate("Abrir secciones")}">
-          <span class="mobile-logo" aria-hidden="true">Sn</span>
+          <span class="mobile-logo" aria-hidden="true">${MOBILE_ICONS.note}</span>
           <div class="mobile-brand-text">
             <strong>Sin Notas</strong>
             <small data-vault-name>Mobile</small>
@@ -872,8 +882,12 @@ class MobileReviewApp {
           <div class="mobile-settings-actions">
             <button class="mobile-secondary" type="button" data-action="vault">Cambiar bóveda</button>
             <button class="mobile-secondary" type="button" data-action="refresh">Actualizar tarjetas</button>
+            <button class="mobile-secondary" type="button" data-action="detect-progress" data-i18n="Detectar archivos de progreso corruptos">Detectar archivos de progreso corruptos</button>
+            <button class="mobile-secondary" type="button" data-action="repair-progress" data-i18n="Regenerar archivos de progreso">Regenerar archivos de progreso</button>
             <button class="mobile-secondary" type="button" data-action="reload-app">Recargar aplicación</button>
+            <button class="mobile-secondary" type="button" data-action="clear-review-log" data-i18n="Borrar historial de repasos">Borrar historial de repasos</button>
           </div>
+          <p class="mobile-editor-hint" id="mobile-progress-maintenance-status" role="status" aria-live="polite"></p>
         </section>
       </div>
 
@@ -1259,6 +1273,10 @@ class MobileReviewApp {
         this.restoreFSRSDefaults();
       } else if (action === "clear-review-log") {
         void this.clearReviewLog();
+      } else if (action === "detect-progress") {
+        void this.detectProgressCorruption();
+      } else if (action === "repair-progress") {
+        void this.repairProgressCorruption();
       } else if (action === "apply-recalc") {
         void this.applyFlashcardMaintenance();
       } else if (action === "decks") {
@@ -1347,6 +1365,10 @@ class MobileReviewApp {
     });
     this.refs.sidebarScrim.addEventListener("click", (event) => {
       if (event.target === this.refs.sidebarScrim) this.closeSidebar();
+    });
+    // Botón de atrás (hardware/gesto/navegador) oculta la sidebar abierta.
+    window.addEventListener("popstate", () => {
+      if (this.sidebarExpanded) this.closeSidebar(true);
     });
     this.refs.notesSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.notesSheet) this.closeNotes();
@@ -2638,14 +2660,15 @@ class MobileReviewApp {
   /** F6.2: borrar historial de repasos (stats + ring); refresca Enfoque y repasos. */
   private async clearReviewLog(): Promise<void> {
     const confirmed = await this.confirmDestructive(
-      translate("Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.")
+      translate("Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.")
     );
     if (!confirmed) return;
     try {
       // Mismo `clearScope` que Desktop; ámbito `all`, sin backup.
       await this.reviewProgress.clearScope("all", new Date().getFullYear());
       const panel = this.root.querySelector<HTMLElement>("[data-section-view-body]");
-      if (panel) await this.renderFocusSection(panel);
+      // Solo refrescar «Enfoque y repasos» si se está en esa sección.
+      if (panel && this.currentSection === "focus") await this.renderFocusSection(panel);
       this.showToast(translate("Historial de repasos borrado."));
     } catch (error) {
       console.error("No se pudo borrar el historial de repasos:", error);
@@ -2653,10 +2676,64 @@ class MobileReviewApp {
     }
   }
 
+  /** Mantenimiento: solo detecta sintaxis rota en stats mensuales y ring. */
+  private async detectProgressCorruption(): Promise<void> {
+    const status = this.root.querySelector<HTMLElement>("#mobile-progress-maintenance-status");
+    try {
+      const problems = await detectProgressProblems(
+        progressMaintenanceBackend(this.vault.getActiveRootPath() ?? null)
+      );
+      const corrupt = problems.filter((problem) => problem.status === "corrupt").length;
+      if (status) status.textContent = corrupt === 0
+        ? translate("Sin archivos corruptos.")
+        : `${translate("Archivos corruptos:")} ${corrupt}`;
+      this.showToast(corrupt === 0
+        ? translate("Sin archivos corruptos.")
+        : `${translate("Archivos corruptos:")} ${corrupt}`);
+    } catch (error) {
+      console.error("No se pudo detectar corrupción de progreso:", error);
+      this.showToast(translate("No se pudo completar la detección."));
+    }
+  }
+
+  /** Mantenimiento: regenera sintaxis rota; no recupera contadores perdidos. */
+  private async repairProgressCorruption(): Promise<void> {
+    const confirmed = await this.confirmDestructive(
+      translate("La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.")
+    );
+    if (!confirmed) return;
+    const status = this.root.querySelector<HTMLElement>("#mobile-progress-maintenance-status");
+    try {
+      const report = await repairProgressProblems(
+        progressMaintenanceBackend(this.vault.getActiveRootPath() ?? null)
+      );
+      if (report.errors.length > 0) console.error("Errores al regenerar progreso:", report.errors);
+      await this.reviewProgress.load(true);
+      await this.pomodoroStore.load(true);
+      if (status) status.textContent = report.repaired.length === 0
+        ? translate("Sin archivos corruptos.")
+        : `${translate("Archivos regenerados:")} ${report.repaired.length}`;
+      this.showToast(report.errors.length > 0
+        ? translate("No se pudo completar la regeneración.")
+        : report.repaired.length === 0
+          ? translate("Sin archivos corruptos.")
+          : `${translate("Archivos regenerados:")} ${report.repaired.length}`);
+    } catch (error) {
+      console.error("No se pudo regenerar el progreso:", error);
+      this.showToast(translate("No se pudo completar la regeneración."));
+    }
+  }
+
   private async renderFocusSection(panel: HTMLElement): Promise<void> {
     await Promise.all([this.reviewProgress.load(), this.pomodoroStore.load()]);
+    // Las cargas son asíncronas: si mientras tanto se abrió otra sección, no
+    // pintar «Enfoque y repasos» encima de su contenido.
+    if (
+      this.currentSection !== "focus"
+      || this.root.querySelector<HTMLElement>("[data-section-view-body]") !== panel
+    ) return;
     const reference = statsReferenceForYear(this.focusStatsYear);
-    // F5.8/F8.6: analíticas desde `review-stats.txt` + `focus-stats.txt`, no del ring ni JSON.
+    // F5.8/F8.6: analíticas desde stats mensuales, no del ring ni JSON.
     const reviews = buildReviewAnalyticsFromStats(
       this.reviewProgress.getStatsCounters().filter((day) => day.date.startsWith(String(this.focusStatsYear))),
       statsReferenceForYear(this.focusStatsYear),
@@ -2691,12 +2768,6 @@ class MobileReviewApp {
       void this.renderFocusSection(panel);
     });
     header.append(previous, label, next);
-
-    const clearReviewLogButton = document.createElement("button");
-    clearReviewLogButton.type = "button";
-    clearReviewLogButton.className = "mobile-secondary";
-    clearReviewLogButton.setAttribute("data-action", "clear-review-log");
-    clearReviewLogButton.textContent = translate("Borrar historial de repasos");
 
     const metrics = document.createElement("div");
     metrics.className = "mobile-stats-metrics";
@@ -2751,7 +2822,7 @@ class MobileReviewApp {
       charts.appendChild(card);
     });
 
-    panel.append(header, clearReviewLogButton, metrics, charts);
+    panel.append(header, metrics, charts);
   }
 
   /* ==================== PÁGINAS: HOJA DE EDICIÓN ==================== */
@@ -3655,6 +3726,23 @@ class MobileReviewApp {
   }
 
   /** F8.3/F8.4: una sola fuente (estado compartido) para reloj, arco y cinta. */
+  /**
+   * Recoloca las cuentas si la píldora cambió de tamaño (80 % en vertical,
+   * 55 % en horizontal). `buildPomodoroBeads()` reparte por longitud de arco
+   * una cápsula del tamaño real, no de los 220×58 por defecto.
+   */
+  private layoutPomodoroBeads(clock: HTMLElement): void {
+    const beads = clock.querySelector<HTMLElement>(".pomodoro-beads");
+    if (!beads) return;
+    const width = Math.round(clock.clientWidth);
+    const height = Math.round(clock.clientHeight);
+    if (width <= 0 || height <= 0) return;
+    const layout = `${width}x${height}`;
+    if (beads.dataset.layout === layout) return;
+    beads.dataset.layout = layout;
+    buildPomodoroBeads(beads, width, height);
+  }
+
   private updatePomodoroUI(statusText?: string): void {
     const state = this.pomodoroState();
     const total = Math.max(1, state.durationSeconds || this.pomodoroActiveDurationSeconds());
@@ -3669,17 +3757,12 @@ class MobileReviewApp {
     const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
     if (clock) {
       clock.style.setProperty("--pomodoro-progress", String(progress * 100));
+      this.layoutPomodoroBeads(clock);
       renderPomodoroBeads(clock.querySelector<HTMLElement>(".pomodoro-beads"), progress);
       clock.classList.toggle("is-break", state.phase !== "focus");
     }
     const timeEl = this.root.querySelector<HTMLElement>("[data-pomodoro-time]");
     if (timeEl) timeEl.textContent = time;
-    const label = this.root.querySelector<HTMLElement>("[data-pomodoro-mode]");
-    if (label) {
-      label.textContent = state.phase === "focus"
-        ? translate("Enfoque")
-        : translate(state.phase === "long-break" ? "D. largo" : "D. corto");
-    }
     const statusEl = this.root.querySelector<HTMLElement>("[data-pomodoro-status]");
     if (statusEl && statusText) statusEl.textContent = statusText;
 
@@ -3706,7 +3789,7 @@ class MobileReviewApp {
     this.updateRibbons();
   }
 
-  /** Pausa y guarda los segundos pendientes en `focus-stats.txt`. */
+  /** Pausa y guarda los segundos pendientes en la fuente mensual de enfoque. */
   private async pomodoroStop(): Promise<void> {
     if (this.pomodoroTimerId !== null) {
       window.clearInterval(this.pomodoroTimerId);
@@ -3896,23 +3979,39 @@ class MobileReviewApp {
     const time = document.createElement("strong");
     time.className = "mobile-pomodoro-time";
     time.dataset.pomodoroTime = "";
-    const mode = document.createElement("span");
-    mode.className = "mobile-pomodoro-mode";
-    mode.dataset.pomodoroMode = "";
-    clock.append(beads, time, mode);
+    clock.append(beads, time);
 
+    // Seis controles, solo icono + aria-label/title, en `.mobile-pomodoro-row`.
     const controls = document.createElement("div");
     controls.className = "mobile-pomodoro-controls";
+    const actionsRow = document.createElement("div");
+    actionsRow.className = "mobile-pomodoro-row";
+    const modesRow = document.createElement("div");
+    modesRow.className = "mobile-pomodoro-row";
+
+    const iconButton = (className: string, label: string, icon: string, onClick: () => void): HTMLButtonElement => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = className;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      // `icon` siempre es un SVG propio de MOBILE_ICONS.* (sin datos del usuario)
+      button.innerHTML = icon || MOBILE_ICONS.focus;
+      button.addEventListener("click", onClick);
+      return button;
+    };
+
     const toggle = document.createElement("button");
+    toggle.type = "button";
     toggle.className = "mobile-primary mobile-pomodoro-toggle";
     toggle.dataset.pomodoroToggle = "";
+    toggle.setAttribute("aria-label", translate("Iniciar"));
+    toggle.title = translate("Iniciar");
     toggle.innerHTML = `${MOBILE_ICONS.play.replace("<svg ", '<svg class="pomodoro-icon-play" ')}${MOBILE_ICONS.pause.replace("<svg ", '<svg class="pomodoro-icon-pause" ')}`;
     toggle.querySelector(".pomodoro-icon-pause")?.setAttribute("hidden", "");
     toggle.addEventListener("click", () => { void this.pomodoroToggle(); });
-    const reset = document.createElement("button");
-    reset.className = "mobile-secondary";
-    reset.textContent = translate("Reiniciar");
-    reset.addEventListener("click", () => {
+
+    const reset = iconButton("mobile-secondary", translate("Reiniciar"), MOBILE_ICONS.reset, () => {
       void (async () => {
         if (this.pomodoroTimerId !== null) {
           window.clearInterval(this.pomodoroTimerId);
@@ -3929,33 +4028,28 @@ class MobileReviewApp {
         this.updatePomodoroUI(translate("Listo para empezar."));
       })();
     });
-    controls.append(toggle, reset);
 
-    const skip = document.createElement("button");
-    skip.className = "mobile-secondary";
+    const skip = iconButton("mobile-secondary", translate("Saltar fase"), MOBILE_ICONS.skip, () => { void this.pomodoroSkip(); });
     skip.dataset.pomodoroSkip = "";
-    skip.textContent = translate("Saltar fase");
-    skip.addEventListener("click", () => { void this.pomodoroSkip(); });
 
-    const modes = document.createElement("div");
-    modes.className = "mobile-pomodoro-row";
+    actionsRow.append(toggle, reset, skip);
+
     ([
-      ["focus", translate("Enfoque")],
-      ["short", translate("D. corto")],
-      ["long", translate("D. largo")],
-    ] as const).forEach(([phase, label]) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "mobile-secondary";
-      button.dataset.pomodoroPhase = phase;
-      button.textContent = label;
-      button.addEventListener("click", () => {
+      ["focus", translate("Enfoque"), MOBILE_ICONS.focus],
+      ["short", translate("Descanso corto"), MOBILE_ICONS.shortBreak],
+      ["long", translate("Descanso largo"), MOBILE_ICONS.longBreak],
+    ] as const).forEach(([phase, label, icon]) => {
+      const button = iconButton("mobile-secondary", label, icon, () => {
         const next: PomodoroState["phase"] = phase === "focus"
           ? "focus" : phase === "short" ? "short-break" : "long-break";
         void this.pomodoroPreparePhase(next);
       });
-      modes.appendChild(button);
+      button.dataset.pomodoroPhase = phase;
+      button.setAttribute("aria-pressed", "false");
+      modesRow.appendChild(button);
     });
+
+    controls.append(actionsRow, modesRow);
 
     const settings = document.createElement("div");
     settings.className = "mobile-pomodoro-settings";
@@ -4021,7 +4115,7 @@ class MobileReviewApp {
     const status = document.createElement("p");
     status.className = "mobile-section-empty";
     status.dataset.pomodoroStatus = "";
-    panel.append(title, clock, controls, skip, modes, settings, checks, status);
+    panel.append(title, clock, controls, settings, checks, status);
     void this.pomodoroStore.loadPomodoro().then(() => this.updatePomodoroUI(translate("Listo para empezar.")));
     this.updatePomodoroUI(translate("Listo para empezar."));
   }
@@ -4513,6 +4607,9 @@ class MobileReviewApp {
     }
     this.refs.sectionChipStatus.hidden = true;
     this.refs.sectionChipCycle.hidden = true;
+    // La nueva sección arranca arriba; el scroll era el de la anterior.
+    const main = this.root.querySelector<HTMLElement>(".mobile-main");
+    if (main) main.scrollTop = 0;
     const view = this.root.querySelector<HTMLElement>("[data-section-view]");
     if (view) {
       view.hidden = true;
@@ -4540,6 +4637,8 @@ class MobileReviewApp {
     this.updateTaskChip();
     this.closeSidebar();
     body.replaceChildren(editor);
+    const main = this.root.querySelector<HTMLElement>(".mobile-main");
+    if (main) main.scrollTop = 0;
     view.hidden = false;
     this.root.classList.add("has-section");
     this.root.querySelector<HTMLElement>(".mobile-main")?.classList.add("has-section");
@@ -4774,11 +4873,6 @@ class MobileReviewApp {
       && window.matchMedia("(max-width: 479px)").matches;
   }
 
-  private isSidebarRail(): boolean {
-    return typeof window.matchMedia === "function"
-      && window.matchMedia("(min-width: 480px) and (max-width: 719px)").matches;
-  }
-
   private setSidebarLabel(label: string): void {
     this.refs.brand.setAttribute("aria-label", translate(label));
     this.refs.brand.setAttribute("title", translate(label));
@@ -4793,17 +4887,19 @@ class MobileReviewApp {
     this.refs.sidebarCleanup.hidden = true;
     this.refs.brand.setAttribute("aria-expanded", "true");
     this.setSidebarLabel("Cerrar secciones");
-    if (this.isSidebarOverlay()) {
-      this.refs.sidebarScrim.hidden = false;
-      this.refs.sidebar.classList.add("is-open");
-    } else if (this.isSidebarRail()) {
-      this.refs.sidebar.classList.add("is-expanded");
-    }
+    // Sidebar siempre off-canvas, ancho completo, sin rail de iconos.
+    // Scrim siempre activo: pulsar fuera la oculta.
+    this.refs.sidebarScrim.hidden = false;
+    this.refs.sidebar.classList.add("is-open", "is-expanded");
+    // Cada apertura empieza por «Repaso»: el panel conserva su scroll entre usos.
+    this.refs.sidebar.scrollTop = 0;
+    // Crear una entrada de historial para que "atrás" cierre la sidebar.
+    try { window.history.pushState({ mobileSidebar: true }, ""); } catch { /* noop */ }
     this.syncOverlayState();
     window.setTimeout(() => this.refs.learningToggle.focus({ preventScroll: true }), 30);
   }
 
-  private closeSidebar(): void {
+  private closeSidebar(fromHistory = false): void {
     if (!this.sidebarExpanded) return;
     this.sidebarExpanded = false;
     this.refs.sidebarScrim.hidden = true;
@@ -4811,6 +4907,10 @@ class MobileReviewApp {
     this.refs.brand.setAttribute("aria-expanded", "false");
     this.setSidebarLabel("Abrir secciones");
     this.syncOverlayState();
+    // Si se cerró sin "atrás", deshacer la entrada que creamos al abrir.
+    if (!fromHistory && window.history.state?.mobileSidebar) {
+      try { window.history.back(); } catch { /* noop */ }
+    }
     if (this.isSidebarOverlay()) {
       const target = this.sidebarReturnFocus ?? this.refs.brand;
       target.focus({ preventScroll: true });

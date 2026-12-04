@@ -294,6 +294,11 @@ import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads"
 import { pomodoroHeadbarState } from "./views/pomodoro-headbar";
 import { pomodoroRemainingSeconds, type PomodoroState } from "./editor/pomodoro-state";
 import { PomodoroStore } from "./store/pomodoro";
+import {
+  detectProgressProblems,
+  progressMaintenanceBackend,
+  repairProgressProblems,
+} from "./store/progress-maintenance";
 import type { FocusStatsDay } from "./editor/pomodoro-stats";
 import type { LogDeleteScope } from "./store/log-scope";
 import packageInfo from "../package.json";
@@ -327,11 +332,6 @@ import {
   writeFontSize,
   type FontSizeKey,
 } from "./typography";
-import {
-  progressStageFromPoints,
-  type ChemicalElement,
-  type MoleculeStage,
-} from "./periodic-elements";
 
 function scaledFontSize(px: number): string {
   return `calc(${px}px * var(--ls-font-scale, 1))`;
@@ -462,7 +462,7 @@ let flashcardLoading = false;
 let flashcardDueRecheckTimer: number | null = null;
 let flashcardDueRecheckAt: number | null = null;
 let flashcardDueScheduleChecked = false;
-/** Store de stats anónimas + ring de 100 en `.sinnotas/progress/`. */
+/** Store de stats mensuales anónimas + ring de 10 en `.sinnotas/progress/`. */
 const reviewProgress = new ReviewProgressStore(vault.getActiveRootPath());
 let reviewHistoryActionInFlight = false;
 const storedFlashcardReviewOrder = localStorage.getItem("sinnotas-flashcard-review-order");
@@ -771,7 +771,6 @@ interface FlashcardProgressStats {
   totalReviews: number;
   focusSeconds: number;
   totalFocusSeconds: number;
-  points: number;
 }
 const flashcardProgressStorageKey = "sinnotas-flashcard-progress";
 const flashcardHeatmapSettingsKey = "sinnotas-flashcard-heatmap-settings";
@@ -798,7 +797,6 @@ let flashcardProgressStats: FlashcardProgressStats = {
   totalReviews: 0,
   focusSeconds: 0,
   totalFocusSeconds: 0,
-  points: 0,
 };
 let imageOcclusionPointerAction: {
   pointerId: number;
@@ -941,19 +939,9 @@ const imageOcclusionAlignBottom = document.getElementById("image-occlusion-align
 const imageOcclusionDistributeHorizontal = document.getElementById("image-occlusion-distribute-horizontal") as HTMLButtonElement;
 const imageOcclusionDistributeVertical = document.getElementById("image-occlusion-distribute-vertical") as HTMLButtonElement;
 const flashcardFocusToggle = document.getElementById("btn-flashcard-focus") as HTMLButtonElement;
-const flashcardProductivityBar = document.getElementById(
-  "flashcard-productivity-bar"
-) as HTMLElement;
-const flashcardProductivityToggle = document.getElementById(
-  "flashcard-productivity-toggle"
-) as HTMLInputElement;
 const flashcardReviewUndo = document.getElementById("btn-review-undo") as HTMLButtonElement;
 const flashcardReviewRedo = document.getElementById("btn-review-redo") as HTMLButtonElement;
 const flashcardSyncButton = document.getElementById("btn-flashcards-refresh") as HTMLButtonElement;
-const flashcardReviewTools = document.getElementById("flashcard-review-tools") as HTMLElement;
-const flashcardReviewLayout = document.getElementById("flashcard-review-layout") as HTMLElement;
-const flashcardProductivityStorageKey = "sinnotas-flashcard-productivity-panel-hidden";
-let flashcardProductivityVisible = localStorage.getItem(flashcardProductivityStorageKey) !== "true";
 const pomodoroClock = document.getElementById("pomodoro-clock") as HTMLDivElement;
 const pomodoroBeads = document.getElementById("pomodoro-beads") as HTMLDivElement;
 buildPomodoroBeads(pomodoroBeads);
@@ -1009,8 +997,6 @@ const flashcardHeatmapStartInput = document.getElementById("flashcard-heatmap-st
 const flashcardHeatmapStyleSelect = document.getElementById("flashcard-heatmap-style-setting") as HTMLSelectElement;
 const flashcardHeatmapGrid = document.getElementById("flashcard-heatmap-grid") as HTMLDivElement;
 const flashcardHeatmapTotal = document.getElementById("flashcard-heatmap-total") as HTMLElement;
-const flashcardGrowthTree = document.querySelector<SVGSVGElement>("#flashcard-growth-tree")!;
-const flashcardPointsBadge = document.getElementById("flashcard-points-badge") as HTMLSpanElement;
 const pageExportToggle = document.getElementById("btn-open-page-export") as HTMLButtonElement;
 const pageExportDropdown = document.getElementById("page-export-dropdown") as HTMLDivElement;
 const btnOpenCurrentWithApp = document.getElementById("btn-open-current-with-app") as HTMLButtonElement | null;
@@ -1043,6 +1029,9 @@ const fsrsClearStatus = document.getElementById("fsrs-clear-status") as HTMLElem
 const btnClearAllFlashcards = document.getElementById("btn-clear-all-flashcards") as HTMLButtonElement;
 const clearAllFlashcardsStatus = document.getElementById("clear-all-flashcards-status") as HTMLParagraphElement;
 const btnDeleteAllSnapshots = document.getElementById("btn-delete-all-snapshots") as HTMLButtonElement;
+const btnDetectProgressCorruption = document.getElementById("btn-detect-progress-corruption") as HTMLButtonElement;
+const btnRepairProgressCorruption = document.getElementById("btn-repair-progress-corruption") as HTMLButtonElement;
+const progressMaintenanceStatus = document.getElementById("progress-maintenance-status") as HTMLParagraphElement;
 const btnReloadApp = document.getElementById("btn-reload-app") as HTMLButtonElement;
 const updateSettingsSection = document.getElementById("update-settings-section") as HTMLElement | null;
 const updateSettingsHelp = document.getElementById("update-settings-help") as HTMLElement | null;
@@ -1157,6 +1146,7 @@ const navKanban = document.getElementById("nav-kanban") as HTMLElement;
 const navAllPages = document.getElementById("nav-all-pages") as HTMLElement;
 const navBibliography = document.getElementById("nav-bibliography") as HTMLElement;
 const navPdf = document.getElementById("nav-pdf") as HTMLElement;
+const navProductivity = document.getElementById("nav-productivity") as HTMLElement;
 
 // View Panels
 const viewEditor = document.getElementById("view-editor") as HTMLElement;
@@ -1172,6 +1162,7 @@ const graphPreviewCloseButton = document.getElementById("graph-preview-close") a
 const viewKanban = document.getElementById("view-kanban") as HTMLElement;
 const viewAllPages = document.getElementById("view-all-pages") as HTMLElement;
 const viewBibliography = document.getElementById("view-bibliography") as HTMLElement;
+const viewProductivity = document.getElementById("view-productivity") as HTMLElement;
 const viewPdf = document.getElementById("view-pdf") as HTMLElement;
 const pdfView = new PdfReaderView(viewPdf, {
   insertText: insertPdfTextIntoEditor,
@@ -4229,6 +4220,61 @@ btnDeleteAllSnapshots.addEventListener("click", async () => {
   }
 });
 
+function reportProgressMaintenance(corrupt: number, repaired: number): void {
+  if (corrupt === 0 && repaired === 0) {
+    progressMaintenanceStatus.textContent = translate("Sin archivos corruptos.");
+  } else if (repaired > 0) {
+    progressMaintenanceStatus.textContent = `${translate("Archivos regenerados:")} ${repaired}`;
+  } else {
+    progressMaintenanceStatus.textContent = `${translate("Archivos corruptos:")} ${corrupt}`;
+  }
+}
+
+btnDetectProgressCorruption.addEventListener("click", async () => {
+  btnDetectProgressCorruption.disabled = true;
+  try {
+    const problems = await detectProgressProblems(progressMaintenanceBackend(vault.getActiveRootPath() ?? null));
+    const corrupt = problems.filter((problem) => problem.status === "corrupt").length;
+    reportProgressMaintenance(corrupt, 0);
+    showToast(corrupt === 0
+      ? translate("Sin archivos corruptos.")
+      : `${translate("Archivos corruptos:")} ${corrupt}`);
+  } catch (error) {
+    console.error("No se pudo detectar corrupción de progreso:", error);
+    showToast(translate("No se pudo completar la detección."));
+  } finally {
+    btnDetectProgressCorruption.disabled = false;
+  }
+});
+
+btnRepairProgressCorruption.addEventListener("click", async () => {
+  const confirmed = await confirmAction(
+    translate("La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos."),
+    translate("Regenerar archivos de progreso")
+  );
+  if (!confirmed) return;
+  btnRepairProgressCorruption.disabled = true;
+  try {
+    const report = await repairProgressProblems(progressMaintenanceBackend(vault.getActiveRootPath() ?? null));
+    if (report.errors.length > 0) console.error("Errores al regenerar progreso:", report.errors);
+    await reviewProgress.load(true);
+    await pomodoroStore.load(true);
+    renderFocusStatistics();
+    renderFlashcardHeatmap();
+    reportProgressMaintenance(report.corrupt.length, report.repaired.length);
+    showToast(report.errors.length > 0
+      ? translate("No se pudo completar la regeneración.")
+      : report.repaired.length === 0
+        ? translate("Sin archivos corruptos.")
+        : `${translate("Archivos regenerados:")} ${report.repaired.length}`);
+  } catch (error) {
+    console.error("No se pudo regenerar el progreso:", error);
+    showToast(translate("No se pudo completar la regeneración."));
+  } finally {
+    btnRepairProgressCorruption.disabled = false;
+  }
+});
+
 btnAddBullet.addEventListener("click", () => {
   const flatBlocks = getAllBlocksFlat(currentPage.blocks);
   const lastBlock = flatBlocks[flatBlocks.length - 1];
@@ -4259,7 +4305,7 @@ btnClearFlashcardStats.addEventListener("click", async () => {
     renderFocusStatistics();
     renderFlashcardHeatmap();
     updateReviewHistoryButtons();
-    updateFlashcardProgressPanel();
+
     showToast(translate("Estadísticas de repaso borradas."));
   } catch (error) {
     console.error("No se pudieron borrar las estadísticas de repaso:", error);
@@ -4270,14 +4316,14 @@ btnClearFlashcardStats.addEventListener("click", async () => {
 btnClearReviewLog.addEventListener("click", async () => {
   // F6.1: borra stats + ring por ámbito; sin backup; no toca FSRS ni Pomodoro.
   const scope = await confirmLogDeletion(
-    translate("Se borrará el historial de repasos (.sinnotas/progress/review-stats.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro."),
+    translate("Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro."),
     translate("Borrar historial de repasos")
   );
   if (!scope) return;
   try {
     await executeLogDeletion(scope, new Date().getFullYear());
     // Refresca panel, heatmap, historial y contadores.
-    updateFlashcardProgressPanel();
+
     renderFocusStatistics();
     updateReviewHistoryButtons();
     renderFlashcardHeatmap();
@@ -4290,7 +4336,7 @@ btnClearReviewLog.addEventListener("click", async () => {
 
 btnClearFocusLog.addEventListener("click", async () => {
   const scope = await confirmLogDeletion(
-    translate("Se borrará .sinnotas/progress/focus-stats.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS."),
+    translate("Se borrará .sinnotas/progress/focus/YYYY/MM.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS."),
     translate("Borrar logs de enfoque")
   );
   if (!scope) return;
@@ -5272,10 +5318,10 @@ function switchView(view: ViewType) {
   document.body.classList.toggle("no-active-page", !hasOpenPage);
   document.body.classList.toggle("editor-view-active", hasOpenPage);
 
-  const navItems = [navEditor, navJournals, navFlashcards, navGraph, navKanban, navAllPages, navBibliography, navPdf];
+  const navItems = [navEditor, navJournals, navFlashcards, navGraph, navKanban, navAllPages, navBibliography, navPdf, navProductivity];
   navItems.forEach((item) => item.classList.remove("active"));
 
-  const panels = [viewEditor, viewJournals, viewFlashcards, viewGraph, viewKanban, viewAllPages, viewBibliography, viewPdf];
+  const panels = [viewEditor, viewJournals, viewFlashcards, viewGraph, viewKanban, viewAllPages, viewBibliography, viewPdf, viewProductivity];
   panels.forEach((p) => p.classList.remove("active-view"));
 
   if (view === "editor") {
@@ -5338,6 +5384,12 @@ function switchView(view: ViewType) {
       setHeadbarTitle(currentPage.title);
     }
     void pdfView.onActivate();
+  } else if (view === "productivity") {
+    navProductivity.classList.add("active");
+    viewProductivity.classList.add("active-view");
+    graphView?.stopSimulation();
+    renderPomodoro();
+    renderFlashcardHeatmap();
   }
 
   renderSidebar();
@@ -5356,6 +5408,7 @@ navAllPages.addEventListener("click", () => {
 });
 navBibliography.addEventListener("click", () => switchView("bibliography"));
 navPdf.addEventListener("click", () => switchView("pdf"));
+navProductivity.addEventListener("click", () => switchView("productivity"));
 
 /* ==================== PDF + EDITOR EN PARALELO ==================== */
 const PDF_EDITOR_SPLIT_KEY = "sinnotas-pdf-editor-split";
@@ -6227,26 +6280,26 @@ function renderMarkdownText(
     const queryText = queryMatch[1].trim();
     const beforeQuery = content.slice(0, queryIndex);
     const afterQuery = content.slice(queryIndex + queryMatch[0].length);
-    
+
     const fragment = document.createDocumentFragment();
     if (beforeQuery) {
       const beforeContainer = document.createElement("span");
       renderMarkdownText(beforeContainer, beforeQuery);
       fragment.append(...Array.from(beforeContainer.childNodes));
     }
-    
+
     const queryContainer = document.createElement("div");
     queryContainer.className = "query-result-container";
     queryContainer.dataset.query = queryText;
-    
+
     const queryLabel = document.createElement("div");
     queryLabel.className = "query-label";
     queryLabel.textContent = `Query: ${queryText}`;
     queryContainer.appendChild(queryLabel);
-    
+
     const resultsList = document.createElement("div");
     resultsList.className = "query-results";
-    
+
     const results = executeQuery(queryText);
     if (results.length === 0) {
       const noResults = document.createElement("div");
@@ -6282,16 +6335,16 @@ function renderMarkdownText(
         resultsList.appendChild(resultItem);
       });
     }
-    
+
     queryContainer.appendChild(resultsList);
     fragment.appendChild(queryContainer);
-    
+
     if (afterQuery) {
       const afterContainer = document.createElement("span");
       renderMarkdownText(afterContainer, afterQuery);
       fragment.append(...Array.from(afterContainer.childNodes));
     }
-    
+
     editor.replaceChildren(fragment);
     return;
   }
@@ -8817,7 +8870,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
         draggedRow.style.opacity = "1";
         draggedRow = null;
       }
-      
+
       if (draggedColIndex !== null) {
         const targetCell = event.target instanceof HTMLElement
           ? event.target.closest<HTMLTableCellElement>(".table-cell")
@@ -11859,7 +11912,7 @@ function getTableContextMenu(): HTMLDivElement {
     </div>
   `;
   document.body.appendChild(tableContextMenu);
-  
+
   tableContextMenu.querySelectorAll<HTMLDivElement>(".menu-item").forEach(item => {
     item.addEventListener("click", () => {
       const action = item.dataset.action;
@@ -11869,7 +11922,7 @@ function getTableContextMenu(): HTMLDivElement {
       hideAllContextMenus();
     });
   });
-  
+
   return tableContextMenu;
 }
 
@@ -11880,7 +11933,7 @@ function showTableContextMenu(table: HTMLTableElement, cell: HTMLTableCellElemen
   const rowIndex = cell.parentElement ? rows.indexOf(cell.parentElement as HTMLTableRowElement) : 0;
   const colIndex = parseInt(cell.dataset.colIndex || "0");
   tableContextMenuState = { table, targetCell: cell, rowIndex, colIndex };
-  
+
   runModalBoundary("el menú contextual de tabla", hideAllContextMenus, () => {
     closeDisplayMenu(contextMenu);
     closeDisplayMenu(bulletContextMenu);
@@ -11935,11 +11988,11 @@ function moveTableRow(table: HTMLTableElement, fromIndex: number, toIndex: numbe
 
 function moveTableColumn(table: HTMLTableElement, fromIndex: number, toIndex: number) {
   const allRows = Array.from(table.querySelectorAll("tr"));
-  
+
   allRows.forEach(row => {
     const cells = Array.from(row.querySelectorAll("th, td"));
     if (fromIndex >= cells.length || toIndex >= cells.length) return;
-    
+
     const cell = cells[fromIndex];
     if (toIndex < fromIndex) {
       row.insertBefore(cell, cells[toIndex]);
@@ -11947,19 +12000,19 @@ function moveTableColumn(table: HTMLTableElement, fromIndex: number, toIndex: nu
       row.insertBefore(cell, cells[toIndex + 1]);
     }
   });
-  
+
   updateTableColIndices(table);
 }
 
 function updateTableRowIndices(table: HTMLTableElement) {
   const thead = table.querySelector("thead");
   const tbody = table.querySelector("tbody");
-  
+
   if (thead) {
     const headerRow = thead.querySelector("tr");
     if (headerRow) headerRow.dataset.rowIndex = "0";
   }
-  
+
   if (tbody) {
     Array.from(tbody.querySelectorAll("tr")).forEach((row, index) => {
       row.dataset.rowIndex = String(index + 1);
@@ -11969,7 +12022,7 @@ function updateTableRowIndices(table: HTMLTableElement) {
 
 function updateTableColIndices(table: HTMLTableElement) {
   const allRows = Array.from(table.querySelectorAll("tr"));
-  
+
   allRows.forEach(row => {
     const cells = Array.from(row.querySelectorAll<HTMLElement>("th, td"));
     cells.forEach((cell, index) => {
@@ -11981,7 +12034,7 @@ function updateTableColIndices(table: HTMLTableElement) {
 function saveTableChanges(editor: HTMLElement) {
   const blockItem = editor.closest<HTMLElement>(".block-item");
   if (!blockItem) return;
-  
+
   const blockId = blockItem.dataset.id;
   if (!blockId) return;
 
@@ -11989,10 +12042,10 @@ function saveTableChanges(editor: HTMLElement) {
   if (!page) return;
   const location = findNodeLocation(page.blocks, blockId);
   if (!location) return;
-  
+
   const content = serializeEditorContent(editor);
   setVisibleBlockContent(location.parentList[location.index], content);
-  
+
   void vault.savePage(page);
 }
 
@@ -13863,9 +13916,8 @@ function resetFlashcardDailyProgress(): boolean {
   flashcardProgressStats.date = today;
   flashcardProgressStats.reviewsToday = 0;
   flashcardProgressStats.focusSeconds = 0;
-  flashcardProgressStats.points = 0;
   saveFlashcardProgressStats();
-  updateFlashcardProgressPanel();
+
   renderFlashcardHeatmap();
   return true;
 }
@@ -13905,16 +13957,12 @@ function loadFlashcardProgressStats(): void {
         const totalReviews = Number.isSafeInteger(candidate.totalReviews) && candidate.totalReviews! >= 0
           ? candidate.totalReviews!
           : 0;
-        const points = Number.isSafeInteger(candidate.points) && candidate.points! >= 0
-          ? candidate.points!
-          : totalReviews;
         flashcardProgressStats = {
           date: typeof candidate.date === "string" ? candidate.date : currentLocalDate(),
           reviewsToday: Number.isSafeInteger(candidate.reviewsToday) && candidate.reviewsToday! >= 0
             ? candidate.reviewsToday!
             : 0,
           totalReviews,
-          points,
           focusSeconds: Number.isSafeInteger(candidate.focusSeconds) && candidate.focusSeconds! >= 0
             ? candidate.focusSeconds!
             : 0,
@@ -13930,335 +13978,7 @@ function loadFlashcardProgressStats(): void {
   if (flashcardProgressStats.date !== currentLocalDate()) {
     resetFlashcardDailyProgress();
   }
-  updateFlashcardProgressPanel();
-}
 
-let renderedFlashcardStageKey: string | null = null;
-
-const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-
-function createSvgElement(tag: string): SVGElement {
-  return document.createElementNS(SVG_NAMESPACE, tag);
-}
-
-/** Posiciones de un racimo hexagonal compacto, ordenadas desde el centro. */
-function hexClusterPositions(count: number, spacing: number): { x: number; y: number }[] {
-  const candidates: { x: number; y: number; distance: number }[] = [];
-  const range = 4;
-  for (let q = -range; q <= range; q++) {
-    for (let s = -range; s <= range; s++) {
-      if (Math.abs(-q - s) > range) continue;
-      const x = spacing * (q + s / 2);
-      const y = spacing * (Math.sqrt(3) / 2) * s;
-      candidates.push({ x, y, distance: Math.hypot(x, y) });
-    }
-  }
-  candidates.sort((left, right) => left.distance - right.distance);
-  const selected = candidates.slice(0, count);
-  if (selected.length === 0) return [];
-  const centerX = selected.reduce((sum, point) => sum + point.x, 0) / selected.length;
-  const centerY = selected.reduce((sum, point) => sum + point.y, 0) / selected.length;
-  return selected.map(({ x, y }) => ({ x: x - centerX, y: y - centerY }));
-}
-
-function appendNucleonLabel(
-  tree: SVGElement,
-  x: number,
-  y: number,
-  radius: number,
-  symbol: string,
-  className: string
-): void {
-  const label = createSvgElement("text");
-  label.setAttribute("x", String(x));
-  label.setAttribute("y", String(y));
-  label.setAttribute("class", className);
-  label.style.fontSize = scaledFontSize(Math.max(6, radius * 1.5));
-  label.textContent = symbol;
-  tree.appendChild(label);
-}
-
-/** Estado inicial: un único protón, sin neutrones ni electrones. */
-function renderProtonStage(tree: SVGElement): void {
-  tree.setAttribute("aria-label", "Protón solitario: 1 protón, sin neutrones ni electrones");
-  const cx = 80;
-  const cy = 70;
-
-  const glow = createSvgElement("circle");
-  glow.setAttribute("cx", String(cx));
-  glow.setAttribute("cy", String(cy));
-  glow.setAttribute("r", "24");
-  glow.setAttribute("class", "atom-nucleus-glow");
-  tree.appendChild(glow);
-
-  const proton = createSvgElement("circle");
-  proton.setAttribute("cx", String(cx));
-  proton.setAttribute("cy", String(cy));
-  proton.setAttribute("r", "10");
-  proton.setAttribute("class", "atom-proton");
-  tree.appendChild(proton);
-
-  appendNucleonLabel(tree, cx, cy, 10, "+", "atom-proton-label");
-}
-
-function renderElementStage(
-  tree: SVGElement,
-  element: ChemicalElement,
-  reducedMotion: boolean
-): void {
-  const cx = 80;
-  const cy = 70;
-
-  tree.setAttribute(
-    "aria-label",
-    `Átomo de ${element.name}: ${element.z} ${element.z === 1 ? "protón" : "protones"}, ` +
-      `${element.neutrons} ${element.neutrons === 1 ? "neutrón" : "neutrones"} y ` +
-      `${element.z} ${element.z === 1 ? "electrón" : "electrones"} en órbita`
-  );
-
-  // Para elementos pesados el núcleo se representa con un máximo de 10
-  // protones y 10 neutrones para que siga siendo legible.
-  const protonCount = Math.min(element.z, 10);
-  const neutronCount = Math.min(element.neutrons, 10);
-  const nucleonCount = protonCount + neutronCount;
-
-  const glow = createSvgElement("circle");
-  glow.setAttribute("cx", String(cx));
-  glow.setAttribute("cy", String(cy));
-  glow.setAttribute("r", nucleonCount > 12 ? "27" : "24");
-  glow.setAttribute("class", "atom-nucleus-glow");
-  tree.appendChild(glow);
-
-  const spacing =
-    nucleonCount <= 1 ? 0 : nucleonCount <= 2 ? 11 : nucleonCount <= 6 ? 9.5 : nucleonCount <= 12 ? 8 : 7;
-  const particleRadius =
-    nucleonCount <= 1 ? 8 : nucleonCount <= 2 ? 5.6 : nucleonCount <= 6 ? 5 : nucleonCount <= 12 ? 4.3 : 3.5;
-  const positions = hexClusterPositions(nucleonCount, spacing);
-
-  const nucleons: { type: "proton" | "neutron" }[] = [];
-  const maxCount = Math.max(protonCount, neutronCount);
-  for (let index = 0; index < maxCount; index++) {
-    if (index < protonCount) nucleons.push({ type: "proton" });
-    if (index < neutronCount) nucleons.push({ type: "neutron" });
-  }
-
-  positions.forEach((position, index) => {
-    const nucleon = nucleons[index];
-    if (!nucleon) return;
-    const x = cx + position.x;
-    const y = cy + position.y;
-
-    const circle = createSvgElement("circle");
-    circle.setAttribute("cx", String(x));
-    circle.setAttribute("cy", String(y));
-    circle.setAttribute("r", String(particleRadius));
-    circle.setAttribute("class", nucleon.type === "proton" ? "atom-proton" : "atom-neutron");
-    tree.appendChild(circle);
-
-    if (nucleon.type === "proton") {
-      appendNucleonLabel(tree, x, y, particleRadius, "+", "atom-proton-label");
-    } else if (particleRadius >= 4.5) {
-      appendNucleonLabel(tree, x, y, particleRadius, "n", "atom-neutron-label");
-    }
-  });
-
-  const electronCount = Math.min(element.z, 14);
-  const orbitCount = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(element.z / 2))));
-  const orbits = Array.from({ length: orbitCount }, (_, index) => ({
-    rx: 40 + index * 7,
-    ry: 18 + index * 3.5,
-    angle: index * 32,
-    duration: 24 + index * 4,
-  }));
-
-  for (const orbit of orbits) {
-    const ellipse = createSvgElement("ellipse");
-    ellipse.setAttribute("cx", String(cx));
-    ellipse.setAttribute("cy", String(cy));
-    ellipse.setAttribute("rx", String(orbit.rx));
-    ellipse.setAttribute("ry", String(orbit.ry));
-    ellipse.setAttribute("class", "atom-orbit");
-    ellipse.setAttribute("transform", `rotate(${orbit.angle} ${cx} ${cy})`);
-    tree.appendChild(ellipse);
-  }
-
-  const electronsPerOrbit = new Array<number>(orbitCount).fill(0);
-  for (let index = 0; index < electronCount; index++) {
-    electronsPerOrbit[index % orbitCount] += 1;
-  }
-
-  const ellipsePath = (rx: number, ry: number): string =>
-    `M ${cx - rx} ${cy} a ${rx} ${ry} 0 1 0 ${rx * 2} 0 a ${rx} ${ry} 0 1 0 ${-rx * 2} 0`;
-
-  for (let orbitIndex = 0; orbitIndex < orbitCount; orbitIndex++) {
-    const electronTotal = electronsPerOrbit[orbitIndex];
-    if (electronTotal === 0) continue;
-
-    const orbit = orbits[orbitIndex];
-    const tiltedOrbit = createSvgElement("g");
-    tiltedOrbit.setAttribute("transform", `rotate(${orbit.angle} ${cx} ${cy})`);
-
-    for (let electronIndex = 0; electronIndex < electronTotal; electronIndex++) {
-      const electron = createSvgElement("g");
-      electron.setAttribute("class", "atom-electron");
-
-      if (reducedMotion) {
-        const angle = (electronIndex / electronTotal) * Math.PI * 2;
-        const x = cx + orbit.rx * Math.cos(angle);
-        const y = cy + orbit.ry * Math.sin(angle);
-        electron.setAttribute("transform", `translate(${x} ${y})`);
-      } else {
-        const motion = createSvgElement("animateMotion");
-        motion.setAttribute("path", ellipsePath(orbit.rx, orbit.ry));
-        motion.setAttribute("dur", `${orbit.duration}s`);
-        motion.setAttribute("begin", `${-(electronIndex / electronTotal) * orbit.duration - orbitIndex * 1.5}s`);
-        motion.setAttribute("repeatCount", "indefinite");
-        electron.appendChild(motion);
-      }
-
-      const halo = createSvgElement("circle");
-      halo.setAttribute("r", "9");
-      halo.setAttribute("class", "atom-electron-halo");
-      electron.appendChild(halo);
-
-      const body = createSvgElement("circle");
-      body.setAttribute("r", "5.2");
-      body.setAttribute("class", "atom-electron-body");
-      electron.appendChild(body);
-
-      const minus = createSvgElement("text");
-      minus.setAttribute("x", "0");
-      minus.setAttribute("y", "0");
-      minus.setAttribute("class", "atom-electron-label");
-      minus.style.fontSize = scaledFontSize(11);
-      minus.textContent = "−";
-      electron.appendChild(minus);
-
-      tiltedOrbit.appendChild(electron);
-    }
-
-    tree.appendChild(tiltedOrbit);
-  }
-}
-
-function atomRadius(element: string, explicit?: number): number {
-  if (explicit !== undefined) return explicit;
-  if (element === "H") return 7;
-  if (element === "O") return 9.5;
-  if (element === "N") return 10;
-  if (element === "P") return 10;
-  return 10.5;
-}
-
-/** Dibuja un esquema ball-and-stick de la molécula indicada. */
-function renderMoleculeStage(tree: SVGElement, molecule: MoleculeStage): void {
-  tree.setAttribute("aria-label", `Molécula: ${molecule.name} (${molecule.formula})`);
-
-  const halo = createSvgElement("circle");
-  halo.setAttribute("cx", "80");
-  halo.setAttribute("cy", "70");
-  halo.setAttribute("r", "58");
-  halo.setAttribute("class", "molecule-halo");
-  tree.appendChild(halo);
-
-  const bondLayer = createSvgElement("g");
-  bondLayer.setAttribute("class", "molecule-bonds");
-  tree.appendChild(bondLayer);
-
-  for (const bond of molecule.bonds) {
-    const start = molecule.atoms[bond.a];
-    const end = molecule.atoms[bond.b];
-    if (!start || !end) continue;
-
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const normalX = -dy / length;
-    const normalY = dx / length;
-    const order = bond.order ?? 1;
-    const offsets = order === 3 ? [-3.1, 0, 3.1] : order === 2 ? [-2.1, 2.1] : [0];
-
-    for (const offset of offsets) {
-      const line = createSvgElement("line");
-      line.setAttribute("x1", String(start.x + normalX * offset));
-      line.setAttribute("y1", String(start.y + normalY * offset));
-      line.setAttribute("x2", String(end.x + normalX * offset));
-      line.setAttribute("y2", String(end.y + normalY * offset));
-      line.setAttribute("class", "molecule-bond");
-      bondLayer.appendChild(line);
-    }
-  }
-
-  for (const atom of molecule.atoms) {
-    const radius = atomRadius(atom.el, atom.r);
-    const circle = createSvgElement("circle");
-    circle.setAttribute("cx", String(atom.x));
-    circle.setAttribute("cy", String(atom.y));
-    circle.setAttribute("r", String(radius));
-    circle.setAttribute("class", `mol-atom mol-atom-${atom.el}`);
-    tree.appendChild(circle);
-
-    if (atom.el !== "H") {
-      const label = createSvgElement("text");
-      label.setAttribute("x", String(atom.x));
-      label.setAttribute("y", String(atom.y));
-      label.setAttribute("class", `mol-atom-label mol-atom-label-${atom.el}`);
-      label.style.fontSize = scaledFontSize(Math.max(7, radius * 0.95));
-      label.textContent = atom.el;
-      tree.appendChild(label);
-    }
-  }
-}
-
-function updateFlashcardProgressTree(force = false): void {
-  const tree = flashcardGrowthTree;
-  if (!tree) return;
-
-  const points = Math.max(0, Math.floor(flashcardProgressStats.points));
-  const stage = progressStageFromPoints(points);
-  const stageKey =
-    stage.kind === "proton"
-      ? "proton"
-      : stage.kind === "element"
-        ? `element:${stage.element.z}`
-        : `molecule:${stage.molecule.id}`;
-
-  // The visual only changes when the stage changes. This also keeps the
-  // electron animation running while the Pomodoro timer updates the panel.
-  if (!force && renderedFlashcardStageKey === stageKey) return;
-  renderedFlashcardStageKey = stageKey;
-
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Un grupo escalado agranda las tres variantes (protón, elemento y
-  // molécula) sin rehacer sus coordenadas internas.
-  const content = createSvgElement("g");
-  content.setAttribute("transform", "translate(80 70) scale(1) translate(-80 -70)");
-  tree.replaceChildren();
-  tree.appendChild(content);
-
-  if (stage.kind === "proton") {
-    renderProtonStage(content);
-  } else if (stage.kind === "element") {
-    renderElementStage(content, stage.element, reducedMotion);
-  } else {
-    renderMoleculeStage(content, stage.molecule);
-  }
-  const label = content.getAttribute("aria-label");
-  if (label) tree.setAttribute("aria-label", label);
-}
-
-/** Etiqueta corta de la etapa actual para el helper de la sección. */
-function progressStageLabel(stage: ReturnType<typeof progressStageFromPoints>): string {
-  if (stage.kind === "proton") return translate("Protón");
-  if (stage.kind === "element") return `${stage.element.name} (Z=${stage.element.z})`;
-  return `${stage.molecule.formula} · ${stage.molecule.name}`;
-}
-
-function updateFlashcardProgressPanel(): void {
-  const points = Math.max(0, Math.floor(flashcardProgressStats.points));
-  const stageLabel = progressStageLabel(progressStageFromPoints(points));
-  if (flashcardPointsBadge.textContent !== stageLabel) flashcardPointsBadge.textContent = stageLabel;
-  updateFlashcardProgressTree();
 }
 
 function saveFlashcardHeatmapSettings(): void {
@@ -14691,7 +14411,7 @@ async function startPomodoro(): Promise<void> {
       flashcardProgressStats.focusSeconds += 1;
       flashcardProgressStats.totalFocusSeconds += 1;
       pomodoroPendingFocusSeconds += 1;
-      updateFlashcardProgressPanel();
+
       if (focusTotalMinutesEl) {
         focusTotalMinutesEl.textContent = String(Math.floor(flashcardProgressStats.totalFocusSeconds / 60));
       }
@@ -14761,25 +14481,6 @@ function setFlashcardFocusMode(enabled: boolean): void {
   // El botón es un icono: su título y aria-label ya se traducen con data-i18n.
   repaintMainSurface();
 }
-
-function setFlashcardProductivityVisible(visible: boolean, persist = true): void {
-  flashcardProductivityVisible = visible;
-  flashcardReviewLayout.classList.toggle("has-hidden-tools", !visible);
-  flashcardReviewTools.hidden = flashcardExplorerActive || !visible;
-  flashcardProductivityBar.hidden = flashcardExplorerActive;
-  flashcardProductivityToggle.checked = visible;
-  flashcardProductivityToggle.setAttribute(
-    "aria-label",
-    visible ? "Ocultar panel de productividad" : "Mostrar panel de productividad"
-  );
-  if (persist) localStorage.setItem(flashcardProductivityStorageKey, String(!visible));
-  repaintMainSurface();
-}
-
-flashcardProductivityToggle.addEventListener("change", () => {
-  setFlashcardProductivityVisible(flashcardProductivityToggle.checked);
-});
-setFlashcardProductivityVisible(flashcardProductivityVisible, false);
 
 flashcardFocusToggle.addEventListener("click", () => {
   setFlashcardFocusMode(!document.getElementById("app")?.classList.contains("flashcard-focus-mode"));
@@ -15064,9 +14765,7 @@ function showFlashcardPanel(showExplorer: boolean) {
   flashcardExplorerPane.hidden = !showExplorer;
   flashcardExplorerPane.closest(".flashcards-container")?.classList.toggle("is-explorer", showExplorer);
   cardProgressEl.hidden = showExplorer;
-  flashcardReviewTools.hidden = showExplorer || !flashcardProductivityVisible;
   flashcardFocusToggle.hidden = showExplorer;
-  flashcardProductivityBar.hidden = showExplorer;
   if (showExplorer) {
     renderFlashcardExplorer();
   } else {

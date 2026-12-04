@@ -1,10 +1,9 @@
 /**
  * Store compartido del Pomodoro.
  *
- * Lee y escribe `.sinnotas/progress/pomodoro-state.txt` y
- * `.sinnotas/progress/focus-stats.txt` en Tauri, y el mismo texto plano en
- * `localStorage` en la demo web. La lógica de fases, timers y UI vive fuera;
- * este módulo solo mantiene el contrato y el merge.
+ * `pomodoro-state.txt` sigue plano; las estadísticas de enfoque usan la fuente
+ * mensual `.sinnotas/progress/focus/<YYYY>/<MM>.txt`: se leen todos los meses
+ * y se escribe SOLO el presente. La demo web usa claves mensuales equivalentes.
  */
 
 import { isTauri } from "@tauri-apps/api/core";
@@ -299,13 +298,17 @@ export class PomodoroStore {
       seconds,
       completedSession,
     });
+    // SOLO el mes actual recibe escritura; nunca se reescribe un mes pasado.
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
     if (isTauri()) {
-      const merged = await writeFocusStatsCmd(serializeFocusStats(next));
+      const merged = await writeFocusStatsCmd(serializeFocusStats(next), year, month);
       const parsed = parseFocusStats(merged);
       if (!parsed.ok) throw new Error(parsed.error.message);
       this.stats = parsed.stats;
     } else {
-      this.stats = saveFocusStatsWeb(this.rootPath, next);
+      this.stats = saveFocusStatsWeb(this.rootPath, next, year, month);
     }
     this.loaded = true;
     return this.stats;

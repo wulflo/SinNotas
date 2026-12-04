@@ -165,9 +165,10 @@ export function readReviewStatsCmd(): Promise<string | null> {
   return invoke<string | null>("read_review_stats");
 }
 
-export function writeReviewStatsCmd(contents: string): Promise<string> {
+/** Guarda SOLO el mes indicado (presente en hora local del frontend). */
+export function writeReviewStatsCmd(contents: string, year: number, month: number): Promise<string> {
   assertRequired({ contents }, ["contents"]);
-  return invoke<string>("write_review_stats", { contents });
+  return invoke<string>("write_review_stats", { contents, year, month });
 }
 
 export function readReviewRingCmd(): Promise<string | null> {
@@ -183,6 +184,11 @@ export function clearReviewScopeCmd(scope: string, year: number): Promise<void> 
   return invoke("clear_review_scope", { scope, year });
 }
 
+/** Borra solo estadísticas mensuales; no toca el ring ni FSRS/Pomodoro. */
+export function clearReviewStatsScopeCmd(scope: string, year: number): Promise<void> {
+  return invoke("clear_review_stats_scope", { scope, year });
+}
+
 export function purgeReviewRingCardsCmd(cardIds: readonly string[]): Promise<string> {
   assertRequired({ cardIds }, ["cardIds"]);
   return invoke<string>("purge_review_ring_cards", { cardIds });
@@ -192,9 +198,10 @@ export function readFocusStatsCmd(): Promise<string | null> {
   return invoke<string | null>("read_focus_stats");
 }
 
-export function writeFocusStatsCmd(contents: string): Promise<string> {
+/** Guarda SOLO el mes indicado (presente en hora local del frontend). */
+export function writeFocusStatsCmd(contents: string, year: number, month: number): Promise<string> {
   assertRequired({ contents }, ["contents"]);
-  return invoke<string>("write_focus_stats", { contents });
+  return invoke<string>("write_focus_stats", { contents, year, month });
 }
 
 export function clearFocusScopeCmd(scope: string, year: number): Promise<void> {
@@ -225,4 +232,55 @@ export function queryRepetitionCardsCmd(
 ): Promise<CardIdWindow> {
   assertRequired({ query }, ["query"]);
   return invoke("query_repetition_cards", { query });
+}
+
+// ==================== Mantenimiento de progreso (F5) ====================
+
+export function listProgressFilesCmd(base: "focus" | "reviews"): Promise<string[]> {
+  return invoke<string[]>("list_progress_files_cmd", { base });
+}
+
+export function repairMonthlyStatsFileCmd(
+  base: "focus" | "reviews",
+  year: number,
+  month: number,
+  contents: string
+): Promise<void> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke("repair_monthly_stats_file", { base, year, month, contents });
+}
+
+export function repairReviewRingFileCmd(contents: string): Promise<void> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke("repair_review_ring_file", { contents });
+}
+
+// ==================== F13: ESTRUCTURA MENSUAL (aditivo) ====================
+
+export function loadFocusStatsMonthlyCmd(year: number, month: number): Promise<string | null> {
+  return invoke<string | null>("load_focus_stats_monthly", { year, month });
+}
+
+export function saveFocusStatsMonthlyCmd(year: number, month: number, contents: string): Promise<string> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<string>("save_focus_stats_monthly", { year, month, contents });
+}
+
+export function appendFocusStatsMonthlyCmd(year: number, month: number, line: string): Promise<string> {
+  assertRequired({ line }, ["line"]);
+  return invoke<string>("append_focus_stats_monthly", { year, month, line });
+}
+
+export function loadReviewStatsMonthlyCmd(year: number, month: number): Promise<string | null> {
+  return invoke<string | null>("load_review_stats_monthly", { year, month });
+}
+
+export function saveReviewStatsMonthlyCmd(year: number, month: number, contents: string): Promise<string> {
+  assertRequired({ contents }, ["contents"]);
+  return invoke<string>("save_review_stats_monthly", { year, month, contents });
+}
+
+export function appendReviewStatsMonthlyCmd(year: number, month: number, line: string): Promise<string> {
+  assertRequired({ line }, ["line"]);
+  return invoke<string>("append_review_stats_monthly", { year, month, line });
 }

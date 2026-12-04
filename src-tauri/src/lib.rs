@@ -108,6 +108,11 @@ pub trait VaultStorage: Send + Sync {
     /// la ruta siempre se valida dentro de `.sinnotas/progress`.
     async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String>;
 
+    /// Lista los archivos mensuales bajo `.sinnotas/progress/{base}/<YYYY>/<MM>.txt`.
+    /// `base` está restringido a `focus`/`reviews`; el backend filtra con
+    /// `is_valid_monthly_progress_path` antes de devolver cualquier ruta.
+    async fn list_progress_files(&self, base: &str) -> Result<Vec<String>, String>;
+
     /// Resuelve una ruta de imagen (no requiere extensión .md)
     fn resolve_image(&self, relative_path: &str) -> Result<PathBuf, String>;
 
@@ -283,7 +288,7 @@ impl VaultStorage for FsStorage {
     }
 
     async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
-        validate_legacy_progress_path(relative_path)?;
+        validate_deletable_progress_path(relative_path)?;
         let path = resolve_vault_path(&self.root, relative_path)?;
         if path.is_dir() {
             fs::remove_dir_all(&path).map_err(|error| error.to_string())?;
@@ -291,6 +296,44 @@ impl VaultStorage for FsStorage {
             fs::remove_file(&path).map_err(|error| error.to_string())?;
         }
         Ok(())
+    }
+
+    async fn list_progress_files(&self, base: &str) -> Result<Vec<String>, String> {
+        let root = monthly_base_dir(&self.root, base)?;
+        if !root.exists() {
+            return Ok(Vec::new());
+        }
+        let mut files = Vec::new();
+        for year in fs::read_dir(&root).map_err(|error| error.to_string())? {
+            let year = year.map_err(|error| error.to_string())?;
+            if !year
+                .file_type()
+                .map_err(|error| error.to_string())?
+                .is_dir()
+            {
+                continue;
+            }
+            for file in fs::read_dir(year.path()).map_err(|error| error.to_string())? {
+                let file = file.map_err(|error| error.to_string())?;
+                if !file
+                    .file_type()
+                    .map_err(|error| error.to_string())?
+                    .is_file()
+                {
+                    continue;
+                }
+                let relative = format!(
+                    ".sinnotas/progress/{base}/{}/{}",
+                    year.file_name().to_string_lossy(),
+                    file.file_name().to_string_lossy()
+                );
+                if is_valid_monthly_progress_path(&relative) {
+                    files.push(relative);
+                }
+            }
+        }
+        files.sort();
+        Ok(files)
     }
 
     /// Resuelve una ruta de imagen (no requiere extensión .md)
@@ -635,9 +678,9 @@ impl VaultStorage for SafStorage {
     }
 
     async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
-        validate_legacy_progress_path(relative_path)?;
+        validate_deletable_progress_path(relative_path)?;
         let normalized = Self::normalize_relative_path(relative_path)?;
-        // Borra archivos legacy conocidos; SAF no expone remove_dir recursivo.
+        // SAF no expone remove_dir recursivo: se borran archivos, no carpetas.
         if let Some(file_path) = self.existing_file_path(&normalized)? {
             self.android_fs()
                 .remove_file(&file_path)
@@ -645,6 +688,23 @@ impl VaultStorage for SafStorage {
             let _ = self.forget_file(&normalized);
         }
         Ok(())
+    }
+
+    async fn list_progress_files(&self, base: &str) -> Result<Vec<String>, String> {
+        if !matches!(base, "focus" | "reviews") {
+            return Err("La carpeta de progreso no es válida.".to_string());
+        }
+        self.refresh_index()?;
+        let prefix = format!(".sinnotas/progress/{base}/");
+        let files = self
+            .files
+            .lock()
+            .map_err(|_| "No se pudo actualizar el índice de la bóveda SAF.".to_string())?;
+        Ok(files
+            .keys()
+            .filter(|path| path.starts_with(&prefix) && is_valid_monthly_progress_path(path))
+            .cloned()
+            .collect())
     }
 
     fn supports_atomic_writes(&self) -> bool {
@@ -1500,7 +1560,41 @@ fn validate_legacy_progress_path(relative_path: &str) -> Result<(), String> {
     }
 }
 
+/// El borrado de mantenimiento alcanza tanto a las rutas legacy permitidas
+/// como a los archivos mensuales; nunca a rutas arbitrarias del vault.
+fn validate_deletable_progress_path(relative_path: &str) -> Result<(), String> {
+    if is_valid_monthly_progress_path(relative_path) || is_valid_monthly_year_dir(relative_path) {
+        return Ok(());
+    }
+    validate_legacy_progress_path(relative_path)
+}
+
+/// Directorio `<YYYY>` de una familia mensual, para limpiar los vacíos tras
+/// un borrado de mantenimiento.
+fn is_valid_monthly_year_dir(relative_path: &str) -> bool {
+    let rest = match relative_path
+        .strip_prefix(".sinnotas/progress/focus/")
+        .or_else(|| relative_path.strip_prefix(".sinnotas/progress/reviews/"))
+    {
+        Some(rest) => rest,
+        None => return false,
+    };
+    !rest.contains('/') && rest.len() == 4 && rest.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Directorio base de una familia mensual, siempre validado contra el vault.
+fn monthly_base_dir(root: &Path, base: &str) -> Result<PathBuf, String> {
+    if !matches!(base, "focus" | "reviews") {
+        return Err("La carpeta de progreso no es válida.".to_string());
+    }
+    resolve_vault_path(root, &format!(".sinnotas/progress/{base}"))
+}
+
 fn validate_progress_relative_path(relative_path: &str) -> Result<(), String> {
+    // Mantener rutas exactas actuales; añadir mensuales `.sinnotas/progress/{focus|reviews}/<YYYY>/<MM>.txt`.
+    if is_valid_monthly_progress_path(relative_path) {
+        return Ok(());
+    }
     if relative_path != FLASHCARD_DECKS_PATH
         && relative_path != REVIEW_STATS_PATH
         && relative_path != REVIEW_RING_PATH
@@ -1510,6 +1604,41 @@ fn validate_progress_relative_path(relative_path: &str) -> Result<(), String> {
         return Err("La ruta del archivo interno no es válida.".to_string());
     }
     Ok(())
+}
+
+/// Mes `01..12`, año 4 dígitos; sin `..`, sin `\0`, sin `://`, sin rutas absolutas.
+fn is_valid_monthly_progress_path(relative_path: &str) -> bool {
+    if relative_path.contains('\0') || relative_path.contains("://") || relative_path.contains("..")
+    {
+        return false;
+    }
+    let rest = match relative_path
+        .strip_prefix(".sinnotas/progress/focus/")
+        .or_else(|| relative_path.strip_prefix(".sinnotas/progress/reviews/"))
+    {
+        Some(r) => r,
+        None => return false,
+    };
+    let parts: Vec<&str> = rest.split('/').collect();
+    if parts.len() != 2 {
+        return false;
+    }
+    let year = parts[0];
+    let file = parts[1];
+    if year.len() != 4 || !year.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let month_txt = match file.strip_suffix(".txt") {
+        Some(m) => m,
+        None => return false,
+    };
+    if month_txt.len() != 2 || !month_txt.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    match month_txt.parse::<u32>() {
+        Ok(m) => (1..=12).contains(&m),
+        Err(_) => false,
+    }
 }
 
 /// Resuelve una ruta de nota dentro del vault, exigiendo que sea un archivo `.md`
@@ -3655,8 +3784,8 @@ fn group_review_entries_by_month(contents: &str) -> Result<BTreeMap<String, Stri
         .collect()
 }
 
-/// Mes local actual (YYYY-MM) calculado sin dependencias de fecha.
-#[cfg(test)]
+/// Mes actual (YYYY-MM) calculado sin dependencias de fecha. Se usa para
+/// acotar las escrituras mensuales al presente; el frontend pasa su mes local.
 fn current_year_month() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -3769,31 +3898,59 @@ fn cancel_legacy_review_logs() {
     legacy_review_purge::cancel();
 }
 
-/// Lee `.sinnotas/progress/review-stats.txt` sin interpretarlo en el backend.
+/// Fuente única de las estadísticas de repaso: todos los archivos
+/// `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` fusionados. No lee el plano.
 #[tauri::command]
 async fn read_review_stats(state: tauri::State<'_, ActiveVault>) -> Result<Option<String>, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    storage.read_progress_file(REVIEW_STATS_PATH).await
+    merge_monthly_stats_in_storage(
+        storage.as_ref(),
+        "reviews",
+        review_stats::merge_text,
+        MAX_REVIEW_STATS_BYTES,
+    )
+    .await
 }
 
-/// Fusiona y escribe las estadísticas de repaso; el merge es idempotente.
+/// Escribe SOLO el mes indicado (el presente en hora local del frontend). Los
+/// meses pasados no se reescriben y el archivo plano ya no se usa.
 #[tauri::command]
 async fn write_review_stats(
     contents: String,
+    year: i32,
+    month: i32,
     state: tauri::State<'_, ActiveVault>,
 ) -> Result<String, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    let existing = storage.read_progress_file(REVIEW_STATS_PATH).await?;
-    let merged = review_stats::merge_text(existing.as_deref(), &contents)?;
-    if merged.len() > MAX_REVIEW_STATS_BYTES {
-        return Err("Las estadísticas de repaso superan el límite permitido.".to_string());
-    }
-    storage
-        .write_progress_file(REVIEW_STATS_PATH, &merged)
-        .await?;
-    Ok(merged)
+    write_monthly_stats_in_storage(
+        storage.as_ref(),
+        "reviews",
+        year,
+        month,
+        &contents,
+        |raw, month_key| {
+            let stats = review_stats::parse(raw)?;
+            let days = stats
+                .days
+                .into_iter()
+                .filter(|day| day.date.starts_with(month_key))
+                .collect();
+            review_stats::serialize(&review_stats::ReviewStats { days })
+        },
+        MAX_REVIEW_STATS_BYTES,
+    )
+    .await?;
+    // Mismo tipo que antes: devuelve la vista unificada tras la escritura.
+    Ok(merge_monthly_stats_in_storage(
+        storage.as_ref(),
+        "reviews",
+        review_stats::merge_text,
+        MAX_REVIEW_STATS_BYTES,
+    )
+    .await?
+    .unwrap_or_default())
 }
 
 /// Lee `.sinnotas/progress/review-ring.txt`.
@@ -3804,7 +3961,7 @@ async fn read_review_ring(state: tauri::State<'_, ActiveVault>) -> Result<Option
     storage.read_progress_file(REVIEW_RING_PATH).await
 }
 
-/// Fusiona y escribe el ring de deshacer/rehacer (máximo 100 eventos).
+/// Fusiona y escribe el ring de deshacer/rehacer (máximo 10 eventos).
 #[tauri::command]
 async fn write_review_ring(
     contents: String,
@@ -3836,22 +3993,13 @@ async fn clear_review_scope(
 }
 
 /// F6.5: borra solo `.sinnotas/progress/`; no modifica notas ni propiedades FSRS.
+/// Las stats mensuales se BORRAN por ámbito; nunca se reescribe un mes pasado.
 async fn clear_review_scope_in_storage(
     storage: &dyn VaultStorage,
     scope: &str,
     year: i32,
 ) -> Result<(), String> {
-    let stats = review_stats::parse(
-        storage
-            .read_progress_file(REVIEW_STATS_PATH)
-            .await?
-            .as_deref()
-            .unwrap_or(""),
-    )?;
-    let stats = review_stats::filter_scope(&stats, scope, year)?;
-    storage
-        .write_progress_file(REVIEW_STATS_PATH, &review_stats::serialize(&stats)?)
-        .await?;
+    delete_monthly_scope_in_storage(storage, "reviews", scope, year).await?;
 
     let ring = review_ring::parse(
         storage
@@ -3865,6 +4013,18 @@ async fn clear_review_scope_in_storage(
         .write_progress_file(REVIEW_RING_PATH, &review_ring::serialize(&ring)?)
         .await?;
     Ok(())
+}
+
+/// Borra solo estadísticas de repaso (sin tocar el ring ni FSRS/Pomodoro).
+#[tauri::command]
+async fn clear_review_stats_scope(
+    scope: String,
+    year: i32,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<(), String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    delete_monthly_scope_in_storage(storage.as_ref(), "reviews", &scope, year).await
 }
 
 /// Purga del ring los eventos de tarjetas cuyo FSRS se ha reiniciado.
@@ -3898,34 +4058,60 @@ async fn purge_review_ring_cards_in_storage(
     Ok(serialized)
 }
 
-/// Lee `.sinnotas/progress/focus-stats.txt`.
+/// Fuente única de las estadísticas de enfoque: todos los archivos
+/// `.sinnotas/progress/focus/<YYYY>/<MM>.txt` fusionados. No lee el plano.
 #[tauri::command]
 async fn read_focus_stats(state: tauri::State<'_, ActiveVault>) -> Result<Option<String>, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    storage.read_progress_file(FOCUS_STATS_PATH).await
+    merge_monthly_stats_in_storage(
+        storage.as_ref(),
+        "focus",
+        pomodoro_stats::merge_text,
+        MAX_FOCUS_STATS_BYTES,
+    )
+    .await
 }
 
-/// Fusiona y escribe las estadísticas de enfoque.
+/// Escribe SOLO el mes indicado; los meses pasados quedan intactos.
 #[tauri::command]
 async fn write_focus_stats(
     contents: String,
+    year: i32,
+    month: i32,
     state: tauri::State<'_, ActiveVault>,
 ) -> Result<String, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    let existing = storage.read_progress_file(FOCUS_STATS_PATH).await?;
-    let merged = pomodoro_stats::merge_text(existing.as_deref(), &contents)?;
-    if merged.len() > MAX_FOCUS_STATS_BYTES {
-        return Err("Las estadísticas de enfoque superan el límite permitido.".to_string());
-    }
-    storage
-        .write_progress_file(FOCUS_STATS_PATH, &merged)
-        .await?;
-    Ok(merged)
+    write_monthly_stats_in_storage(
+        storage.as_ref(),
+        "focus",
+        year,
+        month,
+        &contents,
+        |raw, month_key| {
+            let stats = pomodoro_stats::parse(raw)?;
+            let days = stats
+                .days
+                .into_iter()
+                .filter(|day| day.date.starts_with(month_key))
+                .collect();
+            pomodoro_stats::serialize(&pomodoro_stats::FocusStats { days })
+        },
+        MAX_FOCUS_STATS_BYTES,
+    )
+    .await?;
+    Ok(merge_monthly_stats_in_storage(
+        storage.as_ref(),
+        "focus",
+        pomodoro_stats::merge_text,
+        MAX_FOCUS_STATS_BYTES,
+    )
+    .await?
+    .unwrap_or_default())
 }
 
-/// Borra las estadísticas de enfoque según el ámbito.
+/// Borra las estadísticas de enfoque mensuales según el ámbito.
 #[tauri::command]
 async fn clear_focus_scope(
     scope: String,
@@ -3934,18 +4120,7 @@ async fn clear_focus_scope(
 ) -> Result<(), String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    let stats = pomodoro_stats::parse(
-        storage
-            .read_progress_file(FOCUS_STATS_PATH)
-            .await?
-            .as_deref()
-            .unwrap_or(""),
-    )?;
-    let stats = pomodoro_stats::filter_scope(&stats, &scope, year)?;
-    storage
-        .write_progress_file(FOCUS_STATS_PATH, &pomodoro_stats::serialize(&stats)?)
-        .await?;
-    Ok(())
+    delete_monthly_scope_in_storage(storage.as_ref(), "focus", &scope, year).await
 }
 
 /// Lee el estado compartido del Pomodoro.
@@ -5501,10 +5676,22 @@ pub fn run() {
             read_review_ring,
             write_review_ring,
             clear_review_scope,
+            clear_review_stats_scope,
             purge_review_ring_cards,
             read_focus_stats,
             write_focus_stats,
             clear_focus_scope,
+            // Mantenimiento: solo reescribe archivos ya regenerados y validados.
+            list_progress_files_cmd,
+            repair_monthly_stats_file,
+            repair_review_ring_file,
+            // Mensual: navegación puntual; la fuente son read/write_*_stats.
+            load_focus_stats_monthly,
+            save_focus_stats_monthly,
+            append_focus_stats_monthly,
+            load_review_stats_monthly,
+            save_review_stats_monthly,
+            append_review_stats_monthly,
             read_pomodoro_state,
             write_pomodoro_state,
             purge_legacy_review_logs,
@@ -5586,8 +5773,15 @@ mod tests {
                 hours,
             }],
         };
+        let current_month = ".sinnotas/progress/reviews/2026/12.txt";
+        let past_month = ".sinnotas/progress/reviews/2025/11.txt";
+        let serialized = review_stats::serialize(&stats).unwrap();
         storage
-            .write_progress_file(REVIEW_STATS_PATH, &review_stats::serialize(&stats).unwrap())
+            .write_progress_file(current_month, &serialized)
+            .await
+            .unwrap();
+        storage
+            .write_progress_file(past_month, &serialized)
             .await
             .unwrap();
 
@@ -5620,18 +5814,21 @@ mod tests {
         // FSRS/nota intacta.
         assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
 
-        let stats_after = review_stats::parse(
+        assert!(
             storage
-                .read_progress_file(REVIEW_STATS_PATH)
+                .read_progress_file(current_month)
                 .await
                 .unwrap()
-                .as_deref()
-                .unwrap_or(""),
-        )
-        .unwrap();
+                .is_none(),
+            "el ámbito current borra el mes del año pedido"
+        );
         assert!(
-            stats_after.days.is_empty(),
-            "borrar el año conserva otros años; aquí no queda nada"
+            storage
+                .read_progress_file(past_month)
+                .await
+                .unwrap()
+                .is_some(),
+            "borrar el año conserva otros años"
         );
         let ring_after = review_ring::parse(
             storage
@@ -7716,5 +7913,590 @@ mod tests {
         assert_eq!(entries[1].targets, vec!["A"]);
 
         fs::remove_dir_all(root).ok();
+    }
+}
+
+// ==================== F13: ESTRUCTURA MENSUAL DE STATS ====================
+
+/// Lee todos los archivos mensuales de una familia y devuelve el texto unificado
+/// con el merge por dispositivo/fecha/hora. `None` si no existe ningún archivo.
+///
+/// Es la única fuente de verdad de `read_review_stats`/`read_focus_stats`: el
+/// archivo plano ya no se lee. Un archivo corrupto produce error (no se
+/// reescribe) para que el mantenimiento pueda repararlo honestamente.
+async fn merge_monthly_stats_in_storage(
+    storage: &dyn VaultStorage,
+    base: &str,
+    merge_text: fn(Option<&str>, &str) -> Result<String, String>,
+    max_bytes: usize,
+) -> Result<Option<String>, String> {
+    let mut merged: Option<String> = None;
+    for path in storage.list_progress_files(base).await? {
+        let Some(raw) = storage.read_progress_file(&path).await? else {
+            continue;
+        };
+        if raw.trim().is_empty() {
+            continue;
+        }
+        merged = Some(match merged {
+            None => raw,
+            Some(current) => merge_text(Some(&current), &raw)?,
+        });
+    }
+    if let Some(ref output) = merged {
+        if output.len() > max_bytes {
+            return Err("Las estadísticas mensuales superan el límite permitido.".to_string());
+        }
+    }
+    Ok(merged)
+}
+
+/// Escribe solo el mes indicado, con el subconjunto de días de ese mes. Los
+/// demás meses quedan intactos: pasado inmutable, presente sobrescribible.
+async fn write_monthly_stats_in_storage<F>(
+    storage: &dyn VaultStorage,
+    base: &str,
+    year: i32,
+    month: i32,
+    contents: &str,
+    filter_and_serialize: F,
+    max_bytes: usize,
+) -> Result<String, String>
+where
+    F: FnOnce(&str, &str) -> Result<String, String>,
+{
+    let path = monthly_progress_path(base, year, month)?;
+    let month_key = format!("{year:04}-{month:02}");
+    let output = filter_and_serialize(contents, &month_key)?;
+    if output.len() > max_bytes {
+        return Err("Las estadísticas mensuales superan el límite permitido.".to_string());
+    }
+    storage.write_progress_file(&path, &output).await?;
+    Ok(output)
+}
+
+/// Borra los archivos mensuales afectados por un ámbito de mantenimiento.
+/// Nunca reescribe un mes pasado: solo los elimina.
+async fn delete_monthly_scope_in_storage(
+    storage: &dyn VaultStorage,
+    base: &str,
+    scope: &str,
+    year: i32,
+) -> Result<(), String> {
+    if !matches!(scope, "all" | "previous" | "current") {
+        return Err("Ámbito de borrado inválido.".to_string());
+    }
+    let mut years = std::collections::BTreeSet::new();
+    for path in storage.list_progress_files(base).await? {
+        let Some(year_text) = path.split('/').nth(3) else {
+            continue;
+        };
+        let Ok(file_year) = year_text.parse::<i32>() else {
+            continue;
+        };
+        let delete = match scope {
+            "all" => true,
+            "previous" => file_year < year,
+            "current" => file_year == year,
+            _ => false,
+        };
+        if delete {
+            storage.delete_progress_path(&path).await?;
+            years.insert(year_text.to_string());
+        }
+    }
+    // Los directorios de año que quedan vacíos se eliminan si el storage lo permite.
+    for year_text in years {
+        let dir = format!(".sinnotas/progress/{base}/{year_text}");
+        let _ = storage.delete_progress_path(&dir).await;
+    }
+    Ok(())
+}
+
+/// `.sinnotas/progress/{focus|reviews}/<YYYY>/<MM>.txt`. Mes 01..12, año 4 dígitos.
+fn monthly_progress_path(base: &str, year: i32, month: i32) -> Result<String, String> {
+    if year < 0 || !(1..=12).contains(&month) {
+        return Err("Año/mes de progreso mensual inválido.".to_string());
+    }
+    Ok(format!(
+        ".sinnotas/progress/{base}/{year:04}/{month:02}.txt"
+    ))
+}
+
+/// Mantenimiento: lista archivos mensuales para detectar sintaxis rota.
+#[tauri::command]
+async fn list_progress_files_cmd(
+    base: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Vec<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    storage.list_progress_files(&base).await
+}
+
+/// Mantenimiento: reescribe EXACTAMENTE un archivo mensual ya regenerado.
+/// No mergea: es la reparación de sintaxis, no una escritura normal.
+#[tauri::command]
+async fn repair_monthly_stats_file(
+    base: String,
+    year: i32,
+    month: i32,
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<(), String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let path = monthly_progress_path(&base, year, month)?;
+    let (parsed_ok, limit) = match base.as_str() {
+        "reviews" => (
+            review_stats::parse(&contents).is_ok(),
+            MAX_REVIEW_STATS_BYTES,
+        ),
+        "focus" => (
+            pomodoro_stats::parse(&contents).is_ok(),
+            MAX_FOCUS_STATS_BYTES,
+        ),
+        _ => return Err("La carpeta de progreso no es válida.".to_string()),
+    };
+    if !parsed_ok {
+        return Err("El contenido regenerado no es válido.".to_string());
+    }
+    if contents.len() > limit {
+        return Err("Las estadísticas mensuales superan el límite permitido.".to_string());
+    }
+    storage.write_progress_file(&path, &contents).await
+}
+
+/// Mantenimiento: reescribe EXACTAMENTE el ring regenerado (≤10 eventos).
+#[tauri::command]
+async fn repair_review_ring_file(
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<(), String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    if !review_ring::parse(&contents).is_ok() {
+        return Err("El ring regenerado no es válido.".to_string());
+    }
+    if contents.len() > MAX_REVIEW_RING_BYTES {
+        return Err("El ring de repasos supera el límite permitido.".to_string());
+    }
+    storage
+        .write_progress_file(REVIEW_RING_PATH, &contents)
+        .await
+}
+
+/// Los comandos de escritura puntual solo alcanzan el mes presente; el pasado
+/// es inmutable y las escrituras normales van por `write_*_stats`.
+fn current_month_progress_path(base: &str, year: i32, month: i32) -> Result<String, String> {
+    let path = monthly_progress_path(base, year, month)?;
+    if format!("{year:04}-{month:02}") != current_year_month() {
+        return Err("Solo se puede escribir el mes actual.".to_string());
+    }
+    Ok(path)
+}
+
+#[tauri::command]
+async fn load_focus_stats_monthly(
+    year: i32,
+    month: i32,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Option<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let path = monthly_progress_path("focus", year, month)?;
+    storage.read_progress_file(&path).await
+}
+
+#[tauri::command]
+async fn save_focus_stats_monthly(
+    year: i32,
+    month: i32,
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let path = current_month_progress_path("focus", year, month)?;
+    let existing = storage.read_progress_file(&path).await?;
+    let merged = pomodoro_stats::merge_text(existing.as_deref(), &contents)?;
+    if merged.len() > MAX_FOCUS_STATS_BYTES {
+        return Err("Las estadísticas de enfoque superan el límite permitido.".to_string());
+    }
+    storage.write_progress_file(&path, &merged).await?;
+    Ok(merged)
+}
+
+#[tauri::command]
+async fn append_focus_stats_monthly(
+    year: i32,
+    month: i32,
+    line: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let path = current_month_progress_path("focus", year, month)?;
+    let existing = storage.read_progress_file(&path).await?;
+    let incoming = format!("{}\n{}\n", pomodoro_stats::HEADER, line);
+    let merged = pomodoro_stats::merge_text(existing.as_deref(), &incoming)?;
+    if merged.len() > MAX_FOCUS_STATS_BYTES {
+        return Err("Las estadísticas de enfoque superan el límite permitido.".to_string());
+    }
+    storage.write_progress_file(&path, &merged).await?;
+    Ok(merged)
+}
+
+#[tauri::command]
+async fn load_review_stats_monthly(
+    year: i32,
+    month: i32,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Option<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let path = monthly_progress_path("reviews", year, month)?;
+    storage.read_progress_file(&path).await
+}
+
+#[tauri::command]
+async fn save_review_stats_monthly(
+    year: i32,
+    month: i32,
+    contents: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let path = current_month_progress_path("reviews", year, month)?;
+    let existing = storage.read_progress_file(&path).await?;
+    let merged = review_stats::merge_text(existing.as_deref(), &contents)?;
+    if merged.len() > MAX_REVIEW_STATS_BYTES {
+        return Err("Las estadísticas de repaso superan el límite permitido.".to_string());
+    }
+    storage.write_progress_file(&path, &merged).await?;
+    Ok(merged)
+}
+
+#[tauri::command]
+async fn append_review_stats_monthly(
+    year: i32,
+    month: i32,
+    line: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let path = current_month_progress_path("reviews", year, month)?;
+    let existing = storage.read_progress_file(&path).await?;
+    let incoming = format!("{}\n{}\n", review_stats::HEADER, line);
+    let merged = review_stats::merge_text(existing.as_deref(), &incoming)?;
+    if merged.len() > MAX_REVIEW_STATS_BYTES {
+        return Err("Las estadísticas de repaso superan el límite permitido.".to_string());
+    }
+    storage.write_progress_file(&path, &merged).await?;
+    Ok(merged)
+}
+
+// ==================== F13 runtime proof: comando → storage → ficheiro mensal ====================
+#[cfg(test)]
+mod f13_monthly_runtime_tests {
+    use super::*;
+
+    fn tmp_vault(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sinnotas-f13-{}-{}", name, uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[tokio::test]
+    async fn f13_monthly_review_storage_roundtrip_creates_files() {
+        let root = tmp_vault("review");
+        let storage = FsStorage::new(root.clone(), "test".into(), "test".into());
+
+        // 1) mesmo cálculo de ruta que o #[tauri::command]
+        let path = monthly_progress_path("reviews", 2026, 1).unwrap();
+        assert_eq!(path, ".sinnotas/progress/reviews/2026/01.txt");
+        assert!(is_valid_monthly_progress_path(&path));
+        // misma validación que validate_progress_relative_path usa internamente
+        storage
+            .write_progress_file(&path, "SINNOTAS-REVIEW-STATS:v1\n")
+            .await
+            .unwrap();
+
+        let monthly_file = root.join(".sinnotas/progress/reviews/2026/01.txt");
+        assert!(
+            monthly_file.exists(),
+            "crea .sinnotas/progress/reviews/2026/01.txt"
+        );
+        let on_disk = std::fs::read_to_string(&monthly_file).unwrap();
+        assert!(on_disk.contains("SINNOTAS-REVIEW-STATS:v1"));
+
+        // roundtrip de leitura
+        let loaded = storage.read_progress_file(&path).await.unwrap();
+        assert!(loaded.is_some());
+
+        // 2) merge aditivo del comando append/save
+        let mut hours = vec![review_stats::HourCounts::default(); review_stats::HOURS];
+        hours[1] = review_stats::HourCounts {
+            applied: 1,
+            undone: 0,
+        };
+        let stats = review_stats::ReviewStats {
+            days: vec![review_stats::DayStats {
+                date: "2026-01-15".to_string(),
+                device_id: "dev-a".to_string(),
+                applied: 1,
+                undone: 0,
+                hours,
+            }],
+            ..Default::default()
+        };
+        let incoming = review_stats::serialize(&stats).unwrap();
+        let merged = review_stats::merge_text(loaded.as_deref(), &incoming).unwrap();
+        storage.write_progress_file(&path, &merged).await.unwrap();
+        let disk2 = std::fs::read_to_string(&monthly_file).unwrap();
+        assert!(disk2.contains("2026-01-15|dev-a|1|0"));
+
+        // 3) validación rechaza inválidos; plano intacto
+        assert!(!is_valid_monthly_progress_path(
+            ".sinnotas/progress/reviews/2026/13.txt"
+        ));
+        assert!(!is_valid_monthly_progress_path(
+            ".sinnotas/progress/reviews/2026/../2026/01.txt"
+        ));
+        assert!(
+            !root.join(".sinnotas/progress/review-stats.txt").exists(),
+            "no toca el archivo plano"
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn f13_monthly_focus_storage_roundtrip_creates_files() {
+        let root = tmp_vault("focus");
+        let storage = FsStorage::new(root.clone(), "test".into(), "test".into());
+
+        let path = monthly_progress_path("focus", 2026, 1).unwrap();
+        assert_eq!(path, ".sinnotas/progress/focus/2026/01.txt");
+
+        let parts: Vec<String> = (0..24).map(|i| format!("{i}/0")).collect();
+        let incoming = format!(
+            "SINNOTAS-FOCUS-STATS:v1\n2026-01-15|dev-a|0|1|{}\n",
+            parts.join(",")
+        );
+        let merged = pomodoro_stats::merge_text(None, &incoming).unwrap();
+        storage.write_progress_file(&path, &merged).await.unwrap();
+
+        let monthly_file = root.join(".sinnotas/progress/focus/2026/01.txt");
+        assert!(
+            monthly_file.exists(),
+            "crea .sinnotas/progress/focus/2026/01.txt"
+        );
+        assert!(std::fs::read_to_string(&monthly_file)
+            .unwrap()
+            .contains("SINNOTAS-FOCUS-STATS:v1"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // F13: los 6 #[tauri::command] están registrados en invoke_handler.
+    #[test]
+    fn f13_monthly_commands_registered() {
+        let src = include_str!("lib.rs");
+        for name in [
+            "load_focus_stats_monthly",
+            "save_focus_stats_monthly",
+            "append_focus_stats_monthly",
+            "load_review_stats_monthly",
+            "save_review_stats_monthly",
+            "append_review_stats_monthly",
+        ] {
+            assert!(
+                src.contains(&format!("async fn {name}")),
+                "falta comando {name}"
+            );
+            assert!(
+                src.contains(&format!("            {name},")),
+                "no registrado en invoke_handler: {name}"
+            );
+        }
+    }
+}
+
+// ==================== F4: fuente mensual única + pasado inmutable ====================
+#[cfg(test)]
+mod f4_monthly_source_tests {
+    use super::*;
+
+    fn tmp_vault(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sinnotas-f4-{}-{}", name, uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn stats_file(date: &str, applied: u64) -> String {
+        let mut hours = vec![review_stats::HourCounts::default(); review_stats::HOURS];
+        hours[9] = review_stats::HourCounts { applied, undone: 0 };
+        review_stats::serialize(&review_stats::ReviewStats {
+            days: vec![review_stats::DayStats {
+                date: date.to_string(),
+                device_id: "dev-a".to_string(),
+                applied,
+                undone: 0,
+                hours,
+            }],
+        })
+        .unwrap()
+    }
+
+    fn filter_review_month(raw: &str, month_key: &str) -> Result<String, String> {
+        let stats = review_stats::parse(raw)?;
+        let days = stats
+            .days
+            .into_iter()
+            .filter(|day| day.date.starts_with(month_key))
+            .collect();
+        review_stats::serialize(&review_stats::ReviewStats { days })
+    }
+
+    /// La fuente son todos los mensuales; el archivo plano se ignora por completo.
+    #[tokio::test]
+    async fn read_merges_every_monthly_file_and_ignores_flat() {
+        let root = tmp_vault("read");
+        let storage = FsStorage::new(root.clone(), "f4".into(), "f4".into());
+        storage
+            .write_progress_file(
+                ".sinnotas/progress/reviews/2025/11.txt",
+                &stats_file("2025-11-03", 1),
+            )
+            .await
+            .unwrap();
+        storage
+            .write_progress_file(
+                ".sinnotas/progress/reviews/2026/12.txt",
+                &stats_file("2026-12-03", 2),
+            )
+            .await
+            .unwrap();
+        storage
+            .write_progress_file(REVIEW_STATS_PATH, &stats_file("2024-01-03", 9))
+            .await
+            .unwrap();
+
+        let merged = merge_monthly_stats_in_storage(
+            &storage,
+            "reviews",
+            review_stats::merge_text,
+            MAX_REVIEW_STATS_BYTES,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let stats = review_stats::parse(&merged).unwrap();
+        assert_eq!(stats.days.len(), 2);
+        assert!(stats.days.iter().any(|day| day.date == "2025-11-03"));
+        assert!(stats.days.iter().any(|day| day.date == "2026-12-03"));
+        assert!(
+            !stats.days.iter().any(|day| day.date == "2024-01-03"),
+            "el plano no es fuente"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Escribir el mes actual no altera meses pasados ni crea el plano.
+    #[tokio::test]
+    async fn write_only_overwrites_the_target_month() {
+        let root = tmp_vault("write");
+        let storage = FsStorage::new(root.clone(), "f4".into(), "f4".into());
+        let past = ".sinnotas/progress/reviews/2025/11.txt";
+        let present = ".sinnotas/progress/reviews/2026/12.txt";
+        let before_past = stats_file("2025-11-03", 1);
+        storage
+            .write_progress_file(past, &before_past)
+            .await
+            .unwrap();
+        let incoming = review_stats::merge_text(
+            Some(&stats_file("2025-11-03", 1)),
+            &stats_file("2026-12-03", 2),
+        )
+        .unwrap();
+
+        write_monthly_stats_in_storage(
+            &storage,
+            "reviews",
+            2026,
+            12,
+            &incoming,
+            filter_review_month,
+            MAX_REVIEW_STATS_BYTES,
+        )
+        .await
+        .unwrap();
+
+        let written = storage.read_progress_file(present).await.unwrap().unwrap();
+        assert!(written.contains("2026-12-03"));
+        assert!(!written.contains("2025-11-03"));
+        assert_eq!(
+            storage.read_progress_file(past).await.unwrap().unwrap(),
+            before_past,
+            "el mes pasado no se reescribe"
+        );
+        assert!(
+            storage
+                .read_progress_file(REVIEW_STATS_PATH)
+                .await
+                .unwrap()
+                .is_none(),
+            "no se crea el plano"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Borrar por ámbito elimina meses; no reescribe los que sobreviven.
+    #[tokio::test]
+    async fn scope_delete_removes_only_matching_months() {
+        let root = tmp_vault("scope");
+        let storage = FsStorage::new(root.clone(), "f4".into(), "f4".into());
+        for path in [
+            ".sinnotas/progress/reviews/2024/05.txt",
+            ".sinnotas/progress/reviews/2025/11.txt",
+            ".sinnotas/progress/reviews/2026/12.txt",
+        ] {
+            storage
+                .write_progress_file(path, &stats_file("2024-05-03", 1))
+                .await
+                .unwrap();
+        }
+
+        delete_monthly_scope_in_storage(&storage, "reviews", "previous", 2026)
+            .await
+            .unwrap();
+
+        assert!(storage
+            .read_progress_file(".sinnotas/progress/reviews/2024/05.txt")
+            .await
+            .unwrap()
+            .is_none());
+        assert!(storage
+            .read_progress_file(".sinnotas/progress/reviews/2025/11.txt")
+            .await
+            .unwrap()
+            .is_none());
+        assert!(storage
+            .read_progress_file(".sinnotas/progress/reviews/2026/12.txt")
+            .await
+            .unwrap()
+            .is_some());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn point_writes_reject_past_months() {
+        assert!(current_month_progress_path("reviews", 2000, 1).is_err());
+        assert!(current_month_progress_path("focus", 2026, 13).is_err());
     }
 }

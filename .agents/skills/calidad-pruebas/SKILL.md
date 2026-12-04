@@ -13,9 +13,9 @@ Propósito: que cada cambio tenga una prueba que guarde una invariante real y qu
 
 ```bash
 npx tsc --noEmit
-npm test                 # 846 pruebas / 103 archivos en la última verificación (2026-12-01)
+npm test                 # 1011 pruebas / 123 archivos (verificación actual)
 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 129 pasadas + 1 ignorada; 2 smoke de perf condicionados a SINNOTAS_PERF_VAULT
+cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 170 pasadas + 1 ignorada; 2 smoke de perf condicionados a SINNOTAS_PERF_VAULT
 cargo fmt --all -- --check                                        # limpio; `cargo fmt --all` para reordenar
 git diff --check
 ```

@@ -48,6 +48,11 @@ const HISTORICAL = new Set([
   "image-block-failed",
   "heatmap-cell",
   "index.html",
+  // Eliminados en FASE 5 (átomo de progreso).
+  // Eliminado en FASE 4 (sin espejo mensual).
+  "mirrorMonthly",
+  "periodic-elements.ts",
+  "periodic-elements.test.ts",
   "#image-occlusion-viewport",
   ".is-review-occlusion",
   ".agents",

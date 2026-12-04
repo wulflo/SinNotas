@@ -1,13 +1,20 @@
 import type { PageData } from "../types";
 import { fold } from "../store/content-search";
+import { pagePropertyValue } from "./all-pages-properties";
 
 /**
  * Claves de ordenación de la vista "Todas las páginas". Se guardan como
  * `clave-dirección` para que el valor pueda venir directamente del `<select>`.
+ *
+ * Además de las columnas integradas (`updated`, `title`), las propiedades
+ * creadas son ordenables alfabéticamente con clave `property:<clave>`.
  */
-export type AllPagesSortKey = "updated" | "title";
+export type AllPagesSortKey = "updated" | "title" | `property:${string}`;
 export type AllPagesSortDirection = "asc" | "desc";
 export type AllPagesSort = `${AllPagesSortKey}-${AllPagesSortDirection}`;
+
+/** Prefijo de las claves de propiedad creada dentro de `AllPagesSortKey`. */
+export const ALL_PAGES_PROPERTY_SORT_PREFIX = "property:";
 
 export const ALL_PAGES_SORT_VALUES: readonly AllPagesSort[] = [
   "updated-desc",
@@ -16,8 +23,16 @@ export const ALL_PAGES_SORT_VALUES: readonly AllPagesSort[] = [
   "title-desc",
 ];
 
+/** `clave-dirección`: la clave puede contener `-`, la dirección es el sufijo. */
+const SORT_PATTERN = /^(.*)-(asc|desc)$/;
+const PROPERTY_SORT_PATTERN = /^property:(.+)-(asc|desc)$/;
+
 export function isAllPagesSort(value: unknown): value is AllPagesSort {
-  return typeof value === "string" && (ALL_PAGES_SORT_VALUES as readonly string[]).includes(value);
+  if (typeof value !== "string") return false;
+  if ((ALL_PAGES_SORT_VALUES as readonly string[]).includes(value)) return true;
+  // Propiedad creada: `property:<clave>-asc` / `property:<clave>-desc`.
+  const match = PROPERTY_SORT_PATTERN.exec(value);
+  return match !== null && match[1].trim() !== "";
 }
 
 export function parseAllPagesSort(value: unknown): {
@@ -25,11 +40,19 @@ export function parseAllPagesSort(value: unknown): {
   direction: AllPagesSortDirection;
 } {
   const sort = isAllPagesSort(value) ? value : "updated-desc";
-  const separator = sort.lastIndexOf("-");
+  const match = SORT_PATTERN.exec(sort);
+  if (!match) return { key: "updated", direction: "desc" };
   return {
-    key: sort.slice(0, separator) as AllPagesSortKey,
-    direction: sort.slice(separator + 1) as AllPagesSortDirection,
+    key: match[1] as AllPagesSortKey,
+    direction: match[2] as AllPagesSortDirection,
   };
+}
+
+/** Clave de propiedad creada si el orden es alfabético por propiedad. */
+export function propertyKeyFromSortKey(key: AllPagesSortKey): string | null {
+  return key.startsWith(ALL_PAGES_PROPERTY_SORT_PREFIX)
+    ? key.slice(ALL_PAGES_PROPERTY_SORT_PREFIX.length)
+    : null;
 }
 
 /** Título visible de la página (los diarios muestran su fecha formateada). */
@@ -48,6 +71,22 @@ export function nextAllPagesSort(
   const nextDirection: AllPagesSortDirection =
     currentKey === key && direction === "asc" ? "desc" : "asc";
   return `${key}-${nextDirection}` as AllPagesSort;
+}
+
+/**
+ * Ciclo de una columna de propiedad creada: apagado → alfabético A→Z →
+ * alfabético Z→A → apagado. `null` significa «desactivar el orden»; el
+ * llamador vuelve al orden por defecto. Así la opción se habilita o
+ * desactiva pulsando la propiedad padre.
+ */
+export function nextPropertySort(
+  current: AllPagesSort,
+  key: AllPagesSortKey
+): AllPagesSort | null {
+  const { key: currentKey, direction } = parseAllPagesSort(current);
+  if (currentKey !== key) return `${key}-asc` as AllPagesSort;
+  if (direction === "asc") return `${key}-desc` as AllPagesSort;
+  return null;
 }
 
 /**
@@ -152,7 +191,35 @@ function compareAllPages(
     const result = collator.compare(displayTitle(left), displayTitle(right));
     return direction === "desc" ? -result : result;
   }
+  const propertyKey = propertyKeyFromSortKey(key);
+  if (propertyKey !== null) {
+    return compareOptionalStrings(
+      pagePropertyValue(left, propertyKey),
+      pagePropertyValue(right, propertyKey),
+      direction,
+      collator
+    );
+  }
   return compareOptionalNumbers(pageUpdatedMs(left), pageUpdatedMs(right), direction);
+}
+
+/**
+ * Orden alfabético de valores de propiedad. Lo vacío o desconocido va al
+ * final en ambos sentidos (igual que las fechas desconocidas).
+ */
+function compareOptionalStrings(
+  left: string | undefined,
+  right: string | undefined,
+  direction: AllPagesSortDirection,
+  collator: Intl.Collator
+): number {
+  const leftValue = left?.trim() ?? "";
+  const rightValue = right?.trim() ?? "";
+  if (leftValue === "" && rightValue === "") return 0;
+  if (leftValue === "") return 1;
+  if (rightValue === "") return -1;
+  const result = collator.compare(leftValue, rightValue);
+  return direction === "asc" ? result : -result;
 }
 
 /** Orden por prioridades: el primer criterio que diferencia gana. */

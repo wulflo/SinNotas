@@ -13,7 +13,7 @@ import {
   loadPomodoroStateWeb,
   saveFocusStatsWeb,
   savePomodoroStateWeb,
-  webFocusStatsKey,
+  webFocusStatsMonthlyKey,
   webPomodoroStateKey,
 } from "./pomodoro-web";
 
@@ -47,8 +47,11 @@ describe("espejo web del Pomodoro", () => {
   });
 
   it("el estado usa último escritor y no mezcla campos", () => {
-    const older = running("2026-12-03T18:00:00.000Z");
-    const newer = running("2026-12-03T18:10:00.000Z", 900);
+    // Marca de tiempo reciente: un `running` con heartbeat viejo se normaliza
+    // a idle al leerlo y el test dejaría de comprobar el último escritor.
+    const now = Date.now();
+    const older = running(new Date(now - 10 * 60_000).toISOString());
+    const newer = running(new Date(now).toISOString(), 900);
     savePomodoroStateWeb(ROOT, older);
     expect(savePomodoroStateWeb(ROOT, newer)).toEqual(newer);
     expect(loadPomodoroStateWeb(ROOT)).toEqual(newer);
@@ -61,30 +64,49 @@ describe("espejo web del Pomodoro", () => {
     expect(localStorage.getItem(key)).toBe("basura");
   });
 
-  it("mezcla estadísticas por máximo y filtra ámbitos", () => {
-    const first = incrementFocusStats(
+  it("lee todos los meses y no reescribe el pasado", () => {
+    const past = incrementFocusStats(
       { version: 1, days: [] },
-      { date: "2026-12-03", deviceId: "dev-a", hour: 8, seconds: 600 }
+      { date: "2025-06-01", deviceId: "dev-a", hour: 8, seconds: 600 }
     );
-    saveFocusStatsWeb(ROOT, first);
-    expect(localStorage.getItem(webFocusStatsKey(ROOT))).toBe(serializeFocusStats(first));
-
-    const higher = incrementFocusStats(
+    saveFocusStatsWeb(ROOT, past, 2025, 6);
+    const present = incrementFocusStats(
       { version: 1, days: [] },
-      { date: "2026-12-03", deviceId: "dev-a", hour: 8, seconds: 1200 }
+      { date: "2026-12-03", deviceId: "dev-a", hour: 9, seconds: 900 }
     );
-    saveFocusStatsWeb(ROOT, higher);
-    expect(loadFocusStatsWeb(ROOT).days[0].hours[8]).toBe(1200);
+    saveFocusStatsWeb(ROOT, present, 2026, 12);
+    expect(loadFocusStatsWeb(ROOT).days.map((day) => day.date)).toEqual([
+      "2025-06-01",
+      "2026-12-03",
+    ]);
+    expect(localStorage.getItem(webFocusStatsMonthlyKey(ROOT, 2025, 6))).toBe(
+      serializeFocusStats(past)
+    );
   });
 
   it("borra solo el ámbito pedido", () => {
-    saveFocusStatsWeb(ROOT, {
-      version: 1,
-      days: [
-        { date: "2025-06-01", deviceId: "dev-a", focusSeconds: 600, completedSessions: 1, hours: [600, ...Array(23).fill(0)] },
-        { date: "2026-12-03", deviceId: "dev-a", focusSeconds: 900, completedSessions: 1, hours: [900, ...Array(23).fill(0)] },
-      ],
-    });
+    saveFocusStatsWeb(
+      ROOT,
+      {
+        version: 1,
+        days: [
+          { date: "2025-06-01", deviceId: "dev-a", focusSeconds: 600, completedSessions: 1, hours: [600, ...Array(23).fill(0)] },
+        ],
+      },
+      2025,
+      6
+    );
+    saveFocusStatsWeb(
+      ROOT,
+      {
+        version: 1,
+        days: [
+          { date: "2026-12-03", deviceId: "dev-a", focusSeconds: 900, completedSessions: 1, hours: [900, ...Array(23).fill(0)] },
+        ],
+      },
+      2026,
+      12
+    );
     clearFocusScopeWeb(ROOT, "previous", 2026);
     expect(loadFocusStatsWeb(ROOT).days.map((day) => day.date)).toEqual(["2026-12-03"]);
   });

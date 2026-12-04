@@ -886,3 +886,12 @@ El README de la raíz es el punto de entrada y enlaza aquí.
 Las fases largas que pueden interrumpirse registran en este archivo el estado,
 los archivos tocados, los pendientes y las reglas para reanudar sin borrar
 código parcial. No se crean checklists nuevos por área.
+
+## FASE 4 + FASE 5 + FASE 6 + FASE 7 (anillo 10 + estructura mensual, checklist `CHECKLIST-ANILLO-10-ESTRUCTURA-MENSUAL.md`)
+
+- **FASE 4** full-switch: fuente mensual única `.sinnotas/progress/{reviews,focus}/<YYYY>/<MM>.txt`; pasado inmutable; solo mes actual; sin plano; sin espejo `mirrorMonthly`; `undone-target=(a)`; `ring=10` (TS+Rust); `read/write_review_stats` + `read/write_focus_stats` monthly; `clear_review_stats_scope`; `list_progress_files`; `web` monthly. (Detalle en `docs/FORMATO-REPASOS.md`.)
+- **FASE 5** mantenimiento Ajustes Desktop+Mobile: `detectProgressCorruption`/`repairProgressFile` (puros) + `src/editor/progress-maintenance.ts`, `src/store/progress-maintenance.ts`, comandos `list_progress_files_cmd`/`repair_monthly_stats_file`/`repair_review_ring_file`; regenerar con backup, honesto; clearScope/purge. **Eliminación total del átomo de progreso**: quitada `src/periodic-elements.ts`, tarjeta `#flashcard-growth-tree`, `#flashcard-points-badge`, `updateFlashcardProgress*`, `render*Stage`, CSS `.focus-tree/.atom-*/.mol-*`, `points`, i18n; panel de productividad = Pomodoro + Actividad.
+- **FASE 6** verificación: tsc + `npm test` 123/1011 + build + cargo 170 + fmt + clippy + check-doc-drift + `git diff --check` + runtime web; no click-test Tauri real (honesto).
+- **FASE 7** documentación: `docs/FORMATO-REPASOS.md` reescrito (monthly única, pasado inmutable, ring=10, mantenimiento, undone-target, formato intacto); skills `estructure`/`calidad-pruebas`/`verificacion-manual` sincronizadas; `check-doc-drift`.
+- Archivos tocados: `src-tauri/src/lib.rs`, `review_ring.rs`, `src/store/{review-progress,pomodoro,review-stats-web,pomodoro-web,progress-maintenance}.ts`, `src/editor/{review-stats,progress-maintenance,monthly-stats,review-ring}.ts`, `src/tauri/commands.ts`, `src/{desktop,mobile/review-app,i18n,style.css,index.html}`, `scripts/check-doc-drift.mjs`, `.agents/skills/*`, `docs/*`, `CONTRIBUTING.md`; `src/periodic-elements.{ts,test.ts}` eliminados.
+- Verificación y pendientes: ver registro en la checklist. No se hizo click-test en app Tauri real; no se afirma. No se commitea.

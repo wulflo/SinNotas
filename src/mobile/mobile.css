@@ -46,7 +46,6 @@
   --mobile-safe-area-bottom: max(env(safe-area-inset-bottom, 0px), var(--sinnotas-safe-area-bottom, 0px));
   --mobile-safe-area-left: max(env(safe-area-inset-left, 0px), var(--sinnotas-safe-area-left, 0px));
   --mobile-sidebar-width: 300px;
-  --mobile-sidebar-rail-width: 64px;
   --mobile-sidebar-scrim: color-mix(in srgb, var(--mobile-bg) 72%, transparent);
 }
 
@@ -282,11 +281,13 @@ body.mobile-review-body {
   flex-direction: column;
   min-height: 100dvh;
   height: 100dvh;
+  /* 1 % por lado (con suelo de 4 px y respeto del safe-area) deja el
+     contenedor de sección al 98 % del ancho de pantalla. */
   padding:
     max(10px, var(--mobile-safe-area-top))
-    max(12px, var(--mobile-safe-area-right))
+    max(4px, 1%, var(--mobile-safe-area-right))
     max(10px, var(--mobile-safe-area-bottom))
-    max(12px, var(--mobile-safe-area-left));
+    max(4px, 1%, var(--mobile-safe-area-left));
   overflow: hidden;
 }
 
@@ -329,6 +330,12 @@ body.mobile-review-body {
   font-weight: 800;
   letter-spacing: -0.04em;
   box-shadow: 0 10px 24px color-mix(in srgb, var(--mobile-accent) 30%, transparent);
+}
+
+.mobile-logo svg {
+  display: block;
+  width: 22px;
+  height: 22px;
 }
 
 .mobile-brand-text {
@@ -528,7 +535,9 @@ body.mobile-review-body {
 .mobile-section-view {
   box-sizing: border-box;
   width: 100%;
-  padding: 12px;
+  /* El gutter horizontal lo aporta `.mobile-review` (1 %); así la tarjeta
+     de sección ocupa el 98 % del ancho sin sumar dos márgenes de 12 px. */
+  padding: 12px 0;
 }
 
 /* Una sola fila de esferas alternadas: grande (radio 8 px) del Pomodoro,
@@ -1277,6 +1286,10 @@ body.mobile-review-body {
   border: 1px solid var(--mobile-border);
   background: var(--mobile-bg-soft);
   color: var(--mobile-text);
+  /* estilo propio de la app, no control nativo del SO */
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
 }
 
 .mobile-reveal:active,
@@ -1717,6 +1730,24 @@ body.mobile-review-body {
 
   .mobile-header .mobile-brand {
     justify-content: center;
+    /* En vertical el botón es solo el símbolo de marca: el degradado ocupa
+       todo el contenedor y el icono queda centrado, sin aro blanco. */
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: linear-gradient(145deg, var(--mobile-accent), var(--mobile-accent-strong));
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--mobile-accent) 30%, transparent);
+  }
+
+  .mobile-header .mobile-logo {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 13px;
+    color: #fff;
   }
 }
 
@@ -1750,16 +1781,29 @@ body.mobile-review-body {
     max(10px, var(--mobile-safe-area-bottom)) max(12px, var(--mobile-safe-area-left));
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: linear-gradient(
-    180deg,
-    var(--mobile-bg-elevated),
-    color-mix(in srgb, var(--mobile-bg-elevated), var(--mobile-bg) 35%)
-  );
+
   border-right: 1px solid var(--mobile-border);
   transform: translateX(-100%);
   transition: transform 180ms ease, width 180ms ease;
   scrollbar-width: none;
   touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+/* Tinte del panel: va como fondo del propio aside, no en ::before con filter.
+   El fondo de un contenedor con scroll no se desplaza con el contenido, así
+   que también cubre el tramo que queda por debajo del scroll. El filtro
+   brightness/saturate se aplica directamente en los canales oklch para no
+   atenuar las secciones hijas. */
+/* Tinte neutro derivado del acento: el panel queda un escalón por debajo de
+   las tarjetas en claro y por encima del fondo en oscuro, sin el degradado
+   saturado que competía con el contenido. */
+.mobile-sidebar {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--mobile-accent) 5%, var(--mobile-bg))
+  );
 }
 
 .mobile-sidebar.is-open,
@@ -1881,7 +1925,8 @@ body.mobile-review-body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(220px, 100%);
+  width: min(80vw, 100%);
+  max-width: 560px;
   height: 58px;
   box-sizing: border-box;
   margin: 4px auto 18px;
@@ -1918,13 +1963,6 @@ body.mobile-review-body {
   opacity: var(--bead-fill, 1);
 }
 
-.mobile-pomodoro-mode {
-  margin-bottom: -12px;
-  color: var(--mobile-muted);
-  font-size: var(--ls-font-size-control);
-  text-align: center;
-}
-
 .mobile-pomodoro-time {
   position: relative;
   z-index: 1;
@@ -1935,22 +1973,49 @@ body.mobile-review-body {
 }
 
 .mobile-pomodoro-settings {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  /* dos columnas en pantalla vertical → 2x2; una fila cuando hay ancho */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
 
-/* Seis controles en dos filas de 3; con panel ancho, una sola fila de 6. */
+.mobile-pomodoro-field {
+  display: flex;
+  flex-direction: column;
+  /* La etiqueta queda arriba y el campo abajo: aunque una etiqueta ocupe dos
+     líneas, los inputs de la fila comparten línea base. */
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+  color: var(--mobile-muted);
+  font-size: var(--ls-font-size-control);
+}
+
+@media (min-width: 560px) {
+  .mobile-pomodoro-settings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Seis controles con el ancho de su contenido, centrados: en vertical dos
+   filas de 3 y con panel ancho una sola fila de 6. */
 .mobile-pomodoro-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
   gap: 8px;
   margin-bottom: 12px;
 }
 
 .mobile-pomodoro-row {
-  display: contents;
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 .mobile-pomodoro-row button {
@@ -1959,7 +2024,8 @@ body.mobile-review-body {
   justify-content: center;
   gap: 6px;
   box-sizing: border-box;
-  width: 100%;
+  width: fit-content;
+  min-width: calc(var(--ls-control-height-sm) + 12px);
   min-height: var(--ls-control-height-sm);
   padding: 6px;
   border-radius: 10px;
@@ -2033,23 +2099,22 @@ body.mobile-review-body {
 }
 
 @media (min-width: 560px) {
-  .mobile-pomodoro-controls {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+  .mobile-pomodoro-clock {
+    /* En horizontal conviene una píldora amplia pero sin dominar la altura:
+       55 % del panel con un tope de 520 px. */
+    width: clamp(340px, 55%, 520px);
   }
-}
 
-.mobile-pomodoro-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 110px;
-  color: var(--mobile-muted);
-  font-size: var(--ls-font-size-control);
+  .mobile-pomodoro-row {
+    flex: 0 0 auto;
+  }
 }
 
 .mobile-pomodoro-field input,
 .mobile-pomodoro-field .custom-select {
   box-sizing: border-box;
+  width: 100%;
+  max-width: 140px; /* no tan alargados; poco texto */
   min-height: var(--ls-control-height-sm);
   padding: 6px 10px;
   border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
@@ -2060,34 +2125,120 @@ body.mobile-review-body {
   font-size: var(--ls-font-size-control);
 }
 
+/* El campo de número ocupa solo lo que mide su cifra (con un mínimo
+ * táctil), no todo el ancho de la columna. */
+.mobile-pomodoro-field input {
+  /* Reserva fija para 3 cifras en motores sin `field-sizing`. */
+  width: 6ch;
+  min-width: 4.5ch;
+}
+
+@supports (field-sizing: content) {
+  .mobile-pomodoro-field input {
+    width: fit-content;
+    field-sizing: content;
+  }
+}
+
+/* Opciones del temporizador: una tarjeta agrupada con interruptores en
+ * vertical; en horizontal, tres tarjetas en fila. */
 .mobile-pomodoro-checks {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
   margin-bottom: 12px;
+  padding: 2px 12px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 40%, var(--mobile-border));
+  border-radius: 12px;
+  background: var(--mobile-bg-elevated);
 }
 
 .mobile-pomodoro-check {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: var(--ls-control-height-sm);
-  padding: 5px 10px;
-  border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
-  border-radius: 10px;
-  background: var(--mobile-bg-elevated);
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 0;
   color: var(--mobile-text);
   font-family: var(--mobile-font);
   font-size: var(--ls-font-size-control);
   cursor: pointer;
 }
 
+.mobile-pomodoro-check + .mobile-pomodoro-check {
+  border-top: 1px solid color-mix(in srgb, var(--mobile-border) 80%, transparent);
+}
+
+.mobile-pomodoro-check > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Interruptor con el mismo lenguaje que el de «Aprendizaje». */
 .mobile-pomodoro-check input {
-  width: 16px;
-  height: 16px;
+  appearance: none;
+  position: relative;
+  order: 2;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 26px;
   margin: 0;
-  accent-color: var(--mobile-accent);
+  border: 1px solid var(--mobile-border);
+  border-radius: var(--ls-radius-sm);
+  background: var(--mobile-bg-soft);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
   cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.mobile-pomodoro-check input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  transition: transform 160ms ease;
+}
+
+.mobile-pomodoro-check input:checked {
+  border-color: var(--mobile-accent);
+  background: var(--mobile-accent);
+}
+
+.mobile-pomodoro-check input:checked::after {
+  transform: translateX(20px);
+}
+
+.mobile-pomodoro-check input:focus-visible {
+  outline: 2px solid var(--mobile-accent);
+  outline-offset: 2px;
+}
+
+@media (min-width: 560px) {
+  .mobile-pomodoro-checks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .mobile-pomodoro-check {
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+    border-radius: 10px;
+    background: var(--mobile-bg-elevated);
+  }
+
+  .mobile-pomodoro-check + .mobile-pomodoro-check {
+    border-top: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  }
 }
 
 @keyframes mobile-pomodoro-glow {
@@ -2559,9 +2710,11 @@ body.mobile-review-body {
   width: 100%;
   min-height: 44px;
   padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--sidebar-tone) 38%, var(--mobile-border));
+  border: 1px solid var(--sidebar-tone); /* opacidad 100% */
   border-radius: 10px;
-  background: color-mix(in srgb, var(--sidebar-tone) 10%, transparent);
+  /* fondo opaco contrastante con el acento general de la sidebar */
+  background: var(--mobile-bg-elevated); /* opacidad 100% */
+  opacity: 1;
   color: var(--mobile-text);
   font: inherit;
   text-align: left;
@@ -2751,11 +2904,14 @@ body.mobile-review-body {
 
 .mobile-stats-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 12px;
+  width: 100%;
+  min-width: 0;
 }
 
 .mobile-stats-chart {
+  min-width: 0;
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
   border-radius: 10px;
@@ -2775,13 +2931,18 @@ body.mobile-review-body {
   align-items: center;
   gap: 8px;
   margin-bottom: 5px;
+  min-width: 0;
   font-size: calc(11px * var(--mobile-font-scale, 1));
+  white-space: nowrap; /* sin word wrap */
 }
 
 .stats-bar-label,
 .stats-bar-value {
   color: var(--mobile-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stats-bar-track {
@@ -4792,72 +4953,6 @@ body.mobile-full-editor .workspace {
   min-height: 2rem;
   background: var(--mobile-bg-soft);
   outline: 1px dashed var(--mobile-border);
-}
-
-@media (min-width: 480px) and (max-width: 719px) {
-  .mobile-shell {
-    grid-template-columns: var(--mobile-sidebar-rail-width) minmax(0, 1fr);
-  }
-  .mobile-sidebar {
-    position: relative;
-    inset: auto;
-    width: var(--mobile-sidebar-rail-width);
-    padding-inline: 8px;
-    transform: none;
-  }
-  .mobile-sidebar .mobile-editor-header h2,
-  .mobile-sidebar-action strong,
-  .mobile-sidebar .mobile-switch,
-  .mobile-sidebar-cleanup {
-    display: none;
-  }
-  .mobile-sidebar-action,
-  .mobile-sidebar.mobile-learning-toggle {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    padding: 6px;
-  }
-  .mobile-sidebar-action > span:first-child {
-    width: 44px;
-    height: 44px;
-  }
-  .mobile-sidebar.is-expanded {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: min(84vw, var(--mobile-sidebar-width));
-    padding-inline: 12px;
-    transform: translateX(0);
-  }
-  .mobile-sidebar.is-expanded .mobile-editor-header h2,
-  .mobile-sidebar.is-expanded .mobile-sidebar-action strong,
-  .mobile-sidebar.is-expanded .mobile-switch,
-  .mobile-sidebar.is-expanded .mobile-sidebar-cleanup {
-    display: revert;
-  }
-  .mobile-sidebar.is-expanded .mobile-sidebar-action {
-    grid-template-columns: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px) minmax(0, 1fr);
-    justify-items: stretch;
-    padding: 12px;
-  }
-}
-
-@media (min-width: 720px) {
-  .mobile-shell {
-    grid-template-columns: var(--mobile-sidebar-width) minmax(0, 1fr);
-  }
-  .mobile-sidebar {
-    position: relative;
-    inset: auto;
-    width: var(--mobile-sidebar-width);
-    transform: none;
-  }
-  .mobile-sidebar-scrim {
-    display: none;
-  }
-  .mobile-sidebar-section,
-  .mobile-sidebar.mobile-learning-toggle {
-    min-height: 44px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
