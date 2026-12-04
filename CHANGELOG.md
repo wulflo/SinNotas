@@ -46,6 +46,9 @@ existente: sustituyen al historial `SINNOTAS-REVIEW-LOG:v1` y al experimento
 - **Nota de bienvenida**: enumera las nueve vistas y hay test que lo protege.
 - **Lector PDF**: todos los estados de `PdfReaderView.setStatus()` pasan por
   `translate()`; claves es/en/zh y test estático que prohíbe literales crudos.
+- **Todas las páginas**: el menú de **Columnas** vuelve a abrirse hacia la
+  derecha. Al agrupar los botones a la izquierda del toolbar, el anclaje
+  `right: 0` lo sacaba del viewport; test de regresión añadido.
 
 ### Pomodoro: guardar el foco solo al completar la etapa
 
