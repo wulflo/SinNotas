@@ -458,6 +458,8 @@ class MobileReviewApp {
   private pomodoroTimerId: number | null = null;
   private pomodoroPendingFocusSeconds = 0;
   private pomodoroHeartbeatTicks = 0;
+  private sidebarExpanded = false;
+  private sidebarReturnFocus: HTMLElement | null = null;
   /** Rechequeo único del próximo vencimiento, sin sondear toda la colección. */
   private dueRecheckTimer: number | null = null;
   private dueRecheckAt: number | null = null;
@@ -546,7 +548,7 @@ class MobileReviewApp {
     sectionChipName: HTMLElement;
     sectionChipStatus: HTMLElement;
     sectionChipCycle: HTMLButtonElement;
-    drawerCleanup: HTMLElement;
+    sidebarCleanup: HTMLElement;
     reviewControls: HTMLElement;
     decksBadge: HTMLElement;
     decksSheet: HTMLElement;
@@ -587,7 +589,10 @@ class MobileReviewApp {
     textInput: HTMLTextAreaElement;
     saveEditor: HTMLButtonElement;
     settingsSheet: HTMLElement;
-    drawer: HTMLElement;
+    sidebar: HTMLElement;
+    sidebarLayout: HTMLElement;
+    sidebarScrim: HTMLElement;
+    brand: HTMLButtonElement;
     accentGrid: HTMLElement;
     fontSizeInput: HTMLInputElement;
     fontSizeValue: HTMLOutputElement;
@@ -615,8 +620,60 @@ class MobileReviewApp {
     this.root = document.createElement("div");
     this.root.className = "mobile-review";
     this.root.innerHTML = `
+      <div class="mobile-shell">
+        <aside class="mobile-sidebar" id="mobile-sidebar" data-sidebar aria-labelledby="mobile-sidebar-title">
+          <header class="mobile-editor-header">
+            <h2 id="mobile-sidebar-title">${translate("Inicio")}</h2>
+          </header>
+          <div class="mobile-sidebar-layout" data-sidebar-layout>
+            <nav class="mobile-sidebar-sections" aria-label="${translate("Secciones")}">
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="review">
+                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>${translate("Repaso")}</strong>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section mobile-sidebar-action--accent" data-section="settings">
+                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Ajustes")}</strong>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="pomodoro">
+                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>${translate("Pomodoro")}</strong>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="decks">
+                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>${translate("Mazos")}</strong><span class="mobile-filter-badge" data-decks-badge hidden></span>
+              </button>
+              <button class="mobile-sidebar-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="${translate("Aprendizaje")}">
+                <span aria-hidden="true">${MOBILE_ICONS.learning}</span>
+                <strong>${translate("Aprendizaje")}</strong>
+                <span class="mobile-switch" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="pages">
+                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>${translate("Páginas y diarios")}</strong>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="tasks">
+                <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>${translate("Tareas")}</strong>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="focus">
+                <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>${translate("Enfoque y repasos")}</strong>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="retention">
+                <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong>
+              </button>
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="about">
+                <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong>
+              </button>
+            </nav>
+            <div class="mobile-sidebar-cleanup" data-sidebar-cleanup hidden>
+              <strong>${translate("Borrar tareas completadas")}</strong>
+              <div class="mobile-sidebar-cleanup-actions">
+                <button type="button" class="mobile-secondary" data-clean-completed="7">${translate("Más de 7 días")}</button>
+                <button type="button" class="mobile-secondary" data-clean-completed="30">${translate("Más de 30 días")}</button>
+              </div>
+              <p>${translate("Solo se quitan las tareas DONE completadas hace más de ese tiempo.")}</p>
+            </div>
+          </div>
+        </aside>
+        <div class="mobile-sidebar-scrim" data-sidebar-scrim hidden></div>
+        <div class="mobile-content">
       <header class="mobile-header">
-        <button class="mobile-brand" type="button" data-action="menu" aria-label="Abrir menú" aria-expanded="false" title="Abrir menú">
+        <button class="mobile-brand" type="button" data-action="menu" aria-controls="mobile-sidebar" aria-label="${translate("Abrir secciones")}" aria-expanded="false" title="${translate("Abrir secciones")}">
           <span class="mobile-logo" aria-hidden="true">Sn</span>
           <div class="mobile-brand-text">
             <strong>Sin Notas</strong>
@@ -943,56 +1000,7 @@ class MobileReviewApp {
         </section>
       </div>
 
-      <div class="mobile-drawer-scrim" data-drawer hidden>
-        <aside class="mobile-drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-drawer-title">
-          <header class="mobile-editor-header">
-            <h2 id="mobile-drawer-title">${translate("Inicio")}</h2>
-          </header>
-          <div class="mobile-drawer-layout">
-            <nav class="mobile-drawer-sections" aria-label="${translate("Secciones")}">
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="review">
-                <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>${translate("Repaso")}</strong>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section mobile-drawer-action--accent" data-section="settings">
-                <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Ajustes")}</strong>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pomodoro">
-                <span aria-hidden="true">${MOBILE_ICONS.clock}</span><strong>${translate("Pomodoro")}</strong>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="decks">
-                <span aria-hidden="true">${MOBILE_ICONS.decks}</span><strong>${translate("Mazos")}</strong><span class="mobile-filter-badge" data-decks-badge hidden></span>
-              </button>
-              <button class="mobile-drawer-action mobile-learning-toggle" type="button" data-action="toggle-learning" role="switch" aria-checked="false" aria-label="${translate("Aprendizaje")}">
-                <span aria-hidden="true">${MOBILE_ICONS.learning}</span>
-                <strong>${translate("Aprendizaje")}</strong>
-                <span class="mobile-switch" aria-hidden="true"></span>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="pages">
-                <span aria-hidden="true">${MOBILE_ICONS.editor}</span><strong>${translate("Páginas y diarios")}</strong>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="tasks">
-                <span aria-hidden="true">${MOBILE_ICONS.notes}</span><strong>${translate("Tareas")}</strong>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="focus">
-                <span aria-hidden="true">${MOBILE_ICONS.activity}</span><strong>${translate("Enfoque y repasos")}</strong>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="retention">
-                <span aria-hidden="true">${MOBILE_ICONS.fsrs}</span><strong>${translate("Retención")}</strong>
-              </button>
-              <button type="button" class="mobile-drawer-action mobile-drawer-section" data-section="about">
-                <span aria-hidden="true">${MOBILE_ICONS.info}</span><strong>${translate("Acerca de")}</strong>
-              </button>
-            </nav>
-            <div class="mobile-drawer-cleanup" data-drawer-cleanup hidden>
-              <strong>${translate("Borrar tareas completadas")}</strong>
-              <div class="mobile-drawer-cleanup-actions">
-                <button type="button" class="mobile-secondary" data-clean-completed="7">${translate("Más de 7 días")}</button>
-                <button type="button" class="mobile-secondary" data-clean-completed="30">${translate("Más de 30 días")}</button>
-              </div>
-              <p>${translate("Solo se quitan las tareas DONE completadas hace más de ese tiempo.")}</p>
-            </div>
-          </div>
-        </aside>
+        </div>
       </div>
 
       <div class="mobile-vault-gate" data-vault-gate hidden>
@@ -1040,7 +1048,7 @@ class MobileReviewApp {
       sectionChipName: requireElement(this.root, "[data-section-chip-name]"),
       sectionChipStatus: requireElement(this.root, "[data-section-chip-status]"),
       sectionChipCycle: requireElement(this.root, "[data-action='cycle-task-status']"),
-      drawerCleanup: requireElement(this.root, "[data-drawer-cleanup]"),
+      sidebarCleanup: requireElement(this.root, "[data-sidebar-cleanup]"),
       reviewControls: requireElement(this.root, "[data-review-controls]"),
       decksBadge: requireElement(this.root, "[data-decks-badge]"),
       decksSheet: requireElement(this.root, "[data-decks-sheet]"),
@@ -1081,7 +1089,10 @@ class MobileReviewApp {
       textInput: requireElement(this.root, "[data-edit-text]"),
       saveEditor: requireElement(this.root, "[data-save-editor]"),
       settingsSheet: requireElement(this.root, "[data-settings-sheet]"),
-      drawer: requireElement(this.root, "[data-drawer]"),
+      sidebar: requireElement(this.root, "[data-sidebar]"),
+      sidebarLayout: requireElement(this.root, "[data-sidebar-layout]"),
+      sidebarScrim: requireElement(this.root, "[data-sidebar-scrim]"),
+      brand: requireElement(this.root, "[data-action='menu']") as HTMLButtonElement,
       accentGrid: requireElement(this.root, "[data-accent-grid]"),
       fontSizeInput: requireElement(this.root, "[data-mobile-font-size]"),
       fontSizeValue: requireElement(this.root, "[data-mobile-font-size-value]"),
@@ -1203,7 +1214,7 @@ class MobileReviewApp {
       if (!target) return;
       const action = target.dataset.action;
       // El menú es navegación: debe abrir aunque la bóveda esté cargando.
-      if (this.busy && action !== "menu" && action !== "close-drawer") return;
+      if (this.busy && action !== "menu" && action !== "close-sidebar") return;
       if (action === "reveal") this.reveal();
       else if (action === "edit") this.openEditor();
       else if (action === "undo") {
@@ -1227,10 +1238,10 @@ class MobileReviewApp {
         void this.pickVault();
       } else if (action === "menu") {
         // El logo abre y cierra Inicio: ya no hay botón «X».
-        if (this.refs.drawer.hidden) this.openDrawer();
-        else this.closeDrawer();
-      } else if (action === "close-drawer") {
-        this.closeDrawer();
+        if (this.sidebarExpanded) this.closeSidebar();
+        else this.openSidebar();
+      } else if (action === "close-sidebar") {
+        this.closeSidebar();
       } else if (action === "toggle-learning") {
         this.setLearningMode(!this.learningMode);
       } else if (action === "settings") {
@@ -1238,7 +1249,7 @@ class MobileReviewApp {
       } else if (action === "close-settings") {
         this.closeSettings();
       } else if (action === "fsrs") {
-        this.closeDrawer();
+        this.closeSidebar();
         this.openFSRSSettings();
       } else if (action === "close-fsrs") {
         this.closeFSRSSettings();
@@ -1251,7 +1262,7 @@ class MobileReviewApp {
       } else if (action === "apply-recalc") {
         void this.applyFlashcardMaintenance();
       } else if (action === "decks") {
-        this.closeDrawer();
+        this.closeSidebar();
         this.openDecks();
       } else if (action === "close-decks") {
         this.closeDecks();
@@ -1289,7 +1300,7 @@ class MobileReviewApp {
         this.closePageEditor();
       } else if (action === "reload-app") {
         this.closeSettings();
-        this.closeDrawer();
+        this.closeSidebar();
         window.location.reload();
         return;
       } else if (action === "check-updates") {
@@ -1317,7 +1328,7 @@ class MobileReviewApp {
     });
 
     this.root.querySelectorAll<HTMLElement>("[data-section]").forEach((button) => {
-      button.addEventListener("click", () => this.openDrawerSection(button.dataset.section || "review"));
+      button.addEventListener("click", () => this.openSidebarSection(button.dataset.section || "review"));
     });
     this.refs.sectionChipCycle.addEventListener("click", () => this.cycleTaskStatus());
     this.root.querySelectorAll<HTMLButtonElement>("[data-clean-completed]").forEach((button) => {
@@ -1334,8 +1345,8 @@ class MobileReviewApp {
     this.refs.settingsSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.settingsSheet) this.closeSettings();
     });
-    this.refs.drawer.addEventListener("click", (event) => {
-      if (event.target === this.refs.drawer) this.closeDrawer();
+    this.refs.sidebarScrim.addEventListener("click", (event) => {
+      if (event.target === this.refs.sidebarScrim) this.closeSidebar();
     });
     this.refs.notesSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.notesSheet) this.closeNotes();
@@ -1395,15 +1406,15 @@ class MobileReviewApp {
         if (event.key === "Escape") this.closeOcclusionEditor();
         return;
       }
-      if (!this.refs.drawer.hidden) {
-        if (event.key === "Escape") this.closeDrawer();
+      if (this.sidebarExpanded && this.isSidebarOverlay()) {
+        if (event.key === "Escape") this.closeSidebar();
         return;
       }
       if (event.key === "Escape" && this.root.classList.contains("has-section")) {
         if (this.currentSection === "settings") this.closeSettings();
         else if (this.currentSection === "retention") this.closeFSRSSettings();
         else if (this.currentSection === "decks") this.closeDecks();
-        else this.closeDrawerSection();
+        else this.closeSidebarSection();
         return;
       }
       if (!this.refs.settingsSheet.hidden) {
@@ -1534,7 +1545,7 @@ class MobileReviewApp {
       !this.refs.decksSheet.hidden ||
       !this.refs.fsrsSheet.hidden ||
       !this.refs.settingsSheet.hidden ||
-      !this.refs.drawer.hidden
+      !this.refs.sidebarScrim.hidden
     ) {
       return;
     }
@@ -2761,7 +2772,7 @@ class MobileReviewApp {
     const page = this.vault.createPage(title);
     this.pages = this.vault.getPages();
     this.render();
-    this.openDrawerSection("pages");
+    this.openSidebarSection("pages");
     this.openPageEditor(page);
   }
 
@@ -3179,7 +3190,7 @@ class MobileReviewApp {
       "has-editor",
       !this.refs.editor.hidden ||
         !this.refs.settingsSheet.hidden ||
-        !this.refs.drawer.hidden ||
+        !this.refs.sidebarScrim.hidden ||
         !this.refs.notesSheet.hidden ||
         !this.refs.fsrsSheet.hidden ||
         !this.refs.decksSheet.hidden ||
@@ -3489,8 +3500,8 @@ class MobileReviewApp {
     const accent = getComputedStyle(document.documentElement)
       .getPropertyValue("--mobile-accent").trim();
     const [hue, saturation, lightness] = hexToHsl(accent);
-    this.root.querySelectorAll<HTMLElement>(".mobile-drawer-sections > button").forEach((button, index) => {
-      button.style.setProperty("--drawer-tone", `hsl(${(hue + index * 5) % 360} ${saturation}% ${lightness}%)`);
+    this.root.querySelectorAll<HTMLElement>(".mobile-sidebar-sections > button").forEach((button, index) => {
+      button.style.setProperty("--sidebar-tone", `hsl(${(hue + index * 5) % 360} ${saturation}% ${lightness}%)`);
     });
   }
 
@@ -4048,17 +4059,17 @@ class MobileReviewApp {
     }
     if (["retention", "decks", "settings"].includes(this.currentSection)) return;
     const body = this.root.querySelector<HTMLElement>("[data-section-view-body]");
-    if (body) this.renderDrawerSection(this.currentSection, body);
+    if (body) this.renderSidebarSection(this.currentSection, body);
   }
 
   private renderTasksSection(panel: HTMLElement): void {
     this.closeTaskMenu();
     // Sacar el borrador antes de vaciar el panel: solo se muestra en
     // «Completadas» y va al pie, después del paginador.
-    if (this.refs.drawerCleanup.parentElement !== this.refs.drawer) {
-      this.refs.drawer.appendChild(this.refs.drawerCleanup);
+    if (this.refs.sidebarCleanup.parentElement !== this.refs.sidebarScrim) {
+      this.refs.sidebarLayout.appendChild(this.refs.sidebarCleanup);
     }
-    this.refs.drawerCleanup.hidden = true;
+    this.refs.sidebarCleanup.hidden = true;
     panel.replaceChildren();
     this.updateTaskChip();
 
@@ -4165,8 +4176,8 @@ class MobileReviewApp {
     column.appendChild(pagination);
     panel.append(board);
     if (this.taskStatus === "done") {
-      this.refs.drawerCleanup.hidden = false;
-      column.appendChild(this.refs.drawerCleanup);
+      this.refs.sidebarCleanup.hidden = false;
+      column.appendChild(this.refs.sidebarCleanup);
     }
   }
 
@@ -4440,9 +4451,9 @@ class MobileReviewApp {
     }
   }
 
-  private openDrawerSection(name: string): void {
+  private openSidebarSection(name: string): void {
     // Si había una hoja montada como sección, devolver su markup al scrim
-    // antes de limpiar el cuerpo (si no, closeDrawerSection lo eliminaría).
+    // antes de limpiar el cuerpo (si no, closeSidebarSection lo eliminaría).
     for (const sheet of [this.refs.fsrsSheet, this.refs.decksSheet, this.refs.settingsSheet]) {
       const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
       if (editor?.closest("[data-section-view-body]")) sheet.appendChild(editor);
@@ -4451,13 +4462,13 @@ class MobileReviewApp {
     this.updateTaskChip();
     // «Repaso» no abre un panel: cierra el menú y deja la vista de tarjetas.
     if (name === "review") {
-      this.closeDrawerSection();
-      this.closeDrawer();
+      this.closeSidebarSection();
+      this.closeSidebar();
       return;
     }
     if (name === "retention" || name === "decks" || name === "settings") {
-      this.closeDrawerSection();
-      this.closeDrawer();
+      this.closeSidebarSection();
+      this.closeSidebar();
       if (name === "retention") this.openFSRSSettings();
       else if (name === "decks") this.openDecks();
       else this.openSettings();
@@ -4465,7 +4476,7 @@ class MobileReviewApp {
     }
     const view = this.root.querySelector<HTMLElement>("[data-section-view]");
     if (!view) return;
-    this.closeDrawer();
+    this.closeSidebar();
     view.hidden = false;
     this.root.classList.add("has-section");
     this.root.querySelector<HTMLElement>(".mobile-main")?.classList.add("has-section");
@@ -4476,10 +4487,10 @@ class MobileReviewApp {
     this.refs.sectionChipName.textContent = label;
     this.refs.sectionChip.hidden = false;
     this.refs.reviewControls.hidden = true;
-    this.renderDrawerSection(name, view.querySelector<HTMLElement>("[data-section-view-body]"));
+    this.renderSidebarSection(name, view.querySelector<HTMLElement>("[data-section-view-body]"));
   }
 
-  private closeDrawerSection(): void {
+  private closeSidebarSection(): void {
     // Devolver al scrim las hojas montadas antes de vaciar el cuerpo: si se
     // quedan dentro, `replaceChildren()` las elimina del DOM y ya no se pueden
     // volver a abrir (caso real: entrar a Ajustes desde otra sección llevaba
@@ -4490,8 +4501,8 @@ class MobileReviewApp {
       if (editor && editor.closest("[data-section-view-body]")) sheet.appendChild(editor);
     }
     // Igual para la limpieza de tareas.
-    if (this.refs.drawerCleanup.parentElement !== this.refs.drawer) {
-      this.refs.drawer.appendChild(this.refs.drawerCleanup);
+    if (this.refs.sidebarCleanup.parentElement !== this.refs.sidebarScrim) {
+      this.refs.sidebarLayout.appendChild(this.refs.sidebarCleanup);
     }
     const chipMain = this.refs.sectionChip.querySelector<HTMLElement>(".mobile-section-chip-main");
     if (chipMain && this.refs.sectionChipStatus.parentElement !== chipMain) {
@@ -4511,7 +4522,7 @@ class MobileReviewApp {
     this.root.querySelector<HTMLElement>(".mobile-main")?.classList.remove("has-section");
     this.refs.sectionChip.hidden = true;
     this.refs.sectionChipName.textContent = "";
-    this.refs.drawerCleanup.hidden = true;
+    this.refs.sidebarCleanup.hidden = true;
     this.refs.reviewControls.hidden = false;
     this.currentSection = "review";
     this.updateTaskChip();
@@ -4527,7 +4538,7 @@ class MobileReviewApp {
     if (!view || !body || !editor) return;
     this.currentSection = name;
     this.updateTaskChip();
-    this.refs.drawer.hidden = true;
+    this.closeSidebar();
     body.replaceChildren(editor);
     view.hidden = false;
     this.root.classList.add("has-section");
@@ -4542,7 +4553,7 @@ class MobileReviewApp {
   private unmountSheetFromSection(sheet: HTMLElement): void {
     const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
     if (editor) sheet.appendChild(editor);
-    this.closeDrawerSection();
+    this.closeSidebarSection();
     this.syncOverlayState();
   }
 
@@ -4609,7 +4620,7 @@ class MobileReviewApp {
     });
   }
 
-  private renderDrawerSection(name: string, panel: HTMLElement | null): void {
+  private renderSidebarSection(name: string, panel: HTMLElement | null): void {
     if (!panel) return;
     panel.replaceChildren();
 
@@ -4705,7 +4716,7 @@ class MobileReviewApp {
               if (!confirmed) return;
               if (this.vault.deletePage(page.id)) {
                 this.pages = this.vault.getPages();
-                this.openDrawerSection("pages");
+                this.openSidebarSection("pages");
               }
             });
           });
@@ -4758,28 +4769,57 @@ class MobileReviewApp {
     panel.appendChild(info);
   }
 
-  private openDrawer(): void {
-    // No desmontar la sección activa: eso revelaría la vista de Repaso debajo
-    // del menú y produciría el parpadeo al pasar a otra sección.
-    this.refs.drawerCleanup.hidden = true;
-    this.refs.drawer.hidden = false;
-    this.root
-      .querySelector<HTMLElement>("[data-action='menu']")
-      ?.setAttribute("aria-expanded", "true");
-    this.syncOverlayState();
-    window.setTimeout(() => this.refs.learningToggle.focus(), 30);
+  private isSidebarOverlay(): boolean {
+    return typeof window.matchMedia === "function"
+      && window.matchMedia("(max-width: 479px)").matches;
   }
 
-  private closeDrawer(): void {
-    this.refs.drawer.hidden = true;
-    this.root
-      .querySelector<HTMLElement>("[data-action='menu']")
-      ?.setAttribute("aria-expanded", "false");
+  private isSidebarRail(): boolean {
+    return typeof window.matchMedia === "function"
+      && window.matchMedia("(min-width: 480px) and (max-width: 719px)").matches;
+  }
+
+  private setSidebarLabel(label: string): void {
+    this.refs.brand.setAttribute("aria-label", translate(label));
+    this.refs.brand.setAttribute("title", translate(label));
+  }
+
+  private openSidebar(): void {
+    // No desmontar la sección activa: eso revelaría la vista de Repaso debajo
+    // del menú y produciría el parpadeo al pasar a otra sección.
+    if (this.sidebarExpanded) return;
+    this.sidebarExpanded = true;
+    this.sidebarReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.refs.sidebarCleanup.hidden = true;
+    this.refs.brand.setAttribute("aria-expanded", "true");
+    this.setSidebarLabel("Cerrar secciones");
+    if (this.isSidebarOverlay()) {
+      this.refs.sidebarScrim.hidden = false;
+      this.refs.sidebar.classList.add("is-open");
+    } else if (this.isSidebarRail()) {
+      this.refs.sidebar.classList.add("is-expanded");
+    }
     this.syncOverlayState();
+    window.setTimeout(() => this.refs.learningToggle.focus({ preventScroll: true }), 30);
+  }
+
+  private closeSidebar(): void {
+    if (!this.sidebarExpanded) return;
+    this.sidebarExpanded = false;
+    this.refs.sidebarScrim.hidden = true;
+    this.refs.sidebar.classList.remove("is-open", "is-expanded");
+    this.refs.brand.setAttribute("aria-expanded", "false");
+    this.setSidebarLabel("Abrir secciones");
+    this.syncOverlayState();
+    if (this.isSidebarOverlay()) {
+      const target = this.sidebarReturnFocus ?? this.refs.brand;
+      target.focus({ preventScroll: true });
+      this.sidebarReturnFocus = null;
+    }
   }
 
   private openSettings(): void {
-    this.closeDrawer();
+    this.closeSidebar();
     this.applyStoredFontSizes();
     this.updateLanguageButtons();
     this.mountSheetInSection(this.refs.settingsSheet, "Ajustes", "settings");

@@ -14,10 +14,10 @@ describe("tareas en Mobile", () => {
 
   it("el borrado de completadas va dentro de la columna y usa el estilo de la cabecera", () => {
     expect(css).toMatch(
-      /\.mobile-task-column\[data-kanban-status="done"\] \.mobile-drawer-cleanup\s*\{[^}]*border:\s*0/m
+      /\.mobile-task-column\[data-kanban-status="done"\] \.mobile-sidebar-cleanup\s*\{[^}]*border:\s*0/m
     );
     expect(css).toMatch(
-      /\.mobile-task-column\[data-kanban-status="done"\] \.mobile-drawer-cleanup button\s*\{[^}]*background:\s*transparent/m
+      /\.mobile-task-column\[data-kanban-status="done"\] \.mobile-sidebar-cleanup button\s*\{[^}]*background:\s*transparent/m
     );
   });
 
