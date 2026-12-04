@@ -1,10 +1,16 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.6.3 · **Fecha:** 2026-12-01
+**Versión:** 0.7.1 · **Fecha:** 2026-12-04
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.7.1
+
+- **Pomodoro · guardado de foco:** preferencia `sinnotas-pomodoro-focus-save-mode` (`on-complete` por defecto / `continuous` heredado) con control en Ajustes › Enfoque › Pomodoro y en el Pomodoro de Mobile; en `on-complete`, pausa/salto/reset no escriben y completar registra segundos + sesión una vez, atribuidos al instante de terminación; `FocusCommitTracker` compartido; contrato mensual intacto.
+- **Correcciones:** `SEED_IMAGE_URL`/`installSeedImage` sin 404 del asset semilla en Desktop/Tauri; nota semilla con nueve vistas; estados del lector PDF traducidos es/en/zh.
+- **Release v0.7.1:** versión alineada en package.json, package-lock.json, tauri.conf.json, Cargo.toml, Cargo.lock, snapcraft.yaml y `USER_AGENT`; docs/guías y skill estructure actualizados.
 
 ## Cambios en 0.6.3
 
@@ -701,7 +707,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.6.3`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.1`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -713,12 +719,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.6.3"
-git tag -a v0.6.3 -m "v0.6.3"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.7.1"
+git tag -a v0.7.1 -m "v0.7.1"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.6.3
+git push origin v0.7.1
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -792,7 +798,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.6.3` (`versionCode 6003`)
+- Última release publicada: `0.7.1` (`versionCode 7001`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

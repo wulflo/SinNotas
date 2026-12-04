@@ -4,7 +4,7 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.7.0 (`package.json`). **Reconstruido:** 2026-12-01.
+> **Versión del código indexada:** 0.7.1 (`package.json`). **Reconstruido:** 2026-12-04.
 > **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,
 > wrappers y helpers JSON legacy de tests; ver §13.2, §13.3 y §18); módulo compartido
 > de la imagen semilla (`services/seed-image.ts`, ver §3.4, §3.5, §12 y §18) y

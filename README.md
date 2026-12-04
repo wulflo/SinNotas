@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.6.3"><img src="https://img.shields.io/badge/version-0.6.3-4f7cff?style=flat-square" alt="Version 0.6.3"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.1"><img src="https://img.shields.io/badge/version-0.7.1-4f7cff?style=flat-square" alt="Version 0.7.1"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -33,9 +33,9 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.6.3:** FSRS-7 due-time re-collection and sync correctness — `Otra vez` returns after its scheduled time, pending cards are not duplicated, **Sincronizar** rebuilds the queue without resetting FSRS, Desktop and Mobile counters agree, and UI/docs details are polished. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.6.3).
+> **New in 0.7.1:** focus time is saved **only when a Pomodoro stage completes** (new default); pausing, skipping or resetting no longer writes partial focus. Seed occlusion image loads in packaged Desktop/Tauri builds, the welcome note lists all nine views, and all PDF reader statuses are translated in English and Chinese. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.7.1).
 
-> **Previous (0.6.2):** maintenance release — CI lint fixed, Rust pinned to 1.100.0, formatting clean, technical index updated, and log-scope selection no longer leaks into other confirmation dialogs.
+> **Previous (0.7.0):** FSRS review history in Markdown with a derived binary index, anonymous review/focus statistics, shared Pomodoro state, Mobile sidebar, and dead-code cleanup across phases 1–6.
 
 ---
 

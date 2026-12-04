@@ -35,6 +35,39 @@ existente: sustituyen al historial `SINNOTAS-REVIEW-LOG:v1` y al experimento
 - **D10 · Markdown sigue siendo la fuente de verdad** de tarjetas y FSRS. Los
   almacenes nuevos solo guardan estadísticas y ring; nunca texto de tarjeta.
 
+## [0.7.1] - 2026-12-04
+
+### Correcciones
+
+- **Asset semilla**: `SEED_IMAGE_URL` compartido (`src/services/seed-image.ts`)
+  e `installSeedImage`; la tarjeta de oclusión de la nota semilla ya no da 404
+  en builds Desktop/Tauri empaquetados. Test de regresión y comprobación
+  post-build en CI.
+- **Nota de bienvenida**: enumera las nueve vistas y hay test que lo protege.
+- **Lector PDF**: todos los estados de `PdfReaderView.setStatus()` pasan por
+  `translate()`; claves es/en/zh y test estático que prohíbe literales crudos.
+
+### Pomodoro: guardar el foco solo al completar la etapa
+
+- Nueva preferencia `sinnotas-pomodoro-focus-save-mode` (`on-complete` por
+  defecto, `continuous` heredado), con control en Ajustes › Enfoque › Pomodoro
+  y en el Pomodoro de Mobile; traducciones es/en/zh.
+- En `on-complete`, pausar/saltar/reiniciar no escriben en la fuente mensual;
+  completar una etapa registra segundos y sesión una sola vez, atribuidos al
+  instante de terminación. `continuous` queda intacto.
+- `FocusCommitTracker` compartido por Desktop y Mobile (`pomodoro.ts`). El foco
+  parcial no se persiste si se cierra la app antes de completar (documentado en
+  la ayuda del ajuste).
+- Tests en `pomodoro.test.ts` y `pomodoro-web.test.ts`; no cambia el contrato
+  mensual ni `parseFocusStats`/`serializeFocusStats`. Guías ES/EN actualizadas.
+
+### Verificación
+
+- `npm test` 1027/1027; `npx tsc --noEmit`; `npm run build`;
+  `VITE_APP_MODE=flashcards npm run build`; `node scripts/check-doc-drift.mjs`
+  sin desvío; `git diff --check`. Revisado en web Desktop y Mobile; pendiente
+  la comprobación nativa en Tauri.
+
 ## [0.7.0] - 2026-12-02
 
 ### Arquitectura completa de historial FSRS en Markdown
