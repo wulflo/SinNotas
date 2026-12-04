@@ -1,4 +1,4 @@
-import type { FocusLogEvent } from "../store/focus-log";
+import type { FocusStatsDay } from "../editor/pomodoro-stats";
 
 export interface FocusAnalytics {
   totalSeconds: number;
@@ -45,8 +45,15 @@ function bestKey(counts: Map<number, number>): number | null {
   return best;
 }
 
+function parseLocalDay(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
+  return dateKey(date) === value ? date : null;
+}
+
 export function buildFocusAnalytics(
-  entries: readonly FocusLogEvent[],
+  entries: readonly FocusStatsDay[],
   now: Date = new Date()
 ): FocusAnalytics {
   const activeDays = new Set<string>();
@@ -63,29 +70,40 @@ export function buildFocusAnalytics(
   const monthKey = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
 
   let totalSeconds = 0;
+  let sessions = 0;
   let minutesToday = 0;
   let minutesThisWeek = 0;
   let minutesThisMonth = 0;
   let minutesThisYear = 0;
 
-  for (const entry of entries) {
-    const at = new Date(entry.at);
-    if (Number.isNaN(at.getTime())) continue;
-    const minutes = entry.seconds / 60;
-    totalSeconds += entry.seconds;
-    activeDays.add(entry.date);
-    const hour = at.getHours();
-    hourMinutes.set(hour, (hourMinutes.get(hour) ?? 0) + minutes);
-    const weekday = at.getDay();
-    weekdayMinutes.set(weekday, (weekdayMinutes.get(weekday) ?? 0) + minutes);
-    if (at.getFullYear() === currentYear) {
-      const month = at.getMonth() + 1;
-      monthMinutes.set(month, (monthMinutes.get(month) ?? 0) + minutes);
+  for (const day of entries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day.date)) continue;
+    const parsed = parseLocalDay(day.date);
+    if (!parsed || parsed > now) continue;
+    const daySeconds = day.hours.reduce((sum, seconds) => sum + Math.max(0, seconds), 0);
+    totalSeconds += daySeconds;
+    sessions += Math.max(0, day.completedSessions);
+    if (daySeconds <= 0 && day.completedSessions <= 0) {
+      // `focus-stats.txt` agrega por día; una sesión sin segundos no marca día activo si no hay enfoque.
     }
-    if (entry.date === todayKey) minutesToday += minutes;
-    if (entry.date >= weekKey && entry.date <= todayKey) minutesThisWeek += minutes;
-    if (entry.date.startsWith(monthKey)) minutesThisMonth += minutes;
-    if (entry.date.startsWith(String(currentYear))) minutesThisYear += minutes;
+    if (daySeconds > 0) activeDays.add(day.date);
+    const weekday = parsed.getDay();
+    const dayMinutes = daySeconds / 60;
+    weekdayMinutes.set(weekday, (weekdayMinutes.get(weekday) ?? 0) + dayMinutes);
+    if (parsed.getFullYear() === currentYear) {
+      const month = parsed.getMonth() + 1;
+      monthMinutes.set(month, (monthMinutes.get(month) ?? 0) + dayMinutes);
+    }
+    if (day.date === todayKey) minutesToday += dayMinutes;
+    if (day.date >= weekKey && day.date <= todayKey) minutesThisWeek += dayMinutes;
+    if (day.date.startsWith(monthKey)) minutesThisMonth += dayMinutes;
+    if (day.date.startsWith(String(currentYear))) minutesThisYear += dayMinutes;
+    // 24 bins por hora local; `focus-stats.txt` ya agrega por día/dispositivo.
+    for (let hour = 0; hour < day.hours.length; hour += 1) {
+      const seconds = Math.max(0, day.hours[hour]);
+      if (seconds <= 0) continue;
+      hourMinutes.set(hour, (hourMinutes.get(hour) ?? 0) + seconds / 60);
+    }
   }
 
   let cursor = activeDays.has(todayKey) ? new Date(now) : addDays(now, -1);
@@ -98,7 +116,7 @@ export function buildFocusAnalytics(
   const round = (value: number) => Math.round(value);
   return {
     totalSeconds,
-    sessions: entries.length,
+    sessions,
     minutesToday: round(minutesToday),
     minutesThisWeek: round(minutesThisWeek),
     minutesThisMonth: round(minutesThisMonth),

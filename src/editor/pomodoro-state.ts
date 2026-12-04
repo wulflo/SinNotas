@@ -202,6 +202,19 @@ export function mergePomodoroState(left: PomodoroState, right: PomodoroState): P
   return rightHeartbeat >= leftHeartbeat ? right : left;
 }
 
+/** Segundos restantes de la fase; en running descuenta desde el heartbeat. */
+export function pomodoroRemainingSeconds(state: PomodoroState, now = Date.now()): number {
+  const normalized = normalizeStalePomodoroState(state, now);
+  let remaining = Math.max(0, normalized.remainingSeconds);
+  if (normalized.status === "running") {
+    const heartbeat = Date.parse(normalized.heartbeatAt);
+    if (Number.isFinite(heartbeat)) {
+      remaining -= Math.max(0, (now - heartbeat) / 1000);
+    }
+  }
+  return Math.max(0, Math.min(normalized.durationSeconds, remaining));
+}
+
 /**
  * Progreso 0–1 de la fase actual. En `running` descuenta el tiempo transcurrido
  * desde el heartbeat; un heartbeat viejo cuenta como idle (0).

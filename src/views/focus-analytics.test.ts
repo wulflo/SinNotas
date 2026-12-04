@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { FocusLogEvent } from "../store/focus-log";
+import type { FocusStatsDay } from "../editor/pomodoro-stats";
 import { buildFocusAnalytics } from "./focus-analytics";
 
-function entry(date: string, hour: number, minutes: number, id = `${date}-${hour}`): FocusLogEvent {
-  const at = `${date}T${String(hour).padStart(2, "0")}:00:00`;
-  return { id, date, at, updatedAt: at, seconds: minutes * 60 };
+function entry(date: string, hour: number, minutes: number, _id = `${date}-${hour}`): FocusStatsDay {
+  const hours = Array.from({ length: 24 }, () => 0);
+  hours[hour] = minutes * 60;
+  return {
+    date,
+    deviceId: "dev-a",
+    focusSeconds: minutes * 60,
+    completedSessions: 1,
+    hours,
+  };
 }
 
 const now = new Date(2026, 10, 28, 12); // sábado

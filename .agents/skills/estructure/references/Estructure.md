@@ -172,7 +172,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `review-ring.ts` | Contrato de `.sinnotas/progress/review-ring.txt`: `REVIEW_RING_LIMIT` (100), `parseReviewRing()`, `serializeReviewRing()`, `mergeReviewRing()`, `appendReviewRing()`, `filterReviewRingScope()`, `purgeReviewRingCards()`. Prefijo `R3`; dedupe por `id`/`updatedAt`. |
 | `fsrs-snapshot-format.ts` | `serializeCompactSnapshot()`, `parseCompactSnapshot()`. Snapshot FSRS compacto (`card-s=…;due-date=…`) para el ring, sin texto de tarjeta. |
 | `pomodoro-stats.ts` | Contrato de `.sinnotas/progress/focus-stats.txt`: `parseFocusStats()`, `serializeFocusStats()`, `mergeFocusStats()`, `incrementFocusStats()`, `filterFocusStatsScope()`. Segundos, sesiones y 24 bins anónimos. |
-| `pomodoro-state.ts` | Contrato de `.sinnotas/progress/pomodoro-state.txt`: `PomodoroState`, `parsePomodoroState()`, `serializePomodoroState()`, `mergePomodoroState()`, `pomodoroProgress()`, `normalizeStalePomodoroState()`. Heartbeat de 12 h y último escritor gana. |
+| `pomodoro-state.ts` | Contrato de `.sinnotas/progress/pomodoro-state.txt`: `PomodoroState`, `parsePomodoroState()`, `serializePomodoroState()`, `mergePomodoroState()`, `pomodoroProgress()`, `pomodoroRemainingSeconds()`, `normalizeStalePomodoroState()`. Heartbeat de 12 h y último escritor gana. |
 | `escaped-fields.ts` | `escapeField()`, `unescapeField()`, `splitEscapedFields()`, `joinEscapedFields()`. Campos de texto delimitados sin JSON. |
 | `html.ts`, `math.ts`, `url-safety.ts` | `escapeHtml()`, `renderMathToHtml()`, `sanitizeRemoteImageUrl()`, `isAllowedRemoteImageUrl()`, `resolveAllowedRemoteImageUrl()`. |
 | `paste-sanitizer.ts`, `plain-text-paste.ts` | `sanitizePastedHtmlToMarkdown()`, `insertPlainTextAtSelection()`. |
@@ -191,9 +191,9 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `ReviewProgressState`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 100; no JSON legacy, no bloques Markdown, no migración. |
 | `legacy-review-purge.ts` | `purgeLegacyReviewLogsOnce()`, `purgeLegacyReviewLogsWeb()`, `removeLegacyReviewLogBlock()`, `LEGACY_REVIEW_PURGE_FLAG`. Purga destructiva única `sinnotas-legacy-review-purged-v1`; no migración/backup. |
 | `review-stats-web.ts` | Espejo web de `review-stats.txt` y `review-ring.txt` en `localStorage`: `loadReviewStatsWeb()`, `saveReviewStatsWeb()`, `loadReviewRingWeb()`, `saveReviewRingWeb()`, `clearReviewScopeWeb()`, `purgeReviewRingCardsWeb()`. |
-| `pomodoro.ts` | `PomodoroStore`: estado compartido, progreso y estadísticas de enfoque; comandos Tauri o espejo web. |
+| `pomodoro.ts` | `PomodoroStore`: `PomodoroListener`, `loadPomodoro()`, `getPomodoroState()`, `startPomodoro()`, `pausePomodoro()`, `resumePomodoro()`, `resetPomodoro()`, `takePomodoroOwnership()`, `heartbeat()`, `recordFocusSeconds()`, `recordCompletedSession()`, `clearFocusScope()`, `subscribe()`; comandos Tauri o espejo web. Pruebas `pomodoro.test.ts`. |
 | `pomodoro-web.ts` | Espejo web de `focus-stats.txt` y `pomodoro-state.txt`: `loadFocusStatsWeb()`, `saveFocusStatsWeb()`, `clearFocusScopeWeb()`, `loadPomodoroStateWeb()`, `savePomodoroStateWeb()`. |
-| `focus-log.ts` | `loadFocusLog()`, `recordFocusSession()`, `clearFocusLogScope()`, `readFocusYearEntries()`. |
+| F8.7 eliminados focus-log.ts y focus-log.test.ts; el foco usa pomodoro.ts + focus-stats.txt. |
 | `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
 
 ### 2.4 `src/views/`
@@ -214,7 +214,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
 | `kanban-view.ts`, `kanban-cleanup.ts`, `journals-view.ts` | Tareas y diarios. Ver §10. |
-| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` | Actividad, quipu y estadísticas. `review-analytics.ts`: `buildReviewAnalytics(entries)`, `buildReviewAnalyticsFromStats(counters, reference, year)`, `statsDayNet`, `statsReferenceForYear`. `review-heatmap.ts`: `buildReviewHeatmapYear`, `buildReviewHeatmapYearFromStats`, `reviewHeatmapCountsFromStats`, `reviewHeatmapEntriesFromStats`, `buildReviewHeatmapQuipu`, `buildReviewHeatmapQuipuFromMonths`. Pruebas: `review-analytics.test.ts`, `review-heatmap.test.ts`. |
+| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` (`buildFocusAnalytics(days)` sobre `FocusStatsDay`; prueba `focus-analytics.test.ts`) | Actividad, quipu y estadísticas. `review-analytics.ts`: `buildReviewAnalytics(entries)`, `buildReviewAnalyticsFromStats(counters, reference, year)`, `statsDayNet`, `statsReferenceForYear`. `review-heatmap.ts`: `buildReviewHeatmapYear`, `buildReviewHeatmapYearFromStats`, `reviewHeatmapCountsFromStats`, `reviewHeatmapEntriesFromStats`, `buildReviewHeatmapQuipu`, `buildReviewHeatmapQuipuFromMonths`. Pruebas: `review-analytics.test.ts`, `review-heatmap.test.ts`. |
 | `pomodoro-beads.ts` | `buildPomodoroBeads()`, `renderPomodoroBeads()`, `beadPosition()`. |
 | `pomodoro-headbar.ts` | `pomodoroHeadbarState()` → `idle` / `paused` / `complete` para el icono del Pomodoro en la topbar. |
 | `card-mini-editor.ts`, `custom-select.ts`, `ui/*` | Mini-editor de tarjetas, selector personalizado y utilidades de UI. |
@@ -284,7 +284,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | Bóveda y superficie | `sinnotas-vault-v4`, `sinnotas-vault-registry-v1`, `sinnotas-active-vault-root`, `sinnotas-active-vault-name`, `sinnotas-review-mode`, `sinnotas-mobile-full-mode`, `sinnotas-mobile-modules`, `sinnotas-review-device-id`. |
 | Flashcards | `sinnotas-flashcard-decks-v1`, `sinnotas-flashcard-active-deck-v1`, `sinnotas-flashcard-pages`, `sinnotas-flashcard-review-order`, `sinnotas-flashcard-progress`, `sinnotas-flashcard-settings-section`, `sinnotas-flashcard-sort`, `sinnotas-flashcard-explorer-sort`, `sinnotas-flashcard-heatmap-settings`, `sinnotas-flashcard-productivity-panel-hidden`, `sinnotas-repetition-index-v1`, teclas `sinnotas-flashcard-key-{again,hard,good,easy}`. |
 | FSRS y mazos | `sinnotas-fsrs-settings`. |
-| Progreso y foco (espejo local) | `sinnotas-review-stats-v1`, `sinnotas-review-ring-v1`, `sinnotas-focus-stats-v1`, `sinnotas-pomodoro-state-v1`, `sinnotas-focus-log-v1`. |
+| Progreso y foco (espejo local) | `sinnotas-review-stats-v1`, `sinnotas-review-ring-v1`, `sinnotas-focus-stats-v1`, `sinnotas-pomodoro-state-v1`. |
 | Tema y tipografía | `sinnotas-theme`, `sinnotas-visual` (clave heredada que el arranque limpia), `sinnotas-accent`, `sinnotas-font`, `sinnotas-system-font`, `sinnotas-font-size-*`, `sinnotas-font-defaults-version`, `sinnotas-page-width`, `sinnotas-glow-intensity`. |
 | Vistas | `sinnotas-last-view`, `sinnotas-last-page-id`, `sinnotas-sidebar-collapsed`, `sinnotas-sidebar-width`, `sinnotas-sidebar-panel` (`recent` / `pinned`; el valor heredado `index` se migra a `pinned`), `sinnotas-settings-tab`, `sinnotas-all-pages-sort`, `sinnotas-all-pages-widths`, `sinnotas-all-pages-view-v1` (columnas y filtros de propiedades), `sinnotas-kanban-hide-completed`, `sinnotas-journals-page`, `sinnotas-journals-page-size`, `sinnotas-graph-settings`, `sinnotas-graph-settings-v2`, `sinnotas-graph-node-colors`, `sinnotas-pdf-editor-split`, `sinnotas-pdf-editor-split-ratio`, `sinnotas-pdf-retention`, `sinnotas-split-view`, `sinnotas-split-open`, `sinnotas-split-reference-page(s)`. |
 | Pomodoro / gamepad / i18n | `sinnotas-pomodoro-*`, `sinnotas-gamepad-*`, `sinnotas-language`, `sinnotas-custom-shortcuts`, `sinnotas-learning-mode`, `sinnotas-web-attachments`, `sinnotas-revisions-*`. |
@@ -295,7 +295,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | :--- | :--- |
 | `.sinnotas/` | Metadatos internos. `.sinnotas/flashcards/decks.json` (mazos), `.sinnotas/documents/links.json`, `.sinnotas/chronos/` (config por nota), `.sinnotas/revisions/*.json` (snapshots). |
 | `.sinnotas/progress/review-stats.txt` + `.sinnotas/progress/review-ring.txt` | Repasos sin JSON: stats anónimas + ring de 100. Purga única `sinnotas-legacy-review-purged-v1`. |
-| `.sinnotas/progress/focus/YYYY-MM.json` + `index.json` | Shards equivalentes para el registro de foco. |
+| `.sinnotas/progress/focus-stats.txt` + `.sinnotas/progress/pomodoro-state.txt` | Foco y Pomodoro compartidos: contadores anónimos y estado con heartbeat; sin JSON. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. |
 | `.sinnotas/incremental/.sinnotas_cache.bin`, `.sinnotas/incremental/.sinnotas_cache_delta.log` | Caché de metadatos y delta del watcher. Los archivos antiguos en la raíz se migran al cargarse la bóveda. |
 | `assets/seed-occlusion.png` | Imagen de la tarjeta de oclusión de las notas instaladas por defecto (`initialVaultPages`, cubierta por `seed-vault.test.ts`). Se siembra una sola vez desde `src/assets/seed-occlusion.png` (`ensureSeedImage` en `desktop.ts`, `ensureMobileSeedImage` en `review-app.ts`; flag `sinnotas-seed-image-v1`). En web va a IndexedDB con `saveWebAttachmentAt`; en Tauri, a la bóveda con `save_image`. |
@@ -380,7 +380,7 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
   `appendDueCards` no reañade no-vencidas con `includeAllCards`. `scheduleFlashcardDueRecheck`.
 - **`ReviewProgressStore`** (`review-progress.ts`): stats anónimas + ring de 100;
   `getStatsCounters()`, `readYearStats()`, `clearScope()`, `purgeCards()`, `getRing()`.
-- **`focus-log.ts`** y **`log-scope.ts`**: registro de foco y borrado por ámbito (día/mes/año/todo).
+- **`log-scope.ts`**: borrado por ámbito (día/mes/año/todo); el registro de foco ya vive en `pomodoro.ts` + `focus-stats.txt`.
 - **`export.ts`** + `export.test.ts` (CSV injection): `exportVaultAsMarkdownZip()`, `exportVaultAsJson()`, `exportVaultAsCsv()`, `safeCsvCell()`,
   `printVaultAsPdf()` (`noopener,noreferrer`, `opener=null`).
 
@@ -593,7 +593,7 @@ Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomo
 
 | Módulo | Comandos |
 | :--- | :--- |
-| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_page`, `read_note_created_times`, `save_page`, `read_focus_log_all`, `write_focus_log`, `clear_focus_log`, `read_focus_log_year`, `clear_focus_log_scope`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `cancel_legacy_review_logs`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_unlink`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
+| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_page`, `read_note_created_times`, `save_page`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `cancel_legacy_review_logs`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_unlink`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
 | `snapshots.rs` | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `read_note_snapshots`. |
 | `bibliography_lookup.rs` | `bibliography_lookup`. |
 | `content_search.rs` | `search_content`. |
@@ -606,7 +606,7 @@ Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomo
 `findBacklinksPageCmd()`, `restoreSnapshotCmd()`,
 `readReviewStatsCmd()`, `writeReviewStatsCmd()`, `readReviewRingCmd()`, `writeReviewRingCmd()`,
 `clearReviewScopeCmd()`, `purgeReviewRingCardsCmd()`, `readFocusStatsCmd()`, `writeFocusStatsCmd()`,
-`clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`, `readFocusLogCmd()`,
+`clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`,
 `purgeLegacyReviewLogsCmd()`, `cancelLegacyReviewLogsCmd()`, `LegacyReviewPurgeResult`,
 `readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`.
 Todos los `invoke` nuevos deberían pasar por este módulo.

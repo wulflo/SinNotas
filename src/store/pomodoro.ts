@@ -70,10 +70,13 @@ function emptyStats(): FocusStatsFile {
   return { version: 1, days: [] };
 }
 
+export type PomodoroListener = (state: PomodoroState) => void;
+
 export class PomodoroStore {
   private state: PomodoroState = emptyPomodoroState();
   private stats: FocusStatsFile = emptyStats();
   private loaded = false;
+  private readonly listeners = new Set<PomodoroListener>();
 
   constructor(
     private rootPath: string | null = null,
@@ -86,12 +89,19 @@ export class PomodoroStore {
     this.loaded = false;
     this.state = emptyPomodoroState();
     this.stats = emptyStats();
+    this.emit();
   }
 
   public getDeviceId(): string {
     return this.deviceId;
   }
 
+  /** F8.1: estado compartido actual. */
+  public getPomodoroState(): PomodoroState {
+    return this.state;
+  }
+
+  /** Compatibilidad; F8.1 nombra `getPomodoroState`. */
   public getState(): PomodoroState {
     return this.state;
   }
@@ -100,8 +110,31 @@ export class PomodoroStore {
     return this.stats;
   }
 
+  public getFocusStats(): FocusStatsFile {
+    return this.stats;
+  }
+
   public getProgress(now = Date.now()): number {
     return pomodoroProgress(this.state, now);
+  }
+
+  /** F8.1: suscripción local para repintar la barra. */
+  public subscribe(listener: PomodoroListener): () => void {
+    this.listeners.add(listener);
+    listener(this.state);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(): void {
+    const snapshot = this.state;
+    for (const listener of this.listeners) listener(snapshot);
+  }
+
+  /** F8.1: `loadPomodoro`. */
+  public async loadPomodoro(force = false): Promise<void> {
+    return this.load(force);
   }
 
   public async load(force = false): Promise<void> {
@@ -119,6 +152,7 @@ export class PomodoroStore {
       this.stats = loadFocusStatsWeb(this.rootPath);
     }
     this.loaded = true;
+    this.emit();
   }
 
   /** Guarda el estado con merge de último escritor; devuelve el resultante. */
@@ -132,7 +166,120 @@ export class PomodoroStore {
       this.state = savePomodoroStateWeb(this.rootPath, state);
     }
     this.loaded = true;
+    this.emit();
     return this.state;
+  }
+
+  /** F8.1: inicia/reinicia una fase; este dispositivo toma ownership. */
+  public async startPomodoro(
+    phase: PomodoroState["phase"] = "focus",
+    durationSeconds = this.state.durationSeconds || 25 * 60,
+    now = new Date()
+  ): Promise<PomodoroState> {
+    const iso = now.toISOString();
+    return this.saveState({
+      ...this.state,
+      updatedAt: iso,
+      deviceId: this.deviceId,
+      ownerDeviceId: this.deviceId,
+      phase,
+      status: "running",
+      startedAt: iso,
+      durationSeconds: Math.max(1, Math.floor(durationSeconds)),
+      remainingSeconds: Math.max(1, Math.floor(durationSeconds)),
+      heartbeatAt: iso,
+    });
+  }
+
+  /** F8.1: pausa; conserva `remainingSeconds`. */
+  public async pausePomodoro(now = new Date()): Promise<PomodoroState> {
+    const iso = now.toISOString();
+    return this.saveState({
+      ...this.state,
+      updatedAt: iso,
+      deviceId: this.deviceId,
+      status: "paused",
+      heartbeatAt: iso,
+    });
+  }
+
+  /** F8.1: reanuda; este dispositivo puede tomar control al pulsar iniciar/pausar. */
+  public async resumePomodoro(now = new Date()): Promise<PomodoroState> {
+    const iso = now.toISOString();
+    return this.saveState({
+      ...this.state,
+      updatedAt: iso,
+      deviceId: this.deviceId,
+      ownerDeviceId: this.deviceId,
+      status: "running",
+      startedAt: iso,
+      heartbeatAt: iso,
+    });
+  }
+
+  /** F8.1: vuelve a idle sin borrar las estadísticas de enfoque. */
+  public async resetPomodoro(now = new Date()): Promise<PomodoroState> {
+    const iso = now.toISOString();
+    return this.saveState({
+      ...this.state,
+      updatedAt: iso,
+      deviceId: this.deviceId,
+      status: "idle",
+      startedAt: "",
+      remainingSeconds: this.state.durationSeconds,
+      heartbeatAt: iso,
+    });
+  }
+
+  /** Compatibilidad; F8.1 nombra `resetPomodoro`. */
+  public async reset(): Promise<PomodoroState> {
+    return this.resetPomodoro();
+  }
+
+  /** F8.4: Mobile puede tomar el control al pulsar iniciar/pausar. */
+  public async takePomodoroOwnership(now = new Date()): Promise<PomodoroState> {
+    const iso = now.toISOString();
+    return this.saveState({
+      ...this.state,
+      updatedAt: iso,
+      deviceId: this.deviceId,
+      ownerDeviceId: this.deviceId,
+      heartbeatAt: iso,
+    });
+  }
+
+  /** F8.4: el `owner` escribe heartbeat; los demás solo leen. */
+  public async heartbeat(now = new Date()): Promise<PomodoroState> {
+    if (this.state.ownerDeviceId && this.state.ownerDeviceId !== this.deviceId) return this.state;
+    const iso = now.toISOString();
+    return this.saveState({ ...this.state, updatedAt: iso, heartbeatAt: iso });
+  }
+
+  private isOwner(): boolean {
+    // Si no hay owner todavía, el dispositivo que llama puede sumar; en sesión
+    // compartida solo `ownerDeviceId === deviceId` incrementa stats.
+    return !this.state.ownerDeviceId || this.state.ownerDeviceId === this.deviceId;
+  }
+
+  /**
+   * F8.1: registra segundos de enfoque. Solo el dispositivo propietario suma;
+   * el resto solo lee y pinta la barra.
+   */
+  public async recordFocusSeconds(
+    seconds: number,
+    at = new Date()
+  ): Promise<FocusStatsFile> {
+    if (!Number.isFinite(seconds) || seconds <= 0) return this.stats;
+    if (!this.isOwner()) return this.stats;
+    return this.recordFocus(seconds, at, false);
+  }
+
+  /** F8.1: registra una sesión completada; solo el owner suma. */
+  public async recordCompletedSession(
+    at = new Date()
+  ): Promise<FocusStatsFile> {
+    if (!this.isOwner()) return this.stats;
+    return this.recordFocus(0, at, true);
   }
 
   /**
@@ -144,6 +291,7 @@ export class PomodoroStore {
     at = new Date(),
     completedSession = false
   ): Promise<FocusStatsFile> {
+    if (!this.isOwner()) return this.stats;
     const next = incrementFocusStats(this.stats, {
       date: localDate(at),
       deviceId: this.deviceId,
@@ -163,6 +311,11 @@ export class PomodoroStore {
     return this.stats;
   }
 
+  /** F8.1: `clearFocusScope(scope, year)`. */
+  public async clearFocusScope(scope: LogDeleteScope, year: number): Promise<void> {
+    return this.clearScope(scope, year);
+  }
+
   /** Borra las estadísticas del ámbito pedido. */
   public async clearScope(scope: LogDeleteScope, year: number): Promise<void> {
     if (isTauri()) {
@@ -176,23 +329,11 @@ export class PomodoroStore {
     }
   }
 
-  /** Vuelve a idle sin borrar las estadísticas de enfoque. */
-  public async reset(): Promise<PomodoroState> {
-    const reset: PomodoroState = {
-      ...this.state,
-      status: "idle",
-      startedAt: "",
-      remainingSeconds: this.state.durationSeconds,
-      updatedAt: new Date().toISOString(),
-      heartbeatAt: new Date().toISOString(),
-    };
-    return this.saveState(reset);
-  }
-
   /** Borra el estado compartido (solo demo/tests). */
   public clearWebState(): void {
     if (!isTauri()) clearPomodoroStateWeb(this.rootPath);
     this.state = emptyPomodoroState();
     this.loaded = false;
+    this.emit();
   }
 }

@@ -161,27 +161,6 @@ export function cancelLegacyReviewLogsCmd(): Promise<void> {
   return invoke("cancel_legacy_review_logs", {});
 }
 
-export function readFocusLogYearCmd(year: number): Promise<string | null> {
-  return invoke<string | null>("read_focus_log_year", { year });
-}
-
-export function clearFocusLogScopeCmd(scope: string, year: number): Promise<void> {
-  return invoke("clear_focus_log_scope", { scope, year });
-}
-
-export function readFocusLogCmd(): Promise<string | null> {
-  return invoke<string | null>("read_focus_log_all");
-}
-
-export function writeFocusLogCmd(contents: string): Promise<string> {
-  assertRequired({ contents }, ["contents"]);
-  return invoke<string>("write_focus_log", { contents });
-}
-
-export function clearFocusLogCmd(): Promise<void> {
-  return invoke("clear_focus_log");
-}
-
 export function readReviewStatsCmd(): Promise<string | null> {
   return invoke<string | null>("read_review_stats");
 }

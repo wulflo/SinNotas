@@ -1,13 +1,19 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from "vitest";
-import { emptyPomodoroState } from "../editor/pomodoro-state";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyPomodoroState, pomodoroProgress, POMODORO_STALE_MS } from "../editor/pomodoro-state";
 import { PomodoroStore } from "./pomodoro";
+import { loadReviewStatsWeb, saveReviewStatsWeb } from "./review-stats-web";
+import type { ReviewStatsFile } from "../editor/review-stats";
 
 const ROOT = "/vault/demo";
 
 describe("PomodoroStore en modo web", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("carga vacío, guarda el estado y lo vuelve a leer", async () => {
@@ -61,4 +67,108 @@ describe("PomodoroStore en modo web", () => {
     expect(reset.status).toBe("idle");
     expect(reset.remainingSeconds).toBe(reset.durationSeconds);
   });
-});
+
+  it("F8.8: Desktop inicia → Mobile lee la misma fase y progreso", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0));
+    const desktop = new PomodoroStore(ROOT, "dev-a");
+    const mobile = new PomodoroStore(ROOT, "dev-b");
+    await desktop.loadPomodoro();
+    const started = await desktop.startPomodoro("focus", 1500);
+    expect(started.ownerDeviceId).toBe("dev-a");
+
+    await mobile.loadPomodoro();
+    expect(mobile.getPomodoroState().phase).toBe("focus");
+    expect(mobile.getPomodoroState().status).toBe("running");
+    expect(mobile.getProgress()).toBeCloseTo(pomodoroProgress(started, Date.now()), 6);
+
+    // F8.4: Mobile puede tomar control al iniciar/pausar.
+    await mobile.takePomodoroOwnership();
+    await mobile.loadPomodoro(true);
+    expect(mobile.getPomodoroState().ownerDeviceId).toBe("dev-b");
+  });
+
+  it("F8.8: pausa → Mobile refleja el estado compartido", async () => {
+    const desktop = new PomodoroStore(ROOT, "dev-a");
+    const mobile = new PomodoroStore(ROOT, "dev-b");
+    await desktop.loadPomodoro();
+    await desktop.startPomodoro("focus", 1500);
+    await desktop.pausePomodoro();
+
+    await mobile.loadPomodoro();
+    expect(mobile.getPomodoroState().status).toBe("paused");
+    await mobile.resumePomodoro();
+    await desktop.loadPomodoro(true);
+    expect(desktop.getPomodoroState().status).toBe("running");
+    expect(desktop.getPomodoroState().ownerDeviceId).toBe("dev-b");
+  });
+
+  it("F8.8: heartbeat viejo → idle al leer el estado compartido", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0));
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.loadPomodoro();
+    const now = Date.now();
+    await store.saveState({
+      ...emptyPomodoroState(),
+      updatedAt: new Date(now).toISOString(),
+      deviceId: "dev-a",
+      ownerDeviceId: "dev-a",
+      status: "running",
+      startedAt: new Date(now).toISOString(),
+      durationSeconds: 1500,
+      remainingSeconds: 1200,
+      heartbeatAt: new Date(now - POMODORO_STALE_MS - 1000).toISOString(),
+    });
+    const reader = new PomodoroStore(ROOT, "dev-b");
+    await reader.loadPomodoro();
+    expect(reader.getPomodoroState().status).toBe("idle");
+    expect(reader.getPomodoroState().remainingSeconds).toBe(1500);
+  });
+
+  it("F8.8: solo el owner suma stats de enfoque", async () => {
+    const owner = new PomodoroStore(ROOT, "dev-a");
+    const other = new PomodoroStore(ROOT, "dev-b");
+    await owner.loadPomodoro();
+    await owner.startPomodoro("focus", 1500);
+
+    await other.loadPomodoro();
+    await other.recordFocusSeconds(600);
+    expect(other.getStats().days).toEqual([]);
+
+    const at = new Date(2026, 11, 3, 9, 0, 0);
+    await owner.recordFocusSeconds(600, at);
+    await owner.recordCompletedSession(at);
+    expect(owner.getStats().days[0].hours[9]).toBe(600);
+    expect(owner.getStats().days[0].completedSessions).toBe(1);
+  });
+
+  it("F8.8: clearFocusScope borra solo stats de enfoque, no las de repaso", async () => {
+    const review: ReviewStatsFile = {
+      version: 1,
+      days: [{
+        date: "2026-12-03",
+        deviceId: "dev-a",
+        applied: 1,
+        undone: 0,
+        hours: Array.from({ length: 24 }, () => ({ applied: 0, undone: 0 })),
+      }],
+    };
+    saveReviewStatsWeb(ROOT, review);
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.loadPomodoro();
+    await store.recordFocusSeconds(600, new Date(2026, 11, 3, 9, 0, 0));
+    expect(store.getStats().days).toHaveLength(1);
+
+    await store.clearFocusScope("all", 2026);
+    expect(store.getStats().days).toEqual([]);
+    expect(loadReviewStatsWeb(ROOT).days).toHaveLength(1);
+  });
+
+  it("F8.8: no hay JSON de foco", () => {
+    new PomodoroStore(ROOT, "dev-a").clearWebState();
+    const keys = Object.keys(localStorage);
+    expect(keys.some((key) => key.includes("focus-log"))).toBe(false);
+    expect(keys.some((key) => key.endsWith(".json"))).toBe(false);
+  });
+})

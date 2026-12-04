@@ -18,12 +18,13 @@ import {
 import { KanbanManager } from "../views/kanban-view";
 import { completedTasksToRemove, groupTasksByPage } from "../views/kanban-cleanup";
 import { readMobileModules } from "../app-mode";
-import { getFocusEntries, loadFocusLog, recordFocusSession } from "../store/focus-log";
+import { PomodoroStore } from "../store/pomodoro";
 import { buildFocusAnalytics } from "../views/focus-analytics";
 import { buildReviewAnalyticsFromStats, statsReferenceForYear } from "../views/review-analytics";
 import { renderStatsChart } from "../views/stats-chart";
 import { loadFlashcardsFromIndex } from "../views/flashcard-index-loader";
 import { buildPomodoroBeads, renderPomodoroBeads } from "../views/pomodoro-beads";
+import { pomodoroProgress, pomodoroRemainingSeconds, type PomodoroState } from "../editor/pomodoro-state";
 import {
   appendOcclusionMasks,
   assignOcclusionGroupIds,
@@ -443,6 +444,7 @@ class MobileReviewApp {
   private readonly vault = new VaultStore();
   private readonly history = new DocumentHistory();
   private readonly reviewProgress = new ReviewProgressStore();
+  private readonly pomodoroStore = new PomodoroStore();
   private readonly historySeeded = new Set<string>();
   private readonly imageUrls = new Map<string, string>();
   private readonly imageFallbackUrls = new Map<string, string>();
@@ -453,22 +455,21 @@ class MobileReviewApp {
   private diskSyncInFlight = false;
   private mobileScanSeq = 0;
   private historyActionInFlight = false;
-  private pomodoroTimer: number | null = null;
+  private pomodoroTimerId: number | null = null;
+  private pomodoroPendingFocusSeconds = 0;
+  private pomodoroHeartbeatTicks = 0;
   /** Rechequeo único del próximo vencimiento, sin sondear toda la colección. */
   private dueRecheckTimer: number | null = null;
   private dueRecheckAt: number | null = null;
   private dueScheduleChecked = false;
-  private pomodoroMode: "focus" | "break" = "focus";
-  private pomodoroLongBreak = false;
-  private pomodoroRemaining = 25 * 60;
-  private pomodoroSessionSeconds = 0;
+  // F8.3: preferencias (`sinnotas-pomodoro-*`) son settings; la fase/vida del
+  // temporizador está en `pomodoroStore`.
   private pomodoroFocusMinutes = Number(localStorage.getItem("sinnotas-pomodoro-focus")) || 25;
   private pomodoroBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-break")) || 5;
   private pomodoroLongBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-long-break")) || 15;
   private pomodoroGlow = localStorage.getItem("sinnotas-pomodoro-glow") !== "false";
   private pomodoroSoundEnabled = localStorage.getItem("sinnotas-pomodoro-sound") !== "false";
   private pomodoroCountUp = localStorage.getItem("sinnotas-pomodoro-count-up") === "true";
-  private pomodoroCompletedFocusSessions = 0;
   private pomodoroSessionsBeforeLongBreak = Number(localStorage.getItem("sinnotas-pomodoro-sessions")) || 4;
   private currentSection = "review";
   private taskStatus: KanbanStatus = "todo";
@@ -1452,15 +1453,20 @@ class MobileReviewApp {
       }
     });
 
+    this.pomodoroStore.subscribe(() => this.updatePomodoroUI());
     window.addEventListener("focus", () => {
       void this.syncFromDiskIfIdle();
+      void this.pomodoroStore.loadPomodoro(true).then(() => this.updatePomodoroUI()).catch(() => undefined);
     });
     window.addEventListener("vault-operation-error", (event) => {
       const message = (event as CustomEvent<string>).detail;
       if (message) this.showToast(message);
     });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) void this.syncFromDiskIfIdle();
+      if (!document.hidden) {
+        void this.syncFromDiskIfIdle();
+        void this.pomodoroStore.loadPomodoro(true).then(() => this.updatePomodoroUI()).catch(() => undefined);
+      }
     });
   }
 
@@ -2637,16 +2643,16 @@ class MobileReviewApp {
   }
 
   private async renderFocusSection(panel: HTMLElement): Promise<void> {
-    await Promise.all([this.reviewProgress.load(), loadFocusLog()]);
-    const reference = new Date(this.focusStatsYear, 6, 1);
-    // F5.8: analíticas desde `review-stats.txt`, no del ring de 100.
+    await Promise.all([this.reviewProgress.load(), this.pomodoroStore.load()]);
+    const reference = statsReferenceForYear(this.focusStatsYear);
+    // F5.8/F8.6: analíticas desde `review-stats.txt` + `focus-stats.txt`, no del ring ni JSON.
     const reviews = buildReviewAnalyticsFromStats(
       this.reviewProgress.getStatsCounters().filter((day) => day.date.startsWith(String(this.focusStatsYear))),
       statsReferenceForYear(this.focusStatsYear),
       this.focusStatsYear
     );
     const focus = buildFocusAnalytics(
-      getFocusEntries().filter((entry) => entry.at.startsWith(String(this.focusStatsYear))),
+      this.pomodoroStore.getStats().days.filter((day) => day.date.startsWith(String(this.focusStatsYear))),
       reference
     );
 
@@ -3626,140 +3632,246 @@ class MobileReviewApp {
       });
   }
 
-  private pomodoroDurationSeconds(): number {
-    if (this.pomodoroMode === "break") {
-      return (this.pomodoroLongBreak ? this.pomodoroLongBreakMinutes : this.pomodoroBreakMinutes) * 60;
-    }
+  private pomodoroState(): PomodoroState {
+    return this.pomodoroStore.getPomodoroState();
+  }
+
+  private pomodoroActiveDurationSeconds(): number {
+    const phase = this.pomodoroState().phase;
+    if (phase === "long-break") return this.pomodoroLongBreakMinutes * 60;
+    if (phase === "short-break") return this.pomodoroBreakMinutes * 60;
     return this.pomodoroFocusMinutes * 60;
   }
 
-  private updatePomodoroUI(status = ""): void {
+  /** F8.3/F8.4: una sola fuente (estado compartido) para reloj, arco y cinta. */
+  private updatePomodoroUI(statusText?: string): void {
+    const state = this.pomodoroState();
+    const total = Math.max(1, state.durationSeconds || this.pomodoroActiveDurationSeconds());
+    const remaining = pomodoroRemainingSeconds(state);
+    const progress = pomodoroProgress(state);
+    const elapsed = Math.max(0, Math.min(total, total - remaining));
+    const displayed = this.pomodoroCountUp ? elapsed : remaining;
+    const minutes = Math.floor(displayed / 60);
+    const seconds = displayed % 60;
+    const time = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+
     const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
-    if (!clock) return;
-    const total = Math.max(1, this.pomodoroDurationSeconds());
-    const progress = Math.max(0, Math.min(100, ((total - this.pomodoroRemaining) / total) * 100));
-    clock.style.setProperty("--pomodoro-progress", String(progress));
-    renderPomodoroBeads(clock.querySelector<HTMLElement>(".pomodoro-beads"), progress / 100);
-    this.ribbonPomodoroProgress = progress / 100;
-    this.refs.ribbons.classList.toggle("is-break", this.pomodoroMode === "break");
-    this.updateRibbons();
-    clock.classList.toggle("is-break", this.pomodoroMode === "break");
-    const time = this.root.querySelector<HTMLElement>("[data-pomodoro-time]");
-    if (time) {
-      const displayed = this.pomodoroCountUp ? total - this.pomodoroRemaining : this.pomodoroRemaining;
-      const minutes = Math.floor(displayed / 60);
-      const seconds = displayed % 60;
-      time.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    if (clock) {
+      clock.style.setProperty("--pomodoro-progress", String(progress * 100));
+      renderPomodoroBeads(clock.querySelector<HTMLElement>(".pomodoro-beads"), progress);
+      clock.classList.toggle("is-break", state.phase !== "focus");
     }
+    const timeEl = this.root.querySelector<HTMLElement>("[data-pomodoro-time]");
+    if (timeEl) timeEl.textContent = time;
     const label = this.root.querySelector<HTMLElement>("[data-pomodoro-mode]");
     if (label) {
-      label.textContent = this.pomodoroMode === "focus"
-        ? "Enfoque"
-        : this.pomodoroLongBreak ? "D. largo" : "D. corto";
+      label.textContent = state.phase === "focus"
+        ? translate("Enfoque")
+        : translate(state.phase === "long-break" ? "D. largo" : "D. corto");
     }
     const statusEl = this.root.querySelector<HTMLElement>("[data-pomodoro-status]");
-    if (statusEl) statusEl.textContent = status;
+    if (statusEl && statusText) statusEl.textContent = statusText;
+
     const toggle = this.root.querySelector<HTMLButtonElement>("[data-pomodoro-toggle]");
     if (toggle) {
-      const running = this.pomodoroTimer !== null;
+      const running = state.status === "running";
       toggle.querySelector(".pomodoro-icon-play")?.toggleAttribute("hidden", running);
       toggle.querySelector(".pomodoro-icon-pause")?.toggleAttribute("hidden", !running);
-      const label = running ? "Pausar" : "Iniciar";
-      toggle.setAttribute("aria-label", label);
-      toggle.title = label;
     }
-    const inFocus = this.pomodoroMode === "focus";
+    const inFocus = state.phase === "focus";
     this.root.querySelectorAll<HTMLButtonElement>("[data-pomodoro-phase]").forEach((button) => {
       const phase = button.dataset.pomodoroPhase;
-      const active = phase === "focus" ? inFocus
-        : phase === "short" ? !inFocus && !this.pomodoroLongBreak
-          : !inFocus && this.pomodoroLongBreak;
-      button.setAttribute("aria-pressed", String(active));
+      button.setAttribute("aria-pressed", String(
+        phase === "focus" ? inFocus
+          : phase === "short" ? state.phase === "short-break"
+            : state.phase === "long-break"
+      ));
     });
     const skip = this.root.querySelector<HTMLButtonElement>("[data-pomodoro-skip]");
     if (skip) skip.disabled = this.pomodoroCountUp;
+
+    // F8.4: la cinta usa la misma fuente que el reloj.
+    this.ribbonPomodoroProgress = progress;
+    this.updateRibbons();
   }
 
-  private pomodoroStop(): void {
-    if (this.pomodoroTimer !== null) {
-      window.clearInterval(this.pomodoroTimer);
-      this.pomodoroTimer = null;
-      if (this.pomodoroMode === "focus" && this.pomodoroSessionSeconds > 0) {
-        void recordFocusSession(this.pomodoroSessionSeconds);
-        this.pomodoroSessionSeconds = 0;
+  /** Pausa y guarda los segundos pendientes en `focus-stats.txt`. */
+  private async pomodoroStop(): Promise<void> {
+    if (this.pomodoroTimerId !== null) {
+      window.clearInterval(this.pomodoroTimerId);
+      this.pomodoroTimerId = null;
+      if (this.pomodoroState().phase === "focus" && this.pomodoroPendingFocusSeconds > 0) {
+        await this.pomodoroStore.recordFocusSeconds(this.pomodoroPendingFocusSeconds);
+        this.pomodoroPendingFocusSeconds = 0;
       }
     }
-    this.updatePomodoroUI();
+    await this.pomodoroStore.pausePomodoro();
+    this.updatePomodoroUI(translate("En pausa."));
   }
 
-  /** Deja una fase cargada sin arrancarla; Iniciar/Pausa la pone en marcha. */
-  private pomodoroPreparePhase(mode: "focus" | "break", long = false): void {
-    this.pomodoroStop();
-    this.pomodoroMode = mode;
-    this.pomodoroLongBreak = mode === "break" && long;
-    this.pomodoroRemaining = this.pomodoroDurationSeconds();
-    this.updatePomodoroUI("Listo para empezar.");
+  private async pomodoroPreparePhase(phase: PomodoroState["phase"]): Promise<void> {
+    await this.pomodoroStop();
+    const duration = phase === "focus"
+      ? this.pomodoroFocusMinutes * 60
+      : phase === "long-break"
+        ? this.pomodoroLongBreakMinutes * 60
+        : this.pomodoroBreakMinutes * 60;
+    const iso = new Date().toISOString();
+    await this.pomodoroStore.saveState({
+      ...this.pomodoroState(),
+      updatedAt: iso,
+      heartbeatAt: iso,
+      deviceId: this.pomodoroStore.getDeviceId(),
+      phase,
+      status: "idle",
+      startedAt: "",
+      durationSeconds: duration,
+      remainingSeconds: duration,
+    });
+    this.pomodoroPendingFocusSeconds = 0;
+    this.updatePomodoroUI(translate("Listo para empezar."));
   }
 
-  /** Solo en regresivo: pasa a la fase siguiente del ciclo. */
-  private pomodoroSkip(): void {
+  private async pomodoroSkip(): Promise<void> {
     if (this.pomodoroCountUp) return;
-    const finished = this.pomodoroRemaining <= 0;
-    if (this.pomodoroMode === "focus") {
-      if (finished) this.pomodoroCompletedFocusSessions += 1;
-      const long = finished
-        && this.pomodoroCompletedFocusSessions % Math.max(1, this.pomodoroSessionsBeforeLongBreak) === 0;
-      this.pomodoroPreparePhase("break", long);
-      this.updatePomodoroUI(finished ? "Enfoque completo. Descanso listo." : "Enfoque saltado. Descanso listo.");
+    const state = this.pomodoroState();
+    const finished = state.status !== "idle" && pomodoroRemainingSeconds(state) <= 0;
+    if (state.phase === "focus") {
+      if (finished) {
+        await this.pomodoroStore.recordCompletedSession();
+        const sessionIndex = state.sessionIndex + 1;
+        const iso = new Date().toISOString();
+        await this.pomodoroStore.saveState({ ...state, sessionIndex, updatedAt: iso, heartbeatAt: iso });
+      }
+      const long = finished && (state.sessionIndex + 1) % this.pomodoroSessionsBeforeLongBreak === 0;
+      await this.pomodoroPreparePhase(long ? "long-break" : "short-break");
     } else {
-      this.pomodoroPreparePhase("focus", false);
-      this.updatePomodoroUI("Descanso saltado. A enfocar.");
+      await this.pomodoroPreparePhase("focus");
     }
   }
 
   private pomodoroChime(): void {
+    if (!this.pomodoroSoundEnabled) return;
     try {
-      const Ctx = window.AudioContext
-        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctx) return;
-      const context = new Ctx();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
+      const Ctor = window.AudioContext;
+      if (!Ctor) return;
+      const ctx = new Ctor();
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
       oscillator.type = "sine";
-      oscillator.frequency.value = 880;
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.15, context.currentTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.35);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.4);
+      oscillator.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(ctx.currentTime);
+      oscillator.stop(ctx.currentTime + 0.36);
     } catch {
-      // Sin audio (WebView sin permiso): el glow y la vibración siguen avisando.
+      // El WebView puede bloquear el sonido; el repaso sigue funcionando.
     }
   }
 
-  private pomodoroTick(): void {
-    this.pomodoroRemaining -= 1;
-    if (this.pomodoroMode === "focus") this.pomodoroSessionSeconds += 1;
-    if (this.pomodoroRemaining > 0) {
+  private async pomodoroComplete(): Promise<void> {
+    if (this.pomodoroTimerId !== null) {
+      window.clearInterval(this.pomodoroTimerId);
+      this.pomodoroTimerId = null;
+    }
+    const state = this.pomodoroState();
+    const now = new Date();
+    const iso = now.toISOString();
+    if (state.phase === "focus") {
+      if (this.pomodoroPendingFocusSeconds > 0) {
+        await this.pomodoroStore.recordFocusSeconds(this.pomodoroPendingFocusSeconds);
+        this.pomodoroPendingFocusSeconds = 0;
+      }
+      await this.pomodoroStore.recordCompletedSession(now);
+      const sessionIndex = state.sessionIndex + 1;
+      const long = sessionIndex % this.pomodoroSessionsBeforeLongBreak === 0;
+      const phase: PomodoroState["phase"] = long ? "long-break" : "short-break";
+      const duration = long
+        ? this.pomodoroLongBreakMinutes * 60
+        : this.pomodoroBreakMinutes * 60;
+      await this.pomodoroStore.saveState({
+        ...state,
+        updatedAt: iso,
+        heartbeatAt: iso,
+        startedAt: iso,
+        sessionIndex,
+        phase,
+        status: "running",
+        durationSeconds: duration,
+        remainingSeconds: duration,
+      });
+      this.showToast(translate(long
+        ? "Ciclo completado. Disfruta de un descanso largo."
+        : "Pomodoro completado. Tómate un descanso corto."));
+    } else {
+      const duration = this.pomodoroFocusMinutes * 60;
+      await this.pomodoroStore.saveState({
+        ...state,
+        updatedAt: iso,
+        heartbeatAt: iso,
+        startedAt: iso,
+        phase: "focus",
+        status: "running",
+        durationSeconds: duration,
+        remainingSeconds: duration,
+      });
+      this.showToast(translate("Descanso completado. ¡A seguir repasando!"));
+    }
+    if (this.pomodoroSoundEnabled) this.pomodoroChime();
+    this.updatePomodoroUI(translate("Fase completada."));
+  }
+
+  private async pomodoroTick(): Promise<void> {
+    const state = this.pomodoroState();
+    if (state.status !== "running") {
+      if (this.pomodoroTimerId !== null) window.clearInterval(this.pomodoroTimerId);
+      this.pomodoroTimerId = null;
       this.updatePomodoroUI();
       return;
     }
-    const finishedFocus = this.pomodoroMode === "focus";
-    if (finishedFocus) this.pomodoroCompletedFocusSessions += 1;
-    this.pomodoroStop();
-    if (this.pomodoroSoundEnabled) this.pomodoroChime();
-    if (typeof navigator.vibrate === "function") navigator.vibrate([120, 80, 120]);
-    const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
-    if (clock && this.pomodoroGlow) {
-      clock.classList.remove("cycle-glow");
-      void clock.offsetWidth;
-      clock.classList.add("cycle-glow");
+    if (state.phase === "focus" && state.ownerDeviceId === this.pomodoroStore.getDeviceId()) {
+      this.pomodoroPendingFocusSeconds += 1;
     }
-    const longBreak = finishedFocus
-      && this.pomodoroCompletedFocusSessions % Math.max(1, this.pomodoroSessionsBeforeLongBreak) === 0;
-    this.pomodoroPreparePhase(finishedFocus ? "break" : "focus", longBreak);
-    this.updatePomodoroUI(finishedFocus ? "Enfoque completo. Descanso listo." : "Descanso completo. A enfocar.");
+    this.pomodoroHeartbeatTicks += 1;
+    if (this.pomodoroHeartbeatTicks % 5 === 0) {
+      // F8.4: el owner escribe heartbeat; los demás solo leen el estado compartido.
+      if (state.ownerDeviceId === this.pomodoroStore.getDeviceId()) {
+        await this.pomodoroStore.heartbeat();
+      } else {
+        await this.pomodoroStore.loadPomodoro(true);
+      }
+    }
+    if (pomodoroRemainingSeconds(this.pomodoroState()) <= 0) {
+      await this.pomodoroComplete();
+      return;
+    }
+    this.updatePomodoroUI();
+  }
+
+  /** Iniciar/reanudar: este dispositivo toma el control (F8.4). */
+  private async pomodoroToggle(): Promise<void> {
+    if (this.pomodoroTimerId !== null) {
+      await this.pomodoroStop();
+      return;
+    }
+    await this.pomodoroStore.loadPomodoro();
+    const state = this.pomodoroState();
+    if (state.status === "paused" || (state.status === "running" && pomodoroRemainingSeconds(state) > 0)) {
+      await this.pomodoroStore.takePomodoroOwnership();
+      await this.pomodoroStore.resumePomodoro();
+    } else {
+      await this.pomodoroStore.startPomodoro(
+        state.phase,
+        state.durationSeconds || this.pomodoroActiveDurationSeconds()
+      );
+    }
+    this.pomodoroPendingFocusSeconds = 0;
+    this.pomodoroHeartbeatTicks = 0;
+    this.pomodoroTimerId = window.setInterval(() => { void this.pomodoroTick(); }, 1000);
+    this.updatePomodoroUI(translate("Enfoque en curso."));
   }
 
   private renderPomodoroPanel(panel: HTMLElement): void {
@@ -3773,154 +3885,134 @@ class MobileReviewApp {
     const time = document.createElement("strong");
     time.className = "mobile-pomodoro-time";
     time.dataset.pomodoroTime = "";
-    clock.append(beads, time);
     const mode = document.createElement("span");
     mode.className = "mobile-pomodoro-mode";
     mode.dataset.pomodoroMode = "";
+    clock.append(beads, time, mode);
 
     const controls = document.createElement("div");
     controls.className = "mobile-pomodoro-controls";
-    const actions = document.createElement("div");
-    actions.className = "mobile-pomodoro-row";
     const toggle = document.createElement("button");
-    toggle.type = "button";
     toggle.className = "mobile-primary mobile-pomodoro-toggle";
     toggle.dataset.pomodoroToggle = "";
-    toggle.setAttribute("aria-label", "Iniciar");
-    toggle.title = "Iniciar";
     toggle.innerHTML = `${MOBILE_ICONS.play.replace("<svg ", '<svg class="pomodoro-icon-play" ')}${MOBILE_ICONS.pause.replace("<svg ", '<svg class="pomodoro-icon-pause" ')}`;
     toggle.querySelector(".pomodoro-icon-pause")?.setAttribute("hidden", "");
-    toggle.addEventListener("click", () => {
-      if (this.pomodoroTimer !== null) this.pomodoroStop();
-      else {
-        this.pomodoroTimer = window.setInterval(() => this.pomodoroTick(), 1000);
-        this.updatePomodoroUI("En curso…");
-      }
-    });
+    toggle.addEventListener("click", () => { void this.pomodoroToggle(); });
     const reset = document.createElement("button");
-    reset.type = "button";
     reset.className = "mobile-secondary";
-    reset.innerHTML = MOBILE_ICONS.reset;
-    reset.setAttribute("aria-label", "Reiniciar");
-    reset.title = "Reiniciar";
+    reset.textContent = translate("Reiniciar");
     reset.addEventListener("click", () => {
-      this.pomodoroStop();
-      this.pomodoroRemaining = this.pomodoroDurationSeconds();
-      this.updatePomodoroUI("Reiniciado.");
+      void (async () => {
+        if (this.pomodoroTimerId !== null) {
+          window.clearInterval(this.pomodoroTimerId);
+          this.pomodoroTimerId = null;
+        }
+        this.pomodoroPendingFocusSeconds = 0;
+        await this.pomodoroStore.resetPomodoro();
+        await this.pomodoroStore.saveState({
+          ...this.pomodoroState(),
+          phase: "focus",
+          durationSeconds: this.pomodoroFocusMinutes * 60,
+          remainingSeconds: this.pomodoroFocusMinutes * 60,
+        });
+        this.updatePomodoroUI(translate("Listo para empezar."));
+      })();
     });
+    controls.append(toggle, reset);
+
     const skip = document.createElement("button");
-    skip.type = "button";
     skip.className = "mobile-secondary";
     skip.dataset.pomodoroSkip = "";
-    skip.innerHTML = MOBILE_ICONS.skip;
-    skip.setAttribute("aria-label", "Saltar al siguiente bloque");
-    skip.title = "Saltar al siguiente bloque";
-    skip.addEventListener("click", () => this.pomodoroSkip());
-    actions.append(toggle, reset, skip);
+    skip.textContent = translate("Saltar fase");
+    skip.addEventListener("click", () => { void this.pomodoroSkip(); });
 
     const modes = document.createElement("div");
     modes.className = "mobile-pomodoro-row";
-    ([["focus", "Enfoque", false, "focus"], ["short", "D. corto", false, "short"], ["long", "D. largo", true, "long"]] as const).forEach(([value, label, long, phase]) => {
+    ([
+      ["focus", translate("Enfoque")],
+      ["short", translate("D. corto")],
+      ["long", translate("D. largo")],
+    ] as const).forEach(([phase, label]) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "mobile-task-filter";
+      button.className = "mobile-secondary";
       button.dataset.pomodoroPhase = phase;
-      button.innerHTML = value === "focus" ? MOBILE_ICONS.focus : MOBILE_ICONS.calendar;
-      button.setAttribute("aria-label", label);
-      button.title = label;
-      button.addEventListener("click", () => this.pomodoroPreparePhase(value === "focus" ? "focus" : "break", long));
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        const next: PomodoroState["phase"] = phase === "focus"
+          ? "focus" : phase === "short" ? "short-break" : "long-break";
+        void this.pomodoroPreparePhase(next);
+      });
       modes.appendChild(button);
     });
-    controls.append(actions, modes);
 
     const settings = document.createElement("div");
     settings.className = "mobile-pomodoro-settings";
-
-    // Mismos rangos recortados que se usan en el panel de productividad;
-    // el valor guardado se añade si no está en la lista, como en Desktop.
-    const addDurationSelect = (
-      label: string,
-      key: "focus" | "break" | "long" | "sessions",
-      values: readonly number[],
-      suffix: string
-    ): void => {
-      const current = key === "focus" ? this.pomodoroFocusMinutes
-        : key === "break" ? this.pomodoroBreakMinutes
-          : key === "long" ? this.pomodoroLongBreakMinutes
-            : this.pomodoroSessionsBeforeLongBreak;
+    ([
+      ["focus", translate("Duración del enfoque (min)"), this.pomodoroFocusMinutes, 5, 120],
+      ["break", translate("Descanso corto (min)"), this.pomodoroBreakMinutes, 1, 60],
+      ["long", translate("Descanso largo (min)"), this.pomodoroLongBreakMinutes, 5, 120],
+      ["sessions", translate("Sesiones antes del descanso largo"), this.pomodoroSessionsBeforeLongBreak, 1, 12],
+    ] as const).forEach(([key, label, current, min, max]) => {
       const row = document.createElement("label");
       row.className = "mobile-pomodoro-field";
       const span = document.createElement("span");
       span.textContent = label;
-      const select = document.createElement("select");
-      select.setAttribute("aria-label", label);
-      const options = values.includes(current) ? [...values] : [...values, current].sort((a, b) => a - b);
-      options.forEach((value) => {
-        const option = document.createElement("option");
-        option.value = String(value);
-        option.textContent = `${value}${suffix}`;
-        select.appendChild(option);
-      });
-      select.value = String(current);
-      select.addEventListener("change", () => {
-        const value = Number(select.value) || current;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = String(min);
+      input.max = String(max);
+      input.value = String(current);
+      input.addEventListener("change", () => {
+        const value = Math.max(min, Math.min(max, Number(input.value) || min));
         if (key === "focus") { this.pomodoroFocusMinutes = value; localStorage.setItem("sinnotas-pomodoro-focus", String(value)); }
         else if (key === "break") { this.pomodoroBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-break", String(value)); }
         else if (key === "long") { this.pomodoroLongBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-long-break", String(value)); }
         else { this.pomodoroSessionsBeforeLongBreak = value; localStorage.setItem("sinnotas-pomodoro-sessions", String(value)); }
-        if (this.pomodoroTimer === null) {
-          this.pomodoroRemaining = this.pomodoroDurationSeconds();
-          this.updatePomodoroUI("Duración actualizada.");
+        if (this.pomodoroTimerId === null) {
+          void this.pomodoroPreparePhase(this.pomodoroState().phase);
         }
       });
-      row.append(span, select);
+      row.append(span, input);
       settings.appendChild(row);
-      migrateSelect(select);
-      syncCustomSelect(select);
-    };
+    });
 
-    addDurationSelect(translate("Enfoque (min)"), "focus", [5, 10, 15, 20, 25, 30, 45, 60], " min");
-    addDurationSelect(translate("Descanso corto (min)"), "break", [1, 3, 5, 10, 15], " min");
-    addDurationSelect(translate("Descanso largo (min)"), "long", [5, 10, 15, 20, 30, 45], " min");
-    addDurationSelect(translate("Sesiones antes del D. largo"), "sessions", [1, 2, 3, 4, 5, 6], "");
-
-    const addCheck = (label: string, checked: boolean, onChange: (value: boolean) => void): HTMLElement => {
+    const checks = document.createElement("div");
+    checks.className = "mobile-pomodoro-checks";
+    const addCheck = (label: string, checked: boolean, onChange: (value: boolean) => void): void => {
       const row = document.createElement("label");
       row.className = "mobile-pomodoro-check";
       const input = document.createElement("input");
       input.type = "checkbox";
       input.checked = checked;
+      input.addEventListener("change", () => onChange(input.checked));
       const text = document.createElement("span");
       text.textContent = label;
-      input.addEventListener("change", () => onChange(input.checked));
       row.append(input, text);
-      return row;
+      checks.appendChild(row);
     };
+    addCheck(translate("Contador progresivo"), this.pomodoroCountUp, (value) => {
+      this.pomodoroCountUp = value;
+      localStorage.setItem("sinnotas-pomodoro-count-up", String(value));
+      this.updatePomodoroUI();
+    });
+    addCheck(translate("Glow al terminar"), this.pomodoroGlow, (value) => {
+      this.pomodoroGlow = value;
+      localStorage.setItem("sinnotas-pomodoro-glow", String(value));
+    });
+    addCheck(translate("Sonido al terminar"), this.pomodoroSoundEnabled, (value) => {
+      this.pomodoroSoundEnabled = value;
+      localStorage.setItem("sinnotas-pomodoro-sound", String(value));
+    });
 
-    const checks = document.createElement("div");
-    checks.className = "mobile-pomodoro-checks";
-    checks.append(
-      addCheck(translate("Contador progresivo"), this.pomodoroCountUp, (value) => {
-        this.pomodoroCountUp = value;
-        localStorage.setItem("sinnotas-pomodoro-count-up", String(value));
-        this.updatePomodoroUI();
-      }),
-      addCheck(translate("Glow al terminar"), this.pomodoroGlow, (value) => {
-        this.pomodoroGlow = value;
-        localStorage.setItem("sinnotas-pomodoro-glow", String(value));
-      }),
-      addCheck(translate("Sonido al terminar"), this.pomodoroSoundEnabled, (value) => {
-        this.pomodoroSoundEnabled = value;
-        localStorage.setItem("sinnotas-pomodoro-sound", String(value));
-      })
-    );
-
+    const title = document.createElement("h3");
+    title.textContent = translate("Pomodoro");
     const status = document.createElement("p");
     status.className = "mobile-section-empty";
     status.dataset.pomodoroStatus = "";
-    panel.append(mode, clock, controls, settings, checks, status);
-    this.pomodoroRemaining = Math.min(this.pomodoroRemaining, this.pomodoroDurationSeconds());
-    this.updatePomodoroUI("Listo para empezar.");
+    panel.append(title, clock, controls, skip, modes, settings, checks, status);
+    void this.pomodoroStore.loadPomodoro().then(() => this.updatePomodoroUI(translate("Listo para empezar.")));
+    this.updatePomodoroUI(translate("Listo para empezar."));
   }
 
   private static readonly TASKS_PER_PAGE = 20;

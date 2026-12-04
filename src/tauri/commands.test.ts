@@ -15,16 +15,13 @@ import {
   renamePageCmd,
   restoreSnapshotCmd,
   savePageCmd,
-  clearFocusLogCmd,
   clearFocusScopeCmd,
   clearReviewScopeCmd,
   purgeReviewRingCardsCmd,
-  readFocusLogCmd,
   readFocusStatsCmd,
   readPomodoroStateCmd,
   readReviewRingCmd,
   readReviewStatsCmd,
-  writeFocusLogCmd,
   writeFocusStatsCmd,
   writePomodoroStateCmd,
   writeReviewRingCmd,
@@ -125,15 +122,6 @@ describe("adaptador tipado de comandos Tauri", () => {
   it("mazos usan el argumento contents", async () => {
     await writeFlashcardDecksCmd("{}");
     expect(invokeMock).toHaveBeenNthCalledWith(1, "write_flashcard_decks", { contents: "{}" });
-  });
-
-  it("el registro de enfoque usa sus propios comandos", async () => {
-    await writeFocusLogCmd("{}");
-    await readFocusLogCmd();
-    await clearFocusLogCmd();
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "write_focus_log", { contents: "{}" });
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "read_focus_log_all");
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "clear_focus_log");
   });
 
   it("mazos no envían argumentos", async () => {

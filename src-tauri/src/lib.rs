@@ -1426,9 +1426,6 @@ pub(crate) fn is_safe_note_component(component: &str) -> bool {
     true
 }
 
-/// Registro de enfocos por mes: `.sinnotas/progress/focus/YYYY-MM.json`.
-const FOCUS_LOG_DIR: &str = ".sinnotas/progress/focus";
-const FOCUS_LOG_INDEX_PATH: &str = ".sinnotas/progress/focus/index.json";
 /// Archivo interno donde viven los mazos personalizados de flashcards.
 /// Viaja con el vault y se sincroniza entre escritorio y Android.
 const FLASHCARD_DECKS_PATH: &str = ".sinnotas/flashcards/decks.json";
@@ -1444,8 +1441,10 @@ const MAX_POMODORO_STATE_BYTES: usize = pomodoro_state::MAX_BYTES;
 /// Límite defensivo de los archivos internos JSON (incluidos los shards de
 /// enfoque): 5 MB y 50 000 entradas como máximo.
 const REVIEW_PROGRESS_MAX_BYTES: usize = 5 * 1024 * 1024;
+#[cfg(test)]
 const REVIEW_PROGRESS_MAX_ENTRIES: usize = 50_000;
 /// Los repasos más antiguos se eliminan para que el archivo no crezca sin fin.
+#[cfg(test)]
 const REVIEW_PROGRESS_MAX_AGE_DAYS: i64 = 365;
 /// Límite del archivo de mazos: 1 MB es de sobra para miles de selecciones.
 const FLASHCARD_DECKS_MAX_BYTES: usize = 1024 * 1024;
@@ -1455,6 +1454,7 @@ static REVIEW_PROGRESS_WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::
 
 /// Solo se permiten archivos internos fijos y conocidos. No se aceptan rutas
 /// arbitrarias, `..`, URIs ni nombres temporales.
+#[cfg(test)]
 fn valid_review_month(month: &str) -> bool {
     if month.len() != 7
         || month.as_bytes()[4] != b'-'
@@ -1465,26 +1465,6 @@ fn valid_review_month(month: &str) -> bool {
     }
     let number: u32 = month[5..].parse().unwrap_or(0);
     (1..=12).contains(&number)
-}
-
-fn is_month_shard_path(path: &str, directory: &str, index_path: &str) -> bool {
-    path == index_path
-        || path
-            .strip_prefix(&format!("{}/", directory))
-            .map(|rest| {
-                rest.strip_suffix(".json")
-                    .map(valid_review_month)
-                    .unwrap_or(false)
-            })
-            .unwrap_or(false)
-}
-
-fn is_focus_shard_path(path: &str) -> bool {
-    is_month_shard_path(path, FOCUS_LOG_DIR, FOCUS_LOG_INDEX_PATH)
-}
-
-fn month_shard_path(directory: &str, month: &str) -> String {
-    format!("{}/{}.json", directory, month)
 }
 
 /// Tope de lectura por archivo interno. El ring y el estado del Pomodoro son
@@ -1526,7 +1506,6 @@ fn validate_progress_relative_path(relative_path: &str) -> Result<(), String> {
         && relative_path != REVIEW_RING_PATH
         && relative_path != FOCUS_STATS_PATH
         && relative_path != POMODORO_STATE_PATH
-        && !is_focus_shard_path(relative_path)
     {
         return Err("La ruta del archivo interno no es válida.".to_string());
     }
@@ -3521,6 +3500,7 @@ async fn save_page(
 }
 
 /// Fecha de corte (`YYYY-MM-DD`) para descartar repasos demasiado antiguos.
+#[cfg(test)]
 fn review_progress_cutoff_date(now_millis: i64) -> String {
     let days = now_millis
         .div_euclid(1000)
@@ -3530,6 +3510,7 @@ fn review_progress_cutoff_date(now_millis: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+#[cfg(test)]
 fn progress_entry_is_recent(entry: &serde_json::Value, cutoff_date: &str) -> bool {
     let Some(at) = entry.get("at").and_then(|value| value.as_str()) else {
         return false;
@@ -3551,6 +3532,7 @@ fn merge_review_progress_json(existing: Option<&str>, incoming: &str) -> Result<
     merge_review_progress_json_max(existing, incoming, REVIEW_PROGRESS_MAX_ENTRIES)
 }
 
+#[cfg(test)]
 fn merge_review_progress_json_max(
     existing: Option<&str>,
     incoming: &str,
@@ -3637,6 +3619,7 @@ fn merge_review_progress_json_max(
 
 /// Agrupa las entradas del diario por mes (`YYYY-MM`) para escribir un shard
 /// por mes en vez de reescribir un JSON gigante en cada repaso.
+#[cfg(test)]
 fn group_review_entries_by_month(contents: &str) -> Result<BTreeMap<String, String>, String> {
     let value: serde_json::Value = serde_json::from_str(contents)
         .map_err(|_| "El diario de repasos no es JSON válido.".to_string())?;
@@ -3673,6 +3656,7 @@ fn group_review_entries_by_month(contents: &str) -> Result<BTreeMap<String, Stri
 }
 
 /// Mes local actual (YYYY-MM) calculado sin dependencias de fecha.
+#[cfg(test)]
 fn current_year_month() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -3693,6 +3677,7 @@ fn current_year_month() -> String {
 }
 
 /// Mes `count` meses anterior a `month` (YYYY-MM).
+#[cfg(test)]
 fn months_back(month: &str, count: i32) -> String {
     if month.len() < 7 {
         return month.to_string();
@@ -3709,6 +3694,7 @@ fn months_back(month: &str, count: i32) -> String {
 
 /// Meses del índice que caen en los últimos 12 meses (los que se cargan al
 /// arrancar). Los años anteriores se leen solo cuando se pide su paginación.
+#[cfg(test)]
 fn recent_months(months: Vec<String>) -> Vec<String> {
     let current = current_year_month();
     let cutoff = months_back(&current, 12);
@@ -3724,6 +3710,7 @@ fn recent_months(months: Vec<String>) -> Vec<String> {
 
 /// Conserva en el índice los meses antiguos aunque el contenido que se escribe
 /// ya no los incluya (el diario en memoria se recorta a 365 días).
+#[cfg(test)]
 fn merge_index_months(existing: Vec<String>, incoming: &[String]) -> Vec<String> {
     let mut months: BTreeSet<String> = existing
         .into_iter()
@@ -3739,6 +3726,7 @@ fn merge_index_months(existing: Vec<String>, incoming: &[String]) -> Vec<String>
 }
 
 /// Meses del índice que pertenecen al año pedido.
+#[cfg(test)]
 fn months_of_year(months: Vec<String>, year: i32) -> Vec<String> {
     let prefix = format!("{year:04}-");
     months
@@ -3748,6 +3736,7 @@ fn months_of_year(months: Vec<String>, year: i32) -> Vec<String> {
 }
 
 /// Meses afectados por un borrado con ámbito: all | previous | current.
+#[cfg(test)]
 fn months_for_scope(months: Vec<String>, scope: &str, year: i32) -> Vec<String> {
     let prefix = format!("{year:04}-");
     months
@@ -3778,139 +3767,6 @@ async fn purge_legacy_review_logs(
 #[tauri::command]
 fn cancel_legacy_review_logs() {
     legacy_review_purge::cancel();
-}
-
-/// Lee el registro de enfoques uniendo los shards mensuales.
-#[tauri::command]
-async fn read_focus_log_all(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
-    let storage = active_storage(&state)?;
-    let Some(raw) = storage.read_progress_file(FOCUS_LOG_INDEX_PATH).await? else {
-        return Ok(None);
-    };
-    let months: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
-    let mut combined: Option<String> = None;
-    for month in recent_months(months) {
-        let path = month_shard_path(FOCUS_LOG_DIR, &month);
-        if let Some(shard) = storage.read_progress_file(&path).await? {
-            combined = Some(merge_review_progress_json_max(
-                combined.as_deref(),
-                &shard,
-                REVIEW_PROGRESS_MAX_ENTRIES,
-            )?);
-        }
-    }
-    Ok(combined)
-}
-
-/// Guarda los enfocos en shards mensuales, fusionando por id/updatedAt.
-#[tauri::command]
-async fn write_focus_log(
-    contents: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    if contents.len() > REVIEW_PROGRESS_MAX_BYTES {
-        return Err("El registro de enfoques supera el límite permitido.".to_string());
-    }
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let mut months = Vec::new();
-    for (month, json) in group_review_entries_by_month(&contents)? {
-        let path = month_shard_path(FOCUS_LOG_DIR, &month);
-        let existing = storage.read_progress_file(&path).await?;
-        let merged = merge_review_progress_json_max(
-            existing.as_deref(),
-            &json,
-            REVIEW_PROGRESS_MAX_ENTRIES,
-        )?;
-        storage.write_progress_file(&path, &merged).await?;
-        months.push(month);
-    }
-    let existing: Vec<String> = storage
-        .read_progress_file(FOCUS_LOG_INDEX_PATH)
-        .await?
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default();
-    let months = merge_index_months(existing, &months);
-    storage
-        .write_progress_file(
-            FOCUS_LOG_INDEX_PATH,
-            &serde_json::to_string(&months).map_err(|error| error.to_string())?,
-        )
-        .await?;
-    Ok(contents)
-}
-
-/// Borra todos los shards del registro de enfoques.
-#[tauri::command]
-async fn clear_focus_log(state: tauri::State<'_, ActiveVault>) -> Result<(), String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let months: Vec<String> = storage
-        .read_progress_file(FOCUS_LOG_INDEX_PATH)
-        .await?
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default();
-    storage
-        .write_progress_file(FOCUS_LOG_INDEX_PATH, "[]")
-        .await?;
-    for month in months.into_iter().filter(|month| valid_review_month(month)) {
-        storage
-            .write_progress_file(
-                &month_shard_path(FOCUS_LOG_DIR, &month),
-                "{\"version\":1,\"entries\":[]}",
-            )
-            .await?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-async fn read_focus_log_year(
-    year: i32,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
-    let storage = active_storage(&state)?;
-    let Some(raw) = storage.read_progress_file(FOCUS_LOG_INDEX_PATH).await? else {
-        return Ok(None);
-    };
-    let months: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
-    let mut combined: Option<String> = None;
-    for month in months_of_year(months, year) {
-        let path = month_shard_path(FOCUS_LOG_DIR, &month);
-        if let Some(shard) = storage.read_progress_file(&path).await? {
-            combined = Some(merge_review_progress_json_max(
-                combined.as_deref(),
-                &shard,
-                REVIEW_PROGRESS_MAX_ENTRIES,
-            )?);
-        }
-    }
-    Ok(combined)
-}
-
-#[tauri::command]
-async fn clear_focus_log_scope(
-    scope: String,
-    year: i32,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<(), String> {
-    let storage = active_storage(&state)?;
-    let months: Vec<String> = storage
-        .read_progress_file(FOCUS_LOG_INDEX_PATH)
-        .await?
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default();
-    for month in months_for_scope(months, &scope, year) {
-        storage
-            .write_progress_file(
-                &month_shard_path(FOCUS_LOG_DIR, &month),
-                "{\"version\":1,\"entries\":[]}",
-            )
-            .await?;
-    }
-    Ok(())
 }
 
 /// Lee `.sinnotas/progress/review-stats.txt` sin interpretarlo en el backend.
@@ -5640,11 +5496,6 @@ pub fn run() {
             read_page,
             read_note_created_times,
             save_page,
-            read_focus_log_all,
-            write_focus_log,
-            clear_focus_log,
-            read_focus_log_year,
-            clear_focus_log_scope,
             read_review_stats,
             write_review_stats,
             read_review_ring,
@@ -7305,15 +7156,10 @@ mod tests {
     }
 
     #[test]
-    fn review_and_focus_month_paths_are_validated() {
+    fn review_month_paths_are_validated() {
         assert!(valid_review_month("2026-11"));
         assert!(!valid_review_month("2026-13"));
         assert!(!valid_review_month("2026-1"));
-        assert!(is_focus_shard_path(FOCUS_LOG_INDEX_PATH));
-        assert!(is_focus_shard_path(".sinnotas/progress/focus/2026-11.json"));
-        assert!(!is_focus_shard_path(
-            ".sinnotas/progress/focus/2026-13.json"
-        ));
         let months = vec![
             "2024-12".to_string(),
             "2025-01".to_string(),
@@ -7365,10 +7211,6 @@ mod tests {
         assert_eq!(
             progress_file_max_bytes(POMODORO_STATE_PATH),
             MAX_POMODORO_STATE_BYTES
-        );
-        assert_eq!(
-            progress_file_max_bytes(FOCUS_LOG_INDEX_PATH),
-            REVIEW_PROGRESS_MAX_BYTES
         );
     }
 

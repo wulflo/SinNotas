@@ -292,14 +292,9 @@ import { renderStatsChart } from "./views/stats-chart";
 import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
 import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
 import { pomodoroHeadbarState } from "./views/pomodoro-headbar";
-import {
-  getFocusEntries,
-  loadFocusLog,
-  readFocusYearEntries,
-  recordFocusSession,
-  type FocusLogEvent,
-} from "./store/focus-log";
-import { clearFocusLogScope } from "./store/focus-log";
+import { pomodoroRemainingSeconds, type PomodoroState } from "./editor/pomodoro-state";
+import { PomodoroStore } from "./store/pomodoro";
+import type { FocusStatsDay } from "./editor/pomodoro-stats";
 import type { LogDeleteScope } from "./store/log-scope";
 import packageInfo from "../package.json";
 import { currentLanguage, initializeLocalization, onLanguageChange, translate } from "./i18n";
@@ -754,21 +749,15 @@ let selectedImageOcclusionIndex: number | null = null;
 /** Selección múltiple para agrupar regiones con el mismo `cId`. */
 let selectedImageOcclusionIndices = new Set<number>();
 let occlusionSelectionAnchor: number | null = null;
-let pomodoroMode: "focus" | "break" = "focus";
-let pomodoroRemainingSeconds = 25 * 60;
-let pomodoroInterval: number | null = null;
+// F8.2: el estado de ejecución vive en `pomodoroStore`, no en variables locales.
+// Estas preferencias son settings (`sinnotas-pomodoro-*`), no historial.
 let pomodoroFocusMinutes = 25;
 let pomodoroBreakMinutes = 5;
 let pomodoroLongBreakMinutes = 15;
 let pomodoroSessionsBeforeLongBreak = 4;
-let pomodoroCompletedFocusSessions = 0;
-let pomodoroTotalSessions = 0;
-let pomodoroSessionFocusSeconds = 0;
-let pomodoroIsLongBreak = false;
-// Distingue una pausa real del estado inicial/detenido para pintar el icono.
-let pomodoroPaused = false;
-// El verde del icono solo vale para el descanso tras un enfoque completado.
-let pomodoroFocusCompleted = false;
+let pomodoroTimerId: number | null = null;
+let pomodoroPendingFocusSeconds = 0;
+let pomodoroHeartbeatTicks = 0;
 let pomodoroHeadbarVisible = true;
 let pomodoroSoundEnabled = true;
 let pomodoroGlowEnabled = true;
@@ -1010,7 +999,8 @@ const chartReviewHours = document.getElementById("chart-review-hours") as HTMLEl
 const chartFocusMonths = document.getElementById("chart-focus-months") as HTMLElement | null;
 const chartFocusHours = document.getElementById("chart-focus-hours") as HTMLElement | null;
 let statsYear = new Date().getFullYear();
-let statsFocusEntries: readonly FocusLogEvent[] = [];
+let statsFocusEntries: readonly FocusStatsDay[] = [];
+const pomodoroStore = new PomodoroStore();
 const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTMLInputElement;
 const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLInputElement;
 const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLInputElement;
@@ -1713,7 +1703,6 @@ function initThemeAndTypography() {
   pomodoroShowHeadbarInput.checked = pomodoroHeadbarVisible;
   pomodoroSoundInput.checked = pomodoroSoundEnabled;
   pomodoroCountUpInput.checked = pomodoroCountUp;
-  pomodoroRemainingSeconds = pomodoroFocusMinutes * 60;
 
   const [keyAgain, keyHard, keyGood, keyEasy] = normalizeRatingKeys([
     localStorage.getItem("sinnotas-flashcard-key-again"),
@@ -2181,15 +2170,15 @@ function openFocusSettings(section: FocusSettingsSection = "pomodoro"): void {
 
 /** Carga los diarios del año visible sin reemplazar los contadores en memoria. */
 async function loadStatsYear(year: number): Promise<void> {
-  if (year === new Date().getFullYear()) {
-    statsFocusEntries = getFocusEntries();
-  } else {
-    try {
-      statsFocusEntries = await readFocusYearEntries(year);
-    } catch (error) {
-      console.warn("No se pudieron leer los registros del año:", error);
-      statsFocusEntries = [];
-    }
+  try {
+    await pomodoroStore.load();
+    statsFocusEntries = pomodoroStore
+      .getStats()
+      .days
+      .filter((day) => day.date.startsWith(`${year}-`));
+  } catch (error) {
+    console.warn("No se pudieron leer las estadísticas de enfoque:", error);
+    statsFocusEntries = [];
   }
   renderFocusStatistics();
 }
@@ -2209,7 +2198,7 @@ function renderFocusStatistics(): void {
     .filter((day) => day.date.startsWith(`${statsYear}-`));
   const reference = statsReferenceForYear(statsYear);
   const review = buildReviewAnalyticsFromStats(reviewCounters, reference, statsYear);
-  const focus = buildFocusAnalytics(statsFocusEntries);
+  const focus = buildFocusAnalytics(statsFocusEntries, statsReferenceForYear(statsYear));
   if (statsYearLabel) statsYearLabel.textContent = String(statsYear);
   if (statReviewsTotal) statReviewsTotal.textContent = String(review.totalReviews);
   if (statStreakCurrent) statStreakCurrent.textContent = String(review.currentStreak);
@@ -4033,10 +4022,7 @@ pomodoroFocusDurationInput.addEventListener("change", () => {
   pomodoroFocusMinutes = value;
   pomodoroFocusDurationInput.value = String(value);
   localStorage.setItem("sinnotas-pomodoro-focus", String(value));
-  if (pomodoroMode === "focus" && pomodoroInterval === null) {
-    pomodoroRemainingSeconds = value * 60;
-    renderPomodoro();
-  }
+  void syncIdlePomodoroDuration();
 });
 
 pomodoroBreakDurationInput.addEventListener("change", () => {
@@ -4044,10 +4030,7 @@ pomodoroBreakDurationInput.addEventListener("change", () => {
   pomodoroBreakMinutes = value;
   pomodoroBreakDurationInput.value = String(value);
   localStorage.setItem("sinnotas-pomodoro-break", String(value));
-  if (pomodoroMode === "break" && !pomodoroIsLongBreak && pomodoroInterval === null) {
-    pomodoroRemainingSeconds = value * 60;
-    renderPomodoro();
-  }
+  void syncIdlePomodoroDuration();
 });
 
 pomodoroLongBreakDurationInput.addEventListener("change", () => {
@@ -4055,10 +4038,7 @@ pomodoroLongBreakDurationInput.addEventListener("change", () => {
   pomodoroLongBreakMinutes = value;
   pomodoroLongBreakDurationInput.value = String(value);
   localStorage.setItem("sinnotas-pomodoro-long-break", String(value));
-  if (pomodoroMode === "break" && pomodoroIsLongBreak && pomodoroInterval === null) {
-    pomodoroRemainingSeconds = value * 60;
-    renderPomodoro();
-  }
+  void syncIdlePomodoroDuration();
 });
 
 pomodoroSessionsBeforeLongBreakInput.addEventListener("change", () => {
@@ -4310,13 +4290,15 @@ btnClearReviewLog.addEventListener("click", async () => {
 
 btnClearFocusLog.addEventListener("click", async () => {
   const scope = await confirmLogDeletion(
-    translate("Se borrarán los logs de minutos de enfoque (.sinnotas/progress/focus/) del ámbito elegido. No se puede deshacer. Los contadores de enfoque y la programación FSRS no se modifican."),
+    translate("Se borrará .sinnotas/progress/focus-stats.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS."),
     translate("Borrar logs de enfoque")
   );
   if (!scope) return;
   try {
-    await clearFocusLogScope(scope, new Date().getFullYear());
-    statsFocusEntries = scope === "all" ? [] : await readFocusYearEntries(statsYear);
+    await pomodoroStore.clearFocusScope(scope, new Date().getFullYear());
+    statsFocusEntries = scope === "all"
+      ? []
+      : pomodoroStore.getStats().days.filter((day) => day.date.startsWith(`${statsYear}-`));
     renderFocusStatistics();
     showToast(translate("Logs de enfoque borrados."));
   } catch (error) {
@@ -14445,69 +14427,90 @@ function playPomodoroChime(kind: "focus-end" | "break-end"): void {
   });
 }
 
+function pomodoroState(): PomodoroState {
+  return pomodoroStore.getPomodoroState();
+}
+
+function pomodoroIsFocus(): boolean {
+  return pomodoroState().phase === "focus";
+}
+
+/** Duración de la fase según el estado compartido y las preferencias. */
 function pomodoroActiveDurationSeconds(): number {
-  if (pomodoroMode === "break") {
-    return (pomodoroIsLongBreak ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
-  }
+  const phase = pomodoroState().phase;
+  if (phase === "long-break") return pomodoroLongBreakMinutes * 60;
+  if (phase === "short-break") return pomodoroBreakMinutes * 60;
   return pomodoroFocusMinutes * 60;
 }
 
+async function syncIdlePomodoroDuration(): Promise<void> {
+  const state = pomodoroState();
+  if (state.status !== "idle") return;
+  const duration = pomodoroActiveDurationSeconds();
+  const iso = new Date().toISOString();
+  await pomodoroStore.saveState({
+    ...state,
+    updatedAt: iso,
+    heartbeatAt: iso,
+    durationSeconds: duration,
+    remainingSeconds: duration,
+  });
+  renderPomodoro();
+}
+
 function renderPomodoro(): void {
-  const totalSeconds = Math.max(1, pomodoroActiveDurationSeconds());
-  const elapsedSeconds = Math.max(0, Math.min(totalSeconds, totalSeconds - pomodoroRemainingSeconds));
+  const state = pomodoroState();
+  const totalSeconds = Math.max(1, state.durationSeconds || pomodoroActiveDurationSeconds());
+  const remaining = pomodoroRemainingSeconds(state);
+  const elapsedSeconds = Math.max(0, Math.min(totalSeconds, totalSeconds - remaining));
   const progress = elapsedSeconds / totalSeconds;
-  const displayedSeconds = pomodoroCountUp ? elapsedSeconds : Math.max(0, pomodoroRemainingSeconds);
+  const displayedSeconds = pomodoroCountUp ? elapsedSeconds : remaining;
   const minutes = Math.floor(displayedSeconds / 60);
   const seconds = displayedSeconds % 60;
   const timeString = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   pomodoroClockValue.textContent = timeString;
-  // El verdiado del borde sigue siempre al tiempo transcurrido: en regresivo
-  // empieza rojo y se tiñe de verde, igual que en progresivo (azul → verde).
   pomodoroClock.style.setProperty("--pomodoro-progress", String(progress * 100));
   renderPomodoroBeads(pomodoroBeads, progress);
-  const inFocus = pomodoroMode === "focus";
+
+  const inFocus = state.phase === "focus";
+  const isLongBreak = state.phase === "long-break";
+  const isShortBreak = state.phase === "short-break";
   pomodoroFocusButton?.setAttribute("aria-pressed", String(inFocus));
-  pomodoroShortBreak?.setAttribute("aria-pressed", String(!inFocus && !pomodoroIsLongBreak));
-  pomodoroLongBreak?.setAttribute("aria-pressed", String(!inFocus && pomodoroIsLongBreak));
-  // El salto solo existe en el ciclo regresivo; en progresivo no hay fases.
+  pomodoroShortBreak?.setAttribute("aria-pressed", String(isShortBreak));
+  pomodoroLongBreak?.setAttribute("aria-pressed", String(isLongBreak));
   if (pomodoroSkipButton) pomodoroSkipButton.disabled = pomodoroCountUp;
-  pomodoroClock.classList.toggle("is-break", pomodoroMode === "break");
+  pomodoroClock.classList.toggle("is-break", !inFocus);
   pomodoroClock.classList.toggle("is-count-up", pomodoroCountUp);
   pomodoroClock.title = pomodoroCountUp
     ? `Tiempo transcurrido de ${Math.round(totalSeconds / 60)} min`
     : `Tiempo restante de ${Math.round(totalSeconds / 60)} min`;
-  pomodoroModeLabel.textContent = pomodoroMode === "focus"
+  pomodoroModeLabel.textContent = inFocus
     ? translate("Enfoque")
-    : translate(pomodoroIsLongBreak ? "D. largo" : "D. corto");
-  // El botón es de icono: no reasignar textContent (borraría los SVG).
-  const isRunning = pomodoroInterval !== null;
+    : translate(isLongBreak ? "D. largo" : "D. corto");
+
+  const isRunning = state.status === "running";
+  const isPaused = state.status === "paused";
   const toggleLabel = translate(
-    isRunning ? "Pausar" : pomodoroPaused ? "Continuar" : "Iniciar"
+    isRunning ? "Pausar" : isPaused ? "Continuar" : "Iniciar"
   );
   pomodoroToggle.title = toggleLabel;
   pomodoroToggle.setAttribute("aria-label", toggleLabel);
   pomodoroToggle.querySelector<SVGElement>(".pomodoro-icon-play")?.toggleAttribute("hidden", isRunning);
   pomodoroToggle.querySelector<SVGElement>(".pomodoro-icon-pause")?.toggleAttribute("hidden", !isRunning);
 
-  const isShortBreak = pomodoroMode === "break" && !pomodoroIsLongBreak;
-  const isLongBreak = pomodoroMode === "break" && pomodoroIsLongBreak;
   pomodoroShortBreak?.classList.toggle("active", isShortBreak);
-  pomodoroShortBreak?.setAttribute("aria-pressed", String(isShortBreak));
   pomodoroLongBreak?.classList.toggle("active", isLongBreak);
-  pomodoroLongBreak?.setAttribute("aria-pressed", String(isLongBreak));
 
   headbarPomodoro.hidden = !pomodoroHeadbarVisible;
-  // No reasignar textContent: el botón contiene el SVG del reloj.
   const headbarState = pomodoroHeadbarState({
     isRunning,
-    isPaused: pomodoroPaused,
+    isPaused,
     isCountUp: pomodoroCountUp,
-    mode: pomodoroMode,
-    focusCompleted: pomodoroFocusCompleted,
+    mode: inFocus ? "focus" : "break",
+    focusCompleted: !inFocus && !pomodoroCountUp,
   });
   headbarPomodoroClock.classList.toggle("is-paused", headbarState === "paused");
   headbarPomodoroClock.classList.toggle("is-complete", headbarState === "complete");
-
   const actionLabel = translate(
     headbarState === "paused"
       ? "Continuar Pomodoro"
@@ -14523,57 +14526,60 @@ function renderCardProgress(text: string, current: number, total: number): void 
   cardProgressRingValue.style.setProperty("--progress-offset", String(56.55 * (1 - progress)));
 }
 
-/** Deja una fase cargada en el reloj, sin arrancarla. Inicio/Pausa la arranca. */
-function preparePomodoroPhase(
-  mode: "focus" | "break",
-  isLong = false,
-  focusCompleted = false,
-): void {
-  stopPomodoro();
-  pomodoroMode = mode;
-  pomodoroIsLongBreak = mode === "break" && isLong;
-  pomodoroRemainingSeconds = mode === "focus"
-    ? pomodoroFocusMinutes * 60
-    : (isLong ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
-  pomodoroPaused = false;
-  pomodoroFocusCompleted = focusCompleted;
+/** Deja una fase cargada en el reloj, sin arrancarla. */
+async function preparePomodoroPhase(
+  phase: PomodoroState["phase"],
+  durationSeconds = pomodoroActiveDurationSeconds()
+): Promise<void> {
+  await stopPomodoro();
+  const now = new Date().toISOString();
+  const duration = Math.max(1, Math.floor(durationSeconds));
+  await pomodoroStore.saveState({
+    ...pomodoroState(),
+    updatedAt: now,
+    heartbeatAt: now,
+    deviceId: pomodoroStore.getDeviceId(),
+    phase,
+    status: "idle",
+    startedAt: "",
+    durationSeconds: duration,
+    remainingSeconds: duration,
+  });
+  pomodoroPendingFocusSeconds = 0;
   renderPomodoro();
 }
 
-/**
- * Salta a la siguiente fase del ciclo (solo en modo regresivo). Un enfoque
- * saltado antes de tiempo no cuenta como Pomodoro, pero `stopPomodoro()` ya
- * registró los minutos trabajados. Si el reloj había llegado a cero, sí suma
- * una sesión y elige corto/largo según la configuración.
- */
-function skipPomodoro(): void {
+/** Salta a la siguiente fase del ciclo (solo en modo regresivo). */
+async function skipPomodoro(): Promise<void> {
   if (pomodoroCountUp) return;
-  const finished = pomodoroRemainingSeconds <= 0;
-  if (pomodoroMode === "focus") {
+  const state = pomodoroState();
+  const finished = state.status !== "idle" && pomodoroRemainingSeconds(state) <= 0;
+  if (state.phase === "focus") {
     if (finished) {
-      pomodoroCompletedFocusSessions += 1;
-      pomodoroTotalSessions += 1;
-      localStorage.setItem("sinnotas-pomodoro-total-sessions", String(pomodoroTotalSessions));
+      await pomodoroStore.recordCompletedSession();
+      const sessionIndex = state.sessionIndex + 1;
+      const now = new Date().toISOString();
+      await pomodoroStore.saveState({ ...state, sessionIndex, updatedAt: now, heartbeatAt: now });
     }
-    const long = finished
-      && pomodoroCompletedFocusSessions % pomodoroSessionsBeforeLongBreak === 0;
-    preparePomodoroPhase("break", long, finished);
+    const long = finished && (state.sessionIndex + 1) % pomodoroSessionsBeforeLongBreak === 0;
+    await preparePomodoroPhase(long ? "long-break" : "short-break");
   } else {
-    preparePomodoroPhase("focus");
+    await preparePomodoroPhase("focus");
   }
 }
 
-function stopPomodoro(): void {
-  if (pomodoroInterval !== null) {
-    window.clearInterval(pomodoroInterval);
-    pomodoroInterval = null;
-    saveFlashcardProgressStats();
-    if (pomodoroMode === "focus" && pomodoroSessionFocusSeconds > 0) {
-      void recordFocusSession(pomodoroSessionFocusSeconds);
-      pomodoroSessionFocusSeconds = 0;
+/** Pausa el reloj local y guarda el estado compartido. */
+async function stopPomodoro(): Promise<void> {
+  if (pomodoroTimerId !== null) {
+    window.clearInterval(pomodoroTimerId);
+    pomodoroTimerId = null;
+    if (pomodoroIsFocus() && pomodoroPendingFocusSeconds > 0) {
+      await pomodoroStore.recordFocusSeconds(pomodoroPendingFocusSeconds);
+      pomodoroPendingFocusSeconds = 0;
+      renderFocusStatistics();
     }
   }
-  pomodoroPaused = true;
+  await pomodoroStore.pausePomodoro();
   renderPomodoro();
 }
 
@@ -14591,7 +14597,6 @@ function flashHeadbarPomodoroCycle(kind: "focus" | "short-break" | "long-break")
   headbarPomodoroGlow?.style.setProperty("--pomodoro-glow-color", color);
   headbarEl?.classList.remove("pomodoro-cycle");
   headbarPomodoroGlow?.classList.remove("is-active");
-  // Forzar reflow para reiniciar la animación si dos ciclos caen seguidos.
   void headbarPomodoroGlow?.offsetWidth;
   headbarEl?.classList.add("pomodoro-cycle");
   headbarPomodoroGlow?.classList.add("is-active");
@@ -14603,60 +14608,103 @@ function flashHeadbarPomodoroCycle(kind: "focus" | "short-break" | "long-break")
   }, 1500);
 }
 
-function startPomodoro(): void {
-  pomodoroPaused = false;
-  if (pomodoroInterval !== null) return;
-  // Crear el contexto aquí (gesto del usuario) evita que el primer aviso
-  // quede silenciado por la política de autoplay.
+async function completePomodoroPhase(): Promise<void> {
+  if (pomodoroTimerId !== null) {
+    window.clearInterval(pomodoroTimerId);
+    pomodoroTimerId = null;
+  }
+  const state = pomodoroState();
+  const now = new Date();
+  const iso = now.toISOString();
+  if (state.phase === "focus") {
+    if (pomodoroPendingFocusSeconds > 0) {
+      await pomodoroStore.recordFocusSeconds(pomodoroPendingFocusSeconds);
+      pomodoroPendingFocusSeconds = 0;
+    }
+    await pomodoroStore.recordCompletedSession(now);
+    const sessionIndex = state.sessionIndex + 1;
+    const long = sessionIndex % pomodoroSessionsBeforeLongBreak === 0;
+    const phase: PomodoroState["phase"] = long ? "long-break" : "short-break";
+    const duration = long ? pomodoroLongBreakMinutes * 60 : pomodoroBreakMinutes * 60;
+    await pomodoroStore.saveState({
+      ...state,
+      updatedAt: iso,
+      heartbeatAt: iso,
+      startedAt: iso,
+      sessionIndex,
+      phase,
+      status: "running",
+      durationSeconds: duration,
+      remainingSeconds: duration,
+    });
+    flashHeadbarPomodoroCycle(phase);
+    playPomodoroChime("focus-end");
+    showToast(translate(
+      long
+        ? "Ciclo completado. Disfruta de un descanso largo."
+        : "Pomodoro completado. Tómate un descanso corto."
+    ));
+  } else {
+    const finishedKind: "long-break" | "short-break" = state.phase;
+    const duration = pomodoroFocusMinutes * 60;
+    await pomodoroStore.saveState({
+      ...state,
+      updatedAt: iso,
+      heartbeatAt: iso,
+      startedAt: iso,
+      phase: "focus",
+      status: "running",
+      durationSeconds: duration,
+      remainingSeconds: duration,
+    });
+    flashHeadbarPomodoroCycle(finishedKind);
+    playPomodoroChime("break-end");
+    showToast(translate("Descanso completado. ¡A seguir repasando!"));
+  }
+  renderFocusStatistics();
+  renderPomodoro();
+}
+
+async function startPomodoro(): Promise<void> {
+  if (pomodoroTimerId !== null) return;
   if (pomodoroSoundEnabled) void pomodoroAudio();
-  pomodoroInterval = window.setInterval(() => {
-    if (pomodoroMode === "focus") {
+  const state = pomodoroState();
+  if (state.status === "paused" || (state.status === "running" && pomodoroRemainingSeconds(state) > 0)) {
+    await pomodoroStore.resumePomodoro();
+  } else {
+    const duration = pomodoroActiveDurationSeconds();
+    await pomodoroStore.startPomodoro(state.phase, duration);
+  }
+  pomodoroPendingFocusSeconds = 0;
+  pomodoroHeartbeatTicks = 0;
+  pomodoroTimerId = window.setInterval(() => {
+    const current = pomodoroState();
+    if (current.status !== "running") {
+      if (pomodoroTimerId !== null) window.clearInterval(pomodoroTimerId);
+      pomodoroTimerId = null;
+      renderPomodoro();
+      return;
+    }
+    const remaining = pomodoroRemainingSeconds(current);
+    if (current.phase === "focus" && current.ownerDeviceId === pomodoroStore.getDeviceId()) {
       resetFlashcardDailyProgress();
       flashcardProgressStats.focusSeconds += 1;
       flashcardProgressStats.totalFocusSeconds += 1;
-      pomodoroSessionFocusSeconds += 1;
+      pomodoroPendingFocusSeconds += 1;
       updateFlashcardProgressPanel();
-      // No recalcular aquí las analíticas del diario: esto corre cada segundo
-      // y recorrer hasta 50.000 eventos sería costoso. Solo se refresca el
-      // número de minutos; el resto se calcula al abrir Estadísticas.
       if (focusTotalMinutesEl) {
         focusTotalMinutesEl.textContent = String(Math.floor(flashcardProgressStats.totalFocusSeconds / 60));
       }
       if (flashcardProgressStats.focusSeconds % 15 === 0) saveFlashcardProgressStats();
     }
-    pomodoroRemainingSeconds -= 1;
-    if (pomodoroRemainingSeconds <= 0) {
-      if (pomodoroMode === "focus") {
-        pomodoroCompletedFocusSessions += 1;
-        pomodoroTotalSessions += 1;
-        localStorage.setItem("sinnotas-pomodoro-total-sessions", String(pomodoroTotalSessions));
-        if (pomodoroSessionFocusSeconds > 0) {
-          void recordFocusSession(pomodoroSessionFocusSeconds);
-          pomodoroSessionFocusSeconds = 0;
-        }
-        renderFocusStatistics();
-        pomodoroIsLongBreak = pomodoroCompletedFocusSessions % pomodoroSessionsBeforeLongBreak === 0;
-        pomodoroMode = "break";
-        pomodoroFocusCompleted = true;
-        pomodoroRemainingSeconds = (pomodoroIsLongBreak ? pomodoroLongBreakMinutes : pomodoroBreakMinutes) * 60;
-        flashHeadbarPomodoroCycle("focus");
-        playPomodoroChime("focus-end");
-        showToast(
-          pomodoroIsLongBreak
-            ? "Ciclo completado. Disfruta de un descanso largo."
-            : "Pomodoro completado. Tómate un descanso corto."
-        );
-      } else {
-        const finishedKind = pomodoroIsLongBreak ? "long-break" : "short-break";
-        pomodoroMode = "focus";
-        pomodoroIsLongBreak = false;
-        pomodoroFocusCompleted = false;
-        pomodoroRemainingSeconds = pomodoroFocusMinutes * 60;
-        flashHeadbarPomodoroCycle(finishedKind);
-        playPomodoroChime("break-end");
-        showToast("Descanso completado. ¡A seguir repasando!");
-      }
-      saveFlashcardProgressStats();
+    pomodoroHeartbeatTicks += 1;
+    if (pomodoroHeartbeatTicks % 5 === 0) {
+      if (current.ownerDeviceId === pomodoroStore.getDeviceId()) void pomodoroStore.heartbeat();
+      else void pomodoroStore.loadPomodoro(true).then(renderPomodoro);
+    }
+    if (remaining <= 0) {
+      void completePomodoroPhase();
+      return;
     }
     renderPomodoro();
   }, 1000);
@@ -14664,30 +14712,46 @@ function startPomodoro(): void {
 }
 
 pomodoroToggle.addEventListener("click", () => {
-  if (pomodoroInterval === null) startPomodoro();
-  else stopPomodoro();
+  if (pomodoroTimerId === null) void startPomodoro();
+  else void stopPomodoro();
 });
 
 headbarPomodoroClock.addEventListener("click", () => {
-  if (pomodoroInterval === null) startPomodoro();
-  else stopPomodoro();
-});
-pomodoroReset.addEventListener("click", () => {
-  stopPomodoro();
-  pomodoroSessionFocusSeconds = 0;
-  pomodoroMode = "focus";
-  pomodoroIsLongBreak = false;
-  pomodoroCompletedFocusSessions = 0;
-  pomodoroFocusCompleted = false;
-  pomodoroRemainingSeconds = pomodoroFocusMinutes * 60;
-  pomodoroPaused = false;
-  renderPomodoro();
+  if (pomodoroTimerId === null) void startPomodoro();
+  else void stopPomodoro();
 });
 
-pomodoroShortBreak?.addEventListener("click", () => preparePomodoroPhase("break", false));
-pomodoroLongBreak?.addEventListener("click", () => preparePomodoroPhase("break", true));
-pomodoroFocusButton?.addEventListener("click", () => preparePomodoroPhase("focus", false));
-pomodoroSkipButton?.addEventListener("click", () => skipPomodoro());
+pomodoroReset.addEventListener("click", () => {
+  void (async () => {
+    if (pomodoroTimerId !== null) {
+      window.clearInterval(pomodoroTimerId);
+      pomodoroTimerId = null;
+    }
+    pomodoroPendingFocusSeconds = 0;
+    await pomodoroStore.resetPomodoro();
+    const duration = pomodoroFocusMinutes * 60;
+    await pomodoroStore.saveState({
+      ...pomodoroState(),
+      phase: "focus",
+      durationSeconds: duration,
+      remainingSeconds: duration,
+    });
+    renderPomodoro();
+  })();
+});
+
+pomodoroShortBreak?.addEventListener("click", () => {
+  void preparePomodoroPhase("short-break");
+});
+pomodoroLongBreak?.addEventListener("click", () => {
+  void preparePomodoroPhase("long-break");
+});
+pomodoroFocusButton?.addEventListener("click", () => {
+  void preparePomodoroPhase("focus");
+});
+pomodoroSkipButton?.addEventListener("click", () => {
+  void skipPomodoro();
+});
 
 function setFlashcardFocusMode(enabled: boolean): void {
   if (flashcardExplorerActive && enabled) return;
@@ -18642,7 +18706,18 @@ async function initializeDesktopApp(): Promise<void> {
 
   // No bloquear el primer pintado esperando el diario de repasos. Los botones
   // de deshacer/rehacer se habilitan solos cuando termina la lectura.
-  void loadFocusLog();
+  pomodoroStore.subscribe(() => renderPomodoro());
+  void pomodoroStore.loadPomodoro().then(async () => {
+    if (pomodoroState().status === "idle") await syncIdlePomodoroDuration();
+    renderPomodoro();
+    renderFocusStatistics();
+  });
+  const readSharedPomodoro = (): void => {
+    if (document.hidden) return;
+    void pomodoroStore.loadPomodoro(true).then(renderPomodoro).catch(() => undefined);
+  };
+  window.addEventListener("focus", readSharedPomodoro);
+  document.addEventListener("visibilitychange", readSharedPomodoro);
   const reviewProgressReady = reviewProgress
     .load(true)
     .then(() => {
