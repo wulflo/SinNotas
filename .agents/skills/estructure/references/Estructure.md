@@ -6,7 +6,9 @@
 >
 > **Versión del código indexada:** 0.7.0 (`package.json`). **Reconstruido:** 2026-12-01.
 > **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,
-> wrappers y helpers JSON legacy de tests); ver §13.2, §13.3 y §18.
+> wrappers y helpers JSON legacy de tests; ver §13.2, §13.3 y §18); módulo compartido
+> de la imagen semilla (`services/seed-image.ts`, ver §3.4, §3.5, §12 y §18) y
+> correcciones del editor de nota Mobile (ver §14 y §18).
 > Para mantener este índice y las skills a punto con el código, ver
 > `.agents/skills/mantenimiento-skills/references/SINCRONIZACION.md`.
 > **Convención importante:** este índice **no usa números de línea**. El código crece y las líneas
@@ -195,7 +197,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `ReviewProgressState`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4.2 `ReviewStatsRepository.saveStatsMonthly` (espejo mensual aditivo best-effort; no toca `saveStats`/rollback). F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 10; no JSON legacy, no bloques Markdown, no migración. |
 | `legacy-review-purge.ts` | `purgeLegacyReviewLogsOnce()`, `purgeLegacyReviewLogsWeb()`, `removeLegacyReviewLogBlock()`, `LEGACY_REVIEW_PURGE_FLAG`. Purga destructiva única `sinnotas-legacy-review-purged-v1`; no migración/backup. |
 | `review-stats-web.ts` | Espejo web de la fuente mensual de repasos y del ring en `localStorage`: `loadReviewStatsWeb()`, `saveReviewStatsWeb()`, `loadReviewRingWeb()`, `saveReviewRingWeb()`, `clearReviewScopeWeb()`, `clearReviewStatsWeb()`, `purgeReviewRingCardsWeb()`, `webReviewStatsMonthlyKey()`, `webReviewMonthlyKeys()`, `setReviewStatsMonthlyWeb()`, `setReviewRingWeb()`. Tests `review-stats-web.test.ts` y `monthly-source.test.ts` (contrato Tauri con `year`/`month`). |
-| `pomodoro.ts` | `PomodoroStore`: `PomodoroListener`, `loadPomodoro()`, `getPomodoroState()`, `startPomodoro()`, `pausePomodoro()`, `resumePomodoro()`, `resetPomodoro()`, `takePomodoroOwnership()`, `heartbeat()`, `recordFocusSeconds()`, `recordCompletedSession()`, `clearFocusScope()`, `subscribe()`; comandos Tauri o espejo web. Pruebas `pomodoro.test.ts`. |
+| `pomodoro.ts` | `PomodoroStore`: `PomodoroListener`, `loadPomodoro()`, `getPomodoroState()`, `startPomodoro()`, `pausePomodoro()`, `resumePomodoro()`, `resetPomodoro()`, `takePomodoroOwnership()`, `heartbeat()`, `recordFocusSeconds()`, `recordCompletedSession()`, `clearFocusScope()`, `subscribe()`; comandos Tauri o espejo web. F10: preferencia `FocusSaveMode` (`on-complete` por defecto / `continuous`), `FOCUS_SAVE_MODE_STORAGE_KEY`, `normalizeFocusSaveMode()`, `readFocusSaveMode()`, `shouldCommitFocusOnComplete()` y `FocusCommitTracker` (`add`/`onStart`/`onPause`/`onComplete`/`discard`/`pendingSeconds`) para decidir cuándo se escribe el foco; Desktop y Mobile delegan en él. Pruebas `pomodoro.test.ts`. |
 | `pomodoro-web.ts` | Espejo web de la fuente mensual de foco y del estado del Pomodoro: `loadFocusStatsWeb()`, `saveFocusStatsWeb()`, `clearFocusScopeWeb()`, `webFocusStatsMonthlyKey()`, `webFocusMonthlyKeys()`, `setFocusStatsMonthlyWeb()`, `loadPomodoroStateWeb()`, `savePomodoroStateWeb()`. Tests `pomodoro-web.test.ts`. |
 | F8.7 eliminados focus-log.ts y focus-log.test.ts; el foco usa pomodoro.ts + focus mensual. |
 | `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación de una nota a texto plano (`serializePageAsPlainText()`). |
@@ -291,7 +293,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | Progreso y foco (espejo local) | `sinnotas-review-stats-monthly-v1:<vault>:<YYYY-MM>`, `sinnotas-focus-stats-monthly-v1:<vault>:<YYYY-MM>`, `sinnotas-review-ring-v1`, `sinnotas-pomodoro-state-v1`. |
 | Tema y tipografía | `sinnotas-theme`, `sinnotas-visual` (clave heredada que el arranque limpia), `sinnotas-accent`, `sinnotas-font`, `sinnotas-system-font`, `sinnotas-font-size-*`, `sinnotas-font-defaults-version`, `sinnotas-page-width`, `sinnotas-glow-intensity`. |
 | Vistas | `sinnotas-last-view`, `sinnotas-last-page-id`, `sinnotas-sidebar-collapsed`, `sinnotas-sidebar-width`, `sinnotas-sidebar-panel` (`recent` / `pinned`; el valor heredado `index` se migra a `pinned`), `sinnotas-settings-tab`, `sinnotas-all-pages-sort`, `sinnotas-all-pages-widths`, `sinnotas-all-pages-view-v1` (columnas y filtros de propiedades), `sinnotas-kanban-hide-completed`, `sinnotas-journals-page`, `sinnotas-journals-page-size`, `sinnotas-graph-settings`, `sinnotas-graph-settings-v2`, `sinnotas-graph-node-colors`, `sinnotas-pdf-editor-split`, `sinnotas-pdf-editor-split-ratio`, `sinnotas-pdf-retention`, `sinnotas-split-view`, `sinnotas-split-open`, `sinnotas-split-reference-page(s)`. |
-| Pomodoro / gamepad / i18n | `sinnotas-pomodoro-*`, `sinnotas-gamepad-*`, `sinnotas-language`, `sinnotas-custom-shortcuts`, `sinnotas-learning-mode`, `sinnotas-web-attachments`, `sinnotas-revisions-*`. |
+| Pomodoro / gamepad / i18n | `sinnotas-pomodoro-*` (F10: `sinnotas-pomodoro-focus-save-mode` = `on-complete` / `continuous`), `sinnotas-gamepad-*`, `sinnotas-language`, `sinnotas-custom-shortcuts`, `sinnotas-learning-mode`, `sinnotas-web-attachments`, `sinnotas-revisions-*`. |
 
 ### 3.4 Archivos en la bóveda
 
@@ -302,12 +304,15 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | `.sinnotas/progress/focus/<YYYY>/<MM>.txt` + `.sinnotas/progress/pomodoro-state.txt` | Fuente única de foco: contadores mensuales anónimos y estado con heartbeat; sin JSON. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. |
 | `.sinnotas/incremental/.sinnotas_cache.bin`, `.sinnotas/incremental/.sinnotas_cache_delta.log` | Caché de metadatos y delta del watcher. Los archivos antiguos en la raíz se migran al cargarse la bóveda. |
-| `assets/seed-occlusion.png` | Imagen de la tarjeta de oclusión de las notas instaladas por defecto (`initialVaultPages`, cubierta por `seed-vault.test.ts`). Se siembra una sola vez desde `src/assets/seed-occlusion.png` (`ensureSeedImage` en `desktop.ts`, `ensureMobileSeedImage` en `review-app.ts`; flag `sinnotas-seed-image-v1`). En web va a IndexedDB con `saveWebAttachmentAt`; en Tauri, a la bóveda con `save_image`. |
+| `assets/seed-occlusion.png` | Imagen de la tarjeta de oclusión de las notas instaladas por defecto (`initialVaultPages`, cubierta por `seed-vault.test.ts`). Se siembra una sola vez desde `src/assets/seed-occlusion.png` con `services/seed-image.ts` → `SEED_IMAGE_URL` (import `?url`, con hash en producción) e `installSeedImage`; la llaman `ensureSeedImage` en `desktop.ts` y `ensureMobileSeedImage` en `review-app.ts`, con flag `sinnotas-seed-image-v1`. En web va a IndexedDB con `saveWebAttachmentAt`; en Tauri, a la bóveda con `save_image`. Test `seed-image.test.ts` y comprobación post-build `scripts/check-seed-image-asset.mjs` (en CI). |
 
 ### 3.5 Almacenamiento web
 
 `src/services/web-attachments.ts` guarda imágenes en IndexedDB con claves `sinnotas-web-attachments`
-y expone `isWebAttachmentSource()`, `saveWebAttachment()`, `getWebAttachmentUrl()`. En Tauri **no**
+y expone `isWebAttachmentSource()`, `saveWebAttachment()`, `saveWebAttachmentAt()`,
+`getWebAttachmentUrl()`. La imagen semilla se descarga de `SEED_IMAGE_URL`
+(`services/seed-image.ts`, import `?url` resuelto por Vite) antes de pasar por
+`saveWebAttachmentAt`. En Tauri **no**
 se usa esta ruta: `resolveImageUrl` (`src/desktop.ts`) solo llama a `getWebAttachmentUrl()` cuando
 `!isTauri()`; en Desktop Linux lee bytes por `read_image_data` y crea una URL `blob:` para evitar
 respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_image_path` +
@@ -500,6 +505,9 @@ Pruebas `src/views/flashcard-maintenance.test.ts`.
 - **PDF**: `views/pdf-view.ts` → `PdfReaderView` con `PdfReaderHost`; backend en
   `src-tauri/src/pdf/engine.rs` y `storage.rs` (pdfium nativo). Comandos `pdf_list`,
   `export_page_text`. Hojas `src/pdf.css`. Sangría y split del editor en `sinnotas-pdf-editor-split*`.
+  Los mensajes de `setStatus()` pasan por `translate()` con el dato separado (`": " + errorMessage(error)`,
+  sufijo de días); `pdf-view-status-i18n.test.ts` prohíbe literales crudos y `i18n-coverage.test.ts`
+  vigila las 34 claves en es/en/zh.
 - **Bibliografía**: `views/bibliography.ts` define las propiedades `type::`, `status::`,
   `author::`, `year::`, `cover::`, `link::`, `rating::` y helpers (`isBibliographyPage()`,
   `applyBibliographyPatch()`, `bibliographyWikilink()`). `views/bibliography-view.ts` →
@@ -573,6 +581,7 @@ generado por `review-app.ts`.
 | `services/updater.ts` | `checkForUpdates()`, `installAvailableUpdate()`, `detectInstallKind()`, `subscribeUpdateState()`. URL fija del manifiesto; soporta Desktop y Android. |
 | `services/update-utils.ts` | `parseVersion()`, `compareVersions()`, `parseReleaseManifest()`, `isAllowedUpdateUrl()`, `bytesToHex()`. |
 | `services/web-attachments.ts` | IndexedDB de imágenes en modo web (ver §3.5). `saveWebAttachmentAt(path, blob)` fija una ruta conocida para los archivos que acompañan a las notas semilla. |
+| `services/seed-image.ts` | `SEED_IMAGE_URL` (import `?url` de `assets/seed-occlusion.png`), `SEED_IMAGE_FLAG`, `installSeedImage(options)` y constantes del attachment. Centraliza flag, guard de `p-flashcards`, rama Tauri/web, SAF y `try/catch` de las dos superficies; test `seed-image.test.ts`. |
 | `tauri/commands.ts` | Wrappers tipados de `invoke` (ver §13.3). |
 | `ui/toast.ts`, `ui/navigation-history.ts` | Notificaciones y historial de navegación. |
 | `review/card-editor.ts` | `configureCardEditor()`, `closeCardEditor()` (editor de tarjeta compartido). |
@@ -658,7 +667,10 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
   en vivo con `vault.scheduleSavePage()` (sin acciones Guardar/Cancelar). `renderNoteBlock()` /
   `renderNoteBlockTree()` pintan el outliner anidado con preview Markdown, imágenes, tablas y
   `{{query ...}}` (resultados de `runQuery()`); raw por bullet con `autoGrow()`, `replaceMobileNoteBlockText()`
-  conserva las propiedades ocultas y Enter divide en el caret. Tab/Shift+Tab indentan/desindentan
+  conserva las propiedades ocultas y Enter divide en el caret. `parseMobileNoteBlock()` quita también
+  las propiedades (`image-occlusions::`, `occlusion-mode::`, …) del texto junto a la imagen para que
+  no se pinten en la preview; `renderNoteBlockTree()` solo añade `block-children` en listas anidadas,
+  así la guía de sangría (`border-left`) no aparece en la lista raíz. Tab/Shift+Tab indentan/desindentan
   con `indentBlock()` / `outdentBlock()`; Ctrl/Cmd+B/I/U/S usa `applyPageFormat()` para conservar el
   formato inline de Desktop sin una barra fija. **Ojo:** `openEditor()` es el editor de **tarjeta** (FSRS),
   no el de nota; `renderNotesList()` es el selector de mazos, no la sección `pages`.
@@ -735,7 +747,7 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 
 ## 15. Pruebas, benchmarks y verificación
 
-- `npm test` → Vitest. Última verificación: **985 pruebas en 121 archivos** (2026-12-03), 3 tipos
+- `npm test` → Vitest. Última verificación: **1015 pruebas en 125 archivos** (2026-12-04), 3 tipos
   de tarjeta × 2 superficies en la matriz (§7.5).
 - `npx tsc --noEmit`: strict, sin errores. `npm run build`: `tsc && vite build`.
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib --locked`: últimas 161 pruebas en verde
@@ -782,11 +794,12 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Tarjetas: scan, cola, calificación | [V][M] | `flashcards-manager.ts` → `scanPages`, `appendDueCards`, `rate`; `flashcard-loader.ts` |
 | Recolector due-time | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck`, `scheduleDueRecheck` |
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |
+| Imagen semilla (arranque) | [S][M][R] | `services/seed-image.ts` → `SEED_IMAGE_URL`, `installSeedImage`, flag `sinnotas-seed-image-v1`; `desktop.ts` → `ensureSeedImage`, `review-app.ts` → `ensureMobileSeedImage`; test `seed-image.test.ts` y `scripts/check-seed-image-asset.mjs` en CI |
 | Editor de oclusión Desktop | [V] | `desktop.ts` → `openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport` |
 | Editor de oclusión Mobile | [M] | `review-app.ts` → `openOcclusionEditor`, `.mobile-occlusion-editor`; `occlusion-editor-contract.ts` |
 | Editor de nota Mobile (Páginas y diarios) | [M] | `review-app.ts` → `renderDrawerSection`, `createNewPageNote`, `openPageEditor`, `renderNoteBlock`, `renderNoteBlockTree`, `addBlockAfterBlock`, `applyPageFormat`, `renameCurrentPage`; `note-block-render.ts` + `note-block-render.test.ts` → `renderNoteBlockHtml`, `replaceMobileNoteBlockText`, ocultación del log de repasos; `markdown.ts` → `renderMarkdownTableToHtml`; `mobile.css` → `.mobile-page-editor` |
 | Diarios en Mobile | [M] | `review-app.ts` → `renderMobileJournalCalendar`, `localDateKey`; `mobile.css` → `.journal-calendar*` |
-| Imágenes en editor de nota Mobile | [M] | `review-app.ts` → `renderNoteBlock` (`block.type === "image"`), `resolveImageUrl`; `style.css` → `.block-image-preview-text` (no cargada en Mobile) |
+| Imágenes en editor de nota Mobile | [M] | `review-app.ts` → `renderNoteBlock` (`block.type === "image"`), `resolveImageUrl`; `note-block-render.ts` → `parseMobileNoteBlock` (oculta propiedades del texto junto a la imagen); `renderNoteBlockTree` → `block-children` solo en listas anidadas; `style.css` → `.block-image-preview-text` (no cargada en Mobile) |
 | Borrado de marcadores | [E][V] | `flashcard-markers.ts` → `removeFlashcardMarkers`; `flashcard-maintenance.ts` → `runFlashcardMaintenance` |
 | Índice derivado Fase 7 | [R][V][S] | `repetition_index.rs` → `query_repetition_cards`; `flashcard-index-contract.ts`, `flashcard-index-loader.ts`, `flashcard-index-store.ts` |
 | Mazos | [S][V][M] | `flashcard-decks.ts` → `FlashcardDeckRepository`; `flashcard-decks.ts` (vistas); `.sinnotas/flashcards/decks.json` |
@@ -798,7 +811,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Bibliografía | [V][R] | `bibliography.ts`, `bibliography-view.ts`, `bibliography_lookup` |
 | Tareas / Kanban | [V][M] | `kanban-view.ts` → `KanbanManager`, `kanban-cleanup.ts` |
 | Diarios | [V][M] | `journals-view.ts` → `renderJournalsView`, `localDateKey`; `review-app.ts` → `renderMobileJournalCalendar` |
-| Pomodoro y cuentas | [V][M] | `pomodoro-beads.ts` → `buildPomodoroBeads`, `renderPomodoroBeads`; icono de la topbar en `pomodoro-headbar.ts` → `pomodoroHeadbarState` |
+| Pomodoro y cuentas | [V][M] | `pomodoro-beads.ts` → `buildPomodoroBeads`, `renderPomodoroBeads`; icono de la topbar en `pomodoro-headbar.ts` → `pomodoroHeadbarState`; guardado de foco en `pomodoro.ts` → `FocusCommitTracker`, `readFocusSaveMode` (F10) |
 | Actividad (quipu) | [V] | `review-heatmap.ts` → `buildReviewHeatmapQuipuFromMonths` |
 | i18n es/en/zh | [raíz] | `i18n.ts` → `translate`, `setLanguagePreference`; `i18n-coverage.test.ts` |
 | Temas y CSS | [raíz][M] | `style.css` (Simple claro/oscuro), `mobile.css` (puente `--md-*`/`--ls-*`) |

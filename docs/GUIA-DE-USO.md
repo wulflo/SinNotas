@@ -447,10 +447,21 @@ focus el panel sigue disponible y se desplaza si no cabe.
 
 Los ajustes de Pomodoro (duraciones, sesiones antes del descanso largo,
 contador progresivo, sonido, iluminación de la barra superior y visibilidad de
-la pastilla) están en **Ajustes › Enfoque › Pomodoro**. En
+la pastilla) están en **Ajustes › Enfoque › Pomodoro**. En ese panel, **Guardar
+el progreso de enfoque** decide cuándo se escriben los segundos de una fase de
+enfoque:
+
+- **Solo al completar la etapa** (predeterminado): los segundos se guardan solo
+  cuando la fase termina de forma natural, junto con la sesión completada. Al
+  pausar se conservan en memoria; si saltas, reinicias o cierras la app antes de
+  terminar, ese foco parcial no se guarda.
+- **Continuo (al pausar)**: modo heredado; los segundos se escriben también al
+  pausar.
+
+El ajuste es local a la instalación y se aplica igual en Desktop y en Mobile. En
 **Ajustes › Enfoque › Estadísticas** se acumulan los minutos de enfoque y se
 muestran las rachas, los días y meses con más repasos y la franja horaria más
-activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de enfoque se registran por tramo en `.sinnotas/progress/focus/YYYY-MM.json` y se muestran por día, semana, mes y año.
+activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de enfoque se registran en `.sinnotas/progress/focus/YYYY/MM.txt` y se muestran por día, semana, mes y año.
 
 ## Ajustes
 
@@ -478,7 +489,7 @@ activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de e
 
 ### Enfoque
 
-- **Pomodoro:** duraciones y comportamiento del temporizador, sonido e iluminación.
+- **Pomodoro:** duraciones y comportamiento del temporizador, sonido e iluminación, y cuándo guardar el foco (solo al completar o continuo al pausar).
 - **Estadísticas:** minutos de enfoque acumulados, rachas, días y meses con más repasos y franja horaria.
 
 ### Atajos

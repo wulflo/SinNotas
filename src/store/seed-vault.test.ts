@@ -28,6 +28,14 @@ describe("notas Markdown que se instalan por defecto", () => {
     expect(all).not.toContain("Integrar el algoritmo");
   });
 
+  it("la nota de bienvenida enumera las nueve vistas", () => {
+    const all = contents().join("\n");
+    expect(all).toContain(
+      "Nueve vistas: Editor, Diarios, Flashcards, Grafo, Kanban, Todas las notas, Bibliografía, PDF y Panel de productividad."
+    );
+    expect(all).not.toContain("Ocho vistas");
+  });
+
   it("mantiene las cuatro notas, sus wikilinks y las tarjetas básicas", () => {
     const titles = new Set(initialVaultPages.map((page) => page.title));
     expect(titles.size).toBe(4);

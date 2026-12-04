@@ -55,10 +55,15 @@ export function parseMobileNoteBlock(block: NoteBlockSource): MobileNoteBlockPar
           alt: block.imageAlt,
           text: content.split(/\r?\n/).slice(1).join("\n").trim(),
         });
+  const attachment = parseImageAttachment(raw);
   return {
     raw,
     visible: splitBlockProperties(raw).text.replace(/\r\n?/g, "\n"),
-    image: parseImageAttachment(raw),
+    // El texto junto a la imagen se pinta como preview: las propiedades de
+    // sistema (`image-occlusions::`, `occlusion-mode::`, …) no son texto visible.
+    image: attachment
+      ? { ...attachment, text: splitBlockProperties(attachment.text).text }
+      : null,
   };
 }
 

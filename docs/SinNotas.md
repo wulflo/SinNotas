@@ -1031,3 +1031,38 @@ backend Rust / frontera IPC (fase 2). No se cambió el comportamiento vigente.
 - Verificación: `npx tsc --noEmit`, `npm test` (123 archivos / 1000 pruebas),
   tests de cobertura i18n, `npm run build`, `node scripts/check-doc-drift.mjs` y
   `git diff --check`: todo en verde. Sin commit.
+
+### Corrección P-01 y editor de nota Mobile (diff sin commitear)
+
+- `services/seed-image.ts` (nuevo): `SEED_IMAGE_URL` con import `?url` e
+  `installSeedImage()` con flag, guard de `p-flashcards`, ramas Tauri/web/SAF y
+  `try/catch`. `desktop.ts` y `review-app.ts` delegan en él; el `new URL(...,
+  import.meta.url)` que quedaba sin resolver en el bundle Desktop desaparece.
+  Test `seed-image.test.ts` y comprobación post-build
+  `scripts/check-seed-image-asset.mjs`, añadida a `.github/workflows/ci.yml`.
+- Editor de nota Mobile: `parseMobileNoteBlock()` oculta `image-occlusions::` y
+  `occlusion-mode::` del texto junto a la imagen (antes se veían en la preview),
+  y `renderNoteBlockTree()` reserva `.block-children` para listas anidadas (antes
+  la lista raíz pintaba una guía de sangría sin bullet). Tests en
+  `note-block-render.test.ts`.
+- Verificación: `npx tsc --noEmit`, `npm test` (124 archivos / 1011 pruebas),
+  `npm run build` en modo Desktop y `flashcards`, preview estático en `:1422`
+  (PNG con hash 200, flag activo, 0 errores de consola, imagen visible en ambas
+  superficies), tema claro y oscuro, `node scripts/check-doc-drift.mjs` y
+  `git diff --check`: todo en verde. Sin commit.
+
+### Correcciones P-02 y P-03 (diff sin commitear)
+
+- `store/vault.ts`: la nota de bienvenida enumera las **9** vistas (añade
+  «Panel de productividad»); `seed-vault.test.ts` protege el texto.
+- `views/pdf-view.ts`: los ~30 estados de `setStatus()` usan `translate()`;
+  los errores componen `translate(clave) + ": " + errorMessage(error)` y la
+  caducidad separa el número de días del sufijo traducido. Claves nuevas en
+  `i18n.ts` (es/en/zh), lista `dynamic` ampliada en `i18n-coverage.test.ts` y
+  guardia estático `pdf-view-status-i18n.test.ts` (paréntesis balanceados,
+  no prohíbe las claves españolas dentro de `translate()`).
+- Verificación: `npm test` (125 archivos / 1015 pruebas), `npx tsc --noEmit`,
+  `npm run build`, `node scripts/check-doc-drift.mjs`, `git diff --check` y
+  vista Documentos en `en`/`zh` con el error de biblioteca en modo web
+  («The document library could not be read…» / «无法读取文档库…»), sin cadenas
+  españolas. Sin commit.

@@ -2041,6 +2041,15 @@ body.mobile-review-body {
   min-width: 4.5ch;
 }
 
+/* El selector de guardado de foco ocupa la fila completa: sus opciones son
+   largas y no deben envolverse mientras los campos de número son de una línea. */
+.mobile-pomodoro-field.mobile-pomodoro-save-mode {
+  grid-column: 1 / -1;
+}
+.mobile-pomodoro-field.mobile-pomodoro-save-mode .custom-select {
+  max-width: none;
+}
+
 @supports (field-sizing: content) {
   .mobile-pomodoro-field input {
     width: fit-content;

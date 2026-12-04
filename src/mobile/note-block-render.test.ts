@@ -53,6 +53,27 @@ describe("editor de nota Mobile: preparación del bloque", () => {
     expect(parts.raw).toContain("created-at::");
   });
 
+  it("no muestra image-occlusions ni occlusion-mode junto a la imagen", () => {
+    const properties = 'image-occlusions:: [{"source":"assets/foto.png","x":0.1}]\nocclusion-mode:: hide-all';
+    const parts = parseMobileNoteBlock({
+      type: "image",
+      imageAlt: "foto",
+      content: `![foto](assets/foto.png)\n${properties}`,
+    });
+    expect(parts.image?.source).toBe("assets/foto.png");
+    expect(parts.image?.text).toBe("");
+    expect(parts.raw).toContain("image-occlusions::");
+  });
+
+  it("conserva el texto de la imagen cuando no hay propiedades", () => {
+    const parts = parseMobileNoteBlock({
+      type: "image",
+      imageAlt: "foto",
+      content: "![foto](assets/foto.png)\nTexto junto",
+    });
+    expect(parts.image?.text).toBe("Texto junto");
+  });
+
 
   it("actualiza texto visible sin borrar propiedades del bloque", () => {
     const block = { content: "TODO texto viejo\ncreated-at:: 2026-12-01\ncustom:: valor" };
@@ -130,6 +151,16 @@ describe("editor de nota Mobile: estilos propios", () => {
     expect(pageEditorMarkup).not.toContain("data-page-format");
     expect(pageEditorMarkup).not.toContain('data-action="save-page-blocks"');
     expect(pageEditorMarkup).not.toContain('class="mobile-editor-actions"');
+  });
+
+  it("no pinta la guía de sangría en la lista raíz del editor", () => {
+    const renderTree = mobileApp.slice(
+      mobileApp.indexOf("private renderNoteBlockTree"),
+      mobileApp.indexOf("private openPageEditor")
+    );
+    expect(renderTree).toMatch(/list\.classList\.add\("blocks-tree"\)/);
+    expect(renderTree).toMatch(/if \(depth > 0\) list\.classList\.add\("block-children"\)/);
+    expect(renderTree).not.toMatch(/add\("blocks-tree", "block-children"\)/);
   });
 
   it("guarda los cambios del bullet mediante el debounce del vault", () => {

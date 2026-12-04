@@ -39,6 +39,81 @@ import {
 
 const DEVICE_ID_STORAGE_KEY = "sinnotas-review-device-id";
 
+/** F10: preferencia local de UI (no se comparte entre dispositivos). */
+export type FocusSaveMode = "on-complete" | "continuous";
+export const FOCUS_SAVE_MODE_STORAGE_KEY = "sinnotas-pomodoro-focus-save-mode";
+
+/** Normaliza la preferencia; cualquier valor inválido cae al comportamiento pedido. */
+export function normalizeFocusSaveMode(value: string | null | undefined): FocusSaveMode {
+  return value === "continuous" ? "continuous" : "on-complete";
+}
+
+/** `on-complete` por defecto: el foco se escribe al terminar, no al pausar. */
+export function readFocusSaveMode(): FocusSaveMode {
+  try {
+    return normalizeFocusSaveMode(globalThis.localStorage?.getItem(FOCUS_SAVE_MODE_STORAGE_KEY));
+  } catch {
+    return "on-complete";
+  }
+}
+
+/**
+ * true = la fase se guarda solo al completarse de forma natural.
+ * false = modo heredado `continuous`: el flush ocurre al pausar.
+ */
+export function shouldCommitFocusOnComplete(
+  mode: FocusSaveMode = readFocusSaveMode()
+): boolean {
+  return mode === "on-complete";
+}
+
+/**
+ * F10: acumulador de segundos de foco y decisión de escritura en cada transición.
+ * La UI solo pide los segundos que debe escribir; `on-complete` los difiere hasta
+ * la terminación natural y `continuous` conserva el flush al pausar.
+ */
+export class FocusCommitTracker {
+  private pending = 0;
+
+  /** `readMode` se inyecta para tests; por defecto se lee la preferencia en vivo. */
+  constructor(private readonly readMode: () => FocusSaveMode = readFocusSaveMode) {}
+
+  public get pendingSeconds(): number {
+    return this.pending;
+  }
+
+  /** Un tick del dispositivo propietario suma un segundo de foco. */
+  public add(seconds = 1): void {
+    if (Number.isFinite(seconds) && seconds > 0) this.pending += seconds;
+  }
+
+  /** Inicio de fase nueva reinicia el acumulador; reanudar una pausa lo conserva. */
+  public onStart(freshPhase: boolean): void {
+    if (freshPhase) this.pending = 0;
+  }
+
+  /** Pausa: devuelve los segundos a escribir (0 en `on-complete`). */
+  public onPause(): number {
+    return shouldCommitFocusOnComplete(this.readMode()) ? 0 : this.drain();
+  }
+
+  /** Terminación natural: devuelve los segundos pendientes y los descarta. */
+  public onComplete(): number {
+    return this.drain();
+  }
+
+  /** Salto, preparación de fase o reinicio: descarta sin escribir. */
+  public discard(): void {
+    this.pending = 0;
+  }
+
+  private drain(): number {
+    const seconds = this.pending;
+    this.pending = 0;
+    return seconds;
+  }
+}
+
 function randomId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();

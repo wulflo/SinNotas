@@ -68,7 +68,7 @@ export const initialVaultPages: PageData[] = [
           {
             id: "b-w4",
             type: "text",
-            content: "Ocho vistas: Editor, Diarios, Flashcards, Grafo, Kanban, Todas las notas, Bibliografía y PDF.",
+            content: "Nueve vistas: Editor, Diarios, Flashcards, Grafo, Kanban, Todas las notas, Bibliografía, PDF y Panel de productividad.",
             collapsed: false,
             children: [],
           },

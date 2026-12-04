@@ -442,9 +442,20 @@ mode the panel remains available and scrolls if it does not fit.
 
 Pomodoro settings (durations, sessions before the long break, progressive
 counter, sound, top-bar glow and pill visibility) are in **Settings › Focus ›
-Pomodoro**. **Settings › Focus › Statistics** accumulates focus minutes and
-shows streaks, busiest weekdays/months and the peak review hour, derived from
-`.sinnotas/progress/review-stats.txt`. Focus minutes are logged per session in `.sinnotas/progress/focus/YYYY-MM.json` and shown by day, week, month and year.
+Pomodoro**. In that panel, **Save focus progress** chooses when the seconds of
+a focus stage are written:
+
+- **Only when the stage completes** (default): seconds are saved only when the
+  stage ends naturally, together with the completed session. Pausing keeps them
+  in memory; if you skip, reset or close the app before finishing, that partial
+  focus is not saved.
+- **Continuous (when paused)**: legacy mode; seconds are written when you pause
+  too.
+
+The preference is local to the installation and behaves the same on Desktop and
+Mobile. **Settings › Focus › Statistics** accumulates focus minutes and shows
+streaks, busiest weekdays/months and the peak review hour, derived from
+`.sinnotas/progress/review-stats.txt`. Focus minutes are logged in `.sinnotas/progress/focus/YYYY/MM.txt` and shown by day, week, month and year.
 
 ## Settings
 
@@ -466,7 +477,7 @@ shows streaks, busiest weekdays/months and the peak review hour, derived from
   parameters), due date recalculation, keyboard shortcuts and gamepad.
 ### Focus
 
-- **Pomodoro:** timer durations and behavior, sound and glow.
+- **Pomodoro:** timer durations and behavior, sound and glow, and when to save focus (only on completion or continuous when paused).
 - **Statistics:** KPI cards and bar charts for reviews and focus by weekday, month and time-of-day (4-hour buckets). The **‹ / ›** arrows change year: only that year's shards are read, without loading the whole history or replacing the in-memory journal.
 
 ### Shortcuts

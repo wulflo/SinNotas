@@ -18,7 +18,13 @@ import {
 import { KanbanManager } from "../views/kanban-view";
 import { completedTasksToRemove, groupTasksByPage } from "../views/kanban-cleanup";
 import { readMobileModules } from "../app-mode";
-import { PomodoroStore } from "../store/pomodoro";
+import {
+  FocusCommitTracker,
+  FOCUS_SAVE_MODE_STORAGE_KEY,
+  normalizeFocusSaveMode,
+  PomodoroStore,
+  readFocusSaveMode,
+} from "../store/pomodoro";
 import { buildFocusAnalytics } from "../views/focus-analytics";
 import { buildReviewAnalyticsFromStats, statsReferenceForYear } from "../views/review-analytics";
 import { renderStatsChart } from "../views/stats-chart";
@@ -138,6 +144,7 @@ import {
 } from "../services/updater";
 import { formatBytes } from "../services/update-utils";
 import { getWebAttachmentUrl, saveWebAttachmentAt } from "../services/web-attachments";
+import { installSeedImage } from "../services/seed-image";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
 import { NOTES_RENDER_CHUNK, paginateNotes } from "./notes-pagination";
 import { localDateKey } from "../views/journals-view";
@@ -149,29 +156,18 @@ import "./mobile.css";
  * el repaso sigue funcionando con el resto de tarjetas.
  */
 async function ensureMobileSeedImage(safRoot: boolean): Promise<void> {
-  const flag = "sinnotas-seed-image-v1";
-  try {
-    if (localStorage.getItem(flag)) return;
-    const response = await fetch(new URL("../assets/seed-occlusion.png", import.meta.url));
-    if (!response.ok) return;
-    const bytes = await response.arrayBuffer();
-    if (isTauri()) {
-      // SAF no expone un root de filesystem al comando `save_image`.
-      if (safRoot) return;
-      await invoke("save_image", {
-        fileName: "seed-occlusion.png",
-        bytes: Array.from(new Uint8Array(bytes)),
-      });
-    } else {
-      await saveWebAttachmentAt(
-        "assets/seed-occlusion.png",
-        new Blob([bytes], { type: "image/png" })
-      );
-    }
-    localStorage.setItem(flag, "1");
-  } catch (error) {
-    console.warn("No se pudo instalar la imagen de ejemplo de la bóveda móvil:", error);
-  }
+  await installSeedImage({
+    isTauri: isTauri(),
+    // SAF no expone un root de filesystem al comando `save_image`.
+    skipNativeSave: safRoot,
+    saveImage: async (fileName, bytes) => {
+      await invoke("save_image", { fileName, bytes: Array.from(bytes) });
+    },
+    saveAttachment: saveWebAttachmentAt,
+    onError: (error) => {
+      console.warn("No se pudo instalar la imagen de ejemplo de la bóveda móvil:", error);
+    },
+  });
 }
 
 interface VaultSnapshot {
@@ -469,7 +465,7 @@ class MobileReviewApp {
   private mobileScanSeq = 0;
   private historyActionInFlight = false;
   private pomodoroTimerId: number | null = null;
-  private pomodoroPendingFocusSeconds = 0;
+  private readonly pomodoroFocusCommit = new FocusCommitTracker();
   private pomodoroHeartbeatTicks = 0;
   private sidebarExpanded = false;
   private sidebarReturnFocus: HTMLElement | null = null;
@@ -485,6 +481,7 @@ class MobileReviewApp {
   private pomodoroGlow = localStorage.getItem("sinnotas-pomodoro-glow") !== "false";
   private pomodoroSoundEnabled = localStorage.getItem("sinnotas-pomodoro-sound") !== "false";
   private pomodoroCountUp = localStorage.getItem("sinnotas-pomodoro-count-up") === "true";
+  private pomodoroFocusSaveMode = readFocusSaveMode();
   private pomodoroSessionsBeforeLongBreak = Number(localStorage.getItem("sinnotas-pomodoro-sessions")) || 4;
   private currentSection = "review";
   private taskStatus: KanbanStatus = "todo";
@@ -3216,11 +3213,14 @@ class MobileReviewApp {
   }
 
   /** Renderiza bullets anidados `<ul class="block-children">` (un solo `<ul>` por nivel). */
-  private renderNoteBlockTree(container: HTMLElement, blocks: BlockNode[], page: PageData, _depth: number): void {
+  private renderNoteBlockTree(container: HTMLElement, blocks: BlockNode[], page: PageData, depth: number): void {
     // `renderNoteBlock` ya crea el `<ul>` de los hijos: reutilizar el contenedor
     // evita la doble anidación que desplazaba la sangría en Mobile.
     const list = container.tagName === "UL" ? container : document.createElement("ul");
-    list.classList.add("blocks-tree", "block-children");
+    list.classList.add("blocks-tree");
+    // La guía de sangría (`border-left` de `.block-children`) solo pertenece a
+    // listas anidadas: en la raíz dibujaba una línea sin ningún bullet.
+    if (depth > 0) list.classList.add("block-children");
     for (const block of blocks) list.appendChild(this.renderNoteBlock(block, page));
     if (list.children.length === 0) return;
     if (list !== container) container.appendChild(list);
@@ -3794,9 +3794,11 @@ class MobileReviewApp {
     if (this.pomodoroTimerId !== null) {
       window.clearInterval(this.pomodoroTimerId);
       this.pomodoroTimerId = null;
-      if (this.pomodoroState().phase === "focus" && this.pomodoroPendingFocusSeconds > 0) {
-        await this.pomodoroStore.recordFocusSeconds(this.pomodoroPendingFocusSeconds);
-        this.pomodoroPendingFocusSeconds = 0;
+      // F10: en `on-complete` la pausa conserva el acumulador; solo el modo
+      // heredado `continuous` sigue haciendo flush al pausar.
+      if (this.pomodoroState().phase === "focus") {
+        const seconds = this.pomodoroFocusCommit.onPause();
+        if (seconds > 0) await this.pomodoroStore.recordFocusSeconds(seconds);
       }
     }
     await this.pomodoroStore.pausePomodoro();
@@ -3822,7 +3824,7 @@ class MobileReviewApp {
       durationSeconds: duration,
       remainingSeconds: duration,
     });
-    this.pomodoroPendingFocusSeconds = 0;
+    this.pomodoroFocusCommit.discard();
     this.updatePomodoroUI(translate("Listo para empezar."));
   }
 
@@ -3875,10 +3877,10 @@ class MobileReviewApp {
     const now = new Date();
     const iso = now.toISOString();
     if (state.phase === "focus") {
-      if (this.pomodoroPendingFocusSeconds > 0) {
-        await this.pomodoroStore.recordFocusSeconds(this.pomodoroPendingFocusSeconds);
-        this.pomodoroPendingFocusSeconds = 0;
-      }
+      // F10: commit único al terminar de forma natural, atribuido a `now`.
+      // En `continuous` el acumulador ya se vació al pausar.
+      const seconds = this.pomodoroFocusCommit.onComplete();
+      if (seconds > 0) await this.pomodoroStore.recordFocusSeconds(seconds, now);
       await this.pomodoroStore.recordCompletedSession(now);
       const sessionIndex = state.sessionIndex + 1;
       const long = sessionIndex % this.pomodoroSessionsBeforeLongBreak === 0;
@@ -3927,7 +3929,7 @@ class MobileReviewApp {
       return;
     }
     if (state.phase === "focus" && state.ownerDeviceId === this.pomodoroStore.getDeviceId()) {
-      this.pomodoroPendingFocusSeconds += 1;
+      this.pomodoroFocusCommit.add(1);
     }
     this.pomodoroHeartbeatTicks += 1;
     if (this.pomodoroHeartbeatTicks % 5 === 0) {
@@ -3953,7 +3955,12 @@ class MobileReviewApp {
     }
     await this.pomodoroStore.loadPomodoro();
     const state = this.pomodoroState();
-    if (state.status === "paused" || (state.status === "running" && pomodoroRemainingSeconds(state) > 0)) {
+    const resuming = state.status === "paused"
+      || (state.status === "running" && pomodoroRemainingSeconds(state) > 0);
+    // F10: al reanudar una pausa se conserva el foco pendiente; en modo
+    // `continuous` ya se había escrito al pausar y el acumulador está a 0.
+    this.pomodoroFocusCommit.onStart(!resuming);
+    if (resuming) {
       await this.pomodoroStore.takePomodoroOwnership();
       await this.pomodoroStore.resumePomodoro();
     } else {
@@ -3962,7 +3969,6 @@ class MobileReviewApp {
         state.durationSeconds || this.pomodoroActiveDurationSeconds()
       );
     }
-    this.pomodoroPendingFocusSeconds = 0;
     this.pomodoroHeartbeatTicks = 0;
     this.pomodoroTimerId = window.setInterval(() => { void this.pomodoroTick(); }, 1000);
     this.updatePomodoroUI(translate("Enfoque en curso."));
@@ -4017,7 +4023,7 @@ class MobileReviewApp {
           window.clearInterval(this.pomodoroTimerId);
           this.pomodoroTimerId = null;
         }
-        this.pomodoroPendingFocusSeconds = 0;
+        this.pomodoroFocusCommit.discard();
         await this.pomodoroStore.resetPomodoro();
         await this.pomodoroStore.saveState({
           ...this.pomodoroState(),
@@ -4081,6 +4087,41 @@ class MobileReviewApp {
       row.append(span, input);
       settings.appendChild(row);
     });
+
+    const saveModeRow = document.createElement("label");
+    saveModeRow.className = "mobile-pomodoro-field mobile-pomodoro-save-mode";
+    const saveModeLabel = document.createElement("span");
+    saveModeLabel.textContent = translate("Guardar el progreso de enfoque");
+    const saveModeSelect = document.createElement("select");
+    ([
+      ["on-complete", translate("Solo al completar la etapa")],
+      ["continuous", translate("Continuo (al pausar)")],
+    ] as const).forEach(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      saveModeSelect.appendChild(option);
+    });
+    saveModeSelect.value = this.pomodoroFocusSaveMode;
+    saveModeSelect.addEventListener("change", () => {
+      this.pomodoroFocusSaveMode = normalizeFocusSaveMode(saveModeSelect.value);
+      saveModeSelect.value = this.pomodoroFocusSaveMode;
+      localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, this.pomodoroFocusSaveMode);
+      syncCustomSelect(saveModeSelect);
+    });
+    saveModeRow.append(saveModeLabel, saveModeSelect);
+    settings.appendChild(saveModeRow);
+    // `migrateSelect` necesita que el select ya esté en el DOM para insertar
+    // el botón hermano; si se llama antes, deja el `<select>` nativo visible.
+    migrateSelect(saveModeSelect);
+    syncCustomSelect(saveModeSelect);
+
+    const saveModeHelp = document.createElement("p");
+    saveModeHelp.className = "mobile-section-empty";
+    saveModeHelp.textContent = translate(
+      "En este modo, el foco parcial no se guarda si cierras la app o saltas antes de terminar."
+    );
+    settings.appendChild(saveModeHelp);
 
     const checks = document.createElement("div");
     checks.className = "mobile-pomodoro-checks";

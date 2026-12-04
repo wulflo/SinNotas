@@ -68,6 +68,11 @@ jobs:
       - name: Run frontend tests
         run: npm test
 
+      - name: Build frontend and verify seed image asset
+        run: |
+          npm run build
+          node scripts/check-seed-image-asset.mjs
+
       - name: Run Rust clippy
         run: cargo clippy --locked -- -D warnings
         working-directory: ./src-tauri

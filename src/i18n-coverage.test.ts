@@ -88,6 +88,18 @@ describe("cobertura de traducciones", () => {
     }
   });
 
+  it("el ajuste de guardado de foco está en los tres idiomas", () => {
+    const dynamic = [
+      "Guardar el progreso de enfoque", "Solo al completar la etapa",
+      "Continuo (al pausar)",
+      "En este modo, el foco parcial no se guarda si cierras la app o saltas antes de terminar.",
+    ];
+    for (const text of dynamic) {
+      expect(english.has(text), `falta en inglés: ${text}`).toBe(true);
+      expect(chinese.has(text), `falta en chino: ${text}`).toBe(true);
+    }
+  });
+
   it("los textos dinámicos del mantenimiento de progreso están en los tres idiomas", () => {
     const dynamic = [
       "Sin archivos corruptos.", "Archivos corruptos:", "Archivos regenerados:",
@@ -158,6 +170,49 @@ describe("cobertura de traducciones", () => {
       "No se pudo guardar el historial de repasos.",
     ];
     for (const text of toasts) {
+      expect(english.has(text), `falta en inglés: ${text}`).toBe(true);
+      expect(chinese.has(text), `falta en chino: ${text}`).toBe(true);
+    }
+  });
+
+  it("los estados del lector PDF están en los tres idiomas", () => {
+    const dynamic = [
+      "Leyendo la biblioteca de documentos…",
+      "No se pudo leer la biblioteca de documentos",
+      "El archivo original no está disponible.",
+      "Abriendo documento…",
+      "No se pudo abrir el PDF",
+      "Renderizando página…",
+      "No se pudo mostrar la página renderizada.",
+      "No se pudo renderizar la página",
+      "No se pudo leer el texto de la página",
+      "Esta página no tiene texto seleccionable (puede ser un escaneo).",
+      "Selecciona texto sobre la página para insertarlo en la nota.",
+      "Texto insertado en la nota.",
+      "No se pudo insertar el texto",
+      "Texto copiado al portapapeles.",
+      "No se pudo copiar el texto.",
+      "Arrastra sobre la página para capturar una región.",
+      "La región es demasiado pequeña. Arrastra un área mayor.",
+      "No se pudo preparar la captura",
+      "Elige si quieres insertar la captura o crear una oclusión.",
+      "Captura insertada. Dibuja las áreas que quieras ocultar.",
+      "Captura insertada en la nota.",
+      "No se pudo insertar la captura",
+      "Enlazando PDF…",
+      "PDF enlazado.",
+      "No se pudo enlazar el PDF",
+      "El enlace se conservará",
+      "día.",
+      "días.",
+      "El enlace se conservará hasta que lo quites manualmente.",
+      "No se pudo programar la caducidad",
+      "Eliminando documento…",
+      "Enlace eliminado. El archivo original no se ha modificado.",
+      "PDF eliminado de la biblioteca del vault.",
+      "No se pudo eliminar el documento",
+    ];
+    for (const text of dynamic) {
       expect(english.has(text), `falta en inglés: ${text}`).toBe(true);
       expect(chinese.has(text), `falta en chino: ${text}`).toBe(true);
     }

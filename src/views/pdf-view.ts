@@ -375,7 +375,7 @@ export class PdfReaderView {
   }
 
   async refreshLibrary(): Promise<void> {
-    this.setStatus("Leyendo la biblioteca de documentos…");
+    this.setStatus(translate("Leyendo la biblioteca de documentos…"));
     try {
       this.items = await invoke<PdfListItem[]>("pdf_list");
       if (
@@ -390,7 +390,9 @@ export class PdfReaderView {
     } catch (error) {
       this.items = [];
       this.renderLibrary();
-      this.setStatus(`No se pudo leer la biblioteca de documentos: ${errorMessage(error)}`);
+      this.setStatus(
+        `${translate("No se pudo leer la biblioteca de documentos")}: ${errorMessage(error)}`
+      );
       this.updateHeader();
     }
   }
@@ -398,12 +400,12 @@ export class PdfReaderView {
   async open(relativePath: string): Promise<void> {
     const item = this.items.find((entry) => entry.relativePath === relativePath);
     if (item?.missing) {
-      this.setStatus("El archivo original no está disponible.");
+      this.setStatus(translate("El archivo original no está disponible."));
       return;
     }
     if (item?.linked && !(await this.host.confirmOpenLinked(item))) return;
 
-    this.setStatus("Abriendo documento…");
+    this.setStatus(translate("Abriendo documento…"));
     this.loading = true;
     this.updateButtons();
     this.exitCaptureMode();
@@ -421,7 +423,7 @@ export class PdfReaderView {
       await this.renderCurrentPage(true);
       this.setStatus("");
     } catch (error) {
-      this.setStatus(`No se pudo abrir el PDF: ${errorMessage(error)}`);
+      this.setStatus(`${translate("No se pudo abrir el PDF")}: ${errorMessage(error)}`);
     } finally {
       this.loading = false;
       this.updateButtons();
@@ -451,7 +453,7 @@ export class PdfReaderView {
     const relativePath = this.current.relativePath;
     this.loading = true;
     this.updateButtons();
-    this.setStatus("Renderizando página…");
+    this.setStatus(translate("Renderizando página…"));
 
     try {
       const binary = await invoke<PdfBinary>("pdf_render_page", {
@@ -483,7 +485,7 @@ export class PdfReaderView {
       this.imageEl.onerror = () => {
         URL.revokeObjectURL(nextUrl);
         if (this.objectUrl === nextUrl) this.objectUrl = null;
-        this.setStatus("No se pudo mostrar la página renderizada.");
+        this.setStatus(translate("No se pudo mostrar la página renderizada."));
       };
       this.imageEl.style.width = "100%";
       this.imageEl.style.height = "100%";
@@ -494,7 +496,9 @@ export class PdfReaderView {
       this.lastRenderWidth = targetWidth;
     } catch (error) {
       if (sequence === this.renderSequence) {
-        this.setStatus(`No se pudo renderizar la página: ${errorMessage(error)}`);
+        this.setStatus(
+          `${translate("No se pudo renderizar la página")}: ${errorMessage(error)}`
+        );
       }
     } finally {
       if (sequence === this.renderSequence) {
@@ -538,7 +542,9 @@ export class PdfReaderView {
         this.textCache.set(cacheKey, textPage);
       } catch (error) {
         this.textLayerEl.hidden = true;
-        this.setStatus(`No se pudo leer el texto de la página: ${errorMessage(error)}`);
+        this.setStatus(
+          `${translate("No se pudo leer el texto de la página")}: ${errorMessage(error)}`
+        );
         return;
       }
     }
@@ -554,7 +560,7 @@ export class PdfReaderView {
 
     if (textPage.runs.length === 0) {
       this.textLayerEl.hidden = true;
-      this.setStatus("Esta página no tiene texto seleccionable (puede ser un escaneo).");
+      this.setStatus(translate("Esta página no tiene texto seleccionable (puede ser un escaneo)."));
       return;
     }
 
@@ -573,7 +579,7 @@ export class PdfReaderView {
     }
     this.textLayerEl.replaceChildren(fragment);
     this.textLayerEl.hidden = false;
-    this.setStatus("Selecciona texto sobre la página para insertarlo en la nota.");
+    this.setStatus(translate("Selecciona texto sobre la página para insertarlo en la nota."));
   }
 
   private applyTextRunStyle(span: HTMLSpanElement, run: PdfTextRun, cssHeight: number): void {
@@ -647,9 +653,9 @@ export class PdfReaderView {
     try {
       await this.host.insertText(text, source);
       this.clearSelection();
-      this.setStatus("Texto insertado en la nota.");
+      this.setStatus(translate("Texto insertado en la nota."));
     } catch (error) {
-      this.setStatus(`No se pudo insertar el texto: ${errorMessage(error)}`);
+      this.setStatus(`${translate("No se pudo insertar el texto")}: ${errorMessage(error)}`);
     }
   }
 
@@ -657,9 +663,9 @@ export class PdfReaderView {
     if (!this.selectedText) return;
     try {
       await this.host.copyText(this.selectedText);
-      this.setStatus("Texto copiado al portapapeles.");
+      this.setStatus(translate("Texto copiado al portapapeles."));
     } catch {
-      this.setStatus("No se pudo copiar el texto.");
+      this.setStatus(translate("No se pudo copiar el texto."));
     }
   }
 
@@ -679,7 +685,7 @@ export class PdfReaderView {
     this.captureSelectionEl.hidden = true;
     this.captureActionsEl.hidden = true;
     this.updateButtons();
-    this.setStatus("Arrastra sobre la página para capturar una región.");
+    this.setStatus(translate("Arrastra sobre la página para capturar una región."));
   }
 
   private exitCaptureMode(): void {
@@ -732,7 +738,7 @@ export class PdfReaderView {
     const pixelHeight = rect.height * layerRect.height;
     if (pixelWidth < CAPTURE_MIN_SIZE || pixelHeight < CAPTURE_MIN_SIZE) {
       this.captureSelectionEl.hidden = true;
-      this.setStatus("La región es demasiado pequeña. Arrastra un área mayor.");
+      this.setStatus(translate("La región es demasiado pequeña. Arrastra un área mayor."));
       return;
     }
 
@@ -740,7 +746,7 @@ export class PdfReaderView {
     try {
       await this.prepareCapture(rect);
     } catch (error) {
-      this.setStatus(`No se pudo preparar la captura: ${errorMessage(error)}`);
+      this.setStatus(`${translate("No se pudo preparar la captura")}: ${errorMessage(error)}`);
     }
   }
 
@@ -793,7 +799,7 @@ export class PdfReaderView {
     this.captureLayerEl.classList.add("is-locked");
     this.captureActionsEl.hidden = false;
     this.updateButtons();
-    this.setStatus("Elige si quieres insertar la captura o crear una oclusión.");
+    this.setStatus(translate("Elige si quieres insertar la captura o crear una oclusión."));
   }
 
   private async insertPendingCapture(openOcclusion: boolean): Promise<void> {
@@ -806,11 +812,11 @@ export class PdfReaderView {
       this.exitCaptureMode();
       this.setStatus(
         openOcclusion
-          ? "Captura insertada. Dibuja las áreas que quieras ocultar."
-          : "Captura insertada en la nota.",
+          ? translate("Captura insertada. Dibuja las áreas que quieras ocultar.")
+          : translate("Captura insertada en la nota."),
       );
     } catch (error) {
-      this.setStatus(`No se pudo insertar la captura: ${errorMessage(error)}`);
+      this.setStatus(`${translate("No se pudo insertar la captura")}: ${errorMessage(error)}`);
     } finally {
       this.insertCaptureButton.disabled = false;
       this.insertOcclusionButton.disabled = false;
@@ -845,7 +851,7 @@ export class PdfReaderView {
 
   private async importPdf(): Promise<void> {
     this.importButton.disabled = true;
-    this.setStatus("Enlazando PDF…");
+    this.setStatus(translate("Enlazando PDF…"));
     try {
       const keepDays = this.retentionSelect.value
         ? Number(this.retentionSelect.value)
@@ -883,9 +889,9 @@ export class PdfReaderView {
       this.updateHeader();
       this.stageEmptyEl.hidden = true;
       await this.renderCurrentPage(true);
-      this.setStatus("PDF enlazado.");
+      this.setStatus(translate("PDF enlazado."));
     } catch (error) {
-      this.setStatus(`No se pudo enlazar el PDF: ${errorMessage(error)}`);
+      this.setStatus(`${translate("No se pudo enlazar el PDF")}: ${errorMessage(error)}`);
     } finally {
       this.importButton.disabled = false;
       this.updateButtons();
@@ -912,11 +918,11 @@ export class PdfReaderView {
       this.updateHeader();
       this.setStatus(
         keepDays
-          ? `El enlace se conservará ${keepDays} ${keepDays === 1 ? "día" : "días"}.`
-          : "El enlace se conservará hasta que lo quites manualmente.",
+          ? `${translate("El enlace se conservará")} ${keepDays} ${translate(keepDays === 1 ? "día." : "días.")}`
+          : translate("El enlace se conservará hasta que lo quites manualmente."),
       );
     } catch (error) {
-      this.setStatus(`No se pudo programar la caducidad: ${errorMessage(error)}`);
+      this.setStatus(`${translate("No se pudo programar la caducidad")}: ${errorMessage(error)}`);
       this.syncCurrentRetention();
     } finally {
       this.updateButtons();
@@ -926,7 +932,7 @@ export class PdfReaderView {
   private async deleteItem(item: PdfListItem): Promise<void> {
     const accepted = await this.host.confirmDelete(item);
     if (!accepted) return;
-    this.setStatus("Eliminando documento…");
+    this.setStatus(translate("Eliminando documento…"));
     try {
       await invoke<boolean>("pdf_delete", { path: item.relativePath });
       this.textCache.clear();
@@ -936,11 +942,11 @@ export class PdfReaderView {
       await this.refreshLibrary();
       this.setStatus(
         item.linked
-          ? "Enlace eliminado. El archivo original no se ha modificado."
-          : "PDF eliminado de la biblioteca del vault.",
+          ? translate("Enlace eliminado. El archivo original no se ha modificado.")
+          : translate("PDF eliminado de la biblioteca del vault."),
       );
     } catch (error) {
-      this.setStatus(`No se pudo eliminar el documento: ${errorMessage(error)}`);
+      this.setStatus(`${translate("No se pudo eliminar el documento")}: ${errorMessage(error)}`);
     }
   }
 

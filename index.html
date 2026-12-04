@@ -717,6 +717,14 @@
                       <input type="checkbox" id="pomodoro-count-up" />
                     </div>
                     <div class="settings-row">
+                      <label for="pomodoro-focus-save-mode" data-i18n="Guardar el progreso de enfoque">Guardar el progreso de enfoque</label>
+                      <select id="pomodoro-focus-save-mode" aria-label="Guardar el progreso de enfoque" data-i18n="Guardar el progreso de enfoque">
+                        <option value="on-complete" data-i18n="Solo al completar la etapa">Solo al completar la etapa</option>
+                        <option value="continuous" data-i18n="Continuo (al pausar)">Continuo (al pausar)</option>
+                      </select>
+                    </div>
+                    <p class="settings-help" data-i18n="En este modo, el foco parcial no se guarda si cierras la app o saltas antes de terminar.">En este modo, el foco parcial no se guarda si cierras la app o saltas antes de terminar.</p>
+                    <div class="settings-row">
                       <label for="pomodoro-show-headbar">Mostrar en la barra superior</label>
                       <input type="checkbox" id="pomodoro-show-headbar" checked />
                     </div>

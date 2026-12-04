@@ -252,6 +252,7 @@ import {
   saveWebAttachment,
   saveWebAttachmentAt,
 } from "./services/web-attachments";
+import { installSeedImage } from "./services/seed-image";
 import { findMatchesInBlocks, type NoteMatch } from "./editor/note-search";
 import {
   installNoteScrollNav,
@@ -293,7 +294,14 @@ import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
 import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
 import { pomodoroHeadbarState } from "./views/pomodoro-headbar";
 import { pomodoroRemainingSeconds, type PomodoroState } from "./editor/pomodoro-state";
-import { PomodoroStore } from "./store/pomodoro";
+import {
+  FocusCommitTracker,
+  FOCUS_SAVE_MODE_STORAGE_KEY,
+  normalizeFocusSaveMode,
+  PomodoroStore,
+  readFocusSaveMode,
+  shouldCommitFocusOnComplete,
+} from "./store/pomodoro";
 import {
   detectProgressProblems,
   progressMaintenanceBackend,
@@ -756,7 +764,7 @@ let pomodoroBreakMinutes = 5;
 let pomodoroLongBreakMinutes = 15;
 let pomodoroSessionsBeforeLongBreak = 4;
 let pomodoroTimerId: number | null = null;
-let pomodoroPendingFocusSeconds = 0;
+const pomodoroFocusCommit = new FocusCommitTracker();
 let pomodoroHeartbeatTicks = 0;
 let pomodoroHeadbarVisible = true;
 let pomodoroSoundEnabled = true;
@@ -958,6 +966,7 @@ const pomodoroBreakDurationInput = document.getElementById("pomodoro-break-durat
 const pomodoroLongBreakDurationInput = document.getElementById("pomodoro-long-break-duration") as HTMLSelectElement;
 const pomodoroSessionsBeforeLongBreakInput = document.getElementById("pomodoro-sessions-before-long-break") as HTMLSelectElement;
 const pomodoroCountUpInput = document.getElementById("pomodoro-count-up") as HTMLInputElement;
+const pomodoroFocusSaveModeInput = document.getElementById("pomodoro-focus-save-mode") as HTMLSelectElement;
 const pomodoroShowHeadbarInput = document.getElementById("pomodoro-show-headbar") as HTMLInputElement;
 const pomodoroSoundInput = document.getElementById("pomodoro-sound") as HTMLInputElement;
 const pomodoroClockValue = document.getElementById("pomodoro-clock-value") as HTMLSpanElement;
@@ -1687,6 +1696,8 @@ function initThemeAndTypography() {
   pomodoroHeadbarVisible = localStorage.getItem("sinnotas-pomodoro-headbar") !== "false";
   pomodoroSoundEnabled = localStorage.getItem("sinnotas-pomodoro-sound") !== "false";
   pomodoroCountUp = localStorage.getItem("sinnotas-pomodoro-count-up") === "true";
+  pomodoroFocusSaveModeInput.value = readFocusSaveMode();
+  syncCustomSelect(pomodoroFocusSaveModeInput);
   setupPomodoroSelect(pomodoroFocusDurationInput, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 90, 120], " min", pomodoroFocusMinutes);
   setupPomodoroSelect(pomodoroBreakDurationInput, [1, 3, 5, 10, 15, 20, 30, 45, 60], " min", pomodoroBreakMinutes);
   setupPomodoroSelect(pomodoroLongBreakDurationInput, [5, 10, 15, 20, 25, 30, 45, 60, 90, 120], " min", pomodoroLongBreakMinutes);
@@ -4061,6 +4072,13 @@ pomodoroCountUpInput.addEventListener("change", () => {
   pomodoroCountUp = pomodoroCountUpInput.checked;
   localStorage.setItem("sinnotas-pomodoro-count-up", String(pomodoroCountUp));
   renderPomodoro();
+});
+
+pomodoroFocusSaveModeInput.addEventListener("change", () => {
+  const mode = normalizeFocusSaveMode(pomodoroFocusSaveModeInput.value);
+  pomodoroFocusSaveModeInput.value = mode;
+  localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, mode);
+  syncCustomSelect(pomodoroFocusSaveModeInput);
 });
 
 function clearBlockProperties(blocks: BlockNode[]): number {
@@ -14265,7 +14283,7 @@ async function preparePomodoroPhase(
     durationSeconds: duration,
     remainingSeconds: duration,
   });
-  pomodoroPendingFocusSeconds = 0;
+  pomodoroFocusCommit.discard();
   renderPomodoro();
 }
 
@@ -14293,10 +14311,14 @@ async function stopPomodoro(): Promise<void> {
   if (pomodoroTimerId !== null) {
     window.clearInterval(pomodoroTimerId);
     pomodoroTimerId = null;
-    if (pomodoroIsFocus() && pomodoroPendingFocusSeconds > 0) {
-      await pomodoroStore.recordFocusSeconds(pomodoroPendingFocusSeconds);
-      pomodoroPendingFocusSeconds = 0;
-      renderFocusStatistics();
+    // F10: en `on-complete` la pausa conserva el acumulador; solo el modo
+    // heredado `continuous` sigue haciendo flush al pausar.
+    if (pomodoroIsFocus()) {
+      const seconds = pomodoroFocusCommit.onPause();
+      if (seconds > 0) {
+        await pomodoroStore.recordFocusSeconds(seconds);
+        renderFocusStatistics();
+      }
     }
   }
   await pomodoroStore.pausePomodoro();
@@ -14337,10 +14359,11 @@ async function completePomodoroPhase(): Promise<void> {
   const now = new Date();
   const iso = now.toISOString();
   if (state.phase === "focus") {
-    if (pomodoroPendingFocusSeconds > 0) {
-      await pomodoroStore.recordFocusSeconds(pomodoroPendingFocusSeconds);
-      pomodoroPendingFocusSeconds = 0;
-    }
+    // F10: commit único al terminar de forma natural, atribuido al instante
+    // de finalización. En `continuous` el acumulador ya se vació al pausar.
+    const seconds = pomodoroFocusCommit.onComplete();
+    if (seconds > 0) await pomodoroStore.recordFocusSeconds(seconds, now);
+    if (shouldCommitFocusOnComplete()) saveFlashcardProgressStats();
     await pomodoroStore.recordCompletedSession(now);
     const sessionIndex = state.sessionIndex + 1;
     const long = sessionIndex % pomodoroSessionsBeforeLongBreak === 0;
@@ -14389,13 +14412,18 @@ async function startPomodoro(): Promise<void> {
   if (pomodoroTimerId !== null) return;
   if (pomodoroSoundEnabled) void pomodoroAudio();
   const state = pomodoroState();
-  if (state.status === "paused" || (state.status === "running" && pomodoroRemainingSeconds(state) > 0)) {
+  const resuming = state.status === "paused"
+    || (state.status === "running" && pomodoroRemainingSeconds(state) > 0);
+  const commitOnComplete = shouldCommitFocusOnComplete();
+  // F10: al reanudar una pausa se conserva el foco pendiente; en modo
+  // `continuous` ya se había escrito al pausar y el acumulador está a 0.
+  pomodoroFocusCommit.onStart(!resuming);
+  if (resuming) {
     await pomodoroStore.resumePomodoro();
   } else {
     const duration = pomodoroActiveDurationSeconds();
     await pomodoroStore.startPomodoro(state.phase, duration);
   }
-  pomodoroPendingFocusSeconds = 0;
   pomodoroHeartbeatTicks = 0;
   pomodoroTimerId = window.setInterval(() => {
     const current = pomodoroState();
@@ -14410,12 +14438,16 @@ async function startPomodoro(): Promise<void> {
       resetFlashcardDailyProgress();
       flashcardProgressStats.focusSeconds += 1;
       flashcardProgressStats.totalFocusSeconds += 1;
-      pomodoroPendingFocusSeconds += 1;
+      pomodoroFocusCommit.add(1);
 
       if (focusTotalMinutesEl) {
         focusTotalMinutesEl.textContent = String(Math.floor(flashcardProgressStats.totalFocusSeconds / 60));
       }
-      if (flashcardProgressStats.focusSeconds % 15 === 0) saveFlashcardProgressStats();
+      // F10: en `on-complete` el espejo legacy se escribe una sola vez al
+      // completar; en `continuous` se mantiene la cadencia de 15 ticks.
+      if (!commitOnComplete && flashcardProgressStats.focusSeconds % 15 === 0) {
+        saveFlashcardProgressStats();
+      }
     }
     pomodoroHeartbeatTicks += 1;
     if (pomodoroHeartbeatTicks % 5 === 0) {
@@ -14447,7 +14479,7 @@ pomodoroReset.addEventListener("click", () => {
       window.clearInterval(pomodoroTimerId);
       pomodoroTimerId = null;
     }
-    pomodoroPendingFocusSeconds = 0;
+    pomodoroFocusCommit.discard();
     await pomodoroStore.resetPomodoro();
     const duration = pomodoroFocusMinutes * 60;
     await pomodoroStore.saveState({
@@ -15418,6 +15450,7 @@ function updateFlashcardUI() {
 onLanguageChange(() => {
   renderSidebar();
   renderFlashcardRecalcControls();
+  syncCustomSelect(pomodoroFocusSaveModeInput);
   updatePdfEditorSplitButton();
   if (currentView === "flashcards") {
     renderFlashcardExplorer();
@@ -18303,6 +18336,7 @@ function migrateDesktopSelects(): void {
   migrateSelect(imageOcclusionModeSelect);
   migrateSelect(gamepadControllerTypeSelect);
   gamepadMappingSelects.forEach((select) => migrateSelect(select));
+  migrateSelect(pomodoroFocusSaveModeInput);
   migrateSelect(pomodoroFocusDurationInput);
   migrateSelect(pomodoroBreakDurationInput);
   migrateSelect(pomodoroLongBreakDurationInput);
@@ -18351,29 +18385,18 @@ async function migrateWebDataUrlAttachments(): Promise<void> {
  * impedir el arranque: la nota sigue siendo editable sin la imagen.
  */
 async function ensureSeedImage(): Promise<void> {
-  const flag = "sinnotas-seed-image-v1";
-  try {
-    if (localStorage.getItem(flag)) return;
+  await installSeedImage({
+    isTauri: isTauri(),
     // No tocar bóvedas del usuario que no traen las notas instaladas por defecto.
-    if (!vault.getPages().some((page) => page.id === "p-flashcards")) return;
-    const response = await fetch(new URL("../assets/seed-occlusion.png", import.meta.url));
-    if (!response.ok) return;
-    const bytes = await response.arrayBuffer();
-    if (isTauri()) {
-      await invoke("save_image", {
-        fileName: "seed-occlusion.png",
-        bytes: Array.from(new Uint8Array(bytes)),
-      });
-    } else {
-      await saveWebAttachmentAt(
-        "assets/seed-occlusion.png",
-        new Blob([bytes], { type: "image/png" })
-      );
-    }
-    localStorage.setItem(flag, "1");
-  } catch (error) {
-    console.warn("No se pudo instalar la imagen de ejemplo de la bóveda:", error);
-  }
+    hasSeedNote: () => vault.getPages().some((page) => page.id === "p-flashcards"),
+    saveImage: async (fileName, bytes) => {
+      await invoke("save_image", { fileName, bytes: Array.from(bytes) });
+    },
+    saveAttachment: saveWebAttachmentAt,
+    onError: (error) => {
+      console.warn("No se pudo instalar la imagen de ejemplo de la bóveda:", error);
+    },
+  });
 }
 
 async function initializeDesktopApp(): Promise<void> {

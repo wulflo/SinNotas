@@ -5,7 +5,13 @@ import {
   serializePomodoroState,
   type PomodoroState,
 } from "../editor/pomodoro-state";
-import { incrementFocusStats, serializeFocusStats } from "../editor/pomodoro-stats";
+import { incrementFocusStats, parseFocusStats, serializeFocusStats } from "../editor/pomodoro-stats";
+import {
+  FocusCommitTracker,
+  FOCUS_SAVE_MODE_STORAGE_KEY,
+  normalizeFocusSaveMode,
+  readFocusSaveMode,
+} from "./pomodoro";
 import {
   clearFocusScopeWeb,
   clearPomodoroStateWeb,
@@ -116,5 +122,88 @@ describe("espejo web del Pomodoro", () => {
     clearPomodoroStateWeb(ROOT);
     expect(localStorage.getItem(webPomodoroStateKey(ROOT))).toBeNull();
     expect(loadPomodoroStateWeb(ROOT)).toEqual(emptyPomodoroState());
+  });
+})
+
+describe("F10: guardado de foco sobre el espejo localStorage", () => {
+  const YEAR = 2026;
+  const MONTH = 12;
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  function apply(
+    tracker: FocusCommitTracker,
+    action: "pause" | "complete",
+    seconds: number
+  ): void {
+    tracker.add(seconds);
+    const toWrite = action === "pause" ? tracker.onPause() : tracker.onComplete();
+    if (toWrite <= 0) return;
+    const next = incrementFocusStats(loadFocusStatsWeb(ROOT), {
+      date: "2026-12-03",
+      deviceId: "dev-a",
+      hour: 9,
+      seconds: toWrite,
+      completedSession: action === "complete",
+    });
+    saveFocusStatsWeb(ROOT, next, YEAR, MONTH);
+  }
+
+  it("on-complete: pausar no toca la clave mensual; completar escribe una vez", () => {
+    const tracker = new FocusCommitTracker(() => "on-complete");
+    apply(tracker, "pause", 10);
+    expect(loadFocusStatsWeb(ROOT).days).toEqual([]);
+    expect(tracker.pendingSeconds).toBe(10);
+
+    tracker.onStart(false); // reanudar
+    apply(tracker, "complete", 5);
+    const stats = loadFocusStatsWeb(ROOT);
+    expect(stats.days).toHaveLength(1);
+    expect(stats.days[0].focusSeconds).toBe(15);
+    expect(stats.days[0].completedSessions).toBe(1);
+    expect(Object.keys(localStorage).some((key) => key.includes("focus-stats-monthly"))).toBe(true);
+  });
+
+  it("continuous escribe al pausar y al completar", () => {
+    const tracker = new FocusCommitTracker(() => "continuous");
+    apply(tracker, "pause", 10);
+    expect(loadFocusStatsWeb(ROOT).days[0].focusSeconds).toBe(10);
+    expect(loadFocusStatsWeb(ROOT).days[0].completedSessions).toBe(0);
+    apply(tracker, "complete", 5);
+    expect(loadFocusStatsWeb(ROOT).days[0].focusSeconds).toBe(15);
+    expect(loadFocusStatsWeb(ROOT).days[0].completedSessions).toBe(1);
+  });
+
+  it("salto/reinicio descartan sin tocar la clave mensual", () => {
+    const tracker = new FocusCommitTracker(() => "on-complete");
+    tracker.add(10);
+    tracker.discard();
+    apply(tracker, "complete", 0);
+    expect(loadFocusStatsWeb(ROOT).days).toEqual([]);
+    expect(Object.keys(localStorage).some((key) => key.includes("focus-stats-monthly"))).toBe(false);
+  });
+
+  it("la preferencia se normaliza al leer del espejo localStorage", () => {
+    expect(normalizeFocusSaveMode("basura")).toBe("on-complete");
+    localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, "continuous");
+    expect(readFocusSaveMode()).toBe("continuous");
+    localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, "basura");
+    expect(readFocusSaveMode()).toBe("on-complete");
+  });
+
+  it("parseFocusStats/serializeFocusStats no cambian el contrato", () => {
+    const original = incrementFocusStats(
+      { version: 1, days: [] },
+      { date: "2026-12-03", deviceId: "dev-a", hour: 9, seconds: 600 }
+    );
+    const serialized = serializeFocusStats(original);
+    const parsed = parseFocusStats(serialized);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.stats).toEqual(original);
+      expect(serializeFocusStats(parsed.stats)).toBe(serialized);
+    }
   });
 });

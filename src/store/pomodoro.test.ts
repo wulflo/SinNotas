@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyPomodoroState, pomodoroProgress, POMODORO_STALE_MS } from "../editor/pomodoro-state";
-import { PomodoroStore } from "./pomodoro";
+import {
+  FocusCommitTracker,
+  FOCUS_SAVE_MODE_STORAGE_KEY,
+  normalizeFocusSaveMode,
+  PomodoroStore,
+  readFocusSaveMode,
+  shouldCommitFocusOnComplete,
+  type FocusSaveMode,
+} from "./pomodoro";
 import { loadReviewStatsWeb, saveReviewStatsWeb } from "./review-stats-web";
 import type { ReviewStatsFile } from "../editor/review-stats";
 
@@ -170,5 +178,89 @@ describe("PomodoroStore en modo web", () => {
     const keys = Object.keys(localStorage);
     expect(keys.some((key) => key.includes("focus-log"))).toBe(false);
     expect(keys.some((key) => key.endsWith(".json"))).toBe(false);
+  });
+})
+
+describe("F10: guardar el foco solo al completar la etapa", () => {
+  const at = new Date(2026, 11, 3, 9, 30, 0);
+
+  async function scenario(mode: FocusSaveMode) {
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.load();
+    await store.startPomodoro("focus", 1500);
+    const commit = new FocusCommitTracker(() => mode);
+    const write = vi.spyOn(store, "recordFocusSeconds");
+    return { store, commit, write };
+  }
+
+  it("(a) on-complete: pausar no escribe y conserva los segundos", async () => {
+    const { commit, write } = await scenario("on-complete");
+    commit.add(10);
+    expect(commit.onPause()).toBe(0);
+    expect(write).not.toHaveBeenCalled();
+    expect(commit.pendingSeconds).toBe(10);
+  });
+
+  it("(b) completar escribe segundos y sesión una sola vez", async () => {
+    const { store, commit, write } = await scenario("on-complete");
+    commit.add(10);
+    commit.onPause();
+    commit.onStart(false); // reanudar
+    commit.add(5);
+    const seconds = commit.onComplete();
+    expect(seconds).toBe(15);
+    await store.recordFocusSeconds(seconds, at);
+    await store.recordCompletedSession(at);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith(15, at);
+    expect(store.getStats().days[0].focusSeconds).toBe(15);
+    expect(store.getStats().days[0].completedSessions).toBe(1);
+    expect(commit.pendingSeconds).toBe(0);
+  });
+
+  it("(c) continuous mantiene el flush al pausar", async () => {
+    const { store, commit, write } = await scenario("continuous");
+    commit.add(10);
+    const seconds = commit.onPause();
+    await store.recordFocusSeconds(seconds);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith(10);
+    expect(commit.pendingSeconds).toBe(0);
+    commit.add(5);
+    await store.recordFocusSeconds(commit.onComplete());
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it("(d) salto/reinicio descartan el acumulador sin escribir", async () => {
+    const { commit, write } = await scenario("on-complete");
+    commit.add(10);
+    commit.discard();
+    expect(commit.pendingSeconds).toBe(0);
+    expect(commit.onComplete()).toBe(0);
+    expect(commit.onPause()).toBe(0);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("(e) fase nueva reinicia el acumulador; reanudar lo conserva", () => {
+    const commit = new FocusCommitTracker(() => "on-complete");
+    commit.add(7);
+    commit.onStart(false);
+    expect(commit.pendingSeconds).toBe(7);
+    commit.onStart(true);
+    expect(commit.pendingSeconds).toBe(0);
+  });
+
+  it("(f) preferencia inválida cae a on-complete", () => {
+    expect(normalizeFocusSaveMode(null)).toBe("on-complete");
+    expect(normalizeFocusSaveMode(undefined)).toBe("on-complete");
+    expect(normalizeFocusSaveMode("basura")).toBe("on-complete");
+    expect(normalizeFocusSaveMode("continuous")).toBe("continuous");
+    expect(normalizeFocusSaveMode("on-complete")).toBe("on-complete");
+    localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, "basura");
+    expect(readFocusSaveMode()).toBe("on-complete");
+    expect(shouldCommitFocusOnComplete()).toBe(true);
+    localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, "continuous");
+    expect(readFocusSaveMode()).toBe("continuous");
+    expect(shouldCommitFocusOnComplete()).toBe(false);
   });
 })
