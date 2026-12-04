@@ -4545,13 +4545,31 @@ class MobileReviewApp {
     }
   }
 
+  /**
+   * Devuelve al scrim las hojas que estén montadas dentro de
+   * `[data-section-view-body]`. `mountSheetInSection()` mueve el
+   * `.mobile-editor` fuera de su scrim; si se vacía el cuerpo sin devolverlo,
+   * el editor se pierde y esa sección ya no se puede volver a abrir (la app
+   * caía de nuevo en Repaso).
+   */
+  private parkMountedSheets(): void {
+    const body = this.root.querySelector<HTMLElement>("[data-section-view-body]");
+    if (!body) return;
+    const sheets: Array<[HTMLElement, string]> = [
+      [this.refs.fsrsSheet, ".mobile-fsrs-editor"],
+      [this.refs.decksSheet, ".mobile-decks-editor"],
+      [this.refs.settingsSheet, ".mobile-settings-editor"],
+    ];
+    for (const [sheet, selector] of sheets) {
+      const editor = body.querySelector<HTMLElement>(selector);
+      if (editor) sheet.appendChild(editor);
+    }
+  }
+
   private openSidebarSection(name: string): void {
     // Si había una hoja montada como sección, devolver su markup al scrim
-    // antes de limpiar el cuerpo (si no, closeSidebarSection lo eliminaría).
-    for (const sheet of [this.refs.fsrsSheet, this.refs.decksSheet, this.refs.settingsSheet]) {
-      const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
-      if (editor?.closest("[data-section-view-body]")) sheet.appendChild(editor);
-    }
+    // antes de limpiar el cuerpo (si no, se destruye y la sección se pierde).
+    this.parkMountedSheets();
     this.currentSection = name;
     this.updateTaskChip();
     // «Repaso» no abre un panel: cierra el menú y deja la vista de tarjetas.
@@ -4587,13 +4605,8 @@ class MobileReviewApp {
   private closeSidebarSection(): void {
     // Devolver al scrim las hojas montadas antes de vaciar el cuerpo: si se
     // quedan dentro, `replaceChildren()` las elimina del DOM y ya no se pueden
-    // volver a abrir (caso real: entrar a Ajustes desde otra sección llevaba
-    // a Repaso porque el markup del panel ya no existía).
-    for (const sheet of [this.refs.fsrsSheet, this.refs.decksSheet, this.refs.settingsSheet]) {
-      const editor = sheet.querySelector<HTMLElement>(".mobile-editor")
-        ?? this.root.querySelector<HTMLElement>(`[data-section-view-body] > .mobile-editor`);
-      if (editor && editor.closest("[data-section-view-body]")) sheet.appendChild(editor);
-    }
+    // volver a abrir.
+    this.parkMountedSheets();
     // Igual para la limpieza de tareas.
     if (this.refs.sidebarCleanup.parentElement !== this.refs.sidebarScrim) {
       this.refs.sidebarLayout.appendChild(this.refs.sidebarCleanup);

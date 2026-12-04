@@ -36,6 +36,16 @@ describe("Sidebar de Mobile (F9)", () => {
     expect(app).toContain("else this.openSidebar();");
   });
 
+  it("las hojas montadas como sección vuelven a su scrim antes de cambiar", () => {
+    expect(app).toMatch(
+      /private parkMountedSheets\(\): void \{[\s\S]*?\[this\.refs\.fsrsSheet[\s\S]*?\[this\.refs\.decksSheet[\s\S]*?\[this\.refs\.settingsSheet[\s\S]*?mobile-settings-editor/
+    );
+    const open = app.match(/private openSidebarSection\([\s\S]*?\n  \}/)?.[0] ?? "";
+    expect(open).toContain("this.parkMountedSheets();");
+    const close = app.match(/private closeSidebarSection\(\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
+    expect(close).toContain("this.parkMountedSheets();");
+  });
+
   it("Escape cierra la sidebar off-canvas", () => {
     expect(app).toContain("this.sidebarExpanded && this.isSidebarOverlay()");
     expect(app).toContain('window.matchMedia("(max-width: 479px)").matches');
