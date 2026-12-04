@@ -27,10 +27,9 @@ mensuales.
 **Escritura:** `write_review_stats` / `write_focus_stats` particionan por
 `YYYY-MM` pero **escriben SOLO el mes actual** (presente local del frontend,
 `year`/`month` explícitos) con sobrescritura atómica por archivo.
-`saveReviewStatsMonthlyCmd`/`saveFocusStatsMonthlyCmd` y `append*Monthly` (si se
-usan) **solo alcanzan el mes actual**. Los comandos planos conservan el nombre
-pero ya apuntan a mensuales. No se reescribe ningún mes pasado; `recordFocus`
-también escribe solo el mes actual (hora actual, no `at`).
+Los comandos planos conservan el nombre pero ya apuntan a mensuales. No se
+reescribe ningún mes pasado; `recordFocus` también escribe solo el mes actual
+(hora actual, no `at`).
 
 **Pasado inmutable / presente mutable:**
 
@@ -176,16 +175,14 @@ Fuente mensual (mismo nombre, ya no plano):
 Ring `read_review_ring`, `write_review_ring`. Borrado `clear_review_scope`,
 `clear_review_stats_scope`, `clear_focus_scope`, `purge_review_ring_cards`.
 
-Navegación puntual (cualquier mes para leer; escribir solo mes actual):
-- `load_focus_stats_monthly(year, month)`, `save_focus_stats_monthly`, `append_focus_stats_monthly`
-- `load_review_stats_monthly(year, month)`, `save_review_stats_monthly`, `append_review_stats_monthly`
+Navegación puntual de solo lectura (cualquier mes) para mantenimiento:
+- `load_focus_stats_monthly(year, month)`
+- `load_review_stats_monthly(year, month)`
 
-`append*Monthly` solo mes actual; `merge_text` reusado; con `write` merge por mes
-actual no hace falta append. TS puro `src/editor/monthly-stats.ts`:
-`getFocusMonthPath`, `getReviewMonthPath`, `parseFocusMonthly`,
-`serializeFocusMonthly`, `parseReviewMonthly`, `serializeReviewMonthly`,
-`filterDaysByMonth`, `monthKeyOf`. Wrappers `read/write...Cmd`,
-`load/save/append...MonthlyCmd`, `clearReviewStatsScopeCmd`. Web equivalente en
+Las escrituras van por `write_*_stats` (merge por mes actual); no hacen falta
+comandos `save`/`append` mensuales. TS puro `src/editor/monthly-stats.ts`:
+`filterDaysByMonth(days, 'YYYY-MM')`. Wrappers `read/write...Cmd`,
+`load*MonthlyCmd` (solo lectura), `clearReviewStatsScopeCmd`. Web equivalente en
 `localStorage` mensual.
 
 ## F. Mantenimiento (Ajustes > Mantenimiento; Desktop + Mobile; separado de compilación)

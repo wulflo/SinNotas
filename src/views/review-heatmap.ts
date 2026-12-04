@@ -1,4 +1,3 @@
-import type { ReviewProgressEvent } from "../store/review-progress";
 import type { ReviewStatsDay } from "../editor/review-stats";
 
 export interface ReviewHeatmapDay {
@@ -99,35 +98,6 @@ function buildReviewHeatmapYearFromCounts(
   return months;
 }
 
-/**
- * Cinta anual a partir de eventos (`date`/`state`). Se conserva para tests y
- * compatibilidad; las superficies nuevas usan `buildReviewHeatmapYearFromStats`.
- */
-export function buildReviewHeatmapYear(
-  entries: readonly Pick<ReviewProgressEvent, "date" | "state">[],
-  requestedStart: string,
-  requestedEnd: string
-): ReviewHeatmapMonth[] {
-  const counts = new Map<string, number>();
-  for (const entry of entries) {
-    if (entry.state !== "applied") continue;
-    counts.set(entry.date, (counts.get(entry.date) ?? 0) + 1);
-  }
-  return buildReviewHeatmapYearFromCounts(counts, requestedStart, requestedEnd);
-}
-
-/**
- * F7.2: entradas de heatmap a partir de stats anónimas. No expande eventos ni
- * lee el ring.
- */
-export function reviewHeatmapEntriesFromStats(
-  counters: readonly ReviewStatsDay[]
-): ReviewHeatmapDay[] {
-  return [...reviewHeatmapCountsFromStats(counters).entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([date, count]) => ({ date, count, level: levelFor(count) }));
-}
-
 /** Cinta anual a partir de los contadores anónimos; no toca el ring. */
 export function buildReviewHeatmapYearFromStats(
   counters: readonly ReviewStatsDay[],
@@ -178,22 +148,6 @@ const QUIPU_KNOT_RADIUS = 2;
 function mondayKey(date: Date): string {
   const offset = (date.getDay() + 6) % 7;
   return dateKey(addDays(date, -offset));
-}
-
-/**
- * Quipu colgante: cordel horizontal arriba y doce hilos verticales (uno por
- * mes) cayendo hacia abajo, con un nudo por semana. Todos los nudos son
- * opacos; su color vira al acento según los días estudiados esa semana.
- */
-export function buildReviewHeatmapQuipu(
-  months: readonly ReviewHeatmapMonth[],
-  entries: readonly Pick<ReviewProgressEvent, "date" | "state">[]
-): HeatmapQuipuResult {
-  const studied = new Set<string>();
-  for (const entry of entries) {
-    if (entry.state === "applied") studied.add(entry.date);
-  }
-  return buildQuipuFromStudiedDays(months, studied);
 }
 
 /** Quipu a partir de la cinta ya construida: un día cuenta si su neto > 0. */

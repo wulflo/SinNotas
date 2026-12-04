@@ -799,6 +799,8 @@ fn revisions_file_path(root: &Path, note_path: &Path) -> Result<PathBuf, String>
 /// Devuelve un vector vacío si no hay archivo, si está vacío o si el contenido
 /// está corrupto; en ese caso el archivo dañado se aparta a `.bad` (best-effort)
 /// para que una próxima escritura no choque con él.
+/// Solo lo usan los tests: la lectura desde la app se hace con `read_pages_cached`.
+#[cfg(test)]
 fn read_page_revisions_from_disk(path: &Path) -> Vec<PageRevision> {
     if !path.exists() {
         return Vec::new();
@@ -1498,34 +1500,13 @@ const MAX_REVIEW_STATS_BYTES: usize = review_stats::MAX_BYTES;
 const MAX_REVIEW_RING_BYTES: usize = review_ring::MAX_BYTES;
 const MAX_FOCUS_STATS_BYTES: usize = pomodoro_stats::MAX_BYTES;
 const MAX_POMODORO_STATE_BYTES: usize = pomodoro_state::MAX_BYTES;
-/// Límite defensivo de los archivos internos JSON (incluidos los shards de
-/// enfoque): 5 MB y 50 000 entradas como máximo.
+/// Límite defensivo de los archivos internos: 5 MB como máximo.
 const REVIEW_PROGRESS_MAX_BYTES: usize = 5 * 1024 * 1024;
-#[cfg(test)]
-const REVIEW_PROGRESS_MAX_ENTRIES: usize = 50_000;
-/// Los repasos más antiguos se eliminan para que el archivo no crezca sin fin.
-#[cfg(test)]
-const REVIEW_PROGRESS_MAX_AGE_DAYS: i64 = 365;
 /// Límite del archivo de mazos: 1 MB es de sobra para miles de selecciones.
 const FLASHCARD_DECKS_MAX_BYTES: usize = 1024 * 1024;
 /// Serializa el read→merge→write del diario: dos calificaciones rápidas (o un
 /// repaso y un ajuste) no deben sobrescribirse entre sí. SAF no es atómico.
 static REVIEW_PROGRESS_WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
-/// Solo se permiten archivos internos fijos y conocidos. No se aceptan rutas
-/// arbitrarias, `..`, URIs ni nombres temporales.
-#[cfg(test)]
-fn valid_review_month(month: &str) -> bool {
-    if month.len() != 7
-        || month.as_bytes()[4] != b'-'
-        || !month[..4].bytes().all(|byte| byte.is_ascii_digit())
-        || !month[5..].bytes().all(|byte| byte.is_ascii_digit())
-    {
-        return false;
-    }
-    let number: u32 = month[5..].parse().unwrap_or(0);
-    (1..=12).contains(&number)
-}
 
 /// Tope de lectura por archivo interno. El ring y el estado del Pomodoro son
 /// pequeños; las estadísticas comparten el límite de 5 MB del diario.
@@ -1834,20 +1815,6 @@ fn active_storage(state: &ActiveVault) -> Result<Arc<dyn VaultStorage>, String> 
         .as_ref()
         .map(|inner| inner.storage.clone())
         .ok_or_else(|| "El vault aún no está inicializado.".to_string())
-}
-
-#[allow(dead_code)]
-fn active_root_and_storage(
-    state: &ActiveVault,
-) -> Result<(PathBuf, Arc<dyn VaultStorage>), String> {
-    let guard = state
-        .0
-        .lock()
-        .map_err(|_| "No se pudo acceder al vault activo.".to_string())?;
-    let inner = guard
-        .as_ref()
-        .ok_or_else(|| "El vault aún no está inicializado.".to_string())?;
-    Ok((inner.root.clone(), inner.storage.clone()))
 }
 
 fn active_asset_scope_root(state: &ActiveVault) -> Result<Option<PathBuf>, String> {
@@ -3255,45 +3222,6 @@ async fn read_image_data(
     Ok(bytes)
 }
 
-#[tauri::command(async)]
-async fn read_page(
-    file_path: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<PageData, String> {
-    let storage = active_storage(&state)?;
-    let content = storage.read_note(&file_path).await?;
-    let (frontmatter, blocks) = parse_markdown_with_frontmatter(&content);
-    let block_count = metadata_cache::total_block_count(&blocks);
-    let title = Path::new(&file_path)
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("Untitled")
-        .to_string();
-    let journal_date = journal_date_from_relative_path(&file_path);
-    let updated_at_ms = storage
-        .note_metadata(&file_path)
-        .await
-        .ok()
-        .map(|metadata| metadata.modified)
-        .filter(|modified| *modified > 0);
-
-    Ok(PageData {
-        id: format!("p-{}", title),
-        title,
-        path: file_path,
-        frontmatter,
-        blocks,
-        is_journal: journal_date.is_some(),
-        journal_date,
-        updated_at_ms,
-        // El storage (incluido SAF) no expone birthtime en esta ruta; la UI
-        // usa la fecha del diario o la aproximación de modificación.
-        created_at_ms: None,
-        blocks_loaded: true,
-        block_count,
-    })
-}
-
 /// Fecha de creación de una nota para el selector de repaso.
 /// `created_at` es `None` cuando el sistema de archivos no puede informarla.
 #[derive(Debug, Serialize)]
@@ -3628,258 +3556,6 @@ async fn save_page(
     Ok(())
 }
 
-/// Fecha de corte (`YYYY-MM-DD`) para descartar repasos demasiado antiguos.
-#[cfg(test)]
-fn review_progress_cutoff_date(now_millis: i64) -> String {
-    let days = now_millis
-        .div_euclid(1000)
-        .div_euclid(86_400)
-        .saturating_sub(REVIEW_PROGRESS_MAX_AGE_DAYS);
-    let (year, month, day) = civil_date_from_days(days);
-    format!("{year:04}-{month:02}-{day:02}")
-}
-
-#[cfg(test)]
-fn progress_entry_is_recent(entry: &serde_json::Value, cutoff_date: &str) -> bool {
-    let Some(at) = entry.get("at").and_then(|value| value.as_str()) else {
-        return false;
-    };
-    at.get(..10)
-        .map(|date| date >= cutoff_date)
-        .unwrap_or(false)
-}
-
-/// Valida y une el diario de repasos. Los repasos son inmutables salvo por
-/// `state`/`updatedAt` (deshacer/rehacer); para un mismo id gana la versión
-/// más reciente. Así dos dispositivos pueden guardar sin sobrescribir el
-/// historial del otro.
-/// Envoltorio para los tests: con `decorations:false` el binario solo usa la
-/// variante con tope explícito, así que compilarlo fuera de tests daba un
-/// aviso de código muerto.
-#[cfg(test)]
-fn merge_review_progress_json(existing: Option<&str>, incoming: &str) -> Result<String, String> {
-    merge_review_progress_json_max(existing, incoming, REVIEW_PROGRESS_MAX_ENTRIES)
-}
-
-#[cfg(test)]
-fn merge_review_progress_json_max(
-    existing: Option<&str>,
-    incoming: &str,
-    max_entries: usize,
-) -> Result<String, String> {
-    let incoming_value: serde_json::Value = serde_json::from_str(incoming)
-        .map_err(|_| "El diario de repasos no es JSON válido.".to_string())?;
-    incoming_value
-        .get("entries")
-        .and_then(|value| value.as_array())
-        .ok_or_else(|| "El diario de repasos no contiene una lista de entradas.".to_string())?;
-
-    let mut by_id: BTreeMap<String, serde_json::Value> = BTreeMap::new();
-    let mut collect = |value: &serde_json::Value| -> Result<(), String> {
-        let Some(entries) = value.get("entries").and_then(|entry| entry.as_array()) else {
-            return Ok(());
-        };
-        for entry in entries {
-            let Some(object) = entry.as_object() else {
-                continue;
-            };
-            let Some(id) = object.get("id").and_then(|id| id.as_str()) else {
-                continue;
-            };
-            if id.is_empty() || id.len() > 128 {
-                continue;
-            }
-            if object.get("at").and_then(|at| at.as_str()).is_none() {
-                continue;
-            }
-            if object
-                .get("updatedAt")
-                .and_then(|updated| updated.as_str())
-                .is_none()
-            {
-                continue;
-            }
-            let incoming_updated = object
-                .get("updatedAt")
-                .and_then(|updated| updated.as_str())
-                .unwrap_or("");
-            let replace = by_id
-                .get(id)
-                .and_then(|current| current.get("updatedAt"))
-                .and_then(|updated| updated.as_str())
-                .map(|current_updated| incoming_updated >= current_updated)
-                .unwrap_or(true);
-            if replace {
-                by_id.insert(id.to_string(), entry.clone());
-            }
-        }
-        Ok(())
-    };
-
-    if let Some(raw) = existing {
-        // Antes se ignoraba en silencio: un archivo truncado (típico de SAF)
-        // hacía perder todo el historial sin avisar al usuario.
-        let value = serde_json::from_str::<serde_json::Value>(raw).map_err(|_| {
-            "El diario de repasos está dañado. Bórralo desde Ajustes antes de seguir.".to_string()
-        })?;
-        collect(&value)?;
-    }
-    collect(&incoming_value)?;
-
-    let mut entries: Vec<serde_json::Value> = by_id.into_values().collect();
-    entries.sort_by(|left, right| {
-        left.get("at")
-            .and_then(|at| at.as_str())
-            .unwrap_or("")
-            .cmp(right.get("at").and_then(|at| at.as_str()).unwrap_or(""))
-    });
-    let cutoff_date = review_progress_cutoff_date(now_millis().unwrap_or(0));
-    entries.retain(|entry| progress_entry_is_recent(entry, &cutoff_date));
-    if entries.len() > max_entries {
-        entries = entries.split_off(entries.len() - max_entries);
-    }
-
-    serde_json::to_string(&serde_json::json!({
-        "version": 1,
-        "entries": entries,
-    }))
-    .map_err(|error| error.to_string())
-}
-
-/// Agrupa las entradas del diario por mes (`YYYY-MM`) para escribir un shard
-/// por mes en vez de reescribir un JSON gigante en cada repaso.
-#[cfg(test)]
-fn group_review_entries_by_month(contents: &str) -> Result<BTreeMap<String, String>, String> {
-    let value: serde_json::Value = serde_json::from_str(contents)
-        .map_err(|_| "El diario de repasos no es JSON válido.".to_string())?;
-    let entries = value
-        .get("entries")
-        .and_then(|value| value.as_array())
-        .ok_or_else(|| "El diario de repasos no contiene una lista de entradas.".to_string())?;
-
-    let mut grouped: BTreeMap<String, Vec<serde_json::Value>> = BTreeMap::new();
-    for entry in entries {
-        let Some(date) = entry.get("date").and_then(|date| date.as_str()) else {
-            continue;
-        };
-        if !valid_review_month(&date[..date.len().min(7)]) {
-            continue;
-        }
-        grouped
-            .entry(date[..7].to_string())
-            .or_default()
-            .push(entry.clone());
-    }
-
-    grouped
-        .into_iter()
-        .map(|(month, entries)| {
-            let json = serde_json::to_string(&serde_json::json!({
-                "version": 1,
-                "entries": entries,
-            }))
-            .map_err(|error| error.to_string())?;
-            Ok((month, json))
-        })
-        .collect()
-}
-
-/// Mes actual (YYYY-MM) calculado sin dependencias de fecha. Se usa para
-/// acotar las escrituras mensuales al presente; el frontend pasa su mes local.
-fn current_year_month() -> String {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64;
-    let days = secs.div_euclid(86_400);
-    // civil_from_days (Howard Hinnant), compensado para el 1 de enero de 1970.
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let year0 = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = if month <= 2 { year0 + 1 } else { year0 };
-    format!("{year:04}-{month:02}")
-}
-
-/// Mes `count` meses anterior a `month` (YYYY-MM).
-#[cfg(test)]
-fn months_back(month: &str, count: i32) -> String {
-    if month.len() < 7 {
-        return month.to_string();
-    }
-    let year: i32 = month[..4].parse().unwrap_or(1970);
-    let month_number: i32 = month[5..7].parse().unwrap_or(1);
-    let total = year * 12 + (month_number - 1) - count;
-    format!(
-        "{:04}-{:02}",
-        total.div_euclid(12),
-        total.rem_euclid(12) + 1
-    )
-}
-
-/// Meses del índice que caen en los últimos 12 meses (los que se cargan al
-/// arrancar). Los años anteriores se leen solo cuando se pide su paginación.
-#[cfg(test)]
-fn recent_months(months: Vec<String>) -> Vec<String> {
-    let current = current_year_month();
-    let cutoff = months_back(&current, 12);
-    months
-        .into_iter()
-        .filter(|month| {
-            valid_review_month(month)
-                && month.as_str() >= cutoff.as_str()
-                && month.as_str() <= current.as_str()
-        })
-        .collect()
-}
-
-/// Conserva en el índice los meses antiguos aunque el contenido que se escribe
-/// ya no los incluya (el diario en memoria se recorta a 365 días).
-#[cfg(test)]
-fn merge_index_months(existing: Vec<String>, incoming: &[String]) -> Vec<String> {
-    let mut months: BTreeSet<String> = existing
-        .into_iter()
-        .filter(|month| valid_review_month(month))
-        .collect();
-    months.extend(
-        incoming
-            .iter()
-            .filter(|month| valid_review_month(month))
-            .cloned(),
-    );
-    months.into_iter().collect()
-}
-
-/// Meses del índice que pertenecen al año pedido.
-#[cfg(test)]
-fn months_of_year(months: Vec<String>, year: i32) -> Vec<String> {
-    let prefix = format!("{year:04}-");
-    months
-        .into_iter()
-        .filter(|month| valid_review_month(month) && month.starts_with(&prefix))
-        .collect()
-}
-
-/// Meses afectados por un borrado con ámbito: all | previous | current.
-#[cfg(test)]
-fn months_for_scope(months: Vec<String>, scope: &str, year: i32) -> Vec<String> {
-    let prefix = format!("{year:04}-");
-    months
-        .into_iter()
-        .filter(|month| valid_review_month(month))
-        .filter(|month| match scope {
-            "previous" => month.as_str() < prefix.as_str(),
-            "current" => month.starts_with(&prefix),
-            "all" => true,
-            _ => false,
-        })
-        .collect()
-}
-
 /// Purga destructiva única (F3): elimina bloques `SINNOTAS-REVIEW-LOG:v1` y JSON legacy.
 /// Conserva BOM, CRLF/LF, frontmatter y texto exterior. No hay migración ni backup.
 #[tauri::command]
@@ -3890,12 +3566,6 @@ async fn purge_legacy_review_logs(
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
     legacy_review_purge::purge(app, storage).await
-}
-
-/// Cancela una purga legacy en curso. La purga es idempotente y no crea backups.
-#[tauri::command]
-fn cancel_legacy_review_logs() {
-    legacy_review_purge::cancel();
 }
 
 /// Fuente única de las estadísticas de repaso: todos los archivos
@@ -4257,18 +3927,6 @@ fn deck_page_titles(raw: Option<&str>, deck_id: &str) -> std::collections::HashS
         }
     }
     titles
-}
-
-/// Devuelve las revisiones guardadas en disco de una nota.
-#[tauri::command]
-fn read_page_revisions(
-    file_path: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Vec<PageRevision>, String> {
-    let root = active_root(&state)?;
-    let note = resolve_note_path(&root, &file_path)?;
-    let revisions_path = revisions_file_path(&root, &note)?;
-    Ok(read_page_revisions_from_disk(&revisions_path))
 }
 
 /// Guarda las revisiones de una nota de forma atómica (temporal + rename).
@@ -4652,12 +4310,6 @@ fn pdf_save_capture(
 ) -> Result<SavedImagePath, String> {
     let root = active_root(&state)?;
     pdf::save_capture(&root, &file_name, &bytes)
-}
-
-#[tauri::command(async)]
-fn pdf_unlink(path: String, state: tauri::State<'_, ActiveVault>) -> Result<bool, String> {
-    let root = active_root(&state)?;
-    pdf::unlink(&root, &path)
 }
 
 #[tauri::command]
@@ -5668,7 +5320,6 @@ pub fn run() {
             list_system_fonts,
             resolve_image_path,
             read_image_data,
-            read_page,
             read_note_created_times,
             save_page,
             read_review_stats,
@@ -5685,21 +5336,15 @@ pub fn run() {
             list_progress_files_cmd,
             repair_monthly_stats_file,
             repair_review_ring_file,
-            // Mensual: navegación puntual; la fuente son read/write_*_stats.
+            // Mensual: solo lectura puntual para mantenimiento; la fuente son read/write_*_stats.
             load_focus_stats_monthly,
-            save_focus_stats_monthly,
-            append_focus_stats_monthly,
             load_review_stats_monthly,
-            save_review_stats_monthly,
-            append_review_stats_monthly,
             read_pomodoro_state,
             write_pomodoro_state,
             purge_legacy_review_logs,
-            cancel_legacy_review_logs,
             read_flashcard_decks,
             write_flashcard_decks,
             query_repetition_cards,
-            read_page_revisions,
             write_page_revisions,
             get_snapshot_state,
             activate_snapshots,
@@ -5716,7 +5361,6 @@ pub fn run() {
             pdf_open,
             pdf_render_page,
             pdf_import,
-            pdf_unlink,
             pdf_page_text,
             pdf_set_expiry,
             pdf_delete,
@@ -6523,14 +6167,6 @@ mod tests {
         fs::canonicalize(root).unwrap()
     }
 
-    /// Fecha UTC reciente para fixtures de progreso; no depende del día en que
-    /// se ejecuten las pruebas (la retención descarta eventos de más de un año).
-    fn recent_iso_date(day_offset: i64) -> String {
-        let days = now_millis().unwrap().div_euclid(1000).div_euclid(86_400) + day_offset;
-        let (year, month, day) = civil_date_from_days(days);
-        format!("{year:04}-{month:02}-{day:02}")
-    }
-
     #[test]
     fn snapshot_config_is_clamped_to_the_safe_window() {
         let config = SnapshotConfig {
@@ -7266,121 +6902,6 @@ mod tests {
     }
 
     #[test]
-    fn review_progress_merge_deduplicates_and_keeps_latest_state() {
-        let today = recent_iso_date(0);
-        let yesterday = recent_iso_date(-1);
-        let existing = serde_json::json!({
-            "version": 1,
-            "entries": [
-                {
-                    "id": "same",
-                    "at": format!("{today}T10:00:00.000Z"),
-                    "updatedAt": format!("{today}T10:00:00.000Z"),
-                    "state": "applied"
-                },
-                {
-                    "id": "old",
-                    "at": format!("{yesterday}T10:00:00.000Z"),
-                    "updatedAt": format!("{yesterday}T10:00:00.000Z"),
-                    "state": "applied"
-                }
-            ]
-        })
-        .to_string();
-        let incoming = serde_json::json!({
-            "version": 1,
-            "entries": [
-                {
-                    "id": "same",
-                    "at": format!("{today}T10:00:00.000Z"),
-                    "updatedAt": format!("{today}T10:05:00.000Z"),
-                    "state": "undone"
-                },
-                {
-                    "id": "new",
-                    "at": format!("{today}T11:00:00.000Z"),
-                    "updatedAt": format!("{today}T11:00:00.000Z"),
-                    "state": "applied"
-                }
-            ]
-        })
-        .to_string();
-
-        let merged = merge_review_progress_json(Some(&existing), &incoming).unwrap();
-        let value: serde_json::Value = serde_json::from_str(&merged).unwrap();
-        let entries = value
-            .get("entries")
-            .and_then(|entries| entries.as_array())
-            .unwrap();
-        assert_eq!(entries.len(), 3);
-        assert_eq!(entries[0]["id"], "old");
-        assert_eq!(entries[1]["id"], "same");
-        assert_eq!(entries[1]["state"], "undone");
-        assert_eq!(entries[2]["id"], "new");
-    }
-
-    #[test]
-    fn review_progress_drops_events_older_than_one_year() {
-        assert_eq!(review_progress_cutoff_date(0), "1969-01-01");
-
-        let now = now_millis().unwrap();
-        let cutoff = review_progress_cutoff_date(now);
-        let cutoff_days = now
-            .div_euclid(1000)
-            .div_euclid(86_400)
-            .saturating_sub(REVIEW_PROGRESS_MAX_AGE_DAYS);
-        let (year, month, day) = civil_date_from_days(cutoff_days - 1);
-        let too_old = format!("{year:04}-{month:02}-{day:02}T00:00:00.000Z");
-        let recent = format!("{cutoff}T00:00:00.000Z");
-
-        let incoming = serde_json::json!({
-            "version": 1,
-            "entries": [
-                { "id": "old", "at": too_old, "updatedAt": too_old, "state": "applied" },
-                { "id": "recent", "at": recent, "updatedAt": recent, "state": "applied" }
-            ]
-        })
-        .to_string();
-
-        let merged = merge_review_progress_json(None, &incoming).unwrap();
-        let value: serde_json::Value = serde_json::from_str(&merged).unwrap();
-        let entries = value
-            .get("entries")
-            .and_then(|entries| entries.as_array())
-            .unwrap();
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0]["id"], "recent");
-    }
-
-    #[test]
-    fn review_month_paths_are_validated() {
-        assert!(valid_review_month("2026-11"));
-        assert!(!valid_review_month("2026-13"));
-        assert!(!valid_review_month("2026-1"));
-        let months = vec![
-            "2024-12".to_string(),
-            "2025-01".to_string(),
-            "2026-01".to_string(),
-            "2026-11".to_string(),
-            "malformed".to_string(),
-        ];
-        assert_eq!(
-            months_for_scope(months.clone(), "previous", 2026),
-            ["2024-12", "2025-01"]
-        );
-        assert_eq!(
-            months_for_scope(months.clone(), "current", 2026),
-            ["2026-01", "2026-11"]
-        );
-        assert_eq!(months_for_scope(months.clone(), "all", 2026).len(), 4);
-        assert_eq!(months_for_scope(months, "unknown", 2026).len(), 0);
-        assert_eq!(
-            months_of_year(vec!["2025-01".into(), "2026-01".into()], 2026),
-            ["2026-01"]
-        );
-    }
-
-    #[test]
     fn plain_text_progress_paths_are_allowlisted_with_their_own_limits() {
         for path in [
             REVIEW_STATS_PATH,
@@ -7433,99 +6954,12 @@ mod tests {
     }
 
     #[test]
-    fn old_months_stay_in_index_but_are_not_loaded_on_boot() {
-        let current = current_year_month();
-        let cutoff = months_back(&current, 12);
-        let ancient = months_back(&current, 24);
-        let months = vec![
-            ancient.clone(),
-            cutoff.clone(),
-            current.clone(),
-            "malformed".into(),
-        ];
-
-        // El índice conserva meses antiguos aunque el contenido recién escrito
-        // solo traiga el mes actual (el diario en memoria se recorta a 365 días).
-        let merged = merge_index_months(vec![ancient.clone()], &[current.clone()]);
-        assert_eq!(merged, vec![ancient.clone(), current.clone()]);
-
-        // Pero el arranque solo lee la ventana reciente; el año antiguo queda
-        // disponible para la paginación explícita, no para el parseo inicial.
-        let recent = recent_months(months);
-        assert!(recent.contains(&current));
-        assert!(recent.contains(&cutoff));
-        assert!(!recent.contains(&ancient));
-        assert_eq!(months_back("2026-01", 1), "2025-12");
-    }
-
-    #[test]
-    fn review_entries_are_grouped_by_month() {
-        let contents = serde_json::json!({
-            "version": 1,
-            "entries": [
-                { "id": "oct-1", "date": "2026-10-02", "at": "2026-10-02T10:00:00" },
-                { "id": "oct-2", "date": "2026-10-31", "at": "2026-10-31T10:00:00" },
-                { "id": "nov-1", "date": "2026-11-01", "at": "2026-11-01T10:00:00" }
-            ]
-        })
-        .to_string();
-
-        let grouped = group_review_entries_by_month(&contents).unwrap();
-        assert_eq!(grouped.len(), 2);
-        assert_eq!(grouped.get("2026-10").unwrap().matches("\"id\"").count(), 2);
-        assert_eq!(grouped.get("2026-11").unwrap().matches("\"id\"").count(), 1);
-    }
-
-    #[test]
-    fn review_merge_respects_the_50000_entry_cap() {
-        let date = review_progress_cutoff_date(now_millis().unwrap());
-        let at = format!("{date}T12:00:00.000Z");
-        let entries: Vec<serde_json::Value> = (0..50_100)
-            .map(|index| {
-                serde_json::json!({
-                    "id": format!("bulk-{index}"),
-                    "date": date,
-                    "at": at,
-                    "updatedAt": at,
-                    "state": "applied"
-                })
-            })
-            .collect();
-        let contents = serde_json::json!({ "version": 1, "entries": entries }).to_string();
-
-        let merged = merge_review_progress_json_max(None, &contents, 50_000).unwrap();
-        let value: serde_json::Value = serde_json::from_str(&merged).unwrap();
-        assert_eq!(value["entries"].as_array().unwrap().len(), 50_000);
-    }
-
-    #[test]
-    fn review_progress_merge_rejects_invalid_files_and_unsafe_path_is_fixed() {
-        assert!(merge_review_progress_json(None, "no json").is_err());
-        assert!(merge_review_progress_json(None, "{\"version\":1}").is_err());
+    fn progress_relative_paths_reject_arbitrary_files() {
         assert!(validate_progress_relative_path(".sinnotas/progress/reviews.json").is_err());
         assert!(validate_progress_relative_path(".sinnotas/flashcards/decks.json").is_ok());
         assert!(validate_progress_relative_path("../reviews.json").is_err());
         assert!(validate_progress_relative_path("progress/other.json").is_err());
         assert!(validate_progress_relative_path(".sinnotas/flashcards/other.json").is_err());
-    }
-
-    #[test]
-    fn review_progress_merge_does_not_silently_drop_corrupt_history() {
-        let incoming = serde_json::json!({
-            "version": 1,
-            "entries": [{
-                "id": "new",
-                "at": "2026-01-01T00:00:00.000Z",
-                "updatedAt": "2026-01-01T00:00:00.000Z",
-                "state": "applied"
-            }]
-        })
-        .to_string();
-        // Un archivo truncado por una escritura SAF a mitad no debe hacerse
-        // pasar por "sin historial" y sobrescribirse sin avisar.
-        let error = merge_review_progress_json(Some("{\"version\":1,\"entries\":["), &incoming)
-            .expect_err("un JSON corrupto debe rechazarse");
-        assert!(error.contains("dañado"), "{error}");
     }
 
     #[test]
@@ -8086,16 +7520,6 @@ async fn repair_review_ring_file(
         .await
 }
 
-/// Los comandos de escritura puntual solo alcanzan el mes presente; el pasado
-/// es inmutable y las escrituras normales van por `write_*_stats`.
-fn current_month_progress_path(base: &str, year: i32, month: i32) -> Result<String, String> {
-    let path = monthly_progress_path(base, year, month)?;
-    if format!("{year:04}-{month:02}") != current_year_month() {
-        return Err("Solo se puede escribir el mes actual.".to_string());
-    }
-    Ok(path)
-}
-
 #[tauri::command]
 async fn load_focus_stats_monthly(
     year: i32,
@@ -8109,45 +7533,6 @@ async fn load_focus_stats_monthly(
 }
 
 #[tauri::command]
-async fn save_focus_stats_monthly(
-    year: i32,
-    month: i32,
-    contents: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let path = current_month_progress_path("focus", year, month)?;
-    let existing = storage.read_progress_file(&path).await?;
-    let merged = pomodoro_stats::merge_text(existing.as_deref(), &contents)?;
-    if merged.len() > MAX_FOCUS_STATS_BYTES {
-        return Err("Las estadísticas de enfoque superan el límite permitido.".to_string());
-    }
-    storage.write_progress_file(&path, &merged).await?;
-    Ok(merged)
-}
-
-#[tauri::command]
-async fn append_focus_stats_monthly(
-    year: i32,
-    month: i32,
-    line: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let path = current_month_progress_path("focus", year, month)?;
-    let existing = storage.read_progress_file(&path).await?;
-    let incoming = format!("{}\n{}\n", pomodoro_stats::HEADER, line);
-    let merged = pomodoro_stats::merge_text(existing.as_deref(), &incoming)?;
-    if merged.len() > MAX_FOCUS_STATS_BYTES {
-        return Err("Las estadísticas de enfoque superan el límite permitido.".to_string());
-    }
-    storage.write_progress_file(&path, &merged).await?;
-    Ok(merged)
-}
-
-#[tauri::command]
 async fn load_review_stats_monthly(
     year: i32,
     month: i32,
@@ -8157,45 +7542,6 @@ async fn load_review_stats_monthly(
     let storage = active_storage(&state)?;
     let path = monthly_progress_path("reviews", year, month)?;
     storage.read_progress_file(&path).await
-}
-
-#[tauri::command]
-async fn save_review_stats_monthly(
-    year: i32,
-    month: i32,
-    contents: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let path = current_month_progress_path("reviews", year, month)?;
-    let existing = storage.read_progress_file(&path).await?;
-    let merged = review_stats::merge_text(existing.as_deref(), &contents)?;
-    if merged.len() > MAX_REVIEW_STATS_BYTES {
-        return Err("Las estadísticas de repaso superan el límite permitido.".to_string());
-    }
-    storage.write_progress_file(&path, &merged).await?;
-    Ok(merged)
-}
-
-#[tauri::command]
-async fn append_review_stats_monthly(
-    year: i32,
-    month: i32,
-    line: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    let path = current_month_progress_path("reviews", year, month)?;
-    let existing = storage.read_progress_file(&path).await?;
-    let incoming = format!("{}\n{}\n", review_stats::HEADER, line);
-    let merged = review_stats::merge_text(existing.as_deref(), &incoming)?;
-    if merged.len() > MAX_REVIEW_STATS_BYTES {
-        return Err("Las estadísticas de repaso superan el límite permitido.".to_string());
-    }
-    storage.write_progress_file(&path, &merged).await?;
-    Ok(merged)
 }
 
 // ==================== F13 runtime proof: comando → storage → ficheiro mensal ====================
@@ -8237,7 +7583,7 @@ mod f13_monthly_runtime_tests {
         let loaded = storage.read_progress_file(&path).await.unwrap();
         assert!(loaded.is_some());
 
-        // 2) merge aditivo del comando append/save
+        // 2) merge al leer mensuales + escritura del mes actual
         let mut hours = vec![review_stats::HourCounts::default(); review_stats::HOURS];
         hours[1] = review_stats::HourCounts {
             applied: 1,
@@ -8251,7 +7597,6 @@ mod f13_monthly_runtime_tests {
                 undone: 0,
                 hours,
             }],
-            ..Default::default()
         };
         let incoming = review_stats::serialize(&stats).unwrap();
         let merged = review_stats::merge_text(loaded.as_deref(), &incoming).unwrap();
@@ -8302,18 +7647,11 @@ mod f13_monthly_runtime_tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // F13: los 6 #[tauri::command] están registrados en invoke_handler.
+    // Solo sobreviven los dos comandos de carga puntual para mantenimiento.
     #[test]
-    fn f13_monthly_commands_registered() {
+    fn monthly_load_commands_registered() {
         let src = include_str!("lib.rs");
-        for name in [
-            "load_focus_stats_monthly",
-            "save_focus_stats_monthly",
-            "append_focus_stats_monthly",
-            "load_review_stats_monthly",
-            "save_review_stats_monthly",
-            "append_review_stats_monthly",
-        ] {
+        for name in ["load_focus_stats_monthly", "load_review_stats_monthly"] {
             assert!(
                 src.contains(&format!("async fn {name}")),
                 "falta comando {name}"
@@ -8492,11 +7830,5 @@ mod f4_monthly_source_tests {
             .unwrap()
             .is_some());
         let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn point_writes_reject_past_months() {
-        assert!(current_month_progress_path("reviews", 2000, 1).is_err());
-        assert!(current_month_progress_path("focus", 2026, 13).is_err());
     }
 }

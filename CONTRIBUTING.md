@@ -354,12 +354,12 @@ Command groups:
 | Group | Commands |
 | --- | --- |
 | Vault lifecycle | `pick_vault_root`, `load_vault`, `vault_sync_state` |
-| Notes | `read_pages_cached`, `read_page`, `save_page`, `rename_page`, `delete_page`, `read_note_created_times`, `export_page_text`, `open_note_with_default_app` |
+| Notes | `read_pages_cached`, `save_page`, `rename_page`, `delete_page`, `read_note_created_times`, `export_page_text`, `open_note_with_default_app` |
 | Search and links | `search_content`, `graph_links`, `find_backlinks` |
 | Review and decks | `read_review_progress`, `write_review_progress`, `read_flashcard_decks`, `write_flashcard_decks` |
-| Page history | `read_page_revisions`, `write_page_revisions` |
+| Page history | `write_page_revisions` |
 | Snapshots | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `tick_snapshots`, `read_note_snapshots`, `restore_snapshot`, `delete_note_snapshots`, `delete_all_snapshots`, `migrate_legacy_snapshots` |
-| PDF | `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `pdf_unlink` |
+| PDF | `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture` |
 | Images | `resolve_image_path`, `read_image_data`, `save_image`, `save_dropped_image`, `delete_unused_attachments` |
 | Metadata and system | `bibliography_lookup`, `list_system_fonts`, `desktop_install_kind`, `save_android_apk`, `software_rendering_active`, `set_native_scrollbar_style` |
 

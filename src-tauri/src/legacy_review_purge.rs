@@ -60,10 +60,6 @@ pub struct LegacyReviewPurgeResult {
     pub deleted_files: Vec<String>,
 }
 
-pub fn cancel() {
-    CANCELLED.store(true, Ordering::SeqCst);
-}
-
 pub fn is_cancelled() -> bool {
     CANCELLED.load(Ordering::SeqCst)
 }
@@ -303,14 +299,14 @@ mod tests {
 
     #[test]
     fn batch_size_is_at_most_40() {
-        assert!(BATCH_SIZE <= 40);
+        const { assert!(BATCH_SIZE <= 40) }
     }
 
     #[test]
     fn cancellation_flag_can_be_set_and_reset() {
         reset_cancellation();
         assert!(!is_cancelled());
-        cancel();
+        CANCELLED.store(true, Ordering::SeqCst);
         assert!(is_cancelled());
         reset_cancellation();
         assert!(!is_cancelled());

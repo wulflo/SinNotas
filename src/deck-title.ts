@@ -22,7 +22,6 @@ const DECK_SEPARATOR_PATTERN = /\s*(?:->|=>|::|›|»|→|>)\s*/;
 const SPLIT_CACHE_LIMIT = 8192;
 const splitCache = new Map<string, string[]>();
 const normalizedCache = new Map<string, string>();
-const keyCache = new Map<string, string>();
 
 function remember<T>(cache: Map<string, T>, key: string, value: T): T {
   if (cache.size >= SPLIT_CACHE_LIMIT) {
@@ -58,14 +57,6 @@ export function normalizeDeckTitle(title: string): string {
   if (cached !== undefined) return cached;
   const normalized = splitDeckTitle(title).join(DECK_SEPARATOR);
   return remember(normalizedCache, title, normalized);
-}
-
-/** Clave canonicalizada para comparar títulos de mazo sin repetir locale/lower. */
-export function deckTitleKey(title: string): string {
-  const cached = keyCache.get(title);
-  if (cached !== undefined) return cached;
-  const key = normalizeDeckTitle(title).toLocaleLowerCase("es");
-  return remember(keyCache, title, key);
 }
 
 /**

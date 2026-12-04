@@ -1,4 +1,3 @@
-import type { ReviewProgressEvent } from "../store/review-progress";
 import type { ReviewStatsDay } from "../editor/review-stats";
 
 /** Estadísticas derivadas del diario de repasos, sin tocar el texto de notas. */
@@ -74,96 +73,6 @@ function worstKey(counts: Map<number, number>): number | null {
   return worst;
 }
 
-/**
- * Calcula las rachas de días con repasos aplicados. Los eventos deshechos se
- * ignoran; un mismo día con varios repasos cuenta una sola vez.
- */
-export function buildReviewAnalytics(
-  entries: readonly Pick<ReviewProgressEvent, "date" | "at" | "state">[],
-  now: Date = new Date(),
-  year: number = now.getFullYear()
-): ReviewAnalytics {
-  const days = new Set<string>();
-  const weekdayCounts = new Map<number, number>();
-  const monthCounts = new Map<number, number>();
-  const hourCounts = new Map<number, number>();
-  const todayKey = localDateKey(now);
-  let reviewsToday = 0;
-
-  for (const entry of entries) {
-    if (entry.state !== "applied") continue;
-    const day = parseDay(entry.date);
-    // Compara por día local, no `day(noon) > now` (antes de mediodía contaba falso futuro).
-    if (!day || entry.date > todayKey) continue;
-    days.add(entry.date);
-    if (entry.date === todayKey) reviewsToday += 1;
-    const weekday = day.getDay();
-    weekdayCounts.set(weekday, (weekdayCounts.get(weekday) ?? 0) + 1);
-    if (day.getFullYear() === year) {
-      const month = day.getMonth() + 1;
-      monthCounts.set(month, (monthCounts.get(month) ?? 0) + 1);
-    }
-    const at = new Date(entry.at);
-    if (!Number.isNaN(at.getTime())) {
-      const hour = at.getHours();
-      hourCounts.set(hour, (hourCounts.get(hour) ?? 0) + 1);
-    }
-  }
-
-  const sortedDays = [...days].sort();
-  let longestStreak = 0;
-  let shortestStreak = 0;
-  if (sortedDays.length > 0) {
-    let run = 1;
-    for (let index = 1; index < sortedDays.length; index += 1) {
-      const previous = parseDay(sortedDays[index - 1])!;
-      const current = parseDay(sortedDays[index])!;
-      if (localDateKey(addDays(previous, 1)) === localDateKey(current)) {
-        run += 1;
-      } else {
-        longestStreak = Math.max(longestStreak, run);
-        shortestStreak = shortestStreak === 0 ? run : Math.min(shortestStreak, run);
-        run = 1;
-      }
-    }
-    longestStreak = Math.max(longestStreak, run);
-    shortestStreak = shortestStreak === 0 ? run : Math.min(shortestStreak, run);
-  }
-
-  const today = localDateKey(now);
-  let cursor = days.has(today) ? new Date(now) : addDays(now, -1);
-  let currentStreak = 0;
-  while (days.has(localDateKey(cursor))) {
-    currentStreak += 1;
-    cursor = addDays(cursor, -1);
-  }
-
-  const since = addDays(now, -29);
-  const sinceKey = localDateKey(since);
-  const activeDays30 = sortedDays.filter((day) => day >= sinceKey && day <= today).length;
-
-  return {
-    totalReviews: [...weekdayCounts.values()].reduce((sum, count) => sum + count, 0),
-    reviewsToday,
-    currentStreak,
-    longestStreak,
-    shortestStreak,
-    busiestWeekday: bestKey(weekdayCounts),
-    quietestWeekday: worstKey(weekdayCounts),
-    busiestMonth: bestKey(monthCounts),
-    peakHour: bestKey(hourCounts),
-    activeDays30,
-    weekdayCounts: Array.from({ length: 7 }, (_value, index) => weekdayCounts.get(index) ?? 0),
-    monthCounts: Array.from({ length: 12 }, (_value, index) => monthCounts.get(index + 1) ?? 0),
-    hourCounts: Array.from({ length: 24 }, (_value, index) => hourCounts.get(index) ?? 0),
-  };
-}
-
-/** Neto de un día en las stats anónimas, hora a hora (`applied − undone`). */
-export function statsDayNet(day: Pick<ReviewStatsDay, "hours">): number {
-  return day.hours.reduce((total, hour) => total + Math.max(0, hour.applied - hour.undone), 0);
-}
-
 /** Referencia temporal de un año: ahora para el actual, su último día si no. */
 export function statsReferenceForYear(year: number, now: Date = new Date()): Date {
   return year === now.getFullYear() ? now : new Date(year, 11, 31, 23, 59, 59, 999);
@@ -171,7 +80,7 @@ export function statsReferenceForYear(year: number, now: Date = new Date()): Dat
 
 /**
  * Analíticas a partir de los contadores anónimos (`review-stats.txt`). A
- * diferencia de `buildReviewAnalytics(entries)`, no necesita el ring: el neto
+ * no necesita el ring: el neto
  * `applied − undone` ya está agregado por fecha, hora y dispositivo.
  */
 export function buildReviewAnalyticsFromStats(

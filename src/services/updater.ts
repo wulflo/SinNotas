@@ -192,10 +192,6 @@ function emit(patch: Partial<UpdateState>): UpdateState {
   return state;
 }
 
-export function getUpdateState(): Readonly<UpdateState> {
-  return state;
-}
-
 export function subscribeUpdateState(listener: Listener): () => void {
   listeners.add(listener);
   listener(state);
@@ -219,11 +215,6 @@ export function getUpdatePlatform(): SupportedUpdatePlatform {
     console.warn("[updater] No se pudo detectar la plataforma:", error);
     return "unsupported";
   }
-}
-
-export function isUpdateSupported(): boolean {
-  const kind = getUpdatePlatform();
-  return kind !== "unsupported" && kind !== "store";
 }
 
 /** Versión instalada de la app (cacheada). */
@@ -730,12 +721,6 @@ export async function installAvailableUpdate(): Promise<UpdateState> {
   })();
 
   return installInFlight;
-}
-
-/** Descarta una actualización pendiente y libera recursos nativos. */
-export function resetUpdateState(): void {
-  clearPending();
-  emit({ ...INITIAL_STATE, currentVersion: state.currentVersion });
 }
 
 /**

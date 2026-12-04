@@ -14519,12 +14519,8 @@ let chasquiLoadInFlight = false;
 let lastChasquiLoadAt = 0;
 let chasquiLoadPromise: Promise<readonly Flashcard[]> | null = null;
 let flashcardScanSeq = 0;
-let flashcardLearnAheadMs = 0;
-
-/** `learn-ahead`: default 0; no anticipa `due<=now` si no se activa. */
-export function setFlashcardLearnAheadMs(ms: number): void {
-  flashcardLearnAheadMs = Math.max(0, ms);
-}
+/** `learn-ahead` fijo en 0: no hay control en la UI que lo active. */
+const flashcardLearnAheadMs = 0;
 /** El índice ya entregó tarjetas: el explorador no debe pedir otro escaneo. */
 let chasquiCardsReady = false;
 

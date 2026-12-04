@@ -7,7 +7,6 @@
  */
 
 export const REVIEW_STATS_VERSION = 1;
-export const REVIEW_STATS_PATH = ".sinnotas/progress/review-stats.txt";
 export const REVIEW_STATS_HEADER = `SINNOTAS-REVIEW-STATS:v${REVIEW_STATS_VERSION}`;
 export const REVIEW_STATS_MAX_BYTES = 5 * 1024 * 1024;
 export const REVIEW_STATS_MAX_LINES = 50_000;

@@ -4,8 +4,9 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.6.3 (`package.json`). **Reconstruido:** 2026-12-01.
-> **Actualizado:** 2026-12-01 para el editor de nota Mobile (F6.2); ver §11.2, §14 y §18.
+> **Versión del código indexada:** 0.7.0 (`package.json`). **Reconstruido:** 2026-12-01.
+> **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,
+> wrappers y helpers JSON legacy de tests); ver §13.2, §13.3 y §18.
 > Para mantener este índice y las skills a punto con el código, ver
 > `.agents/skills/mantenimiento-skills/references/SINCRONIZACION.md`.
 > **Convención importante:** este índice **no usa números de línea**. El código crece y las líneas
@@ -113,7 +114,7 @@ src/main.ts → src/app-mode.ts  — decide superficie
 | :--- | :--- |
 | `index.html` | Documento único: barra lateral con rail, pestañas Recientes/Fijadas y toggle en la esquina (`#btn-toggle-sidebar-corner`); `#btn-toggle-sidebar` sigue en la headbar para Mobile. Incluye panel de ajustes, 9 vistas (`#view-editor`, `#view-all-pages`, `#view-flashcards`, `#view-graph`, `#view-pdf`, `#view-bibliography`, `#view-kanban`, `#view-journals`, `#view-productivity`), 4 menús contextuales, modales y splash. La 9ª vista `#view-productivity` (`nav-productivity`, `ViewType` `"productivity"`, título + `#flashcard-review-tools`, botón `.nav-item` con icono de cronómetro sobre Ajustes y separado de Documentos) aloja el antiguo Panel de productividad, que ya no vive dentro de `#view-flashcards`. |
 | `src/main.ts` | `bootstrap()`: escribe `__APP_MODE__` en `dataset.appMode`, importa `app-mode`, decide superficie y carga dinámicamente `desktop` o `mobile/review-app`. |
-| `src/app-mode.ts` | `resolveAppMode()`, `resolveSurfaceMode()`, `shouldUseMobileFullEditor()`, `readSurfaceRequest()`, `requestMobileMode()`, `requestDesktopMode()`, `requestReviewMode()`, `requestDesktopEditor()`, `isFlashcardsMode()`. Claves `REVIEW_MODE_STORAGE_KEY`, `FULL_EDITOR_STORAGE_KEY`, `MOBILE_MODULES_KEY`. |
+| `src/app-mode.ts` | `resolveAppMode()`, `resolveSurfaceMode()`, `shouldUseMobileFullEditor()`, `readSurfaceRequest()`, `requestMobileMode()`, `requestDesktopMode()`. Claves `REVIEW_MODE_STORAGE_KEY`, `FULL_EDITOR_STORAGE_KEY`, `MOBILE_MODULES_KEY`. |
 | `src/boot-invariants.ts` | `shouldRenderEditorOnBoot()`, `needsEditorHydration()`. |
 | `src/splash.ts` | `hideAppSplash()`: oculta `#app-splash` con duración mínima y fade. |
 | `src/mobile/android-safe-area.ts` | `installAndroidSafeArea()`, `applyAndroidSafeArea()` para Android con editor completo. |
@@ -141,7 +142,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | Archivo | Responsabilidad / símbolos |
 | :--- | :--- |
 | `main.ts` | Bootstrap y elección de superficie. |
-| `app-mode.ts` | Modos de app y preferencias de superficie (ver §1.2). |
+| `app-mode.ts`, `app-mode.test.ts` | Modos de app y preferencias de superficie (ver §1.2). |
 | `desktop.ts` | Aplicación Desktop completa. Contiene las 9 vistas, ajustes, menús, atajos, editor de bloques, editor de oclusiones (`openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport`), repaso (`selectOcclusionMasks`), Pomodoro, etc. Es un módulo grande: buscar siempre por símbolo. |
 | `i18n.ts` | `translate()`, `currentLanguage()`, `setLanguagePreference()`, `onLanguageChange()`, `initializeLocalization()`. Idiomas: `es`, `en`, `zh` + preferencia `auto`. |
 | `types.ts` | `BlockNode`, `PageData`, `PageRevision`, `Flashcard`, `FlashcardType`, `OcclusionMode`, `ImageOcclusionRegion`, `KanbanStatus`, `KanbanTask`, `ViewType`, `Backlink`, `CursorState`, tipos de grafo, PDF y snapshots. |
@@ -173,10 +174,10 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `fsrs-snapshot-format.ts` | `serializeCompactSnapshot()`, `parseCompactSnapshot()`. Snapshot FSRS compacto (`card-s=…;due-date=…`) para el ring, sin texto de tarjeta. |
 | `pomodoro-stats.ts` | Contrato de `.sinnotas/progress/focus/<YYYY>/<MM>.txt` (formato; fuente mensual): `parseFocusStats()`, `serializeFocusStats()`, `mergeFocusStats()`, `incrementFocusStats()`, `filterFocusStatsScope()`. Segundos, sesiones y 24 bins anónimos. |
 | `pomodoro-state.ts` | Contrato de `.sinnotas/progress/pomodoro-state.txt`: `PomodoroState`, `parsePomodoroState()`, `serializePomodoroState()`, `mergePomodoroState()`, `pomodoroProgress()`, `pomodoroRemainingSeconds()`, `normalizeStalePomodoroState()`. Heartbeat de 12 h y último escritor gana. |
-| `escaped-fields.ts` | `escapeField()`, `unescapeField()`, `splitEscapedFields()`, `joinEscapedFields()`. Campos de texto delimitados sin JSON. |
+| `escaped-fields.ts` | `escapeField()`, `unescapeField()`, `splitEscapedFields()`. Campos de texto delimitados sin JSON. |
 | `progress-maintenance.ts` (`src/editor`) | F5 mantenimiento puro reusando `parse*`: `detectProgressCorruption`, `statusOf`, `repairProgressFile`, `ProgressFileStatus`, `ProgressFileKind`. |
 | `progress-maintenance.ts` (`src/store`) | F5 orquestación `detectProgressProblems`, `repairProgressProblems`, `progressMaintenanceBackend`, `tauriProgressMaintenanceBackend`, `webProgressMaintenanceBackend`, `ProgressMaintenanceBackend`, backup + rollback. Comandos `listProgressFilesCmd`, `repairMonthlyStatsFileCmd`, `repairReviewRingFileCmd`. |
-| `monthly-stats.ts` | F13: `getFocusMonthPath`, `getReviewMonthPath`, `parseFocusMonthly`, `serializeFocusMonthly`, `parseReviewMonthly`, `serializeReviewMonthly`, `filterDaysByMonth`, `monthKeyOf`, `FOCUS_MONTHLY_BASE`, `REVIEW_MONTHLY_BASE`. Puro, sin `fs`; rutas `.sinnotas/progress/focus|reviews/<YYYY>/<MM>.txt`. Tests `monthly-stats.test.ts`. |
+| `monthly-stats.ts` | `filterDaysByMonth(days, 'YYYY-MM')`: helper puro sin `fs` (los stores web filtran los meses con él). Tests `monthly-stats.test.ts`. |
 | `html.ts`, `math.ts`, `url-safety.ts` | `escapeHtml()`, `renderMathToHtml()`, `sanitizeRemoteImageUrl()`, `isAllowedRemoteImageUrl()`, `resolveAllowedRemoteImageUrl()`. |
 | `paste-sanitizer.ts`, `plain-text-paste.ts` | `sanitizePastedHtmlToMarkdown()`, `insertPlainTextAtSelection()`. |
 | `note-search.ts`, `note-scroll-nav.ts`, `scroll-restore.ts`, `scroll-restore.test.ts` | Búsqueda en bloques plegados, navegación de scroll, `isUserScrollKey()`, `scrollTopPreservingAnchor()`. |
@@ -197,7 +198,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `pomodoro.ts` | `PomodoroStore`: `PomodoroListener`, `loadPomodoro()`, `getPomodoroState()`, `startPomodoro()`, `pausePomodoro()`, `resumePomodoro()`, `resetPomodoro()`, `takePomodoroOwnership()`, `heartbeat()`, `recordFocusSeconds()`, `recordCompletedSession()`, `clearFocusScope()`, `subscribe()`; comandos Tauri o espejo web. Pruebas `pomodoro.test.ts`. |
 | `pomodoro-web.ts` | Espejo web de la fuente mensual de foco y del estado del Pomodoro: `loadFocusStatsWeb()`, `saveFocusStatsWeb()`, `clearFocusScopeWeb()`, `webFocusStatsMonthlyKey()`, `webFocusMonthlyKeys()`, `setFocusStatsMonthlyWeb()`, `loadPomodoroStateWeb()`, `savePomodoroStateWeb()`. Tests `pomodoro-web.test.ts`. |
 | F8.7 eliminados focus-log.ts y focus-log.test.ts; el foco usa pomodoro.ts + focus mensual. |
-| `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación (`exportVaultAsMarkdownZip()`, `printVaultAsPdf()`). |
+| `log-scope.ts`, `normalize-page.ts`, `pinned-frontmatter.ts`, `sidebar-selection.ts`, `sidebar-selection.test.ts`, `wikilinks.ts`, `export.ts` | Borrado por ámbito, normalización de notas, fijadas en frontmatter, selección de notas fijadas y recientes (`selectSidebarPages()`), wikilinks (`collectOutgoingLinks()`), exportación de una nota a texto plano (`serializePageAsPlainText()`). |
 
 ### 2.4 `src/views/`
 
@@ -212,12 +213,12 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `review-target.ts` | `findReviewCardTarget()`, `locateReviewBlock()`, `reviewCardIdForBlock()`. F5.11: identidad derivada + huella; relocaliza por `cardFingerprint` si cambia `b-N`/título; no `card-id::`. Pruebas `review-target.test.ts`. |
 | `image-source.ts` | `createImageBlobUrl()`, `imageUrlLoads()`, `decodeImageSource()`. |
 | `virtual-list.ts` | `VirtualList<T>`, `computeVisibleRange()`. |
-| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-filters.ts`, `all-pages-filters.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey` (`updated`/`title` + `property:<clave>`, orden `…-asc`/`…-desc`; propiedades creadas ordenables alfabéticamente pulsando la cabecera padre, ciclo `nextPropertySort()` apagado→A→Z→Z→A→apagado, `ALL_PAGES_PROPERTY_SORT_PREFIX`, `propertyKeyFromSortKey()`, `compareOptionalStrings()`, lo vacío al final), `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Barra superior compacta sin `background`, solo 2 botones junto al buscador corto, agrupados a la izquierda (`#all-pages-columns-button` ocultar columnas, `#all-pages-property-filter-button` filtrar; `justify-content:flex-start`, `gap:8px`, sin `margin-left:auto`); buscador `border-radius: var(--ma-radius-md)`; se eliminaron los 4 botones de filtros rápidos (`#all-pages-quick-filters`, `renderAllPagesQuickFilters`, `QUICK_FILTER_ICON_PATHS`) y no se aplica `applyAllPagesQuickFilters` (`quickFilters` se deja vacío; `all-pages-filters.ts` conserva `ALL_PAGES_QUICK_FILTERS`/`applyAllPagesQuickFilters` por compatibilidad/tests); sin `box-shadow` en `.all-pages-search input:focus/:active`. Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas con `border-collapse: collapse` + `border-spacing: 0` (líneas verticales continuas en intersecciones; sin `border-spacing` vertical), sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
+| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey` (`updated`/`title` + `property:<clave>`, orden `…-asc`/`…-desc`; propiedades creadas ordenables alfabéticamente pulsando la cabecera padre, ciclo `nextPropertySort()` apagado→A→Z→Z→A→apagado, `ALL_PAGES_PROPERTY_SORT_PREFIX`, `propertyKeyFromSortKey()`, `compareOptionalStrings()`, lo vacío al final), `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Barra superior compacta sin `background`, solo 2 botones junto al buscador corto, agrupados a la izquierda (`#all-pages-columns-button` ocultar columnas, `#all-pages-property-filter-button` filtrar; `justify-content:flex-start`, `gap:8px`, sin `margin-left:auto`); buscador `border-radius: var(--ma-radius-md)`; se eliminaron los 4 botones de filtros rápidos junto con `all-pages-filters.ts` y `all-pages-filters.test.ts` (sin consumidor en producción ni tests); sin `box-shadow` en `.all-pages-search input:focus/:active`. Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas con `border-collapse: collapse` + `border-spacing: 0` (líneas verticales continuas en intersecciones; sin `border-spacing` vertical), sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
 | `graph-view.ts`, `graph-physics.ts`, `graph-settings.ts`, `graph-settings-ui.ts`, `graph-labels.ts`, `graph-neighborhood.ts` | Grafo y mapa conceptual. Ver §8. |
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
 | `kanban-view.ts`, `kanban-cleanup.ts`, `journals-view.ts` | Tareas y diarios. Ver §10. |
-| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` (`buildFocusAnalytics(days)` sobre `FocusStatsDay`; prueba `focus-analytics.test.ts`) | Actividad, quipu y estadísticas. `review-analytics.ts`: `buildReviewAnalytics(entries)`, `buildReviewAnalyticsFromStats(counters, reference, year)`, `statsDayNet`, `statsReferenceForYear`. `review-heatmap.ts`: `buildReviewHeatmapYear`, `buildReviewHeatmapYearFromStats`, `reviewHeatmapCountsFromStats`, `reviewHeatmapEntriesFromStats`, `buildReviewHeatmapQuipu`, `buildReviewHeatmapQuipuFromMonths`. Pruebas: `review-analytics.test.ts`, `review-heatmap.test.ts`. |
+| `review-heatmap.ts`, `review-analytics.ts`, `stats-chart.ts`, `focus-analytics.ts` (`buildFocusAnalytics(days)` sobre `FocusStatsDay`; prueba `focus-analytics.test.ts`) | Actividad, quipu y estadísticas. `review-analytics.ts`: `buildReviewAnalyticsFromStats(counters, reference, year)`, `statsReferenceForYear`, `formatWeekday`, `formatHour`. `review-heatmap.ts`: `buildReviewHeatmapYearFromStats`, `reviewHeatmapCountsFromStats`, `buildReviewHeatmapQuipuFromMonths`. Pruebas: `review-analytics.test.ts`, `review-heatmap.test.ts`. |
 | `pomodoro-beads.ts` | `buildPomodoroBeads()`, `renderPomodoroBeads()`, `beadPosition()`. |
 | `pomodoro-headbar.ts` | `pomodoroHeadbarState()` → `idle` / `paused` / `complete` para el icono del Pomodoro en la topbar. |
 | `card-mini-editor.ts`, `custom-select.ts`, `ui/*` | Mini-editor de tarjetas, selector personalizado y utilidades de UI. |
@@ -384,8 +385,8 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
 - **`ReviewProgressStore`** (`review-progress.ts`): stats anónimas + ring de 10;
   `getStatsCounters()`, `readYearStats()`, `clearScope()`, `purgeCards()`, `getRing()`.
 - **`log-scope.ts`**: borrado por ámbito (día/mes/año/todo); el registro de foco ya vive en `pomodoro.ts` + focus mensual.
-- **`export.ts`** + `export.test.ts` (CSV injection): `exportVaultAsMarkdownZip()`, `exportVaultAsJson()`, `exportVaultAsCsv()`, `safeCsvCell()`,
-  `printVaultAsPdf()` (`noopener,noreferrer`, `opener=null`).
+- **`export.ts`** + `export.test.ts`: `serializePageAsPlainText()` genera el texto plano de
+  una nota (único consumidor: `desktop.ts`). No hay exportación global de la bóveda.
 
 ---
 
@@ -405,9 +406,9 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
 - **Vistas**: `all-pages-view.ts`, `graph-view.ts`, `pdf-view.ts`, `bibliography-view.ts`,
   `kanban-view.ts`, `journals-view.ts`. Cada vista exporta un `configure…View(host)` o una clase
   `…View`, y `desktop.ts` la monta en su `#view-*`.
-- **Analíticas**: `review-heatmap.ts` (`buildReviewHeatmapQuipu()`/`buildReviewHeatmapQuipuFromMonths()`:
+- **Analíticas**: `review-heatmap.ts` (`buildReviewHeatmapQuipuFromMonths()`:
   12 hilos, nudo rectangular por semana; el antiguo `buildReviewHeatmapSnake` no existe;
-  `buildReviewHeatmapYearFromStats()` + `reviewHeatmapCountsFromStats()` + `reviewHeatmapEntriesFromStats()` leen stats mensuales sin el
+  `buildReviewHeatmapYearFromStats()` + `reviewHeatmapCountsFromStats()` leen stats mensuales sin el
   ring; `review-analytics.ts` `buildReviewAnalyticsFromStats()` + `statsReferenceForYear()`),
   `review-analytics.ts`, `focus-analytics.ts`, `stats-chart.ts` (`renderStatsChart()`).
 - **`pomodoro-beads.ts`**: las 34 cuentas se generan por longitud de arco en una cápsula 220×58;
@@ -439,7 +440,7 @@ Métodos públicos principales: `scanPages(pages, countOnly?)`, `setDetectedCard
   durante `vaultSyncInFlight`/`diskSyncInFlight`/`historyActionInFlight`; `flashcardScanSeq`/`mobileScanSeq` + `shouldApply`; `FlashcardLoader.cancel` settle. `Flashcard.dueMs` / `lastReviewedMs` (numéricos, sincronizados en
   `syncNumericDates()`, `rate()` y `updateCardInSession()`) son la lectura rápida antes que
   `Date.parse`. En Desktop, `scheduleFlashcardDueRecheck()` / `refreshDueFlashcardQueue()`
-  (en `desktop.ts`) rechequea con `setTimeout` al próximo vencimiento; `startFlashcardsSession`/`ensureFlashcardScan` awaitable; sync await; `setFlashcardLearnAheadMs` (`flashcardLearnAheadMs`, `learn-ahead`, default 0, `delay - learnAhead`, `appendDueCards`). Mobile `scheduleDueRecheck`, `learnAheadMs`.
+  (en `desktop.ts`) rechequea con `setTimeout` al próximo vencimiento; `startFlashcardsSession`/`ensureFlashcardScan` awaitable; sync await; `flashcardLearnAheadMs` fijo en 0 (sin control en la UI; `delay - learnAhead`, `appendDueCards`). Mobile `scheduleDueRecheck`, `learnAheadMs`.
 - **FSRS:** `rate()` usa `FSRSEngine` y actualiza `due-date::`, `interval-days::`, `ease-factor::` y
   `last-reviewed::` en el bloque; `CardScheduleSnapshot` permite deshacer la calificación.
 
@@ -569,13 +570,13 @@ generado por `review-app.ts`.
 
 | Servicio | Símbolos / rol |
 | :--- | :--- |
-| `services/updater.ts` | `checkForUpdates()`, `installAvailableUpdate()`, `detectInstallKind()`, `getUpdateState()`. URL fija del manifiesto; soporta Desktop y Android. |
+| `services/updater.ts` | `checkForUpdates()`, `installAvailableUpdate()`, `detectInstallKind()`, `subscribeUpdateState()`. URL fija del manifiesto; soporta Desktop y Android. |
 | `services/update-utils.ts` | `parseVersion()`, `compareVersions()`, `parseReleaseManifest()`, `isAllowedUpdateUrl()`, `bytesToHex()`. |
 | `services/web-attachments.ts` | IndexedDB de imágenes en modo web (ver §3.5). `saveWebAttachmentAt(path, blob)` fija una ruta conocida para los archivos que acompañan a las notas semilla. |
 | `tauri/commands.ts` | Wrappers tipados de `invoke` (ver §13.3). |
 | `ui/toast.ts`, `ui/navigation-history.ts` | Notificaciones y historial de navegación. |
 | `review/card-editor.ts` | `configureCardEditor()`, `closeCardEditor()` (editor de tarjeta compartido). |
-| `store/export.ts` + `store/export.test.ts` | Exportación, `safeCsvCell` CSV injection, `printVaultAsPdf` `noopener`, estampa. |
+| `store/export.ts` + `store/export.test.ts` | Texto plano de una nota (`serializePageAsPlainText`). |
 
 ---
 
@@ -594,7 +595,7 @@ Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomo
 
 | Módulo | Comandos |
 | :--- | :--- |
-| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_page`, `read_note_created_times`, `save_page`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `cancel_legacy_review_logs`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `read_page_revisions`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_unlink`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
+| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `save_page`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
 | `snapshots.rs` | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `read_note_snapshots`. |
 | `bibliography_lookup.rs` | `bibliography_lookup`. |
 | `content_search.rs` | `search_content`. |
@@ -609,13 +610,12 @@ Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomo
 `clearReviewScopeCmd()`, `clearReviewStatsScopeCmd()`, `purgeReviewRingCardsCmd()`, `listProgressFilesCmd()`, `repairMonthlyStatsFileCmd()`, `repairReviewRingFileCmd()`,
 `readFocusStatsCmd()`, `writeFocusStatsCmd()`,
 `clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`,
-`purgeLegacyReviewLogsCmd()`, `cancelLegacyReviewLogsCmd()`, `LegacyReviewPurgeResult`,
+`purgeLegacyReviewLogsCmd()`, `LegacyReviewPurgeResult`,
 `readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`.
 Todos los `invoke` nuevos deberían pasar por este módulo.
 
 ### 13.4 Seguridad (hardening)
-- **XSS**: `src/editor/markdown.ts` `renderMarkdownToHtml`, `renderInlineToSafeHtml`, `sanitizeHtml` (`DOMPurify` `MARKDOWN_SANITIZE_CONFIG`, `sanitizeStyleAttributeValue`, `FORBID_TAGS`, `ALLOW_UNKNOWN_PROTOCOLS=false`); `src/mobile/note-block-render.ts` `renderNoteBlockHtml`; `src/editor/paste-sanitizer.ts` `sanitizePastedHtmlToMarkdown`; `src/editor/math.ts` `renderMathToHtml` (`trust:false`); `src/security-innerhtml.test.ts` (`innerHTML` + `insertAdjacentHTML` + `outerHTML` + `setHTMLUnsafe`); `printVaultAsPdf()` `escapeHtml`. No `csp:null`; `window.open(..., "noopener,noreferrer")`, `opener=null`.
-- **CSV injection**: `src/store/export.ts` `exportVaultAsCsv` + `safeCsvCell` (`= + - @`, `\t\r\n`, `'`, `""`).
+- **XSS**: `src/editor/markdown.ts` `renderMarkdownToHtml`, `renderInlineToSafeHtml`, `sanitizeHtml` (`DOMPurify` `MARKDOWN_SANITIZE_CONFIG`, `sanitizeStyleAttributeValue`, `FORBID_TAGS`, `ALLOW_UNKNOWN_PROTOCOLS=false`); `src/mobile/note-block-render.ts` `renderNoteBlockHtml`; `src/editor/paste-sanitizer.ts` `sanitizePastedHtmlToMarkdown`; `src/editor/math.ts` `renderMathToHtml` (`trust:false`); `src/security-innerhtml.test.ts` (`innerHTML` + `insertAdjacentHTML` + `outerHTML` + `setHTMLUnsafe`). No `csp:null`; `window.open(..., "noopener,noreferrer")`, `opener=null`.
 - **FS/Tauri**: `resolve_vault_path`, `resolve_note_path`, `write_file_atomically`, `write_new_file`, `resolve_image_path`, `read_image_data`, `read_image_bytes_bounded`, `read_text_bounded`, `check_byte_limit`, `validate_image_file`. `opener`/`capabilities`, `scopeRedirects`, `updater`, `assetProtocol`. No `shell`.
 - **Imágenes**: `validate_image_file`, `svg_has_active_content`; `read_image_data` rechaza `svg` activo; `<img>`. `fetch_remote_image` (`is_public_ip`, `resolve_validated`, `resolve_to_addrs`, `Policy::none`, `no_proxy`, `MAX_IMAGE_BYTES`, `content-type`, no redirects). `read_image_data`.
 - **SAF Android**: `SafStorage::read_image` `open_file` + `Read::take(MAX_IMAGE_FILE_BYTES+1)` + `check_byte_limit`.
@@ -778,7 +778,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Bullet con tabla y bloques `{{query}}` | [E][V][M] | `desktop.ts` → `syncBlockTableAlignment()` (añade `.block-row.has-table`); `flashcards-manager.ts` → `formatChildAnswerList()` marca `.flashcard-table-item` (básica/cloze/oclusión); `style.css` → `.block-row.has-table`, `.query-result-container` (`width:fit-content`, borde `--ls-accent`); `mobile.css` → viñeta `::before` con `left:-0.9em` (alineada con el marcador nativo) y tablas con `margin-left:0` (no centradas). Matriz en `flashcard-test-matrix.ts` → `tableCardsForVariant()` |
 | Pegado seguro | [E] | `paste-sanitizer.ts` → `sanitizePastedHtmlToMarkdown` |
 | FSRS y vencimientos | [E][V][M] | `fsrs.ts` → `computeDueDate`, `FSRSEngine`; `fsrs-settings.ts`; `flashcards-manager.ts` → `isDue` |
-| Historial de repasos | [E][S] | fuente mensual `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` + ring `review-ring.txt`; `review-progress.ts` → `ReviewProgressStore`. Purga única `legacy-review-purge.ts`. No JSON, no `SINNOTAS-REVIEW-LOG`, no migración. No plano, no espejo. Ring de 10. `.sinnotas/progress/focus|reviews/<YYYY>/<MM>.txt` (`monthly-stats.ts`, `loadFocusStatsMonthlyCmd`, `saveFocusStatsMonthlyCmd`, `appendFocusStatsMonthlyCmd`, `loadReviewStatsMonthlyCmd`, `saveReviewStatsMonthlyCmd`, `appendReviewStatsMonthlyCmd`, `load_focus_stats_monthly`, `save_focus_stats_monthly`, `append_focus_stats_monthly`, `load_review_stats_monthly`, `save_review_stats_monthly`, `append_review_stats_monthly`). |
+| Historial de repasos | [E][S] | fuente mensual `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` + ring `review-ring.txt`; `review-progress.ts` → `ReviewProgressStore`. Purga única `legacy-review-purge.ts`. No JSON, no `SINNOTAS-REVIEW-LOG`, no migración. No plano, no espejo. Ring de 10. `.sinnotas/progress/focus|reviews/<YYYY>/<MM>.txt` (`monthly-stats.ts`, `loadFocusStatsMonthlyCmd`, `loadReviewStatsMonthlyCmd`, `load_focus_stats_monthly`, `load_review_stats_monthly`). |
 | Tarjetas: scan, cola, calificación | [V][M] | `flashcards-manager.ts` → `scanPages`, `appendDueCards`, `rate`; `flashcard-loader.ts` |
 | Recolector due-time | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck`, `scheduleDueRecheck` |
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |
@@ -799,14 +799,14 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Tareas / Kanban | [V][M] | `kanban-view.ts` → `KanbanManager`, `kanban-cleanup.ts` |
 | Diarios | [V][M] | `journals-view.ts` → `renderJournalsView`, `localDateKey`; `review-app.ts` → `renderMobileJournalCalendar` |
 | Pomodoro y cuentas | [V][M] | `pomodoro-beads.ts` → `buildPomodoroBeads`, `renderPomodoroBeads`; icono de la topbar en `pomodoro-headbar.ts` → `pomodoroHeadbarState` |
-| Actividad (quipu) | [V] | `review-heatmap.ts` → `buildReviewHeatmapQuipu` |
+| Actividad (quipu) | [V] | `review-heatmap.ts` → `buildReviewHeatmapQuipuFromMonths` |
 | i18n es/en/zh | [raíz] | `i18n.ts` → `translate`, `setLanguagePreference`; `i18n-coverage.test.ts` |
 | Temas y CSS | [raíz][M] | `style.css` (Simple claro/oscuro), `mobile.css` (puente `--md-*`/`--ls-*`) |
 | Selectores desplegables | [V][M] | `custom-select.ts` → `migrateSelect`, `syncCustomSelect` |
 | Atajos y gamepad | [raíz] | `shortcuts.ts` → `matchesShortcut`; `gamepad.ts` → `GamepadListener` |
 | Imágenes: resolver/guardar | [E][V][M][R] | `resolveImageUrl` (desktop/mobile), `web-attachments.ts`, `resolve_image_path`, `read_image_data`, `convertFileSrc` |
 | Actualizador | [S] | `updater.ts` → `checkForUpdates`, `installAvailableUpdate`; `update-utils.ts` |
-| Exportación | [S] | `export.ts` → `exportVaultAsMarkdownZip`, `printVaultAsPdf` |
+| Exportación | [S] | `export.ts` → `serializePageAsPlainText` |
 | Snapshots / revisiones | [S][R] | `snapshots.rs` → `read_note_snapshots`; `store` de revisiones |
 
 ---

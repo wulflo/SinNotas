@@ -706,133 +706,8 @@ se rebajan los tintes base y las
   font-weight: 800;
   box-shadow: 0 2px 6px color-mix(in srgb, var(--ls-accent) 28%, transparent);
   border: 1px solid color-mix(in srgb, var(--ls-accent) 58%, transparent);
-}
-.sidebar-review-button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 11px;
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 46%, var(--ls-border-color));
-  border-radius: 10px;
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--ls-accent) 20%, var(--ls-bg-secondary)),
-      color-mix(in srgb, var(--ls-accent) 7%, var(--ls-bg-secondary))
-    );
-  box-shadow:
-    0 10px 24px -20px color-mix(in srgb, var(--ls-accent) 80%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent);
-  color: var(--ls-text-title);
-  font: inherit;
-  font-size: calc(var(--ls-font-size-ui) * 0.92);
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease,
-    background-color 0.18s ease;
-}
-.sidebar-review-button:hover {
-  border-color: color-mix(in srgb, var(--ls-accent) 82%, #ffffff 8%);
-  box-shadow:
-    0 14px 28px -18px color-mix(in srgb, var(--ls-accent) 92%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent);
-  transform: translateY(-1px);
-}
-.sidebar-review-button:active {
-  transform: translateY(0) scale(0.99);
-}
-.sidebar-review-button:focus-visible {
-  outline: 2px solid var(--ls-accent);
-  outline-offset: 2px;
-}
-.sidebar-review-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--ls-accent) 17%, var(--ls-bg-tertiary));
-  color: var(--ls-accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ls-accent) 28%, transparent);
-}
-.sidebar-review-icon svg {
-  width: 17px;
-  height: 17px;
-}
-.sidebar-review-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-review-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  color: var(--ls-accent);
-  opacity: 0.72;
-  transition: transform 0.18s ease, opacity 0.18s ease;
-}
-.sidebar-review-arrow svg {
-  width: 15px;
-  height: 15px;
-}
-.sidebar-review-button:hover .sidebar-review-arrow {
-  opacity: 1;
-  transform: translateX(2px);
 }/* Acceso compacto al repaso junto al nombre de la app. Mantiene el aspecto de
-   botón (icono y etiqueta) sin ocupar una fila entera encima del buscador. */
-.sidebar-header .sidebar-review-button--compact {
-  flex: 0 1 auto;
-  width: auto;
-  min-width: 0;
-  max-width: 100%;
-  /* Misma altura que #btn-toggle-sidebar (34 px), el otro control compacto
-   * de esta fila; antes era 32 px y parecía más bajo que el grupo de navegación. */
-  height: 34px;
-  gap: 6px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--ls-accent) 13%, var(--ls-bg-secondary));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ls-accent) 20%, transparent);
-  font-size: calc(var(--ls-font-size-ui) * 0.78);
-  font-weight: 650;
-  letter-spacing: 0;
-}
-.sidebar-header .sidebar-review-button--compact:hover {
-  transform: none;
-  border-color: color-mix(in srgb, var(--ls-accent) 62%, var(--ls-border-color));
-  background: color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-secondary));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ls-accent) 40%, transparent);
-}
-.sidebar-header .sidebar-review-button--compact:active {
-  transform: scale(0.97);
-}
-.sidebar-header .sidebar-review-button--compact .sidebar-review-icon {
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  background: transparent;
-  box-shadow: none;
-}
-.sidebar-header .sidebar-review-button--compact .sidebar-review-icon svg {
-  width: 14px;
-  height: 14px;
-}
-.sidebar-header .sidebar-review-button--compact .sidebar-review-label {
-  flex: 0 1 auto;
-}/* Integrated Search & Omnibar */
+   botón (icono y etiqueta) sin ocupar una fila entera encima del buscador. *//* Integrated Search & Omnibar */
 .sidebar-search-container {
   /* Separación del nombre de la app y de las subsecciones: antes el buscador
    * quedaba pegado a la cabecera y la lista se veía compactada. */
@@ -1112,43 +987,6 @@ cada `**palabra**` salta a su propia línea). */
   flex-direction: column;
   gap: 8px;
 }
-.sidebar-support-link {
-  display: flex;
-  min-height: 38px;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border: 1px solid color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
-  border-radius: 8px;
-  color: var(--ls-text-primary);
-  font-size: var(--ls-font-size-ui);
-  font-weight: 600;
-  text-decoration: none;
-}
-.sidebar-support-link:hover,
-.sidebar-support-link:focus-visible {
-  border-color: var(--ls-accent);
-  background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
-  outline: none;
-}
-.sidebar-support-link > svg {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.sidebar-support-link .sidebar-support-external {
-  width: 14px;
-  height: 14px;
-  flex-basis: 14px;
-  margin-left: auto;
-  color: var(--ls-text-muted);
-}
 .vault-switch-button {
   display: flex;
   align-items: center;
@@ -1180,25 +1018,6 @@ cada `**palabra**` salta a su propia línea). */
   flex: 0 0 8px;
   border-radius: 50%;
   background: var(--ls-bullet-color);
-}
-.vault-tree-folder {
-  margin: 2px 0;
-}
-.vault-tree-folder > summary {
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--ls-text-muted);
-  font-size: var(--ls-font-size-ui);
-  font-weight: 500;
-  cursor: pointer;
-  list-style-position: inside;
-}
-.vault-tree-folder > summary:hover {
-  background: var(--ls-bg-hover);
-  color: var(--ls-text-title);
-}
-.vault-tree-level {
-  padding-left: 10px;
 }
 .vault-tree-page {
   min-width: 0;
@@ -3077,9 +2896,6 @@ con separación. La imagen conserva su tamaño. */
   display: flex;
   align-items: center;
 }
-.block-image-content {
-  min-width: 0;
-}
 .block-row.has-image .block-image-node {
   margin: 0 12px 0 0;
   max-width: min(100%, 520px);
@@ -3705,18 +3521,6 @@ sin necesidad de seleccionar su texto. */
   text-decoration: line-through;
   opacity: 0.6;
 }
-.wikilink-pill {
-  color: var(--ls-accent);
-  background-color: var(--ls-accent-subtle);
-  border-radius: 3px;
-  padding: 1px 4px;
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-}
-.wikilink-pill:hover {
-  text-decoration: underline;
-}
 .wikilink-anchor {
   display: inline-flex;
   width: fit-content;
@@ -4000,17 +3804,6 @@ y sobresale ≈0,
   height: 1px;
   background-color: var(--ls-border-subtle);
   margin: 4px 0;
-}
-.menu-symbol {
-  display: inline-block;
-  width: 1.35em;
-  text-align: center;
-  color: var(--ls-text-muted);
-  font-style: normal;
-  font-weight: 400;
-}
-.menu-item:hover .menu-symbol {
-  color: inherit;
 }
 .context-submenu {
   position: relative;
@@ -4597,24 +4390,6 @@ con el mismo padding reducido. */
   background: color-mix(in srgb, var(--ls-text-muted) 9%, transparent);
   color: var(--ls-text-muted);
   font-size: calc(11px * var(--ls-font-scale, 1));
-}
-.kanban-actions-row {
-  display: flex;
-  gap: 4px;
-}
-.btn-kanban-action {
-  padding: 3px 7px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--ls-bg-hover);
-  color: var(--ls-text-title);
-  font-size: calc(11px * var(--ls-font-scale, 1));
-  cursor: pointer;
-  transition: background-color 0.1s;
-}
-.btn-kanban-action:hover {
-  background: var(--ls-accent);
-  color: var(--ls-accent-foreground);
 }/* ==================== PAGE HISTORY MODAL ==================== */
 .history-modal-overlay {
   position: fixed;
@@ -4815,10 +4590,6 @@ sin el
 }
 .snapshot-form-error:empty {
   display: none;
-}
-.snapshot-form-actions {
-  display: flex;
-  gap: 8px;
 }
 .history-modal-body {
   flex: 1;
@@ -5334,17 +5105,13 @@ sin el
 .vault-manager-status {
     text-align: left;
   }
-}
-.image-occlusion-header,
-.app-dialog-header,
-.image-occlusion-footer {
+}.image-occlusion-header,
+.image-occlusion-footer{
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.image-occlusion-header h2,
-.app-dialog-header h2 {
+}.image-occlusion-header h2{
   font-size: calc(18px * var(--ls-font-scale, 1));
   color: var(--ls-text-title);
 }
@@ -5452,9 +5219,7 @@ no un botón. */
   position: absolute;
   inset: 0;
   overflow: hidden;
-}
-.image-occlusion-mask,
-.image-occlusion-draw-region {
+}.image-occlusion-mask{
   fill: #4ade80;
   stroke: rgba(255, 255, 255, 0.72);
   stroke-width: 2px;
@@ -5692,9 +5457,6 @@ no un botón. */
   left: 0;
   top: 0;
   cursor: nwse-resize;
-}
-.image-occlusion-draw-region {
-  fill: rgba(80, 130, 210, 0.82);
 }
 .image-occlusion-list-item.selected {
   border-color: var(--ls-accent);
@@ -6501,67 +6263,8 @@ pero
 .flashcard-history-button:disabled {
   opacity: 0.42;
   cursor: default;
-}
-.flashcard-productivity-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 2px;
-}
-.flashcard-productivity-bar[hidden] {
-  display: none;
 }/* Interruptor que muestra u oculta el panel de productividad. Vive debajo de
  * la flashcard para que el ajuste esté siempre a la vista. */
-.flashcard-productivity-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ls-text-muted);
-  font-size: calc(12px * var(--ls-font-scale, 1));
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-}
-.flashcard-productivity-switch input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.flashcard-productivity-track {
-  position: relative;
-  flex: 0 0 auto;
-  width: 38px;
-  height: 22px;
-  border: 1px solid var(--ls-border-color);
-  border-radius: 6px;
-  background: var(--ls-bg-tertiary);
-  transition: background 160ms ease, border-color 160ms ease;
-}
-.flashcard-productivity-track::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  background: var(--ls-text-muted);
-  transition: transform 160ms ease, background 160ms ease;
-}
-.flashcard-productivity-switch input:checked + .flashcard-productivity-track {
-  border-color: var(--ls-accent);
-  background: color-mix(in srgb, var(--ls-accent) 30%, var(--ls-bg-tertiary));
-}
-.flashcard-productivity-switch input:checked + .flashcard-productivity-track::after {
-  transform: translateX(16px);
-  background: var(--ls-accent);
-}
-.flashcard-productivity-switch input:focus-visible + .flashcard-productivity-track {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ls-accent) 30%, transparent);
-}
 .flashcard-title {
   margin: 0 0 10px;
   text-align: center;
@@ -6990,11 +6693,6 @@ en lugar del verde de las calificaciones. */
   color: var(--ls-accent);
   border-color: color-mix(in srgb, var(--ls-accent) 45%, transparent);
 }
-.flashcard-explorer-empty {
-  padding: 24px;
-  text-align: center;
-  color: var(--ls-text-muted);
-}
 .flashcard-type-pill {
   font-size: calc(11px * var(--ls-font-scale, 1));
   font-weight: 700;
@@ -7086,12 +6784,10 @@ en lugar del verde de las calificaciones. */
   flex-direction: column;
   justify-content: space-between;
   box-shadow: 0 12px 40px color-mix(in srgb, var(--ls-accent) 12%, transparent);
-}/* Filo de luz con el color de acento en las superficies principales */
-.flashcard-box::before,
+}/* Filo de luz con el color de acento en las superficies principales */.flashcard-box::before,
 .settings-dropdown-menu::before,
 .history-modal::before,
-.journal-calendar::before,
-.journal-entry-wrapper::before {
+.journal-calendar::before{
   content: "";
   position: absolute;
   top: 0;
@@ -7114,10 +6810,7 @@ en lugar del verde de las calificaciones. */
   gap: 16px;
   max-width: 100%;
 }/* El panel está oculto,
-pero el interruptor sigue debajo de la tarjeta. */
-.flashcard-review-layout.has-hidden-tools {
-  gap: 8px;
-}/* La tarjeta continúa la superficie de la cabecera: mismo fondo,
+pero el interruptor sigue debajo de la tarjeta. *//* La tarjeta continúa la superficie de la cabecera: mismo fondo,
 sin borde
  * superior y con el radio solo en la parte inferior. */
 .flashcard-review-layout > .flashcard-box {
@@ -7147,9 +6840,7 @@ sin borde
 .flashcard-review-tools[hidden] {
   display: none;
 }/* En la APK de Android el editor completo no muestra el panel de
- * productividad (Pomodoro y actividad). */
-body.mobile-full-editor .flashcard-productivity-bar,
-body.mobile-full-editor .flashcard-review-tools {
+ * productividad (Pomodoro y actividad). */body.mobile-full-editor .flashcard-review-tools{
   display: none !important;
 }
 .focus-panel {
@@ -7676,9 +7367,6 @@ Actividad no compiten por el mismo tono exacto. */
   max-width: 100%;
   margin: 0 auto;
 }
-#app.flashcard-focus-mode .flashcard-review-layout.has-hidden-tools {
-  gap: 8px;
-}
 #app.flashcard-focus-mode .flashcard-box {
   flex: 0 0 auto;
   min-height: 0;
@@ -7903,24 +7591,11 @@ ol) {
   border-radius: 4px;
   margin: 0 2px;
   animation: context-menu-fade 0.2s ease-out;
-}
-.cloze-children-notes {
-  margin-top: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: calc(var(--ls-font-size-ui, 15px) * var(--ls-flashcard-text-em, 1));
-  color: var(--ls-text-primary);
-  white-space: pre-wrap;
-}
-.cloze-children-notes ul,
-.flashcard-explorer-answer ul {
+}.flashcard-explorer-answer ul{
   margin: 0.15em 0;
   padding-left: 1.5em;
   list-style-type: disc;
-}
-.cloze-children-notes li,
-.flashcard-explorer-answer li {
+}.flashcard-explorer-answer li{
   margin: 0.2em 0;
 }/* Imagen pegada como bullet hijo: sin tope crece a su tamaño natural y se
  * sale de la tarjeta (medido: 1600x1200 dentro de una caja de 732 px).
@@ -7936,13 +7611,9 @@ ol) {
   object-fit: contain;
   margin: 0 0 6px;
   border-radius: 10px;
-}
-.cloze-children-notes :is(ul,
+}.flashcard-explorer-answer :is(ul,
 ol) :is(ul,
-ol),
-.flashcard-explorer-answer :is(ul,
-ol) :is(ul,
-ol) {
+ol){
   margin: 0.25em 0 0.25em 0.9em;
   padding-left: 1.5em;
   list-style-type: inherit;
@@ -8619,38 +8290,7 @@ en color accent */
 }
 .page-link-cell .page-icon {
   color: var(--ls-accent);
-}/* Badge de tipo (Diario / Página) en color accent */
-.badge-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: calc(11.5px * var(--ls-font-scale, 1));
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  background: color-mix(in srgb, var(--ls-accent) 14%, transparent);
-  color: var(--ls-accent);
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 28%, transparent);
-}
-.badge-kind .badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}/* Columna de número de bloques con estilo de conteo */
-.blocks-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--ls-bg-tertiary);
-  color: var(--ls-text-primary);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
+}/* Badge de tipo (Diario / Página) en color accent *//* Columna de número de bloques con estilo de conteo */
 .btn-table-delete {
   background: none;
   border: none;
@@ -8663,11 +8303,6 @@ en color accent */
 .btn-table-delete:hover {
   color: #e06c75;
   background: rgba(224, 108, 117, 0.15);
-}
-.journal-entry-wrapper {
-  margin-bottom: 48px;
-  padding-bottom: 32px;
-  border-bottom: 1px solid var(--ls-border-subtle);
 }
 .journal-date-badge {
   font-size: calc(24px * var(--ls-font-scale, 1));
@@ -8720,13 +8355,6 @@ en color accent */
   flex: 1;
   min-width: 0;
 }
-.journals-calendar-hint {
-  max-width: var(--ls-page-width, 100%);
-  margin: 4px auto 0;
-  color: var(--ls-text-muted);
-  font-size: calc(12px * var(--ls-font-scale, 1));
-  text-align: center;
-}
 .journals-list-header {
   display: flex;
   align-items: baseline;
@@ -8738,8 +8366,8 @@ en color accent */
 }
 .journals-list-header h2 {
   margin: 0;
-  font-size: calc(15px * var(--ls-font-scale, 1));
-  font-weight: 650;
+  font-size: calc(22px * var(--ls-font-scale, 1));
+  font-weight: 700;
   color: var(--ls-text-title);
 }
 .journals-list-count {
@@ -8967,22 +8595,6 @@ sin introducir ningún color nuevo. El margin negativo las extiende
   border-radius: 50%;
   background: currentColor;
 }
-.journal-entry-wrapper {
-  position: relative;
-  width: 100%;
-  max-width: var(--ls-page-width, 100%);
-  margin: 0 auto 20px;
-  padding: 20px 24px;
-  background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--ls-accent) 7%, transparent) 0%,
-      transparent 40%
-    ),
-    var(--ls-card-bg);
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 22%, var(--ls-card-border));
-  border-radius: 20px;
-  box-shadow: 0 8px 26px color-mix(in srgb, var(--ls-accent) 9%, transparent);
-}
 .journal-date-badge {
   width: fit-content;
   margin-bottom: 12px;
@@ -9025,15 +8637,11 @@ sin introducir ningún color nuevo. El margin negativo las extiende
 }
 .btn-fsrs {
   border-radius: 8px;
-}
-.sidebar-left .nav-item,
-.sidebar-left .vault-tree-folder > summary,
-.sidebar-left .vault-tree-page {
+}.sidebar-left .nav-item,
+.sidebar-left .vault-tree-page{
   font-size: calc(13px * var(--ls-font-scale, 1));
   font-weight: 500;
-}
-.sidebar-left .vault-tree-folder > summary,
-.sidebar-left .vault-tree-page {
+}.sidebar-left .vault-tree-page{
   border-radius: 10px;
 }
 .sidebar-left .nav-item,
@@ -9126,9 +8734,6 @@ que parecían tiras largas. */
   }
 .journal-calendar-grid {
     gap: 3px;
-  }
-.journal-entry-wrapper {
-    padding: 16px;
   }
 }
 /* Pista cuando no hay fijadas ni recientes: misma jerarquía que una fila
@@ -9436,20 +9041,13 @@ el splash cambiaría de apariencia justo al llegar el CSS y
     flex: 1 1 100%;
     width: 100%;
   }
-}/* ==================== MÓVIL: EDITOR COMPLETO ==================== */
-.mobile-editor-only {
-  display: none;
-}body.mobile-full-editor {
+}/* ==================== MÓVIL: EDITOR COMPLETO ==================== */body.mobile-full-editor {
   /* En Android la app dibuja bajo la barra de estado. El puente nativo
      publica las insets reales; env() cubre WebView/iOS que ya las calculan. */
   --mobile-full-safe-top: max(env(safe-area-inset-top, 0px), var(--sinnotas-safe-area-top, 0px));
   --mobile-full-safe-right: max(env(safe-area-inset-right, 0px), var(--sinnotas-safe-area-right, 0px));
   --mobile-full-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--sinnotas-safe-area-bottom, 0px));
   --mobile-full-safe-left: max(env(safe-area-inset-left, 0px), var(--sinnotas-safe-area-left, 0px));
-}body.mobile-full-editor .mobile-editor-only {
-  display: flex;
-}body.mobile-full-editor .desktop-review-only {
-  display: none;
 }/* En pantalla vertical el mosaico de la sidebar no debe ofrecer Documentos y
  * el panel de herramientas de la nota no debe ofrecer grafo/referencias: se
  * abren paneles laterales que no caben. Se ocultan aquí (no en TS) para que
@@ -10181,16 +9779,6 @@ las ranuras con `flex-basis: 0`
 .graph-identity {
     gap: 8px;
   }
-.sidebar-header .sidebar-review-button--compact {
-    flex: 0 0 auto;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    justify-content: center;
-  }
-.sidebar-header .sidebar-review-button--compact .sidebar-review-label {
-    display: none;
-  }
 .sidebar-search-container {
     padding-inline: 8px;
   }
@@ -10282,12 +9870,6 @@ sin el
 #view-flashcards .flashcard-box.is-cloze .card-answer {
   margin-top: 0;
   padding-top: 0;
-}
-#view-flashcards .flashcard-box.is-cloze .cloze-children-notes {
-  margin-top: 0;
-}
-#view-flashcards .flashcard-box.is-cloze .cloze-children-notes ul {
-  margin: 0;
 }
 
 :root {
@@ -10677,35 +10259,6 @@ body {
 .nav-item.active > svg {
   color: var(--md-primary);
 }
-.sidebar-review-button {
-  border-radius: var(--ma-radius-lg);
-  border: 1px solid color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--md-primary) 20%, var(--ma-glass)),
-      color-mix(in srgb, var(--md-primary) 8%, var(--ma-glass))
-    );
-  box-shadow:
-    var(--md-elevation-1),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
-  color: var(--md-on-surface);
-}
-.sidebar-review-button:hover {
-  border-color: color-mix(in srgb, var(--md-primary) 52%, var(--ma-glass-border));
-  box-shadow:
-    var(--md-elevation-2),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 16%, transparent);
-}
-.sidebar-review-icon {
-  border-radius: var(--ma-radius-lg);
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  box-shadow: none;
-}
-.sidebar-review-arrow {
-  color: var(--md-primary);
-}
 .sidebar-search-input {
   min-height: 44px;
   border-radius: var(--ls-sidebar-radius, 14px);
@@ -10735,14 +10288,10 @@ body {
   color: var(--md-on-surface-variant);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.2-3.2'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.2-3.2'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.vault-tree-page,
-.vault-tree-folder > summary {
+}.vault-tree-page{
   border-radius: var(--ma-radius-md);
   color: var(--md-on-surface-variant);
-}
-.vault-tree-page:hover,
-.vault-tree-folder > summary:hover {
+}.vault-tree-page:hover{
   background: var(--md-state-hover);
   color: var(--md-on-surface);
 }
@@ -10875,9 +10424,7 @@ CHIPS E INPUTS ==================== */
   accent-color: var(--md-primary);
 }input[type="checkbox"] {
   accent-color: var(--md-primary);
-}/* ==================== SUPERFICIES FLOTANTES Y TARJETAS ==================== */
-
-.settings-dropdown-menu.m3-surface,
+}/* ==================== SUPERFICIES FLOTANTES Y TARJETAS ==================== */.settings-dropdown-menu.m3-surface,
 .custom-context-menu,
 .search-results-dropdown,
 .page-export-dropdown,
@@ -10895,9 +10442,8 @@ CHIPS E INPUTS ==================== */
 .flashcard-explorer,
 .references-panel,
 .journal-calendar,
-.journal-entry-wrapper,
 .sync-box,
-.update-box {
+.update-box{
   background:
     var(--ma-sheen),
     var(--ma-glass);
@@ -10905,8 +10451,7 @@ CHIPS E INPUTS ==================== */
   box-shadow: var(--md-elevation-3);
   backdrop-filter: blur(var(--ma-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--ma-blur)) saturate(160%);
-}
-:root[data-theme="light"] .settings-dropdown-menu.m3-surface,
+}:root[data-theme="light"] .settings-dropdown-menu.m3-surface,
 :root[data-theme="light"] .custom-context-menu,
 :root[data-theme="light"] .search-results-dropdown,
 :root[data-theme="light"] .page-export-dropdown,
@@ -10921,9 +10466,8 @@ CHIPS E INPUTS ==================== */
 :root[data-theme="light"] .flashcard-explorer,
 :root[data-theme="light"] .references-panel,
 :root[data-theme="light"] .journal-calendar,
-:root[data-theme="light"] .journal-entry-wrapper,
 :root[data-theme="light"] .sync-box,
-:root[data-theme="light"] .update-box {
+:root[data-theme="light"] .update-box{
   background:
     var(--ma-sheen),
     var(--ma-glass-strong);
@@ -10938,12 +10482,10 @@ CHIPS E INPUTS ==================== */
 .settings-dropdown-menu.m3-surface {
   border-radius: var(--ma-radius-2xl);
   padding: 24px 6px 24px 28px;
-}
-.settings-dropdown-menu::before,
+}.settings-dropdown-menu::before,
 .flashcard-box::before,
 .history-modal::before,
-.journal-calendar::before,
-.journal-entry-wrapper::before {
+.journal-calendar::before{
   height: 1px;
   left: 28px;
   right: 28px;
@@ -10985,15 +10527,13 @@ CHIPS E INPUTS ==================== */
 .concept-map-modal,
 .history-modal {
   border-radius: var(--ma-radius-2xl);
-}
-.flashcard-box,
+}.flashcard-box,
 .flashcard-review-tools,
 .flashcard-explorer,
 .references-panel,
 .journal-calendar,
-.journal-entry-wrapper,
 .sync-box,
-.update-box {
+.update-box{
   border-radius: var(--ma-radius-2xl);
 }
 .search-dropdown-item,
@@ -11091,19 +10631,11 @@ DIARIOS Y TARJETAS ==================== */
 @media (max-width: 1100px) {.table-view-container {
     padding: 0 24px;
   }
-}
-.blocks-count,
-.badge-tag,
-.badge-kind {
+}.badge-tag{
   border-radius: var(--ma-radius-sm);
   border: 1px solid color-mix(in srgb, var(--md-primary) 22%, transparent);
   background: color-mix(in srgb, var(--md-primary) 12%, transparent);
   color: var(--md-on-surface);
-}
-.badge-kind {
-  color: var(--md-on-primary-container);
-  background: var(--md-primary-container);
-  border-color: transparent;
 }
 .btn-table-delete {
   border-radius: var(--ma-radius-md);
@@ -11390,9 +10922,6 @@ KANBAN Y GRAFO ==================== */
 .menu-divider {
   background: var(--md-outline-variant);
 }
-.menu-symbol {
-  color: var(--md-on-surface-variant);
-}
 
 /* ==================== DETALLES DE MOVIMIENTO ==================== */
 
@@ -11449,8 +10978,7 @@ KANBAN Y GRAFO ==================== */
   .kanban-column {
     border-radius: calc(var(--ma-radius-2xl) + 2px);
   }
-}/* ==================== NORMALIZACIÓN DE RADIOS DUROS ==================== */
-/*
+}/* ==================== NORMALIZACIÓN DE RADIOS DUROS ==================== *//*
  * `style.css` (compartida con la APK móvil) fija píldoras de 999px en
  * algunos componentes con ids o especificidad que ganarían por encima de
  * las redeclaraciones con selector de clase del tema. En lugar de tocar
@@ -11463,8 +10991,7 @@ con la misma especificidad gana este bloque.
 .editor-tag,
 .outgoing-broken-badge,
 .reference-pane-count,
-.vault-manager-badge,
-.badge-kind {
+.vault-manager-badge{
   border-radius: var(--ma-radius-sm);
 }
 .journal-date-badge {
@@ -11672,16 +11199,13 @@ así que el resultado es idéntico. */
 :root:is([data-theme], :not([data-theme])) .sidebar-header::after {
   background: none;
   opacity: var(--visual-glow-opacity);
-}
-:root:is([data-theme], :not([data-theme])) .settings-dropdown-menu::after,
+}:root:is([data-theme], :not([data-theme])) .settings-dropdown-menu::after,
 :root:is([data-theme], :not([data-theme])) .flashcard-box::before,
 :root:is([data-theme], :not([data-theme])) .history-modal::before,
-:root:is([data-theme], :not([data-theme])) .journal-calendar::before,
-:root:is([data-theme], :not([data-theme])) .journal-entry-wrapper::before {
+:root:is([data-theme], :not([data-theme])) .journal-calendar::before{
   background: none;
   opacity: var(--visual-glow-opacity);
-}
-:root:is([data-theme], :not([data-theme])) .custom-context-menu,
+}:root:is([data-theme], :not([data-theme])) .custom-context-menu,
 :root:is([data-theme], :not([data-theme])) .search-results-dropdown,
 :root:is([data-theme], :not([data-theme])) .page-export-dropdown,
 :root:is([data-theme], :not([data-theme])) .wikilink-autocomplete,
@@ -11697,11 +11221,10 @@ así que el resultado es idéntico. */
 :root:is([data-theme], :not([data-theme])) .flashcard-review-tools,
 :root:is([data-theme], :not([data-theme])) .flashcard-explorer,
 :root:is([data-theme], :not([data-theme])) .references-panel,
-:root:is([data-theme], :not([data-theme])) .journal-entry-wrapper,
 :root:is([data-theme], :not([data-theme])) .sync-box,
 :root:is([data-theme], :not([data-theme])) .update-box,
 :root:is([data-theme], :not([data-theme])) .graph-preview,
-:root:is([data-theme], :not([data-theme])) .toast-notification {
+:root:is([data-theme], :not([data-theme])) .toast-notification{
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-color: var(--md-outline-variant);
@@ -12155,52 +11678,6 @@ sin superficies grises apiladas ni sombras de acento. */
   font-size: var(--ls-font-size-control);
   /* más suave, no tan circular */
   border-radius: var(--ma-radius-md);
-}
-
-.all-pages-quick-filters {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-}
-
-.all-pages-quick-filter {
-  display: inline-grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: var(--ls-control-height-sm);
-  min-width: var(--ls-control-height-sm);
-  height: var(--ls-control-height-sm);
-  padding: 0;
-  border: 1px solid var(--ls-accent);
-  border-radius: var(--ma-radius-sm);
-  background: transparent;
-  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
-  cursor: pointer;
-}
-
-.all-pages-quick-filter svg {
-  width: var(--ls-icon-size-md);
-  height: var(--ls-icon-size-md);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.all-pages-quick-filter:hover,
-.all-pages-quick-filter:focus-visible {
-  border-color: var(--ls-accent);
-  background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
-  outline: none;
-}
-
-.all-pages-quick-filter.active {
-  border-color: var(--ls-accent);
-  background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
 }
 
 #view-all-pages .all-pages-table tbody td {
@@ -12821,25 +12298,21 @@ sin superficies grises apiladas ni sombras de acento. */
     width: 100%;
     padding: 16px;
   }
-}
-
-/* =====================================================================
+}/* =====================================================================
    Bullet con imagen en tarjetas (básica + cloze): viñeta centrada
-   verticalmente, igual que el editor (`.block-image-line` `align-items:center`).
+   verticalmente,
+igual que el editor (`.block-image-line` `align-items:center`).
    `::marker` no centra sobre `<img display:block>`. Funciona Repasar + explorador.
    ===================================================================== */
 .card-question li:is(.flashcard-image-item, .flashcard-table-item),
 .card-answer li:is(.flashcard-image-item, .flashcard-table-item),
-.flashcard-explorer-answer li:is(.flashcard-image-item, .flashcard-table-item),
-.cloze-children-notes li:is(.flashcard-image-item, .flashcard-table-item) {
+.flashcard-explorer-answer li:is(.flashcard-image-item, .flashcard-table-item){
   position: relative;
   list-style: none;
   padding-left: 1.2em;
-}
-.card-question li:is(.flashcard-image-item, .flashcard-table-item)::before,
+}.card-question li:is(.flashcard-image-item, .flashcard-table-item)::before,
 .card-answer li:is(.flashcard-image-item, .flashcard-table-item)::before,
-.flashcard-explorer-answer li:is(.flashcard-image-item, .flashcard-table-item)::before,
-.cloze-children-notes li:is(.flashcard-image-item, .flashcard-table-item)::before {
+.flashcard-explorer-answer li:is(.flashcard-image-item, .flashcard-table-item)::before{
   content: "•";
   position: absolute;
   /* Compensa el padding-left del li para alinear con el marcador nativo. */

@@ -151,8 +151,6 @@ let allPagesSearchQuery = "";
 let allPagesSearchTimer: number | null = null;
 
 let allPagesViewConfig: AllPagesViewConfig = readAllPagesViewConfig();
-// Los filtros rápidos ya no tienen botones en la barra; no se aplica ninguno.
-allPagesViewConfig.quickFilters = [];
 let allPagesColumnWidths: Record<string, number> = allPagesViewConfig.widths;
 let allPagesRenderedWidths: Record<string, number> = { ...allPagesColumnWidths };
 /** Tras el primer arrastre/tecla se respetan los anchos exactos. El reparto

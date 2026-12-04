@@ -46,18 +46,12 @@ export const ALL_PAGES_PROPERTY_MIN_WIDTH = 48;
 /** Mínimo del título al repartir el ancho disponible antes de cualquier arrastre. */
 export const ALL_PAGES_TITLE_FIT_MIN = 48;
 
-export const ALL_PAGES_QUICK_FILTER_IDS = [
-  "journals", "pinned", "created-7d", "updated-7d",
-] as const;
-export type AllPagesQuickFilterId = (typeof ALL_PAGES_QUICK_FILTER_IDS)[number];
-
 export interface AllPagesViewConfig {
   version: number;
   columnOrder: AllPagesColumnId[];
   hidden: AllPagesColumnId[];
   widths: Record<string, number>;
   sort: AllPagesSort[];
-  quickFilters: AllPagesQuickFilterId[];
   propertyColumns: string[];
   propertyFilters: AllPagesPropertyFilter[];
   propertyFilterLogic: AllPagesPropertyFilterLogic;
@@ -147,7 +141,6 @@ export function defaultAllPagesViewConfig(): AllPagesViewConfig {
     hidden: [],
     widths,
     sort: ["updated-desc"],
-    quickFilters: [],
     propertyColumns: [],
     propertyFilters: [],
     propertyFilterLogic: "and",
@@ -209,11 +202,6 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
     if (sorts.length > 0) config.sort = Array.from(new Set(sorts));
   }
 
-  if (Array.isArray(candidate.quickFilters)) {
-    config.quickFilters = Array.from(new Set(candidate.quickFilters.filter((id) =>
-      typeof id === "string" && (ALL_PAGES_QUICK_FILTER_IDS as readonly string[]).includes(id)
-    ))) as AllPagesQuickFilterId[];
-  }
   config.propertyFilters = normalizeAllPagesPropertyFilters(candidate.propertyFilters);
   if (candidate.propertyFilterLogic === "and" || candidate.propertyFilterLogic === "or") {
     config.propertyFilterLogic = candidate.propertyFilterLogic;

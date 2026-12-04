@@ -66,7 +66,3 @@ export function splitEscapedFields(text: string, separator: string): string[] {
   parts.push(current);
   return parts;
 }
-
-export function joinEscapedFields(fields: readonly string[], separator: string): string {
-  return fields.map(escapeField).join(separator);
-}

@@ -12,7 +12,7 @@ describe("Pomodoro en Mobile", () => {
 
   it("todos los botones comparten borde y la fase activa usa acento al 10 %", () => {
     expect(css).toMatch(
-      /\.mobile-pomodoro-row \.mobile-task-filter\s*\{[^}]*border-color:\s*color-mix\(in srgb, var\(--mobile-accent\) 48%/m
+      /\.mobile-pomodoro-row \.mobile-secondary\s*\{[^}]*border-color:\s*color-mix\(in srgb, var\(--mobile-accent\) 48%/m
     );
     expect(css).toMatch(
       /\.mobile-pomodoro-row button\[aria-pressed="true"\]\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--mobile-accent\) 10%/m

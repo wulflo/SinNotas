@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   FULL_EDITOR_STORAGE_KEY,
   REVIEW_MODE_STORAGE_KEY,
-  isFlashcardsMode,
   readSurfaceRequest,
-  requestDesktopEditor,
-  requestReviewMode,
+  requestDesktopMode,
+  requestMobileMode,
   resolveAppMode,
   resolveSurfaceMode,
   shouldUseMobileFullEditor,
@@ -55,19 +54,17 @@ describe("resolveAppMode", () => {
 
   it("un valor desconocido no rompe el arranque de escritorio", () => {
     expect(resolveAppMode({ configured: "otro", platform: "windows" })).toBe("desktop");
-    expect(isFlashcardsMode("flashcards")).toBe(true);
-    expect(isFlashcardsMode("desktop")).toBe(false);
   });
 });
 
 describe("surface requests", () => {
   it("permite entrar al repaso desde escritorio y volver al editor", () => {
     const storage = memoryStorage();
-    requestReviewMode(storage);
+    requestMobileMode(storage);
     expect(readSurfaceRequest(storage)).toEqual({ review: true, fullEditor: false });
     expect(resolveSurfaceMode("desktop", readSurfaceRequest(storage))).toBe("flashcards");
 
-    requestDesktopEditor(storage);
+    requestDesktopMode(storage);
     expect(readSurfaceRequest(storage)).toEqual({ review: false, fullEditor: true });
     expect(resolveSurfaceMode("flashcards", readSurfaceRequest(storage))).toBe("desktop");
     expect(shouldUseMobileFullEditor("flashcards", readSurfaceRequest(storage))).toBe(true);
@@ -88,7 +85,7 @@ describe("surface requests", () => {
     });
     expect(resolveSurfaceMode("desktop", readSurfaceRequest(storage))).toBe("desktop");
 
-    requestReviewMode(storage);
+    requestMobileMode(storage);
     expect(storage.values.get(REVIEW_MODE_STORAGE_KEY)).toBe("true");
     expect(storage.values.has(FULL_EDITOR_STORAGE_KEY)).toBe(false);
   });

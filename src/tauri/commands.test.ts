@@ -30,11 +30,7 @@ import {
   writeFlashcardDecksCmd,
   writePageRevisionsCmd,
   loadFocusStatsMonthlyCmd,
-  saveFocusStatsMonthlyCmd,
-  appendFocusStatsMonthlyCmd,
   loadReviewStatsMonthlyCmd,
-  saveReviewStatsMonthlyCmd,
-  appendReviewStatsMonthlyCmd,
 } from "./commands";
 
 describe("adaptador tipado de comandos Tauri", () => {
@@ -186,23 +182,15 @@ describe("adaptador tipado de comandos Tauri", () => {
   });
 
 
-describe("F13 comandos mensuais", () => {
+describe("comandos mensuais de carga", () => {
   beforeEach(() => invokeMock.mockReset().mockResolvedValue("ok"));
 
-  it("chama os 6 comandos Rust mensuais com argumentos corretos", async () => {
+  it("chama os 2 comandos Rust de carga com argumentos corretos", async () => {
     await loadFocusStatsMonthlyCmd(2026, 1);
-    await saveFocusStatsMonthlyCmd(2026, 1, "SINNOTAS-FOCUS-STATS:v1");
-    await appendFocusStatsMonthlyCmd(2026, 1, "2026-01-15|dev-a|0|1|0/0,0/0");
     await loadReviewStatsMonthlyCmd(2026, 2);
-    await saveReviewStatsMonthlyCmd(2026, 2, "SINNOTAS-REVIEW-STATS:v1");
-    await appendReviewStatsMonthlyCmd(2026, 2, "2026-02-10|dev-a|1|0|0/0/0");
 
     expect(invokeMock).toHaveBeenNthCalledWith(1, "load_focus_stats_monthly", { year: 2026, month: 1 });
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "save_focus_stats_monthly", { year: 2026, month: 1, contents: "SINNOTAS-FOCUS-STATS:v1" });
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "append_focus_stats_monthly", { year: 2026, month: 1, line: "2026-01-15|dev-a|0|1|0/0,0/0" });
-    expect(invokeMock).toHaveBeenNthCalledWith(4, "load_review_stats_monthly", { year: 2026, month: 2 });
-    expect(invokeMock).toHaveBeenNthCalledWith(5, "save_review_stats_monthly", { year: 2026, month: 2, contents: "SINNOTAS-REVIEW-STATS:v1" });
-    expect(invokeMock).toHaveBeenNthCalledWith(6, "append_review_stats_monthly", { year: 2026, month: 2, line: "2026-02-10|dev-a|1|0|0/0/0" });
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "load_review_stats_monthly", { year: 2026, month: 2 });
   });
 });
 });

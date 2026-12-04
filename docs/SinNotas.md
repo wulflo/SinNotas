@@ -250,8 +250,7 @@ Dentro de la bóveda, la app gestiona los datos en `.sinnotas/`:
   como PNG en `assets/pdf-captures/` e insertarlo en la nota, opcionalmente
   abriendo el editor de oclusiones.
 - Comandos Rust: `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`,
-  `pdf_unlink`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete` y
-  `pdf_save_capture`.
+  `pdf_page_text`, `pdf_set_expiry`, `pdf_delete` y `pdf_save_capture`.
 - La librería nativa vive en `src-tauri/resources/pdfium/<os>-<arch>/` y se
   obtiene con `scripts/fetch-pdfium.sh`. Los binarios no se versionan.
 - **Pendiente de fases posteriores:** búsqueda, TOC, enlaces, anotaciones,
@@ -887,11 +886,148 @@ Las fases largas que pueden interrumpirse registran en este archivo el estado,
 los archivos tocados, los pendientes y las reglas para reanudar sin borrar
 código parcial. No se crean checklists nuevos por área.
 
-## FASE 4 + FASE 5 + FASE 6 + FASE 7 (anillo 10 + estructura mensual, checklist `CHECKLIST-ANILLO-10-ESTRUCTURA-MENSUAL.md`)
+## FASE 4 + FASE 5 + FASE 6 + FASE 7 (anillo 10 + estructura mensual)
 
 - **FASE 4** full-switch: fuente mensual única `.sinnotas/progress/{reviews,focus}/<YYYY>/<MM>.txt`; pasado inmutable; solo mes actual; sin plano; sin espejo `mirrorMonthly`; `undone-target=(a)`; `ring=10` (TS+Rust); `read/write_review_stats` + `read/write_focus_stats` monthly; `clear_review_stats_scope`; `list_progress_files`; `web` monthly. (Detalle en `docs/FORMATO-REPASOS.md`.)
 - **FASE 5** mantenimiento Ajustes Desktop+Mobile: `detectProgressCorruption`/`repairProgressFile` (puros) + `src/editor/progress-maintenance.ts`, `src/store/progress-maintenance.ts`, comandos `list_progress_files_cmd`/`repair_monthly_stats_file`/`repair_review_ring_file`; regenerar con backup, honesto; clearScope/purge. **Eliminación total del átomo de progreso**: quitada `src/periodic-elements.ts`, tarjeta `#flashcard-growth-tree`, `#flashcard-points-badge`, `updateFlashcardProgress*`, `render*Stage`, CSS `.focus-tree/.atom-*/.mol-*`, `points`, i18n; panel de productividad = Pomodoro + Actividad.
 - **FASE 6** verificación: tsc + `npm test` 123/1011 + build + cargo 170 + fmt + clippy + check-doc-drift + `git diff --check` + runtime web; no click-test Tauri real (honesto).
 - **FASE 7** documentación: `docs/FORMATO-REPASOS.md` reescrito (monthly única, pasado inmutable, ring=10, mantenimiento, undone-target, formato intacto); skills `estructure`/`calidad-pruebas`/`verificacion-manual` sincronizadas; `check-doc-drift`.
 - Archivos tocados: `src-tauri/src/lib.rs`, `review_ring.rs`, `src/store/{review-progress,pomodoro,review-stats-web,pomodoro-web,progress-maintenance}.ts`, `src/editor/{review-stats,progress-maintenance,monthly-stats,review-ring}.ts`, `src/tauri/commands.ts`, `src/{desktop,mobile/review-app,i18n,style.css,index.html}`, `scripts/check-doc-drift.mjs`, `.agents/skills/*`, `docs/*`, `CONTRIBUTING.md`; `src/periodic-elements.{ts,test.ts}` eliminados.
-- Verificación y pendientes: ver registro en la checklist. No se hizo click-test en app Tauri real; no se afirma. No se commitea.
+- Verificación y pendientes: detalle en el anexo archival siguiente. No se hizo click-test en app Tauri real; no se afirma. No se commitea.
+
+### Anexo archival: checklist temporal de anillo 10 + estructura mensual
+
+El checklist temporal `CHECKLIST-ANILLO-10-ESTRUCTURA-MENSUAL.md`, que estuvo en la raíz
+durante las fases 4–7, se retira de la raíz y su registro queda aquí. El texto completo
+sigue recuperable en git: `git show 8ccc547:CHECKLIST-ANILLO-10-ESTRUCTURA-MENSUAL.md`.
+
+Estado real al cerrarlo (corrige el encabezado obsoleto que marcaba FASE 5–7 como
+pendiente, aunque el cuerpo ya las daba por completadas): FASE 0, 1, 2 (infra aditiva
+F2.2–F2.6; F2.1 conservado hasta el full-switch), 3, 4, 5, 6 y 7 — todas completadas
+y verificadas en código.
+
+Decisiones que quedan vigentes (detalle en `docs/FORMATO-REPASOS.md`):
+
+- Fuente única mensual `.sinnotas/progress/{reviews,focus}/<YYYY>/<MM>.txt`; pasado
+  inmutable; solo el mes actual se sobrescribe; sin archivos planos ni espejo
+  `mirrorMonthly`; el merge máximo ocurre al leer.
+- Ring de 10 entradas como fuente de undo/redo; `undone-target=(a)`: `undone` se
+  contabiliza en el mes actual y `applied` del pasado queda intacto; neto global
+  `max(0, Σapplied − Σundone)`.
+- Sin migración de datos de usuarios (versión sin liberar); formato `v1` intacto
+  (monthly solo cambia la ruta en disco).
+- Mantenimiento de Ajustes Desktop + Mobile: `detectProgressCorruption` /
+  `repairProgressFile` puros, con backup; regenera sintaxis, no recupera contadores
+  perdidos. `clearScope`/purge borran meses pasados, no los reescriben.
+- Eliminación total del átomo de progreso (FASE 5): panel de productividad = Pomodoro
+  + Actividad.
+
+Verificación registrada en su cierre (2026-12-04): `npx tsc --noEmit`, `npm test`
+(123 archivos / 1011 pruebas), `npm run build`, `cargo test ... --lib --locked`
+(170 pasadas, 1 ignorada), `cargo fmt --all -- --check`, `cargo clippy --locked
+-- -D warnings`, `node scripts/check-doc-drift.mjs` y `git diff --check`: todo en
+verde. Runtime verificado en web; **no** se hizo click-test en la app Tauri real,
+así que no se afirma.
+
+## Limpieza de código muerto (fases 1–2, 2026-12-04, diff sin commitear)
+
+Trazabilidad de la limpieza segura tras `6a16271`: raíz y temporales (fase 1) y
+backend Rust / frontera IPC (fase 2). No se cambió el comportamiento vigente.
+
+- **Raíz:** eliminados `.sinnotas/`, `bench_mobile.mjs`, `bench_simple.mjs` y el
+  checklist temporal `CHECKLIST-ANILLO-10-ESTRUCTURA-MENSUAL.md` (archivado arriba).
+- **Comandos Rust retirados** de `lib.rs` y `invoke_handler!`: `read_page`,
+  `read_page_revisions`, `pdf_unlink`, `cancel_legacy_review_logs`,
+  `save_focus_stats_monthly`, `append_focus_stats_monthly`,
+  `save_review_stats_monthly`, `append_review_stats_monthly`. Se conservan
+  `load_focus_stats_monthly`/`load_review_stats_monthly` (mantenimiento) y
+  `read_note_created_times` (Desktop). `pdf::unlink` sigue vivo dentro de
+  `pdf/storage.rs::delete_document`, por lo que no se borró.
+- **Frontera TS:** retirados los wrappers de cancelación y de las cuatro escrituras
+  mensuales de `src/tauri/commands.ts` y sus aserciones en `commands.test.ts`;
+  actualizados `Estructure.md`, `CONTRIBUTING.md` y `docs/FORMATO-REPASOS.md`.
+- **Helpers y tests:** eliminados `active_root_and_storage`, el helper de lectura
+  de revisiones fuera de tests, los helpers JSON legacy de repasos
+  (`merge_review_progress_json*`, `review_progress_cutoff_date`,
+  `progress_entry_is_recent`, `group_review_entries_by_month`, `valid_review_month`,
+  `months_back`, `recent_months`, `merge_index_months`, `months_of_year`,
+  `months_for_scope`, `current_year_month`) y los tests que solo los ejercitaban.
+  Se conserva `REVIEW_PROGRESS_MAX_BYTES` (tope de lectura en producción) y las
+  constantes `REVIEW_STATS_PATH`/`FOCUS_STATS_PATH` de Rust: siguen usándose en
+  `validate_progress_relative_path` y `progress_file_max_bytes`. Sí se retiraron
+  sus exports TS sin consumidor en `src/editor/{review-stats,pomodoro-stats}.ts`.
+- **Clippy:** corregidos los 4 avisos previos (`legacy_review_purge.rs::306`,
+  `repetition_index.rs::428` y dos tests de `lib.rs`); dos desaparecieron al borrar
+  los tests correspondientes.
+- **Verificación:** `npx tsc --noEmit`, `npm test` (124 archivos / 1023 pruebas),
+  `npm run build`, `cargo test --lib --locked` (162 pasadas, 1 ignorada),
+  `cargo fmt --all -- --check`, `cargo clippy --all-targets --locked -- -D warnings`,
+  `node scripts/check-doc-drift.mjs` y `git diff --check`: todo en verde.
+
+### Fase 3: TypeScript sin consumo en producción (diff sin commitear)
+
+- «Todas las páginas»: eliminados `src/views/all-pages-filters.ts` y
+  `src/views/all-pages-filters.test.ts`,
+  el tipo `AllPagesQuickFilterId`, la constante `ALL_PAGES_QUICK_FILTER_IDS`, el campo
+  `quickFilters` de `AllPagesViewConfig` y su normalización; `all-pages-view.ts` ya no
+  fuerza el array vacío. No hay regresión: los botones de filtros rápidos ya estaban retirados.
+- `store/export.ts`: solo queda `serializePageAsPlainText()` (con `plainTextBlocks`),
+  usado por `desktop.ts`. Eliminadas las exportaciones globales (`exportVaultAsMarkdownZip`,
+  `exportVaultAsMarkdown`, `exportVaultAsJson`, `exportVaultAsCsv`, `printVaultAsPdf`),
+  `safeCsvCell` y sus helpers; `export.test.ts` conserva las pruebas de texto plano.
+  Si se quiere recuperar la exportación global en la UI, se decide antes de reintroducirla.
+- `editor/monthly-stats.ts`: reducido a `filterDaysByMonth`; eliminados los helpers de
+  rutas/parseo/serialización y `monthKeyOf`, que solo usaba `monthly-stats.test.ts`.
+- `review-analytics.ts` / `review-heatmap.ts`: retiradas las variantes por eventos
+  (`buildReviewAnalytics`, `statsDayNet`, `buildReviewHeatmapYear`,
+  `buildReviewHeatmapQuipu`, `reviewHeatmapEntriesFromStats`) y sus tests dedicados;
+  se conservan las variante `*FromStats` / `*FromMonths` usadas por Desktop y Mobile.
+- Exports sin consumidor retirados: `setFlashcardLearnAheadMs` (`flashcardLearnAheadMs`
+  queda fijo en 0), `resetUpdateState` / `getUpdateState` / `isUpdateSupported`,
+  `isFlashcardsMode`, `requestReviewMode` / `requestDesktopEditor` (los tests usan
+  `requestMobileMode` / `requestDesktopMode`), `deckTitleKey` (y su `keyCache`) y
+  `joinEscapedFields`.
+- Verificación: `npx tsc --noEmit`, `npm test` (123 archivos / 1000 pruebas), tests
+  dirigidos de `commands`, `monthly-source`, `review-analytics` y `review-heatmap`,
+  y `node scripts/check-doc-drift.mjs`: todo en verde.
+  Documentación derivada actualizada en el mismo cambio (`Estructure.md`,
+  `calidad-pruebas`, `diseno-visual`, `vault-performance-guard`, `FORMATO-REPASOS.md`).
+
+### Fase 4: CSS muerto y tests acoplados (diff sin commitear)
+
+- `style.css`: retiradas todas las reglas de las 32 clases sin productor verificado
+  (barra/panel de productividad antiguo, filtros rápidos de «Todas las páginas»,
+  botón F16 de cambio a repaso y restos de sidebar, bóveda, imágenes, wikilinks,
+  menús, Kanban, snapshots, diálogos, oclusión, explorador, diarios, cloze y badges).
+  No se tocaron `.katex-display` ni clases interpoladas (`--bib-status`, `.handle-*`,
+  `.markdown-align-*`).
+- `mobile.css`: retiradas las 26 clases muertas (oclusión antigua, navegación/drawer
+  viejo, acentos sobrantes, filtros de tareas y `cycle-glow`) y el bloque
+  inaplicable `body.mobile-full-editor` (`.app-shell`, `.main-area`, `.workspace`,
+  `.mobile-editor-only`, `.sidebar-left`): esa superficie carga `style.css`, no `mobile.css`.
+- `src/mobile/pomodoro-layout.test.ts`: la aserción del borde apuntaba al selector
+  muerto `.mobile-pomodoro-row .mobile-task-filter`; ahora comprueba
+  `.mobile-pomodoro-row .mobile-secondary`, que es lo que genera `review-app.ts`.
+- Verificación: `npx tsc --noEmit`, `npm test` (123 archivos / 1000 pruebas),
+  `npm run build`, llaves equilibradas en ambas hojas, `node scripts/check-doc-drift.mjs`
+  y `git diff --check`: todo en verde. Sin commit.
+
+### Fase 5: i18n (diff sin commitear)
+
+- Añadidas al chino las 9 claves que solo existían en inglés
+  (`examinadas`, `Se examinaron`, `tarjetas, pero ninguna necesitaba cambios.`,
+  `Tarjetas procesadas:`, `Propiedades FSRS borradas de`, `tarjeta(s).`,
+  `todas las tarjetas`, `la tarjeta seleccionada`, `No hay tarjetas detectadas.`).
+  Las dos últimas no tenían consumidor y fueron retiradas en el mismo bloque con
+  el resto de claves huérfanas; las otras siete están vivas en `desktop.ts`.
+- Eliminadas 163 claves huérfanas de `englishBySpanish` y `chineseBySpanish` (filtros
+  rápidos de «Todas las páginas», interruptor del panel de productividad, átomo de
+  progreso, exportación global, textos del antiguo flujo de superficie, etc.).
+  Se conservaron dos claves largas del grafo que el test de cobertura lee del HTML
+  con espacios normalizados. Diccionarios balanceados: 1175/1175 entradas; sin
+  claves solo en un idioma.
+- Corregida en `canonicalSpanish()` la regla invertida de `^Nota "(.+)" creada$`:
+  devuelve la forma canónica en español, no `Page "…" created`.
+- Verificación: `npx tsc --noEmit`, `npm test` (123 archivos / 1000 pruebas),
+  tests de cobertura i18n, `npm run build`, `node scripts/check-doc-drift.mjs` y
+  `git diff --check`: todo en verde. Sin commit.

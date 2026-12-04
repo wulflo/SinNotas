@@ -424,8 +424,10 @@ mod tests {
     use super::*;
 
     fn sample() -> CardIndexFile {
-        let mut index = CardIndexFile::default();
-        index.vault_fingerprint = 99;
+        let mut index = CardIndexFile {
+            vault_fingerprint: 99,
+            ..Default::default()
+        };
         index.entries.insert(
             "fc-1".to_string(),
             CardIndexEntry {

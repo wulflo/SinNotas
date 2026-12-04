@@ -7,7 +7,6 @@
  */
 
 export const FOCUS_STATS_VERSION = 1;
-export const FOCUS_STATS_PATH = ".sinnotas/progress/focus-stats.txt";
 export const FOCUS_STATS_HEADER = `SINNOTAS-FOCUS-STATS:v${FOCUS_STATS_VERSION}`;
 export const FOCUS_STATS_MAX_BYTES = 5 * 1024 * 1024;
 export const FOCUS_STATS_MAX_LINES = 50_000;

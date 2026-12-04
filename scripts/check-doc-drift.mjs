@@ -53,6 +53,9 @@ const HISTORICAL = new Set([
   "mirrorMonthly",
   "periodic-elements.ts",
   "periodic-elements.test.ts",
+  // Eliminados en la limpieza de código muerto (fase 3).
+  "all-pages-filters.ts",
+  "all-pages-filters.test.ts",
   "#image-occlusion-viewport",
   ".is-review-occlusion",
   ".agents",

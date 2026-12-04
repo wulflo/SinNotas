@@ -42,7 +42,7 @@ git diff --check
 
 - `npx tsc --noEmit` detecta tipos e imports sin usar; no hace falta `knip`/`jscpd` (no están en `devDependencies` y requerirían red).
 - `cargo clippy --locked -- -D warnings` y `cargo fmt -- --check` si se tocó Rust (en CI, Rust fijado a 1.100.0).
-- Buscar comandos `#[tauri::command]` registrados en `invoke_handler` que ya no se llamen desde el frontend; y exportaciones TS que nadie importa tras el refactor. Revisar también los `invoke` directos que aún no usan `src/tauri/commands.ts` y los tests que quedaron huérfanos al borrar un helper (caso real: el antiguo `buildReviewHeatmap()` y sus tests desaparecieron; hoy los helpers son `buildReviewHeatmapYear()` y `buildReviewHeatmapQuipu()` en `src/views/review-heatmap.ts`).
+- Buscar comandos `#[tauri::command]` registrados en `invoke_handler` que ya no se llamen desde el frontend; y exportaciones TS que nadie importa tras el refactor. Revisar también los `invoke` directos que aún no usan `src/tauri/commands.ts` y los tests que quedaron huérfanos al borrar un helper (caso real: el antiguo `buildReviewHeatmap()` y sus tests desaparecieron; hoy los helpers son `buildReviewHeatmapYearFromStats()` y `buildReviewHeatmapQuipuFromMonths()` en `src/views/review-heatmap.ts`).
 - Revisar que no queden estilos CSS huérfanos introducidos por el cambio (buscar la clase en `src/`, `index.html` y las hojas de estilo; hoy solo `style.css`, `mobile.css`, `pdf.css` y `bibliography.css`).
 
 ## 3.5 Contrato del índice derivado de flashcards (Fase 7)

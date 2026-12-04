@@ -157,10 +157,6 @@ export function purgeLegacyReviewLogsCmd(): Promise<LegacyReviewPurgeResult> {
   return invoke<LegacyReviewPurgeResult>("purge_legacy_review_logs", {});
 }
 
-export function cancelLegacyReviewLogsCmd(): Promise<void> {
-  return invoke("cancel_legacy_review_logs", {});
-}
-
 export function readReviewStatsCmd(): Promise<string | null> {
   return invoke<string | null>("read_review_stats");
 }
@@ -255,32 +251,12 @@ export function repairReviewRingFileCmd(contents: string): Promise<void> {
   return invoke("repair_review_ring_file", { contents });
 }
 
-// ==================== F13: ESTRUCTURA MENSUAL (aditivo) ====================
+// ==================== ESTRUCTURA MENSUAL (solo carga puntual) ====================
 
 export function loadFocusStatsMonthlyCmd(year: number, month: number): Promise<string | null> {
   return invoke<string | null>("load_focus_stats_monthly", { year, month });
 }
 
-export function saveFocusStatsMonthlyCmd(year: number, month: number, contents: string): Promise<string> {
-  assertRequired({ contents }, ["contents"]);
-  return invoke<string>("save_focus_stats_monthly", { year, month, contents });
-}
-
-export function appendFocusStatsMonthlyCmd(year: number, month: number, line: string): Promise<string> {
-  assertRequired({ line }, ["line"]);
-  return invoke<string>("append_focus_stats_monthly", { year, month, line });
-}
-
 export function loadReviewStatsMonthlyCmd(year: number, month: number): Promise<string | null> {
   return invoke<string | null>("load_review_stats_monthly", { year, month });
-}
-
-export function saveReviewStatsMonthlyCmd(year: number, month: number, contents: string): Promise<string> {
-  assertRequired({ contents }, ["contents"]);
-  return invoke<string>("save_review_stats_monthly", { year, month, contents });
-}
-
-export function appendReviewStatsMonthlyCmd(year: number, month: number, line: string): Promise<string> {
-  assertRequired({ line }, ["line"]);
-  return invoke<string>("append_review_stats_monthly", { year, month, line });
 }

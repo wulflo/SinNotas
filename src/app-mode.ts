@@ -84,10 +84,6 @@ export function requestDesktopMode(
   writeSurfaceRequest({ review: false, fullEditor: true }, storage);
 }
 
-/** Alias históricos usados por el código de transición. */
-export const requestReviewMode = requestMobileMode;
-export const requestDesktopEditor = requestDesktopMode;
-
 export type MobileModule = "fullEditor" | "modeSwitch" | "documents" | "decks" | "fsrs" | "updates";
 export const MOBILE_MODULES_KEY = "sinnotas-mobile-modules";
 
@@ -185,8 +181,4 @@ export function resolveAppMode(environment: AppModeEnvironment = readEnvironment
   }
 
   return "desktop";
-}
-
-export function isFlashcardsMode(mode: AppMode): boolean {
-  return mode === "flashcards";
 }
