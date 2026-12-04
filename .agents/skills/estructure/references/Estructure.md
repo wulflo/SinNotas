@@ -4,11 +4,14 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.7.1 (`package.json`). **Reconstruido:** 2026-12-04.
+> **Versión del código indexada:** 0.7.2 (`package.json`). **Reconstruido:** 2026-12-04.
 > **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,
 > wrappers y helpers JSON legacy de tests; ver §13.2, §13.3 y §18); módulo compartido
-> de la imagen semilla (`services/seed-image.ts`, ver §3.4, §3.5, §12 y §18) y
-> correcciones del editor de nota Mobile (ver §14 y §18).
+> de la imagen semilla (`services/seed-image.ts`, ver §3.4, §3.5, §12 y §18),
+> correcciones del editor de nota Mobile (ver §14 y §18), MIME de progreso SAF y
+> borrado/renombrado de notas vía storage en Android (ver §5, §13.1 y §13.2), y
+> gate de interacción de «Mostrar respuesta» y sincronización desde disco al volver a
+> la app en Mobile (ver §14 y §18), y purga legacy restringida (ver §13.1 y §18).
 > Para mantener este índice y las skills a punto con el código, ver
 > `.agents/skills/mantenimiento-skills/references/SINCRONIZACION.md`.
 > **Convención importante:** este índice **no usa números de línea**. El código crece y las líneas
@@ -119,7 +122,7 @@ src/main.ts → src/app-mode.ts  — decide superficie
 | `src/app-mode.ts` | `resolveAppMode()`, `resolveSurfaceMode()`, `shouldUseMobileFullEditor()`, `readSurfaceRequest()`, `requestMobileMode()`, `requestDesktopMode()`. Claves `REVIEW_MODE_STORAGE_KEY`, `FULL_EDITOR_STORAGE_KEY`, `MOBILE_MODULES_KEY`. |
 | `src/boot-invariants.ts` | `shouldRenderEditorOnBoot()`, `needsEditorHydration()`. |
 | `src/splash.ts` | `hideAppSplash()`: oculta `#app-splash` con duración mínima y fade. |
-| `src/mobile/android-safe-area.ts` | `installAndroidSafeArea()`, `applyAndroidSafeArea()` para Android con editor completo. |
+| `src/mobile/android-safe-area.ts` | `installAndroidSafeArea()`, `applyAndroidSafeArea()` para Android con editor completo; `mobile/android-safe-area.test.ts` cubre el puente y el script `scripts/patch-android-safe-area.mjs` (marcador `SinNotasSafeArea v2`, sin `OnBackInvokedCallback`). `scripts/patch-android-documentfile.mjs` (test `mobile/android-fs-patch.test.ts`) añade `androidx.documentfile` al Gradle generado; ambos corren con `android:patch`. |
 | `vite.config.ts` | Define `__APP_MODE__` y reparte chunks (`katex`, `sanitizer`, `tauri-api`). |
 | `tsconfig.json` | Strict, `noUnusedLocals`, `noUnusedParameters`, `moduleResolution: bundler`, `noEmit`. |
 
@@ -598,7 +601,11 @@ generado por `review-app.ts`.
 `remote_image.rs`, `bibliography_lookup.rs` y `pdf/` son módulos publicados desde `lib.rs`.
 Los contratos de texto plano viven en `review_stats.rs`, `review_ring.rs`, `pomodoro_stats.rs`,
 `pomodoro_state.rs` y `escaped_fields.rs`. La purga destructiva única vive en
-`legacy_review_purge.rs`.
+`legacy_review_purge.rs` (su lista de borrado, `legacy_purge_deletion_paths()`, excluye
+`LEGACY_REVIEWS_SHARD_DIR` para no llevarse los `.txt` mensuales vigentes). En `lib.rs`,
+`progress_file_mime_type()` elige el MIME según la extensión del progreso (evita `.txt.json`
+en SAF) y `note_ops_delegate_to_storage()` decide si `delete_page`/`rename_page` se delegan
+al storage en bóvedas SAF.
 
 ### 13.2 Comandos `#[tauri::command]`
 
@@ -646,6 +653,14 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
   editor de tarjeta y editor de oclusión responsive (`.mobile-occlusion-editor`). Regresión del
   menú lateral: `src/mobile/sidebar-layout.test.ts` (diez secciones, sin `role="dialog"`, `aria-expanded`,
   una sola barra de scroll y breakpoints 480/720). F9 sustituye la prueba antigua drawer-layout.test por la nueva sidebar-layout.test.ts.
+- **Repaso Mobile — gate de interacción (C4)**: `review-actions.ts` → `isReviewActionBlockedByBusy()`
+   permite `menu`, `close-sidebar` y `reveal` mientras `busy` está activo; `bindEvents()` usa ese gate y
+   `reveal()` ya no se bloquea por `busy` ni `historyActionInFlight` (es visual, sin I/O). `rate()`
+   sigue marcando `busy` durante `savePage` + `reviewProgress.record()`. Test `mobile/review-actions.test.ts`.
+- **Sincronización Mobile al volver de otra app (C5)**: `syncFromDiskIfIdle()` no recarga si hay
+   `pageSheet` abierta o `vault.hasPendingWork()` (guardados diferidos/IPC); vierte los guardados
+   con `flushPendingFileOperations()` antes de `loadVault`. `closePageEditor()` también vierte los
+   cambios diferidos. `VaultStore.hasPendingWork()` expone ese estado. Test `mobile/disk-sync.test.ts`.
 - **F9 sidebar**: `.mobile-shell` reparte sidebar y contenido; `openSidebar()`/`closeSidebar(fromHistory)` con
   `aria-expanded`, retorno de foco, **sin título «Inicio»**, **scrim siempre activo** (pulsar fuera cierra), **`popstate` + `history.pushState`** (botón atrás cierra; `history.back()` al cerrar); `openSidebarSection()`/`closeSidebarSection()`/`renderSidebarSection()`; `parkMountedSheets()` devuelve al scrim Ajustes/Mazos/Retención antes de vaciar `[data-section-view-body]` (si no, el editor se destruye y la sección cae en Repaso);
   tokens `--mobile-sidebar-width`, `--mobile-sidebar-scrim`; sidebar **siempre off-canvas oculta** (nunca
@@ -790,9 +805,11 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Bullet con tabla y bloques `{{query}}` | [E][V][M] | `desktop.ts` → `syncBlockTableAlignment()` (añade `.block-row.has-table`); `flashcards-manager.ts` → `formatChildAnswerList()` marca `.flashcard-table-item` (básica/cloze/oclusión); `style.css` → `.block-row.has-table`, `.query-result-container` (`width:fit-content`, borde `--ls-accent`); `mobile.css` → viñeta `::before` con `left:-0.9em` (alineada con el marcador nativo) y tablas con `margin-left:0` (no centradas). Matriz en `flashcard-test-matrix.ts` → `tableCardsForVariant()` |
 | Pegado seguro | [E] | `paste-sanitizer.ts` → `sanitizePastedHtmlToMarkdown` |
 | FSRS y vencimientos | [E][V][M] | `fsrs.ts` → `computeDueDate`, `FSRSEngine`; `fsrs-settings.ts`; `flashcards-manager.ts` → `isDue` |
-| Historial de repasos | [E][S] | fuente mensual `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` + ring `review-ring.txt`; `review-progress.ts` → `ReviewProgressStore`. Purga única `legacy-review-purge.ts`. No JSON, no `SINNOTAS-REVIEW-LOG`, no migración. No plano, no espejo. Ring de 10. `.sinnotas/progress/focus|reviews/<YYYY>/<MM>.txt` (`monthly-stats.ts`, `loadFocusStatsMonthlyCmd`, `loadReviewStatsMonthlyCmd`, `load_focus_stats_monthly`, `load_review_stats_monthly`). |
+| Historial de repasos | [E][S] | fuente mensual `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` + ring `review-ring.txt`; `review-progress.ts` → `ReviewProgressStore`. Purga única `legacy-review-purge.ts` / `legacy_review_purge.rs` (solo los cuatro archivos legacy declarados; nunca el padre `reviews/` de los `.txt` mensuales). No JSON, no `SINNOTAS-REVIEW-LOG`, no migración. No plano, no espejo. Ring de 10. `.sinnotas/progress/focus|reviews/<YYYY>/<MM>.txt` (`monthly-stats.ts`, `loadFocusStatsMonthlyCmd`, `loadReviewStatsMonthlyCmd`, `load_focus_stats_monthly`, `load_review_stats_monthly`). |
 | Tarjetas: scan, cola, calificación | [V][M] | `flashcards-manager.ts` → `scanPages`, `appendDueCards`, `rate`; `flashcard-loader.ts` |
 | Recolector due-time | [V][M] | `appendDueCards`, `refreshDueFlashcardQueue`, `scheduleFlashcardDueRecheck`, `scheduleDueRecheck` |
+| «Mostrar respuesta» en Mobile | [M] | `review-actions.ts` → `isReviewActionBlockedByBusy` (revelar permitido con `busy`); `review-app.ts` → `bindEvents`, `reveal`; `mobile/review-actions.test.ts` |
+| Sincronización Mobile desde disco | [M][S] | `review-app.ts` → `syncFromDiskIfIdle`, `closePageEditor`; `vault.ts` → `hasPendingWork`, `flushPendingFileOperations`; `mobile/disk-sync.test.ts` |
 | Oclusión de imagen | [E][V][M] | `image-occlusion.ts` → `occlusionGroupKey`, `selectOcclusionMasks`, `occlusionFitScale`; `review-target.ts` |
 | Imagen semilla (arranque) | [S][M][R] | `services/seed-image.ts` → `SEED_IMAGE_URL`, `installSeedImage`, flag `sinnotas-seed-image-v1`; `desktop.ts` → `ensureSeedImage`, `review-app.ts` → `ensureMobileSeedImage`; test `seed-image.test.ts` y `scripts/check-seed-image-asset.mjs` en CI |
 | Editor de oclusión Desktop | [V] | `desktop.ts` → `openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport` |

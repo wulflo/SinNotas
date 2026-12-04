@@ -557,7 +557,7 @@ If you changed Android code, note that CI regenerates `src-tauri/gen/android` fr
 
 5. **Keep the PR up to date** with `master` and respond to review comments. CI must pass before merge.
 
-Do not bump the version, create release tags or edit release secrets as part of a normal pull request. Releases are handled separately by maintainers following [docs/RELEASE.md](docs/RELEASE.md). The current release is **v0.7.1** (see [CHANGELOG.md](CHANGELOG.md)); version numbers are kept in sync across `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `snapcraft.yaml`, and documented in `README.md`, `README.es.md`, `docs/SinNotas.md` and `CHANGELOG.md`.
+Do not bump the version, create release tags or edit release secrets as part of a normal pull request. Releases are handled separately by maintainers following [docs/RELEASE.md](docs/RELEASE.md). The current release is **v0.7.2** (see [CHANGELOG.md](CHANGELOG.md)); version numbers are kept in sync across `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `snapcraft.yaml`, and documented in `README.md`, `README.es.md`, `docs/SinNotas.md` and `CHANGELOG.md`.
 
 ---
 

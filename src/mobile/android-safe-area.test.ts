@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import {
   applyAndroidSafeArea,
@@ -89,5 +91,26 @@ describe("installAndroidSafeArea", () => {
     };
 
     expect(() => installAndroidSafeArea(win)()).not.toThrow();
+  });
+});
+
+describe("parche Android de safe area (API 33+)", () => {
+  const patch = readFileSync(
+    fileURLToPath(new URL("../../scripts/patch-android-safe-area.mjs", import.meta.url)),
+    "utf8"
+  );
+
+  it("usa el marcador v2 y rechaza el parche anterior", () => {
+    expect(patch).toContain('const PATCH_MARKER = "SinNotasSafeArea v2"');
+    expect(patch).toContain('const LEGACY_MARKER = "SinNotasSafeArea"');
+  });
+
+  it("protege las API posteriores a 33 y no activa OnBackInvokedCallback", () => {
+    expect(patch).toContain(
+      "if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {"
+    );
+    expect(patch).toContain("ViewCompat.setOnApplyWindowInsetsListener");
+    expect(patch).not.toContain("OnBackInvokedCallback");
+    expect(patch).not.toContain("enableOnBackInvokedCallback");
   });
 });

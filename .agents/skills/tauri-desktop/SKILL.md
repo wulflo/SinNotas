@@ -53,7 +53,7 @@ Propósito: que un cambio en la capa Tauri respete el modelo de permisos, el vau
 
 ## 8. Android / modo repaso
 
-- La APK usa `VITE_APP_MODE=flashcards` (o `TAURI_ENV_PLATFORM=android`). El safe-area se parchea con `scripts/patch-android-safe-area.mjs`.
+- La APK usa `VITE_APP_MODE=flashcards` (o `TAURI_ENV_PLATFORM=android`). El safe-area se parchea con `scripts/patch-android-safe-area.mjs` y la dependencia `androidx.documentfile:documentfile` que necesita `tauri-plugin-android-fs` para SAF con `scripts/patch-android-documentfile.mjs`; ambos corren con `npm run android:patch` tras `tauri android init`.
 - Cambios en el editor de escritorio no deberían alterar la vista de repaso; verificar ambos modos.
 - Permisos de Android se declaran aparte: revisar `capabilities/android.json` y el manifiesto generado.
 

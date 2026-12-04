@@ -182,6 +182,29 @@ fn should_skip_note(relative_path: &str) -> bool {
         || lower.split(['/', '\\']).any(|part| part == "..")
 }
 
+/// Rutas que la purga elimina de `.sinnotas/progress/`. Extraídas para poder
+/// verificar sin `AppHandle` que nunca alcanzan las stats mensuales vigentes.
+/// `LEGACY_REVIEWS_SHARD_DIR` NO se incluye: hoy es el padre de los `.txt`
+/// mensuales nuevos (`reviews/AAAA/MM.txt`) y borrarlo como directorio se
+/// llevaría por delante las estadísticas vigentes.
+fn legacy_purge_deletion_paths() -> &'static [&'static str] {
+    &[
+        LEGACY_REVIEWS_JSON_PATH,
+        LEGACY_REVIEWS_ORPHANS_PATH,
+        LEGACY_REVIEW_LOG_BACKUP_PATH,
+        LEGACY_REVIEWS_INDEX_BIN_PATH,
+    ]
+}
+
+async fn delete_legacy_progress_files(storage: &dyn VaultStorage) -> Result<Vec<String>, String> {
+    let mut deleted_files = Vec::new();
+    for path in legacy_purge_deletion_paths() {
+        storage.delete_progress_path(path).await?;
+        deleted_files.push((*path).to_string());
+    }
+    Ok(deleted_files)
+}
+
 pub async fn purge(
     app: AppHandle,
     storage: Arc<dyn VaultStorage>,
@@ -236,19 +259,11 @@ pub async fn purge(
         }
     }
 
-    let mut deleted_files = Vec::new();
-    if !cancelled {
-        for path in [
-            LEGACY_REVIEWS_SHARD_DIR,
-            LEGACY_REVIEWS_JSON_PATH,
-            LEGACY_REVIEWS_ORPHANS_PATH,
-            LEGACY_REVIEW_LOG_BACKUP_PATH,
-            LEGACY_REVIEWS_INDEX_BIN_PATH,
-        ] {
-            storage.delete_progress_path(path).await?;
-            deleted_files.push(path.to_string());
-        }
-    }
+    let deleted_files = if cancelled {
+        Vec::new()
+    } else {
+        delete_legacy_progress_files(storage.as_ref()).await?
+    };
 
     Ok(LegacyReviewPurgeResult {
         total_notes: total,
@@ -319,5 +334,52 @@ mod tests {
         assert!(LEGACY_REVIEWS_ORPHANS_PATH.ends_with("reviews-orphans.json"));
         assert!(LEGACY_REVIEW_LOG_BACKUP_PATH.ends_with("review-log-backup.json"));
         assert!(LEGACY_REVIEWS_INDEX_BIN_PATH.ends_with("reviews-index.bin"));
+    }
+
+    #[tokio::test]
+    async fn purge_deletion_list_preserves_current_monthly_review_stats() {
+        use std::fs;
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        use crate::FsStorage;
+
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "sinnotas-legacy-purge-test-{}-{unique}",
+            std::process::id()
+        ));
+        let monthly_dir = root.join(".sinnotas/progress/reviews/2026");
+        fs::create_dir_all(&monthly_dir).unwrap();
+        let monthly = monthly_dir.join("12.txt");
+        fs::write(&monthly, b"SINNOTAS-REVIEW-STATS:v1\n").unwrap();
+
+        let progress_dir = root.join(".sinnotas/progress");
+        let legacy_files = [
+            "reviews.json",
+            "reviews-orphans.json",
+            "review-log-backup.json",
+            "reviews-index.bin",
+        ];
+        for name in legacy_files {
+            fs::write(progress_dir.join(name), b"legacy").unwrap();
+        }
+
+        let storage = FsStorage::new(root.clone(), "fs".to_string(), "Demo".to_string());
+        delete_legacy_progress_files(&storage).await.unwrap();
+
+        for name in legacy_files {
+            assert!(
+                !progress_dir.join(name).exists(),
+                "legacy {name} debe borrarse"
+            );
+        }
+        assert!(
+            monthly.exists(),
+            "progress/reviews/2026/12.txt no debe borrarse con la purga legacy"
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -674,7 +674,11 @@ impl VaultStorage for SafStorage {
 
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String> {
         validate_progress_relative_path(relative_path)?;
-        self.write_file_truncating(relative_path, contents.as_bytes(), Some("application/json"))
+        self.write_file_truncating(
+            relative_path,
+            contents.as_bytes(),
+            Some(progress_file_mime_type(relative_path)),
+        )
     }
 
     async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
@@ -1517,6 +1521,19 @@ fn progress_file_max_bytes(relative_path: &str) -> usize {
         FOCUS_STATS_PATH => MAX_FOCUS_STATS_BYTES,
         POMODORO_STATE_PATH => MAX_POMODORO_STATE_BYTES,
         _ => REVIEW_PROGRESS_MAX_BYTES,
+    }
+}
+
+/// SAF deriva la extensión del MIME al crear documentos: un `.txt` creado con
+/// `application/json` se guarda como `<nombre>.txt.json` y el backend ya no lo
+/// encuentra, por lo que cada escritura genera otro duplicado numerado. Elegir
+/// el MIME según la extensión real mantiene el nombre que la lógica de progreso
+/// consulta (`.txt`) y deja `decks.json` con su MIME propio.
+fn progress_file_mime_type(relative_path: &str) -> &'static str {
+    if relative_path.ends_with(".json") {
+        "application/json"
+    } else {
+        "text/plain"
     }
 }
 
@@ -4600,12 +4617,24 @@ fn find_backlinks_page(
     Ok(paginate_backlinks(all, offset, limit))
 }
 
+/// Las bóvedas SAF no tienen raíz de filesystem: `active_root()` está vacío y
+/// `resolve_note_path()` falla al canonicalizar. En ese caso las operaciones de
+/// notas se delegan al storage, igual que `save_page` / `read_note`.
+fn note_ops_delegate_to_storage(storage_id: &str) -> bool {
+    storage_id == "saf"
+}
+
 #[tauri::command]
-fn delete_page(
+async fn delete_page(
     file_path: String,
     state: tauri::State<'_, ActiveVault>,
     cache_state: tauri::State<'_, VaultCacheState>,
 ) -> Result<(), String> {
+    let storage = active_storage(&state)?;
+    if note_ops_delegate_to_storage(storage.storage_id()) {
+        storage.delete_note(&file_path).await?;
+        return Ok(());
+    }
     let root = active_root(&state)?;
     let path = resolve_note_path(&root, &file_path)?;
     if path.exists() {
@@ -4690,12 +4719,17 @@ fn open_note_with_default_app() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn rename_page(
+async fn rename_page(
     old_path: String,
     new_path: String,
     state: tauri::State<'_, ActiveVault>,
     cache_state: tauri::State<'_, VaultCacheState>,
 ) -> Result<(), String> {
+    let storage = active_storage(&state)?;
+    if note_ops_delegate_to_storage(storage.storage_id()) {
+        storage.rename_note(&old_path, &new_path).await?;
+        return Ok(());
+    }
     let root = active_root(&state)?;
     let old_p = resolve_note_path(&root, &old_path)?;
     let new_p = resolve_note_path(&root, &new_path)?;
@@ -6930,6 +6964,31 @@ mod tests {
             progress_file_max_bytes(POMODORO_STATE_PATH),
             MAX_POMODORO_STATE_BYTES
         );
+    }
+
+    #[test]
+    fn progress_files_use_mime_matching_their_extension() {
+        for path in [
+            REVIEW_STATS_PATH,
+            REVIEW_RING_PATH,
+            FOCUS_STATS_PATH,
+            POMODORO_STATE_PATH,
+            ".sinnotas/progress/reviews/2026/12.txt",
+            ".sinnotas/progress/focus/2026/12.txt",
+        ] {
+            assert_eq!(progress_file_mime_type(path), "text/plain", "{path}");
+        }
+        assert_eq!(
+            progress_file_mime_type(FLASHCARD_DECKS_PATH),
+            "application/json"
+        );
+    }
+
+    #[test]
+    fn saf_note_ops_delegate_to_storage() {
+        assert!(note_ops_delegate_to_storage("saf"));
+        assert!(!note_ops_delegate_to_storage("fs"));
+        assert!(!note_ops_delegate_to_storage("local"));
     }
 
     #[test]

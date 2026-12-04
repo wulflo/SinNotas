@@ -57,6 +57,7 @@ import {
   renderNoteBlockHtml,
   replaceMobileNoteBlockText,
 } from "./note-block-render";
+import { isReviewActionBlockedByBusy } from "./review-actions";
 import { initialVaultPages, isSafVaultRoot, VaultStore } from "../store/vault";
 import {
   persistReviewSnapshotTransition,
@@ -1224,8 +1225,9 @@ class MobileReviewApp {
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]");
       if (!target) return;
       const action = target.dataset.action;
-      // El menú es navegación: debe abrir aunque la bóveda esté cargando.
-      if (this.busy && action !== "menu" && action !== "close-sidebar") return;
+      // Navegación y «Mostrar respuesta» siguen respondiendo durante la
+      // persistencia (revelar no hace I/O ni cambia el estado del repaso).
+      if (isReviewActionBlockedByBusy(action, this.busy)) return;
       if (action === "reveal") this.reveal();
       else if (action === "edit") this.openEditor();
       else if (action === "undo") {
@@ -1553,12 +1555,14 @@ class MobileReviewApp {
       document.hidden ||
       this.busy ||
       this.historyActionInFlight ||
-      this.diskSyncInFlight
+      this.diskSyncInFlight ||
+      this.vault.hasPendingWork()
     ) {
       return;
     }
     if (
       !this.refs.editor.hidden ||
+      !this.refs.pageSheet.hidden ||
       !this.refs.occlusionEditor.hidden ||
       !this.refs.notesSheet.hidden ||
       !this.refs.decksSheet.hidden ||
@@ -2374,7 +2378,8 @@ class MobileReviewApp {
   }
 
   private reveal(): void {
-    if (this.busy || this.historyActionInFlight) return;
+    // Revelar es visual: no escribe ni toca la cola, así que no debe descartarse
+    // mientras `rate` espera a `savePage`/`record` ni durante un undo/redo.
     const card = this.manager.getCurrentCard();
     if (!card || this.manager.isRevealed()) return;
     this.manager.reveal();
@@ -3249,6 +3254,9 @@ class MobileReviewApp {
 
   private closePageEditor(): void {
     this.refs.pageTitle.blur();
+    // La edición vive en un guardado diferido: vaciarlo al cerrar evita que un
+    // cambio de app inmediato recargue desde disco antes de que se escriba.
+    void this.vault.flushPendingFileOperations();
     this.refs.pageSheet.hidden = true;
     this.pageEditingId = null;
     this.pageImageSizes.clear();

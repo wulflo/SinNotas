@@ -4,13 +4,19 @@ Guía mínima para publicar una nueva versión sin fallos de CI.
 
 ## 1. Sincronizar la versión
 
-Antes de crear el tag, la versión debe coincidir en los cinco archivos:
+Antes de crear el tag, la versión debe coincidir en todos los sitios:
 
 - `package.json` → `"version"`
+- `package-lock.json` → `"version"` y `packages[""].version`
 - `src-tauri/tauri.conf.json` → `"version"`
 - `src-tauri/Cargo.toml` → `version`
 - `src-tauri/Cargo.lock` → entrada del paquete `sin-notas`
 - `snapcraft.yaml` → `version` (el Snap se publica con este número)
+- `packaging/flatpak/com.sinnotas.desktop.metainfo.xml` → `<release version="…">`
+- `src-tauri/src/remote_image.rs` → `USER_AGENT` (`SinNotas/X.Y.Z`)
+- `README.md`, `README.es.md`, `docs/SinNotas.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+  `docs/GUIA-DE-USO.md`, `docs/USER-GUIDE.md` y `.agents/skills/estructure/references/Estructure.md`
+  cuando citan la versión actual
 
 Después de cambiar `Cargo.toml`, regenerar el lock:
 
@@ -40,7 +46,7 @@ las dos arquitecturas de macOS antes de empaquetar.
 ## 3. Commit y tag
 
 ```bash
-git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock snapcraft.yaml packaging/flatpak/com.sinnotas.desktop.metainfo.xml README.md README.es.md CHANGELOG.md CONTRIBUTING.md docs/SinNotas.md docs/GUIA-DE-USO.md docs/USER-GUIDE.md src-tauri/src/remote_image.rs .agents/skills/estructure/references/Estructure.md
+git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock snapcraft.yaml packaging/flatpak/com.sinnotas.desktop.metainfo.xml README.md README.es.md CHANGELOG.md CONTRIBUTING.md docs/RELEASE.md docs/SinNotas.md docs/GUIA-DE-USO.md docs/USER-GUIDE.md src-tauri/src/remote_image.rs .agents/skills/estructure/references/Estructure.md
 git commit -m "chore: release vX.Y.Z"
 git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin master

@@ -1,10 +1,16 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.7.1 · **Fecha:** 2026-12-04
+**Versión:** 0.7.2 · **Fecha:** 2026-12-04
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.7.2
+
+- **Release v0.7.2:** versión alineada en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README/README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md`, `Estructure` y el chequeo de `release.yml`.
+- **Android SAF (C1–C8):** MIME correcto para progreso `.txt`, `delete_page`/`rename_page` delegados a `active_storage()`, `deletePage` con rollback, sincronización que no recarga con escrituras pendientes, purga legacy restringida a cuatro archivos, parche `androidx.documentfile`, «Mostrar respuesta» no pierde taps, Android 13+ revisado.
+- **Pomodoro:** `pomodoro-state.txt` sigue siendo estado actual de una línea; las estadísticas de foco son mensuales `.sinnotas/progress/focus/AAAA/MM.txt`.
 
 ## Cambios en 0.7.1
 
@@ -707,7 +713,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.1`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.2`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -719,12 +725,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.7.1"
-git tag -a v0.7.1 -m "v0.7.1"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.7.2"
+git tag -a v0.7.2 -m "v0.7.2"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.7.1
+git push origin v0.7.2
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -798,7 +804,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.7.1` (`versionCode 7001`)
+- Última release publicada: `0.7.2` (`versionCode 7002`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):
@@ -1072,3 +1078,115 @@ backend Rust / frontera IPC (fase 2). No se cambió el comportamiento vigente.
   vista Documentos en `en`/`zh` con el error de biblioteca en modo web
   («The document library could not be read…» / «无法读取文档库…»), sin cadenas
   españolas. Sin commit.
+
+### Skill `mobile` (diff sin commitear)
+
+- Nueva skill `.agents/skills/mobile/SKILL.md` para la superficie Android: SAF,
+  progreso `.txt`, `delete_page`/`rename_page`, botón «Mostrar respuesta»,
+  ediciones revertidas y compatibilidad API 33+ (Android 13). Registra los
+  hallazgos de la sesión de depuración con `adb`: MIME `application/json` al crear
+  progreso vía SAF, `canonicalize("")` en `delete_page`, y `busy` que descarta taps
+  de revelar. No cambia código de la app.
+- Actualizadas `mantenimiento-skills` (lista 14 skills) y
+  `mantenimiento-skills/references/SINCRONIZACION.md` (fila Mobile y lista de 14).
+  Sin commit.
+
+### Fase C1/C3 — Android SAF (diff sin commitear)
+
+- `src-tauri/src/lib.rs`: `progress_file_mime_type()` elige `text/plain` para progreso
+  `.txt` y `application/json` para `decks.json`, de modo que SAF ya no añade `.json` a
+  `review-ring.txt`, `reviews/AAAA/MM.txt`, `focus-stats.txt` ni `pomodoro-state.txt`.
+  Test `progress_files_use_mime_matching_their_extension`.
+- `delete_page` y `rename_page` son `async` y delegan a `active_storage()` en SAF
+  mediante `note_ops_delegate_to_storage()`; se mantiene la ruta local anterior.
+  `src/store/vault.ts:deletePage` reinserta la nota y sus revisiones si el IPC falla;
+  test en `src/store/vault.test.ts`.
+- `Estructure` (§13.1 y encabezado) y skill `mobile` actualizados. Verificación:
+  `cargo test --lib` 164/164, `npx vitest run src/store/vault.test.ts` 14/14,
+  `npx tsc --noEmit`, `node scripts/check-doc-drift.mjs`, `git diff --check`. Sin commit.
+
+### Fase C4 — «Mostrar respuesta» durante la persistencia (diff sin commitear)
+
+- Nuevo `src/mobile/review-actions.ts` con `isReviewActionBlockedByBusy()`: con
+  `busy=true` solo se bloquean las acciones que escriben; `menu`, `close-sidebar` y
+  `reveal` siguen respondiendo. `bindEvents()` usa ese helper y `reveal()` ya no mira
+  `busy` ni `historyActionInFlight` (revelar es visual, sin I/O). `rate()` mantiene
+  `busy` hasta terminar `savePage` + `reviewProgress.record()`.
+- Test `src/mobile/review-actions.test.ts`: cubre el gate y el cableado del handler y
+  del botón. `Estructure` §14 y §18 actualizados.
+- Verificación: `npx tsc --noEmit`, `npm test` 1042/1042 en 127 archivos,
+  `node scripts/check-doc-drift.mjs`, `git diff --check`. Sin commit; el APK no se
+  recompila hasta C9.
+
+### Fase C5 — ediciones que parecen revertirse (diff sin commitear)
+
+- Reproducción: `src/mobile/disk-sync.test.ts` fallaba en el código original porque
+  `syncFromDiskIfIdle()` no bloqueaba la recarga con el editor de nota (`pageSheet`)
+  abierto ni con guardados diferidos/IPC en vuelo, y `closePageEditor()` no vaciaba
+  esos guardados. `applySnapshot()` → `replaceVault()` descarta los guardados
+  pendientes, de ahí la apariencia de reversión al volver de otra app.
+- Arreglo: `VaultStore.hasPendingWork()` expone `pendingSaves`/`pendingFileOperations`;
+  `syncFromDiskIfIdle()` usa ese guard y `!refs.pageSheet.hidden`, y `closePageEditor()`
+  llama a `flushPendingFileOperations()`. El guardado explícito del editor ya usa
+  `savePage(page, true)` antes de cerrar, y `write_file_truncating` ya trunca y
+  actualiza el índice SAF (cubierto por `write_truncating_file_replaces_longer_content_exactly`).
+- Verificación: `npm test` 1048/1048 en 128 archivos, `npx tsc --noEmit`,
+  `node scripts/check-doc-drift.mjs`, `git diff --check`. Sin commit; sin APK nuevo
+  hasta C9.
+
+### Fase C6 — purga legacy segura (diff sin commitear)
+
+- Reproducción: test `purge_deletion_list_preserves_current_monthly_review_stats` fallaba
+  con el código original: `LEGACY_REVIEWS_SHARD_DIR` (`progress/reviews`) estaba en la
+  lista de borrados y `FsStorage::delete_progress_path()` hacía `remove_dir_all`,
+  eliminando `progress/reviews/2026/12.txt`.
+- Arreglo: `legacy_purge_deletion_paths()` solo devuelve los cuatro archivos legacy
+  declarados (`reviews.json`, `reviews-orphans.json`, `review-log-backup.json`,
+  `reviews-index.bin`); `purge()` delega en `delete_legacy_progress_files()`, extraído
+  para testear sin `AppHandle`. El directorio `reviews/` queda intacto. No se ejecutó
+  la purga en la bóveda del móvil.
+- Verificación: `cargo test --manifest-path src-tauri/Cargo.toml --lib` 165/165 (1
+  ignorado), `cargo fmt --check`, `git diff --check`. Sin commit; sin APK nuevo hasta C9.
+
+### Fase C7 — compatibilidad Android 13+ (API 33), revisión estática
+
+- `src-tauri/tauri.conf.json → bundle.android.minSdkVersion = 33` y
+  `src-tauri/gen/android/app/build.gradle.kts → minSdk = 33` (`compileSdk`/`targetSdk` 37).
+- `MainActivity.kt` generado conserva el marcador `SinNotasSafeArea v2` del parche
+  `scripts/patch-android-safe-area.mjs`; las API posteriores a 33 van por AndroidX
+  (`ViewCompat`, `WindowInsetsCompat`, `enableEdgeToEdge`) o están protegidas por
+  `WebViewFeature.isFeatureSupported(DOCUMENT_START_SCRIPT)`. No hay
+  `OnBackInvokedCallback` ni `android:enableOnBackInvokedCallback`: se mantiene el
+  botón Atrás por defecto (la sidebar ya usa `pushState`/`popstate` para cerrarse).
+- `src/mobile/android-safe-area.test.ts` añade 2 pruebas sobre el script del parche;
+  `npm test` 1050/1050 en 128 archivos, `npx tsc --noEmit`, `git diff --check`.
+  Quedan para el lote final del usuario: probar en API 33 real/emulador y comprobar
+  que el permiso SAF persiste tras reiniciar. Sin commit; sin APK nuevo hasta C9.
+
+### Cierre C8/C9 — verificación y APK final (diff sin commitear)
+
+- C8: índice `Estructure`, skill `mobile` y `mantenimiento-skills`/`SINCRONIZACION.md`
+  sincronizados con C1–C7; `node scripts/check-doc-drift.mjs` y `git diff --check` en verde.
+  Queda la decisión de commit (no autorizado; todo documentado como «sin commit»).
+- C9: `npx tsc --noEmit` limpio; `npm test` 1050/1050 en 128 archivos;
+  `cargo test --manifest-path src-tauri/Cargo.toml --lib` 165/165 (1 ignorado);
+  `npm run build` OK; build Android final con C1–C8 OK.
+- APK final: `/home/alonso/Descargas/sinnotas-debug.apk`, SHA256
+  `7c58320cf38e9e8c1b22f0460a3e23ef1aaedc2bf763b063a980b7f9bf4b8dd6`, 153 MB, arm64-v8a,
+  debug (minSdk 33). Sustituye al de 18:55. `adb devices` sin dispositivo:
+  instalación, matriz de repaso/edición, `logcat` y marcado `COMPLETADO` quedan en manos
+  del usuario.
+
+### Hallazgo en verificación móvil (C3): dependencia `documentfile` (diff sin commitear)
+
+- `adb logcat` en API 33 mostró varias veces
+  `E Tauri/Console: No se pudo delete markdown file mediante Tauri: Failed resolution of:
+  Landroidx/documentfile/provider/DocumentFile;` al borrar notas. La delegación SAF de C3
+  funciona (ya no aparece `El vault activo no está disponible.`), pero
+  `tauri-plugin-android-fs` 2.0.1 usa `DocumentFile` y su `build.gradle.kts` no declara
+  `androidx.documentfile:documentfile`.
+- Arreglo persistente: nuevo `scripts/patch-android-documentfile.mjs`, llamado por
+  `npm run android:patch` después del parche de safe area (mismo hook que usa CI).
+  Añade `implementation("androidx.documentfile:documentfile:1.0.1")` al bloque
+  `dependencies` del `build.gradle.kts` generado. Test `src/mobile/android-fs-patch.test.ts`.
+- Pendiente: recompilar el APK con este parche y repetir borrado/renombrado en el móvil.

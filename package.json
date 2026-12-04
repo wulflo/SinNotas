@@ -1,6 +1,6 @@
 {
   "name": "sin-notas",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +11,7 @@
     "build": "tsc && vite build",
     "build:store": "tauri build --no-bundle --config src-tauri/tauri.store.conf.json -- --no-default-features --features microsoft-store",
     "preview": "vite preview",
-    "android:patch": "node scripts/patch-android-safe-area.mjs",
+    "android:patch": "node scripts/patch-android-safe-area.mjs && node scripts/patch-android-documentfile.mjs",
     "android:icons": "node scripts/android-icons.mjs",
     "tauri": "tauri",
     "test": "vitest run",

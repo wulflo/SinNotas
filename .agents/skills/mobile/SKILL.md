@@ -1,0 +1,127 @@
+---
+name: Mobile Android
+description: Auditar y corregir la app Android de SinNotas (API 33+) cuando fallen el botón «Mostrar respuesta», los archivos de progreso .txt y el deshacer/rehacer, el borrado o renombrado de notas, o las ediciones que parecen revertirse. Usar al hablar de APK, móvil, bóveda SAF, `review-ring.txt`, `focus-stats.txt`, ediciones perdidas o compatibilidad con Android 13. No sustituye a `fsrs7-audit` (motor FSRS), `tauri-desktop` (configuración/IPC general) ni a `verificacion-manual` (matriz de pruebas).
+---
+
+# Mobile Android — SinNotas
+
+Propósito: revisar y reportar la superficie Mobile (`src/mobile/review-app.ts`) y su backend SAF/Tauri,
+y arreglar fallos **solo cuando el usuario lo pida explícitamente**. Toda afirmación debe apoyarse
+en código o en una captura `adb logcat` real.
+
+## 1. Reglas críticas (leer primero)
+
+1. **Un archivo de progreso `.txt` se escribe con MIME de texto.** En `SafStorage::write_progress_file`
+   (`src-tauri/src/lib.rs`) el MIME pasado a `new_file_with_contents` debe corresponder a la extensión
+   real. Pasar `Some("application/json")` hace que SAF añada `.json` al nombre del `.txt`; como el
+   índice no encuentra el archivo `.txt`, cada escritura genera copias numeradas con sufijo `.json`.
+   Nunca introducir formatos legacy (`.sinnotas/progress/reviews.json`, `SINNOTAS-REVIEW-LOG`) ni migrarlos.
+   Ojo con la purga legacy: `LEGACY_REVIEWS_SHARD_DIR = ".sinnotas/progress/reviews"` es hoy el padre de
+   los `.txt` nuevos; `FsStorage::delete_progress_path()` puede borrar el directorio entero y con él
+   las stats mensuales vigentes. La purga debe tocar solo los archivos legacy declarados.
+2. **En Android todas las operaciones de notas van por `active_storage()`.** `active_root()` devuelve un
+   `PathBuf` vacío en SAF (`lib.rs`, `root: PathBuf::new()`); cualquier comando que use
+   `active_root() + resolve_note_path()` falla con `El vault activo no está disponible.` al
+   `canonicalize("")`. `delete_page` y `rename_page` todavía tienen ese patrón: deben delegar en
+   `SafStorage::delete_note` / `rename_note`, como ya hacen `save_page` y `read_note`.
+3. **El estado `busy` es de persistencia, no de interacción.** `rate()` pone `busy=true` y dibuja la
+   tarjeta siguiente antes de terminar `savePage` + `reviewProgress.record()`; en Android esos `await`
+   son IPC/SAF y pueden durar. El handler de clicks y `reveal()` descartan el tap sin feedback, mientras
+   `setBusy()` no deshabilita el botón «Mostrar respuesta». No bloquear acciones puramente visuales
+   (revelar, menú) con el flag de persistencia; si se bloquea, deshabilitar el control y avisar.
+4. **Ninguna escritura puede parecer revertida.** Tras guardar, reverificar leyendo desde el storage
+   activo; `write_file_truncating` debe truncar de verdad y actualizar el índice SAF. Vigilar
+   `syncFromDiskIfIdle` (foco/visibilidad): si dispara una recarga durante una escritura en curso,
+   puede repintar el contenido anterior. No hacer rollback en memoria sin reescribir el archivo.
+5. **Compatibilidad mínima Android 13 (API 33).** `tauri.conf.json → bundle.android.minSdkVersion = 33`
+   y `gen/android/app/build.gradle.kts → minSdk = 33` son la base; `compileSdk`/`targetSdk` pueden ser
+   superiores, pero toda API posterior a 33 debe estar protegida. No subir `minSdk` ni activar
+   `OnBackInvokedCallback` sin decidir antes qué pasa con el botón Atrás. Mantener el parche de safe
+   area v2 (`npm run android:patch`) tras cada `tauri android init`.
+
+## 2. Mapa
+
+| Símbolo / ruta | Responsabilidad |
+| --- | --- |
+| `src/mobile/review-app.ts` — `bindEvents`, `reveal`, `rate`, `syncFromDiskIfIdle`, `setBusy`, `saveEditor`, `undo`/`redo` | Superficie Mobile: revealed, calificación, guardado y sincronización con disco |
+| `src/views/flashcards-manager.ts` — `reveal`, `isRevealed`, `rate`, `applyPageFilter`, `resetReviewQueue` | Estado en memoria de la cola y de la respuesta |
+| `src/store/vault.ts` — `savePage`, `deletePage`, `renamePage`, `enqueueFileOperation` | Cola de escrituras; quita la página del array **antes** del IPC |
+| `src/store/review-progress.ts` + `src/editor/review-ring.ts`, `review-stats.ts` | Ring de 10 y estadísticas; `record()` hace varias escrituras |
+| `src-tauri/src/lib.rs` — `VaultStorage`, `FsStorage`, `SafStorage`, `write_file_truncating`, `write_progress_file`, `active_root`, `active_storage`, `delete_page`, `rename_page` | Abstracción de almacenamiento; punto donde se originan los `.json` y el error de borrado |
+| `src-tauri/src/{review_ring,review_stats,pomodoro_stats,pomodoro_state}.rs` | Constantes `RELATIVE_PATH` de los `.txt` de progreso |
+| `scripts/patch-android-safe-area.mjs`, `scripts/patch-android-documentfile.mjs`, `src-tauri/gen/android/app/src/main/AndroidManifest.xml` | Puente de insets, dependencia SAF `androidx.documentfile` y configuración Android generada |
+| `src-tauri/tauri.conf.json` | `minSdkVersion`, CSP, recursos y bundle Android |
+
+## 3. Cómo diagnosticar con `adb`
+
+```bash
+export JAVA_HOME=/home/alonso/tools/jdk17
+export ANDROID_HOME=/home/alonso/android-sdk
+export NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+export VITE_APP_MODE=flashcards
+
+npm run tauri android build -- --apk --debug --target aarch64
+adb devices -l                      # debe decir "device", no "unauthorized"
+adb shell pm list packages | grep -i sinnotas
+adb logcat -c
+adb shell monkey -p com.sinnotas.desktop -c android.intent.category.LAUNCHER 1
+adb logcat -v threadtime | grep -iE ' [EWF] |Tauri/Console|sinnotas|FATAL|Exception'
+```
+
+Para inspeccionar la bóveda SAF (sustituir la ruta por la del usuario):
+
+```bash
+adb shell 'find "/sdcard/Documents/Archivos/Sin Notas/.sinnotas/progress" -type f | sort'
+adb shell 'run-as com.sinnotas.desktop sh -c "find .sinnotas -type f | sort"'
+```
+
+Señales de alarma: nombres `*.txt.json` o `*.txt (N).json`, ausencia de `review-ring.txt`,
+`E Tauri/Console: … El vault activo no está disponible.`, y `busy` que no libera tras calificar.
+
+## 4. Hallazgos registrados (2026-12-04; C1 corregido, pendiente de verificar en móvil)
+
+- **`.json` infinitos / sin undo-redo:** `SafStorage::write_progress_file` usaba
+  `Some("application/json")`, ya corregido mediante `progress_file_mime_type()`
+  (`.txt` → `text/plain`, `.json` → `application/json`). El proveedor SAF añade la extensión derivada del MIME, así que se crean
+  versiones con sufijo `.json` de `review-ring.txt`, `reviews/YYYY/MM.txt`, `focus-stats.txt` y
+  `pomodoro-state.txt` (+ duplicados numerados). En el dispositivo había 49 archivos con contenido válido
+  (`SINNOTAS-REVIEW-RING:v1`, `SINNOTAS-REVIEW-STATS:v1`) pero extensión errónea; los más recientes se
+  crearon durante la prueba. Las lecturas exigen la ruta exacta `.txt`, devuelven `None` y el ring queda
+  vacío: `canUndo()/canRedo()` son `false` y `commitUndo()/commitRedo()` escriben en archivos invisibles.
+- **Borrar nota:** `delete_page` → `active_root()` → `resolve_note_path()` → `canonicalize("")` →
+  `El vault activo no está disponible.`. Corregido con `note_ops_delegate_to_storage()`:
+  en SAF se delega a `SafStorage::delete_note` / `rename_note`; `vault.deletePage()` también restaura
+  la nota en memoria si el IPC falla. Antes las tareas desaparecían de la UI aunque el `.md`
+  permaneciera; ahora la nota se reinserta en su posición.
+- **«Mostrar respuesta»:** `rate()` activa `busy` y renderiza la tarjeta siguiente antes de
+  `savePage` + `record()`; el click y `reveal()` descartan el tap y el botón no se deshabilita. En web los
+  `await` son inmediatos; en Android SAF no. Factores secundarios: `historyActionInFlight` y
+  `syncFromDiskIfIdle` sobre eventos de foco/visibilidad.
+- **Android 13+:** `minSdk` ya es 33 en configuración y Gradle; verificar en el dispositivo que el
+  parche de safe area sigue aplicado (`SinNotasSafeArea v2` en `MainActivity.kt`) y que el permiso SAF
+  persiste tras reiniciar.
+- **Purga legacy (C6):** `legacy_purge_deletion_paths()` ya excluye
+  `.sinnotas/progress/reviews`; antes incluía el directorio y `FsStorage::delete_progress_path()`
+  hacía `remove_dir_all`, llevándose los `.txt` mensuales. Test
+  `purge_deletion_list_preserves_current_monthly_review_stats` con `reviews/2026/12.txt`.
+- **Borrado SAF en dispositivo (C3, hallazgo en logcat):** aunque `delete_page` ya delega en
+  `SafStorage::delete_note`, `tauri-plugin-android-fs` 2.0.1 necesita
+  `androidx.documentfile:documentfile` y no lo declara; sin él aparece
+  `Failed resolution of: Landroidx/documentfile/provider/DocumentFile;`.
+  `scripts/patch-android-documentfile.mjs` lo añade al Gradle generado vía `npm run android:patch`.
+
+## 5. Cierre
+
+Si se tocó código: `npx tsc --noEmit`, `npm test`, tests de Rust
+(`cargo test --manifest-path src-tauri/Cargo.toml --lib`), `npm run tauri android build -- --apk --debug
+--target aarch64`, instalación y reproducción en el móvil con `logcat`, más
+`node scripts/check-doc-drift.mjs` y `git diff --check`. Actualizar `Estructure` y las skills citadas en
+`mantenimiento-skills/references/SINCRONIZACION.md` en el mismo cambio.
+
+## 6. Relación con otras skills
+
+- `fsrs7-audit`: algoritmo, pesos y snapshots FSRS; esta skill no modifica el motor.
+- `tauri-desktop`: CSP, ACL, comandos e IPC generales; esta skill se centra en el flujo SAF/Mobile.
+- `verificacion-manual`: matriz de escritorio y comprobación visual; aquí el foco es `adb` y Android.
+- `mantenimiento-skills`: altas, bajas y sincronización de la propia skill.

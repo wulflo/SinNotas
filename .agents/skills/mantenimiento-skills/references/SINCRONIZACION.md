@@ -51,8 +51,8 @@ procedimiento de abajo, porque decidir qué símbolo documentar requiere entende
    | UI, CSS, controles, temas | §11 | `estilo-ui`, `diseno-visual`, `traducciones-ui` |
    | Textos visibles / ajustes | §11.1 | `traducciones-ui`, `guia-de-uso` |
    | Tauri, CSP, ACL, IPC, Android | §13 | `tauri-desktop`, `verificacion-manual` |
-   | Mobile (review-app, note editor) | §14 | `estilo-ui`, `diseno-visual`, `verificacion-manual`, `traducciones-ui` |
-   | Añadir/mover/retirar una skill | — | `mantenimiento-skills` (lista de las 13) |
+   | Mobile (review-app, note editor) | §14 | `mobile`, `estilo-ui`, `diseno-visual`, `verificacion-manual`, `traducciones-ui` |
+   | Añadir/mover/retirar una skill | — | `mantenimiento-skills` (lista de las 14) |
 
    En cada skill revisar: frontmatter (nombre + descripción con disparadores), enlaces y scripts,
    ejemplos contra el código actual y que la descripción prometa solo lo que el cuerpo cubre.

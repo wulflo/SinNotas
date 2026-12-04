@@ -962,6 +962,11 @@ export class VaultStore {
     await Promise.all([...new Set(this.pendingFileOperations.values())]);
   }
 
+  /** ¿Hay ediciones esperando a escribirse o IPC en vuelo? */
+  public hasPendingWork(): boolean {
+    return this.pendingSaves.size > 0 || this.pendingFileOperations.size > 0;
+  }
+
   /**
    * Actualiza el estado en memoria de inmediato y difiere la escritura a disco
    * (debounce por nota) para no guardar en cada tecla.
@@ -1090,6 +1095,7 @@ export class VaultStore {
 
     this.cancelPendingSave(pageId);
     const pageToDelete = this.pages[idx];
+    const cachedRevisions = this.revisionCache.get(pageToDelete.path);
     this.pages.splice(idx, 1);
     this.revisionCache.delete(pageToDelete.path);
     if (!isTauri()) this.flashcardIndex.removePage(pageToDelete.path);
@@ -1099,9 +1105,21 @@ export class VaultStore {
 
     if (isTauri()) {
       void this.enqueueFileOperation([pageToDelete.path], "delete markdown file", () =>
-        deletePageCmd(pageToDelete.path).then(() => {
-          this.markOwnWrite();
-        })
+        deletePageCmd(pageToDelete.path)
+          .catch((error: unknown) => {
+            // El borrado en memoria ya ocurrió: sin rollback las tareas y el
+            // filtro de flashcards dejan de ver la nota aunque el .md siga ahí.
+            this.pages.splice(Math.min(idx, this.pages.length), 0, pageToDelete);
+            if (cachedRevisions !== undefined) {
+              this.revisionCache.set(pageToDelete.path, cachedRevisions);
+            }
+            this.bumpMutationVersion();
+            this.persist();
+            throw error;
+          })
+          .then(() => {
+            this.markOwnWrite();
+          })
       );
     }
 

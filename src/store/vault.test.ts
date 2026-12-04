@@ -156,6 +156,19 @@ describe("VaultStore.scheduleSavePage — debounce por nota", () => {
     expect(saves).toHaveLength(1);
     expect(saves[0].blocks[0].content).toBe("guardado DIRECTO");
   });
+
+  it("hasPendingWork delata los guardados diferidos hasta que se escriben", async () => {
+    const vault = new VaultStore();
+    const target = page("a");
+    vault.replaceVault([target], "/vault", "Demo");
+    expect(vault.hasPendingWork()).toBe(false);
+
+    vault.scheduleSavePage(target);
+    expect(vault.hasPendingWork()).toBe(true);
+
+    await vault.flushPendingFileOperations();
+    expect(vault.hasPendingWork()).toBe(false);
+  });
 });
 
 describe("VaultStore LRU de bloques", () => {
@@ -357,5 +370,35 @@ describe("VaultStore.applyExternalDelta — la edición local gana", () => {
     expect(result).toEqual({ changed: [], added: [], removed: [] });
     expect(vault.getPages()[0].title).toBe("Nota a");
     expect(vault.getMutationVersion()).toBe(mutationBefore);
+  });
+});
+
+describe("VaultStore.deletePage — rollback en Tauri", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    invokeMock.mockReset();
+    invokeMock.mockRejectedValue(new Error("El vault activo no está disponible."));
+    runtime.tauri = true;
+  });
+
+  afterEach(() => {
+    runtime.tauri = false;
+    vi.clearAllMocks();
+  });
+
+  it("restituye la nota en memoria si delete_page falla", async () => {
+    const first = page("a", { path: "pages/A.md" });
+    const second = page("b", { path: "pages/B.md" });
+    const vault = new VaultStore();
+    vault.replaceVault([first, second], "/vault", "Demo");
+
+    expect(vault.deletePage("a")).toBe(true);
+    expect(vault.getPages().map((candidate) => candidate.id)).toEqual(["b"]);
+
+    await vi.waitFor(() => {
+      expect(vault.getPages().map((candidate) => candidate.id)).toEqual(["a", "b"]);
+    });
+    expect(vault.getPages()[0].title).toBe("Nota a");
+    expect(invokeMock).toHaveBeenCalledWith("delete_page", { filePath: "pages/A.md" });
   });
 });

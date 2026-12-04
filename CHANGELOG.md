@@ -35,6 +35,30 @@ existente: sustituyen al historial `SINNOTAS-REVIEW-LOG:v1` y al experimento
 - **D10 · Markdown sigue siendo la fuente de verdad** de tarjetas y FSRS. Los
   almacenes nuevos solo guardan estadísticas y ring; nunca texto de tarjeta.
 
+## [0.7.2] - 2026-12-04
+
+### Android / SAF
+
+- **Progreso `.txt` sin `.json` duplicados:** `progress_file_mime_type()` elige `text/plain`
+  para `.txt` y `application/json` para `.json`, evitando que SAF añada `.json`.
+- **Borrar/renombrar en SAF:** `delete_page` y `rename_page` delegan a `active_storage()`
+  en bóvedas SAF; `VaultStore.deletePage()` restaura la nota y sus revisiones si el IPC falla.
+- **«Páginas y diarios» no revierten:** `syncFromDiskIfIdle()` no recarga con `pageSheet`
+  abierto ni con guardados pendientes; `closePageEditor()` vierte los guardados diferidos.
+- **«Mostrar respuesta» sin taps perdidos:** `isReviewActionBlockedByBusy()` permite `reveal`
+  durante persistencia; `reveal()` no se bloquea por `historyActionInFlight`.
+- **Purga legacy segura:** `legacy_purge_deletion_paths()` solo borra los cuatro archivos
+  legacy declarados, nunca `progress/reviews/` ni los `.txt` mensuales.
+- **Android 13+ / SAF:** parche `scripts/patch-android-documentfile.mjs` añade
+  `androidx.documentfile:documentfile:1.0.1`; safe area v2 sin `OnBackInvokedCallback`.
+
+### Release
+
+- Versión alineada a **0.7.2** en `package.json`, `package-lock.json`, `tauri.conf.json`,
+  `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README,
+  README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md`, `Estructure` y
+  `release.yml` (también comprueba `package-lock.json`).
+
 ## [0.7.1] - 2026-12-04
 
 ### Correcciones
