@@ -162,6 +162,8 @@ Android the full editor keeps the same behavior.
 
 - Select text and use the format menu: bold, italic, underline, strikethrough,
   highlight, code and colors.
+- The bullet context menu applies H1–H6 under **Heading** and removes them with
+  **Remove heading**. **Clear formatting** also removes the heading.
 - **Ctrl/Cmd + B**, **I** and **U** apply bold, italic and underline.
 - Links between notes are written as `[[Note title]]`.
 - `#tag` labels appear as a pill using the accent color.

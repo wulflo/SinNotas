@@ -160,6 +160,9 @@ En Android el editor completo mantiene el mismo comportamiento.
 
 - Selecciona texto y usa el menú de formato: negrita, cursiva, subrayado,
   tachado, resaltado, código y colores.
+- El menú contextual del bullet aplica H1–H6 desde **Encabezado / Heading** y
+  los quita con **Quitar encabezado**. **Limpiar formato** también quita el
+  encabezado.
 - **Ctrl/Cmd + B**, **I** y **U** aplican negrita, cursiva y subrayado.
 - Los enlaces entre notas se escriben como `[[Título de la nota]]`.
 - Las etiquetas `#tema` se muestran como una píldora con el color de acento.

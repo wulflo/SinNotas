@@ -61,10 +61,27 @@ existente: sustituyen al historial `SINNOTAS-REVIEW-LOG:v1` y al experimento
 - Tests en `pomodoro.test.ts` y `pomodoro-web.test.ts`; no cambia el contrato
   mensual ni `parseFocusStats`/`serializeFocusStats`. Guías ES/EN actualizadas.
 
+### Pomodoro: reloj estable en Desktop y Mobile
+
+- El reloj muestra `HH:MM:SS` con segundos enteros; antes podía dejar ver
+  decimales (`04:58.99599999999998`). Helper `formatPomodoroClock()` compartido
+  por las dos superficies.
+- El heartbeat de cada 5 s, la pausa/reanudación y el cambio de dueño guardan
+  los segundos restantes reales: la cuenta ya no vuelve de `24:55` a `25:00`.
+  Se escriben enteros para no corromper `pomodoro-state.txt`.
+- La recolección de fases completadas y el log mensual de foco no cambian: hay
+  un test que simula heartbeats y comprueba `completedSessions` en el texto.
+- `docs/FORMATO-POMODORO.md` aclara que `remainingSeconds` es un entero.
+
+### Editor: quitar encabezados
+
+- Nueva opción **Quitar encabezado** en el submenú **Encabezado / Heading** del
+  menú contextual; **Limpiar formato** también elimina la propiedad `heading::`.
+- Traducciones es/en/zh y guías de usuario actualizadas.
+
 ### Verificación
 
-- `npm test` 1027/1027; `npx tsc --noEmit`; `npm run build`;
-  `VITE_APP_MODE=flashcards npm run build`; `node scripts/check-doc-drift.mjs`
+- `npm test` 1033/1033; `npx tsc --noEmit`; `node scripts/check-doc-drift.mjs`
   sin desvío; `git diff --check`. Revisado en web Desktop y Mobile; pendiente
   la comprobación nativa en Tauri.
 

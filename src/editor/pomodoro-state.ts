@@ -216,6 +216,20 @@ export function pomodoroRemainingSeconds(state: PomodoroState, now = Date.now())
 }
 
 /**
+ * Reloj de la fase en `HH:MM:SS`, sin decimales, compartido por Desktop y
+ * Mobile. En cuenta atrás redondea al alza para no mostrar `00:00:00` antes de
+ * que acabe la fase; en cuenta ascendente muestra el segundo completado.
+ */
+export function formatPomodoroClock(seconds: number, countUp = false): string {
+  const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const wholeSeconds = countUp ? Math.floor(safe) : Math.ceil(safe);
+  const hours = Math.floor(wholeSeconds / 3600);
+  const minutes = Math.floor((wholeSeconds % 3600) / 60);
+  const secs = wholeSeconds % 60;
+  return [hours, minutes, secs].map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+/**
  * Progreso 0–1 de la fase actual. En `running` descuenta el tiempo transcurrido
  * desde el heartbeat; un heartbeat viejo cuenta como idle (0).
  */

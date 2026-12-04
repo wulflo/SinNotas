@@ -18,6 +18,7 @@ import {
   emptyPomodoroState,
   parsePomodoroState,
   pomodoroProgress,
+  pomodoroRemainingSeconds,
   serializePomodoroState,
   type PomodoroState,
 } from "../editor/pomodoro-state";
@@ -244,6 +245,18 @@ export class PomodoroStore {
     return this.state;
   }
 
+  /**
+   * Segundos restantes en el instante del escrito, antes de mover el heartbeat.
+   * Guardar el `remainingSeconds` viejo al refrescar el heartbeat hacía que el
+   * reloj volviera al inicio cada 5 s (y al pausar/reanudar).
+   */
+  private remainingAt(now: Date): number {
+    const remaining = pomodoroRemainingSeconds(this.state, now.getTime());
+    // `pomodoro-state.txt` solo admite enteros y el reloj muestra segundos
+    // completos: ceil conserva la cuenta visible sin perder ni ganar un tick.
+    return Math.ceil(remaining);
+  }
+
   /** F8.1: inicia/reinicia una fase; este dispositivo toma ownership. */
   public async startPomodoro(
     phase: PomodoroState["phase"] = "focus",
@@ -265,14 +278,16 @@ export class PomodoroStore {
     });
   }
 
-  /** F8.1: pausa; conserva `remainingSeconds`. */
+  /** F8.1: pausa; conserva los segundos restantes calculados hasta ahora. */
   public async pausePomodoro(now = new Date()): Promise<PomodoroState> {
     const iso = now.toISOString();
+    const remaining = this.remainingAt(now);
     return this.saveState({
       ...this.state,
       updatedAt: iso,
       deviceId: this.deviceId,
       status: "paused",
+      remainingSeconds: remaining,
       heartbeatAt: iso,
     });
   }
@@ -280,6 +295,7 @@ export class PomodoroStore {
   /** F8.1: reanuda; este dispositivo puede tomar control al pulsar iniciar/pausar. */
   public async resumePomodoro(now = new Date()): Promise<PomodoroState> {
     const iso = now.toISOString();
+    const remaining = this.remainingAt(now);
     return this.saveState({
       ...this.state,
       updatedAt: iso,
@@ -287,6 +303,7 @@ export class PomodoroStore {
       ownerDeviceId: this.deviceId,
       status: "running",
       startedAt: iso,
+      remainingSeconds: remaining,
       heartbeatAt: iso,
     });
   }
@@ -313,11 +330,13 @@ export class PomodoroStore {
   /** F8.4: Mobile puede tomar el control al pulsar iniciar/pausar. */
   public async takePomodoroOwnership(now = new Date()): Promise<PomodoroState> {
     const iso = now.toISOString();
+    const remaining = this.remainingAt(now);
     return this.saveState({
       ...this.state,
       updatedAt: iso,
       deviceId: this.deviceId,
       ownerDeviceId: this.deviceId,
+      remainingSeconds: remaining,
       heartbeatAt: iso,
     });
   }
@@ -326,7 +345,13 @@ export class PomodoroStore {
   public async heartbeat(now = new Date()): Promise<PomodoroState> {
     if (this.state.ownerDeviceId && this.state.ownerDeviceId !== this.deviceId) return this.state;
     const iso = now.toISOString();
-    return this.saveState({ ...this.state, updatedAt: iso, heartbeatAt: iso });
+    const remaining = this.remainingAt(now);
+    return this.saveState({
+      ...this.state,
+      updatedAt: iso,
+      remainingSeconds: remaining,
+      heartbeatAt: iso,
+    });
   }
 
   private isOwner(): boolean {

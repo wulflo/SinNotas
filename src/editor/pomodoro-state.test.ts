@@ -3,6 +3,7 @@ import {
   POMODORO_STALE_MS,
   POMODORO_STATE_HEADER,
   emptyPomodoroState,
+  formatPomodoroClock,
   mergePomodoroState,
   parsePomodoroState,
   pomodoroProgress,
@@ -106,6 +107,16 @@ describe("pomodoro-state", () => {
     const running = state({ remainingSeconds: 1250 });
     const later = nowOf(running) + 300_000;
     expect(pomodoroProgress(running, later)).toBeCloseTo((1500 - 950) / 1500, 6);
+  });
+
+  it("muestra el reloj en HH:MM:SS sin decimales", () => {
+    expect(formatPomodoroClock(1500)).toBe("00:25:00");
+    expect(formatPomodoroClock(298.99599999999998)).toBe("00:04:59");
+    expect(formatPomodoroClock(0.2)).toBe("00:00:01");
+    expect(formatPomodoroClock(3661)).toBe("01:01:01");
+    expect(formatPomodoroClock(-5)).toBe("00:00:00");
+    expect(formatPomodoroClock(Number.NaN)).toBe("00:00:00");
+    expect(formatPomodoroClock(298.99599999999998, true)).toBe("00:04:58");
   });
 
   it("rechaza cabecera, número de campos y valores inválidos", () => {

@@ -293,7 +293,7 @@ import { renderStatsChart } from "./views/stats-chart";
 import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
 import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
 import { pomodoroHeadbarState } from "./views/pomodoro-headbar";
-import { pomodoroRemainingSeconds, type PomodoroState } from "./editor/pomodoro-state";
+import { formatPomodoroClock, pomodoroRemainingSeconds, type PomodoroState } from "./editor/pomodoro-state";
 import {
   FocusCommitTracker,
   FOCUS_SAVE_MODE_STORAGE_KEY,
@@ -9839,11 +9839,11 @@ function setBlockProperty(blockId: string, propertyName: string, value: string |
   node.content = `${text}${retained.length ? `\n${retained.join("\n")}` : ""}`;
 }
 
-function applyHeading(blockId: string, level: number, page: PageData = findPageForBlock(blockId) || currentPage): void {
+function applyHeading(blockId: string, level: number | null, page: PageData = findPageForBlock(blockId) || currentPage): void {
   const targets = selectedBulletIds.length > 1 && selectedBulletIds.includes(blockId)
     ? selectedBulletIds
     : [blockId];
-  targets.forEach((targetId) => setBlockProperty(targetId, "heading", `H${level}`, page));
+  targets.forEach((targetId) => setBlockProperty(targetId, "heading", level === null ? null : `H${level}`, page));
   const location = findNodeLocation(page.blocks, blockId);
   if (location) {
     cursorState = {
@@ -12589,10 +12589,18 @@ document.getElementById("ctx-clear-format")?.addEventListener("click", () => {
       range.start,
       range.end
     ));
+    // «Limpiar formato» también quita el encabezado: es una propiedad del
+    // bloque, no formato inline, y antes sobrevivía a esta acción.
+    setBlockProperty(targetId, "heading", null, page);
   });
   vault.savePage(page);
   renderBlocksTree();
   hideAllContextMenus();
+});
+
+document.getElementById("ctx-clear-heading")?.addEventListener("click", () => {
+  if (!contextTargetBlockId) return;
+  applyHeading(contextTargetBlockId, null);
 });
 
 // Move Up
@@ -14203,9 +14211,7 @@ function renderPomodoro(): void {
   const elapsedSeconds = Math.max(0, Math.min(totalSeconds, totalSeconds - remaining));
   const progress = elapsedSeconds / totalSeconds;
   const displayedSeconds = pomodoroCountUp ? elapsedSeconds : remaining;
-  const minutes = Math.floor(displayedSeconds / 60);
-  const seconds = displayedSeconds % 60;
-  const timeString = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  const timeString = formatPomodoroClock(displayedSeconds, pomodoroCountUp);
   pomodoroClockValue.textContent = timeString;
   pomodoroClock.style.setProperty("--pomodoro-progress", String(progress * 100));
   renderPomodoroBeads(pomodoroBeads, progress);

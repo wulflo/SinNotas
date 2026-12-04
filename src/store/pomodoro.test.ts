@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyPomodoroState, pomodoroProgress, POMODORO_STALE_MS } from "../editor/pomodoro-state";
+import {
+  emptyPomodoroState,
+  pomodoroProgress,
+  pomodoroRemainingSeconds,
+  POMODORO_STALE_MS,
+} from "../editor/pomodoro-state";
+import { parseFocusStats, serializeFocusStats } from "../editor/pomodoro-stats";
 import {
   FocusCommitTracker,
   FOCUS_SAVE_MODE_STORAGE_KEY,
@@ -109,6 +115,106 @@ describe("PomodoroStore en modo web", () => {
     await desktop.loadPomodoro(true);
     expect(desktop.getPomodoroState().status).toBe("running");
     expect(desktop.getPomodoroState().ownerDeviceId).toBe("dev-b");
+  });
+
+  it("el heartbeat no reinicia la cuenta atrás", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0));
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.loadPomodoro();
+    await store.startPomodoro("focus", 1500);
+
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 5));
+    await store.heartbeat();
+
+    expect(pomodoroRemainingSeconds(store.getState())).toBe(1495);
+    expect(store.getState().remainingSeconds).toBe(1495);
+  });
+
+  it("el heartbeat escribe segundos enteros aunque haya milisegundos", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0, 300));
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.loadPomodoro();
+    await store.startPomodoro("focus", 1500);
+
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 5, 700));
+    const heartbeat = await store.heartbeat();
+
+    expect(heartbeat.remainingSeconds).toBe(1495);
+    const reread = new PomodoroStore(ROOT, "dev-a");
+    await reread.loadPomodoro(true);
+    expect(reread.getState().remainingSeconds).toBe(1495);
+  });
+
+  it("pausar y reanudar conserva los segundos restantes", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0));
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.loadPomodoro();
+    await store.startPomodoro("focus", 1500);
+
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 5));
+    await store.pausePomodoro();
+    expect(store.getState().remainingSeconds).toBe(1495);
+
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 12));
+    await store.resumePomodoro();
+    expect(pomodoroRemainingSeconds(store.getState())).toBe(1495);
+  });
+
+  it("las fases completadas siguen registrándose en el log de foco tras heartbeats", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0, 250));
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.loadPomodoro();
+    await store.startPomodoro("focus", 1500);
+
+    // Desktop y Mobile escriben heartbeat cada 5 ticks de 1 s.
+    for (let tick = 1; tick <= 6; tick++) {
+      vi.setSystemTime(new Date(2026, 11, 3, 9, 0, tick * 5, 250));
+      await store.heartbeat();
+    }
+    expect(pomodoroRemainingSeconds(store.getState())).toBe(1470);
+
+    // La fase acaba: el owner escribe segundos y sesión completada, y prepara el descanso.
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 25, 0, 250));
+    await store.recordFocusSeconds(1500);
+    await store.recordCompletedSession();
+    const iso = new Date().toISOString();
+    const nextPhase = await store.saveState({
+      ...store.getState(),
+      phase: "short-break",
+      status: "running",
+      startedAt: iso,
+      heartbeatAt: iso,
+      durationSeconds: 300,
+      remainingSeconds: 300,
+    });
+
+    const text = serializeFocusStats(store.getStats());
+    const parsed = parseFocusStats(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.stats.days[0].completedSessions).toBe(1);
+    expect(parsed.stats.days[0].focusSeconds).toBe(1500);
+    expect(nextPhase.phase).toBe("short-break");
+    expect(pomodoroRemainingSeconds(nextPhase)).toBe(300);
+  });
+
+  it("tomar el control no reinicia la cuenta del dispositivo que repasaba", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 0));
+    const owner = new PomodoroStore(ROOT, "dev-a");
+    await owner.loadPomodoro();
+    await owner.startPomodoro("focus", 1500);
+    const mobile = new PomodoroStore(ROOT, "dev-b");
+    await mobile.loadPomodoro();
+
+    vi.setSystemTime(new Date(2026, 11, 3, 9, 0, 5));
+    await mobile.takePomodoroOwnership();
+    await mobile.loadPomodoro(true);
+    expect(pomodoroRemainingSeconds(mobile.getPomodoroState())).toBe(1495);
   });
 
   it("F8.8: heartbeat viejo → idle al leer el estado compartido", async () => {

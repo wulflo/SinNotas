@@ -30,7 +30,7 @@ import { buildReviewAnalyticsFromStats, statsReferenceForYear } from "../views/r
 import { renderStatsChart } from "../views/stats-chart";
 import { loadFlashcardsFromIndex } from "../views/flashcard-index-loader";
 import { buildPomodoroBeads, renderPomodoroBeads } from "../views/pomodoro-beads";
-import { pomodoroProgress, pomodoroRemainingSeconds, type PomodoroState } from "../editor/pomodoro-state";
+import { formatPomodoroClock, pomodoroProgress, pomodoroRemainingSeconds, type PomodoroState } from "../editor/pomodoro-state";
 import {
   appendOcclusionMasks,
   assignOcclusionGroupIds,
@@ -3750,9 +3750,7 @@ class MobileReviewApp {
     const progress = pomodoroProgress(state);
     const elapsed = Math.max(0, Math.min(total, total - remaining));
     const displayed = this.pomodoroCountUp ? elapsed : remaining;
-    const minutes = Math.floor(displayed / 60);
-    const seconds = displayed % 60;
-    const time = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    const time = formatPomodoroClock(displayed, this.pomodoroCountUp);
 
     const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
     if (clock) {

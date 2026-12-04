@@ -64,7 +64,7 @@ Campos en orden:
 | `status` | `idle`, `running` o `paused`. |
 | `startedAt` | ISO del inicio; vacío cuando está `idle`. |
 | `durationSeconds` | Duración total de la fase. |
-| `remainingSeconds` | Restante en el momento del heartbeat. |
+| `remainingSeconds` | Restante entero (segundos completos) en el momento del heartbeat. |
 | `sessionIndex` | Índice de la sesión. |
 | `heartbeatAt` | Último latido ISO. |
 
