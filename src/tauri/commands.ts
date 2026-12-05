@@ -213,13 +213,19 @@ export function writePomodoroStateCmd(contents: string): Promise<string> {
   return invoke<string>("write_pomodoro_state", { contents });
 }
 
-export function readFlashcardDecksCmd(): Promise<string | null> {
-  return invoke<string | null>("read_flashcard_decks");
+/** Archivo interno de mazos: ruta relativa validada por Rust + contenido. */
+export interface FlashcardDeckFilePayload {
+  path: string;
+  contents: string;
 }
 
-export function writeFlashcardDecksCmd(contents: string): Promise<void> {
-  assertRequired({ contents }, ["contents"]);
-  return invoke("write_flashcard_decks", { contents });
+export function readFlashcardDeckFilesCmd(): Promise<FlashcardDeckFilePayload[]> {
+  return invoke<FlashcardDeckFilePayload[]>("read_flashcard_deck_files");
+}
+
+export function writeFlashcardDeckFileCmd(deckId: string, contents: string): Promise<void> {
+  assertRequired({ deckId, contents }, ["deckId", "contents"]);
+  return invoke("write_flashcard_deck_file", { deckId, contents });
 }
 
 /** Ventana de IDs del índice derivado (Fase 7); nunca trae tarjetas completas. */

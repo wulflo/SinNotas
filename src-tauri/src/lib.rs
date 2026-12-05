@@ -9,7 +9,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process;
 use std::sync::{
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
     Arc, Mutex, OnceLock, RwLock,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -112,6 +112,10 @@ pub trait VaultStorage: Send + Sync {
     /// `base` está restringido a `focus`/`reviews`; el backend filtra con
     /// `is_valid_monthly_progress_path` antes de devolver cualquier ruta.
     async fn list_progress_files(&self, base: &str) -> Result<Vec<String>, String>;
+
+    /// Lista archivos de un directorio interno fijo bajo `.sinnotas/`
+    /// (hoy solo `.sinnotas/flashcards`, con los mazos por archivo).
+    async fn list_internal_files(&self, relative_dir: &str) -> Result<Vec<String>, String>;
 
     /// Resuelve una ruta de imagen (no requiere extensión .md)
     fn resolve_image(&self, relative_path: &str) -> Result<PathBuf, String>;
@@ -331,6 +335,33 @@ impl VaultStorage for FsStorage {
                     files.push(relative);
                 }
             }
+        }
+        files.sort();
+        Ok(files)
+    }
+
+    async fn list_internal_files(&self, relative_dir: &str) -> Result<Vec<String>, String> {
+        if relative_dir != FLASHCARD_DECKS_DIR {
+            return Err("El directorio interno no es válido.".to_string());
+        }
+        let root = resolve_vault_path(&self.root, relative_dir)?;
+        if !root.exists() {
+            return Ok(Vec::new());
+        }
+        let mut files = Vec::new();
+        for entry in fs::read_dir(&root).map_err(|error| error.to_string())? {
+            let entry = entry.map_err(|error| error.to_string())?;
+            if !entry
+                .file_type()
+                .map_err(|error| error.to_string())?
+                .is_file()
+            {
+                continue;
+            }
+            files.push(format!(
+                "{relative_dir}/{}",
+                entry.file_name().to_string_lossy()
+            ));
         }
         files.sort();
         Ok(files)
@@ -707,6 +738,23 @@ impl VaultStorage for SafStorage {
         Ok(files
             .keys()
             .filter(|path| path.starts_with(&prefix) && is_valid_monthly_progress_path(path))
+            .cloned()
+            .collect())
+    }
+
+    async fn list_internal_files(&self, relative_dir: &str) -> Result<Vec<String>, String> {
+        if relative_dir != FLASHCARD_DECKS_DIR {
+            return Err("El directorio interno no es válido.".to_string());
+        }
+        self.refresh_index()?;
+        let prefix = format!("{relative_dir}/");
+        let files = self
+            .files
+            .lock()
+            .map_err(|_| "No se pudo actualizar el índice de la bóveda SAF.".to_string())?;
+        Ok(files
+            .keys()
+            .filter(|path| path.starts_with(&prefix))
             .cloned()
             .collect())
     }
@@ -1495,6 +1543,9 @@ pub(crate) fn is_safe_note_component(component: &str) -> bool {
 /// Archivo interno donde viven los mazos personalizados de flashcards.
 /// Viaja con el vault y se sincroniza entre escritorio y Android.
 const FLASHCARD_DECKS_PATH: &str = ".sinnotas/flashcards/decks.json";
+/// Carpeta interna de mazos: contiene el legacy `decks.json` y un
+/// `decks.<id>.json` por mazo (también copias de conflicto del sincronizador).
+const FLASHCARD_DECKS_DIR: &str = ".sinnotas/flashcards";
 /// Archivos de texto plano de repasos y Pomodoro (sin JSON).
 const REVIEW_STATS_PATH: &str = review_stats::RELATIVE_PATH;
 const REVIEW_RING_PATH: &str = review_ring::RELATIVE_PATH;
@@ -1511,6 +1562,12 @@ const FLASHCARD_DECKS_MAX_BYTES: usize = 1024 * 1024;
 /// Serializa el read→merge→write del diario: dos calificaciones rápidas (o un
 /// repaso y un ajuste) no deben sobrescribirse entre sí. SAF no es atómico.
 static REVIEW_PROGRESS_WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// Serializa las mutaciones del índice derivado de tarjetas: `save_page` y el
+/// watcher hacen read-modify-write y pueden pisarse (el temporal es el mismo).
+static REPETITION_INDEX_WRITE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// La última reconstrucción del índice superó sus topes. Se desactiva hasta
+/// reiniciar para no reconstruir toda la bóveda en cada guardado.
+static REPETITION_INDEX_OVERFLOW: AtomicBool = AtomicBool::new(false);
 
 /// Tope de lectura por archivo interno. El ring y el estado del Pomodoro son
 /// pequeños; las estadísticas comparten el límite de 5 MB del diario.
@@ -1588,9 +1645,67 @@ fn monthly_base_dir(root: &Path, base: &str) -> Result<PathBuf, String> {
     resolve_vault_path(root, &format!(".sinnotas/progress/{base}"))
 }
 
+/// Id seguro para el nombre de archivo de un mazo. Si el id original traía
+/// caracteres fuera del alfabeto permitido, se añade un hash para que dos ids
+/// distintos no colisionen en el mismo archivo.
+fn flashcard_deck_file_id(deck_id: &str) -> String {
+    let trimmed = deck_id.trim();
+    let sanitized: String = trimmed
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(100)
+        .collect();
+    if sanitized == trimmed {
+        return sanitized;
+    }
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in trimmed.bytes() {
+        hash ^= byte as u32;
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    format!("{sanitized}-{hash:08x}")
+}
+
+/// Ruta interna fija de un mazo: nunca la construye el frontend.
+fn flashcard_deck_file_path(deck_id: &str) -> Result<String, String> {
+    let id = flashcard_deck_file_id(deck_id);
+    if id.is_empty() {
+        return Err("El id del mazo no es válido.".to_string());
+    }
+    Ok(format!("{FLASHCARD_DECKS_DIR}/decks.{id}.json"))
+}
+
+/// `decks.<id>.json`; sin rutas arbitrarias. El legacy `decks.json` se acepta
+/// aparte en la lectura.
+fn is_valid_flashcard_deck_file_path(relative_path: &str) -> bool {
+    let Some(rest) = relative_path
+        .strip_prefix(FLASHCARD_DECKS_DIR)
+        .and_then(|rest| rest.strip_prefix("/decks."))
+    else {
+        return false;
+    };
+    let Some(id) = rest.strip_suffix(".json") else {
+        return false;
+    };
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 fn validate_progress_relative_path(relative_path: &str) -> Result<(), String> {
     // Mantener rutas exactas actuales; añadir mensuales `.sinnotas/progress/{focus|reviews}/<YYYY>/<MM>.txt`.
     if is_valid_monthly_progress_path(relative_path) {
+        return Ok(());
+    }
+    if is_valid_flashcard_deck_file_path(relative_path) {
         return Ok(());
     }
     if relative_path != FLASHCARD_DECKS_PATH
@@ -1898,27 +2013,81 @@ struct VaultCacheRuntime {
     watcher: Mutex<Option<notify::RecommendedWatcher>>,
 }
 
+/// Construye un índice completo desde notas ya parseadas. Devuelve `None` si
+/// el resultado no cabe en los topes de lectura (no se escribe un binario que
+/// luego se rechazaría) o si una reconstrucción anterior ya desbordó.
+fn rebuild_repetition_index<'a>(
+    entries: impl Iterator<Item = (&'a str, &'a str, &'a [BlockNode])>,
+    vault_fingerprint: u64,
+) -> Option<repetition_index::CardIndexFile> {
+    if REPETITION_INDEX_OVERFLOW.load(Ordering::Relaxed) {
+        return None;
+    }
+    let mut index = repetition_index::CardIndexFile {
+        vault_fingerprint,
+        ..Default::default()
+    };
+    for (relative, title, blocks) in entries {
+        for (id, entry) in repetition_index::entries_from_blocks(relative, title, blocks) {
+            index.entries.insert(id, entry);
+        }
+    }
+    if !index.fits_limits() {
+        REPETITION_INDEX_OVERFLOW.store(true, Ordering::Relaxed);
+        eprintln!(
+            "cards-index.bin: la bóveda supera el tope del índice ({} entradas); se desactiva hasta reiniciar",
+            index.entries.len()
+        );
+        return None;
+    }
+    Some(index)
+}
+
+/// Huella del vault a partir de una caché de metadatos ya bloqueada.
+fn index_fingerprint_from_cache(cache: &metadata_cache::VaultMetadataCache) -> u64 {
+    let files: Vec<(String, u64)> = cache
+        .entries
+        .iter()
+        .map(|(path, note)| {
+            (
+                path.clone(),
+                repetition_index::fingerprint(&note.content_hash),
+            )
+        })
+        .collect();
+    repetition_index::fingerprint_for(&files)
+}
+
 impl VaultCacheRuntime {
     /// Huella estable para el índice: usa los hashes de contenido de la caché
     /// de metadatos, no los mtimes. Así guardar sin cambiar el contenido no
     /// provoca reescrituras del cards-index.bin.
     fn index_fingerprint(&self) -> u64 {
         match self.cache.lock() {
-            Ok(cache) => {
-                let files: Vec<(String, u64)> = cache
-                    .entries
-                    .iter()
-                    .map(|(path, note)| {
-                        (
-                            path.clone(),
-                            repetition_index::fingerprint(&note.content_hash),
-                        )
-                    })
-                    .collect();
-                repetition_index::fingerprint_for(&files)
-            }
+            Ok(cache) => index_fingerprint_from_cache(&cache),
             Err(_) => repetition_index::fingerprint_for_vault(&self.root),
         }
+    }
+
+    /// Reconstruye el índice completo desde la caché de metadatos.
+    ///
+    /// Solo se usa cuando el binario existente no se puede leer (corrupto u
+    /// otro esquema): guardar solo la nota actual con la huella del vault
+    /// completo dejaba el índice incompleto para siempre, porque la siguiente
+    /// comprobación de huella lo daba por bueno.
+    fn rebuild_repetition_index_from_cache(&self) -> Option<repetition_index::CardIndexFile> {
+        let cache = self.cache.lock().ok()?;
+        let fingerprint = index_fingerprint_from_cache(&cache);
+        rebuild_repetition_index(
+            cache.entries.iter().map(|(relative, note)| {
+                (
+                    relative.as_str(),
+                    note.title.as_str(),
+                    note.blocks.as_slice(),
+                )
+            }),
+            fingerprint,
+        )
     }
 
     fn note_path(&self, file_path: &str) -> Option<PathBuf> {
@@ -2028,32 +2197,46 @@ impl VaultCacheRuntime {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn refresh_repetition_index(&self, paths: &[PathBuf]) {
         use repetition_index::{CardIndexFile, RELATIVE_PATH};
+        // Un pánico previo pudo dejar el binario a medias: la carga de abajo
+        // lo detecta y lo reconstruye desde la caché, así que se sigue.
+        let _guard = REPETITION_INDEX_WRITE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let index_path = self.root.join(RELATIVE_PATH);
-        let mut index = CardIndexFile::load(&index_path).unwrap_or_default();
+        let (mut index, rebuilt) = match CardIndexFile::load(&index_path) {
+            Some(index) if index.is_usable() => (index, false),
+            // Ilegible o de otro esquema: se reconstruye desde la caché para
+            // no perpetuar un índice parcial con la huella del vault entero.
+            _ => match self.rebuild_repetition_index_from_cache() {
+                Some(index) => (index, true),
+                None => return,
+            },
+        };
         let fingerprint = self.index_fingerprint();
-        if index.is_usable() && index.vault_fingerprint == fingerprint {
+        if !rebuilt && index.vault_fingerprint == fingerprint {
             return;
         }
-        if !index.is_usable() {
-            index = CardIndexFile::default();
-        }
-        index.vault_fingerprint = fingerprint;
-        for path in paths {
-            let Some(relative) = metadata_cache::relative_note_path(&self.root, path) else {
-                continue;
-            };
-            let prefix = format!("ci-{relative}::");
-            index.entries.retain(|id, _| !id.starts_with(&prefix));
-            match metadata_cache::read_cached_note(&self.root, &relative) {
-                Ok(Some(note)) => {
-                    for (id, entry) in
-                        repetition_index::entries_from_blocks(&relative, &note.title, &note.blocks)
-                    {
-                        index.entries.insert(id, entry);
+        if !rebuilt {
+            index.vault_fingerprint = fingerprint;
+            for path in paths {
+                let Some(relative) = metadata_cache::relative_note_path(&self.root, path) else {
+                    continue;
+                };
+                let prefix = format!("ci-{relative}::");
+                index.entries.retain(|id, _| !id.starts_with(&prefix));
+                match metadata_cache::read_cached_note(&self.root, &relative) {
+                    Ok(Some(note)) => {
+                        for (id, entry) in repetition_index::entries_from_blocks(
+                            &relative,
+                            &note.title,
+                            &note.blocks,
+                        ) {
+                            index.entries.insert(id, entry);
+                        }
                     }
+                    Ok(None) => {}
+                    Err(error) => eprintln!("No se pudo indexar {relative}: {error}"),
                 }
-                Ok(None) => {}
-                Err(error) => eprintln!("No se pudo indexar {relative}: {error}"),
             }
         }
         if let Err(error) = index.save_atomic(&index_path) {
@@ -3492,13 +3675,22 @@ fn update_repetition_index_after_save(
     page_path: &str,
     blocks: &[BlockNode],
     fingerprint: u64,
+    runtime: Option<&VaultCacheRuntime>,
 ) {
     use repetition_index::{CardIndexFile, RELATIVE_PATH};
+    let _guard = REPETITION_INDEX_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let path = root.join(RELATIVE_PATH);
-    let mut index = CardIndexFile::load(&path).unwrap_or_default();
-    if !index.is_usable() {
-        index = CardIndexFile::default();
-    }
+    let (mut index, rebuilt) = match CardIndexFile::load(&path) {
+        Some(index) if index.is_usable() => (index, false),
+        // Sin caché no se puede reconstruir el índice completo: escribir solo
+        // esta nota con la huella del vault lo dejaría incompleto para siempre.
+        _ => match runtime.and_then(|runtime| runtime.rebuild_repetition_index_from_cache()) {
+            Some(index) => (index, true),
+            None => return,
+        },
+    };
 
     let prefix = format!("ci-{page_path}::");
     let old_entries: Vec<(String, repetition_index::CardIndexEntry)> = index
@@ -3513,7 +3705,7 @@ fn update_repetition_index_after_save(
         .unwrap_or(page_path);
     let new_entries = repetition_index::entries_from_blocks(page_path, page_title, blocks);
 
-    if index.vault_fingerprint == fingerprint && old_entries == new_entries {
+    if !rebuilt && index.vault_fingerprint == fingerprint && old_entries == new_entries {
         if cfg!(debug_assertions) {
             eprintln!("[chasqui] índice sin cambios, no se escribe ({page_path})");
         }
@@ -3568,7 +3760,13 @@ async fn save_page(
     // SAF no expone un path de filesystem real: `cards-index.bin` es una caché
     // derivada y se omite; la cola se reconstruye desde Markdown al repasar.
     if storage.storage_id() != "saf" {
-        update_repetition_index_after_save(storage.root_path(), &file_path, &blocks, fingerprint);
+        update_repetition_index_after_save(
+            storage.root_path(),
+            &file_path,
+            &blocks,
+            fingerprint,
+            runtime.as_deref(),
+        );
     }
     Ok(())
 }
@@ -3839,31 +4037,53 @@ async fn write_pomodoro_state(
     Ok(merged)
 }
 
-/// Lee los mazos personalizados de `.sinnotas/flashcards/decks.json`.
-#[tauri::command]
-async fn read_flashcard_decks(
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<Option<String>, String> {
-    let storage = active_storage(&state)?;
-    storage.read_progress_file(FLASHCARD_DECKS_PATH).await
+/// Archivo interno de texto: ruta relativa validada por Rust + contenido.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct InternalTextFile {
+    path: String,
+    contents: String,
 }
 
-/// Guarda los mazos personalizados de forma atómica.
+/// Lee el legacy y todos los archivos por mazo.
 ///
-/// El frontend hace la fusión por `updatedAt` y lápidas; el backend solo
-/// valida el límite de tamaño y escribe en la ruta interna fija.
+/// Las copias de conflicto del sincronizador también entran: el frontend las
+/// fusiona por id y `updatedAt`, así que un duplicado no pierde datos.
 #[tauri::command]
-async fn write_flashcard_decks(
+async fn read_flashcard_deck_files(
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Vec<InternalTextFile>, String> {
+    let _guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    let paths = storage.list_internal_files(FLASHCARD_DECKS_DIR).await?;
+    let mut files = Vec::new();
+    for path in paths {
+        if path != FLASHCARD_DECKS_PATH && !is_valid_flashcard_deck_file_path(&path) {
+            continue;
+        }
+        if let Some(contents) = storage.read_progress_file(&path).await? {
+            files.push(InternalTextFile { path, contents });
+        }
+    }
+    Ok(files)
+}
+
+/// Escribe el archivo de un solo mazo (alta, edición o lápida).
+///
+/// El id se valida aquí y se sanea para construir la ruta fija; el frontend
+/// nunca manda una ruta arbitraria.
+#[tauri::command]
+async fn write_flashcard_deck_file(
+    deck_id: String,
     contents: String,
     state: tauri::State<'_, ActiveVault>,
 ) -> Result<(), String> {
     if contents.len() > FLASHCARD_DECKS_MAX_BYTES {
         return Err("El archivo de mazos supera el límite permitido.".to_string());
     }
+    let path = flashcard_deck_file_path(&deck_id)?;
+    let _guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    storage
-        .write_progress_file(FLASHCARD_DECKS_PATH, &contents)
-        .await
+    storage.write_progress_file(&path, &contents).await
 }
 
 /// Consulta paginada del índice derivado: devuelve solo IDs y el total,
@@ -5376,8 +5596,8 @@ pub fn run() {
             read_pomodoro_state,
             write_pomodoro_state,
             purge_legacy_review_logs,
-            read_flashcard_decks,
-            write_flashcard_decks,
+            read_flashcard_deck_files,
+            write_flashcard_deck_file,
             query_repetition_cards,
             write_page_revisions,
             get_snapshot_state,
@@ -5601,6 +5821,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn write_new_file_does_not_follow_an_existing_symlink() {
         use std::os::unix::fs::symlink;
         let dir = std::env::temp_dir().join(format!(
@@ -7016,9 +7237,60 @@ mod tests {
     fn progress_relative_paths_reject_arbitrary_files() {
         assert!(validate_progress_relative_path(".sinnotas/progress/reviews.json").is_err());
         assert!(validate_progress_relative_path(".sinnotas/flashcards/decks.json").is_ok());
+        assert!(validate_progress_relative_path(".sinnotas/flashcards/decks.abc-123.json").is_ok());
+        assert!(validate_progress_relative_path(".sinnotas/flashcards/decks.a/../b.json").is_err());
         assert!(validate_progress_relative_path("../reviews.json").is_err());
         assert!(validate_progress_relative_path("progress/other.json").is_err());
         assert!(validate_progress_relative_path(".sinnotas/flashcards/other.json").is_err());
+    }
+
+    #[test]
+    fn deck_file_paths_are_fixed_and_sanitized() {
+        assert_eq!(
+            flashcard_deck_file_path("deck-1").unwrap(),
+            ".sinnotas/flashcards/decks.deck-1.json"
+        );
+        assert!(flashcard_deck_file_path("   ").is_err());
+        // Un id con separadores se sanea y se le añade hash: nunca crea rutas.
+        let weird = flashcard_deck_file_path("a/b").unwrap();
+        assert!(weird.starts_with(".sinnotas/flashcards/decks.a_b-"));
+        assert!(is_valid_flashcard_deck_file_path(&weird));
+        assert!(!is_valid_flashcard_deck_file_path(
+            ".sinnotas/flashcards/decks.json"
+        ));
+    }
+
+    #[test]
+    fn rebuild_repetition_index_keeps_every_note() {
+        let block = |id: &str, content: &str| BlockNode {
+            id: id.to_string(),
+            block_type: "text".to_string(),
+            content: content.to_string(),
+            image_alt: None,
+            children: Vec::new(),
+            collapsed: false,
+        };
+        let note_a = vec![block("a-1", "Pregunta uno #card")];
+        let note_b = vec![block("b-1", "La ==respuesta== es esta")];
+        let index = rebuild_repetition_index(
+            [
+                ("pages/a.md", "a", note_a.as_slice()),
+                ("pages/b.md", "b", note_b.as_slice()),
+            ]
+            .into_iter(),
+            42,
+        )
+        .expect("índice completo");
+        assert_eq!(index.entries.len(), 2);
+        assert_eq!(index.vault_fingerprint, 42);
+        assert!(index
+            .entries
+            .keys()
+            .any(|id| id.starts_with("ci-pages/a.md::")));
+        assert!(index
+            .entries
+            .keys()
+            .any(|id| id.starts_with("ci-pages/b.md::")));
     }
 
     #[test]

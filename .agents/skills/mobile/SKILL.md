@@ -110,6 +110,20 @@ Señales de alarma: nombres `*.txt.json` o `*.txt (N).json`, ausencia de `review
   `androidx.documentfile:documentfile` y no lo declara; sin él aparece
   `Failed resolution of: Landroidx/documentfile/provider/DocumentFile;`.
   `scripts/patch-android-documentfile.mjs` lo añade al Gradle generado vía `npm run android:patch`.
+- **Mazos por archivo en SAF (2026-12-05):** los mazos viven en
+  `.sinnotas/flashcards/decks.<id>.json` (un registro por mazo con su FSRS y,
+  si se borró, `deletedAt`) más el legacy `decks.json` de solo lectura. La
+  lectura los lista con `list_internal_files` (en SAF sale del índice
+  `self.files`) y el frontend fusiona por id/`updatedAt`/lápidas, así que una
+  copia de conflicto del sincronizador se integra en vez de perderse. Guardar,
+  renombrar o borrar un mazo reescribe **solo su archivo** con
+  `write_flashcard_deck_file` (ruta fija validada en Rust, MIME
+  `application/json`); nunca se borran archivos.
+- **Archivos internos como datos:** las líneas de `review-ring.txt` y los
+  campos de mazos se validan como texto plano (ids sin caracteres de control,
+  fechas ISO, nombres/títulos acotados). Un payload inyectado se rechaza o
+  queda como texto inerte; no hay `eval`/`new Function` sobre contenido de
+  archivos.
 
 ## 5. Cierre
 

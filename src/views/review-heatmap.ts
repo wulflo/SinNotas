@@ -66,7 +66,7 @@ function buildReviewHeatmapYearFromCounts(
   const end = parseLocalDate(requestedEnd);
   if (!end) return [];
   const requested = parseLocalDate(requestedStart) ?? end;
-  const earliest = addDays(end, -364);
+  const earliest = addDays(end, -365);
   const start = requested < earliest ? earliest : requested > end ? end : requested;
   const startKey = dateKey(start);
   const endKey = dateKey(end);

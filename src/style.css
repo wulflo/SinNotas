@@ -7117,17 +7117,6 @@ currentColor y acento en
   color: var(--ls-text-title);
   font-size: calc(11px * var(--ls-font-scale, 1));
   font-variant-numeric: tabular-nums;
-}
-.settings-row input.flashcard-heatmap-date-setting {
-  width: min(220px, 100%);
-  max-width: 100%;
-  flex: 0 1 220px;
-  text-align: left;
-  /* El nativo de date ignora `font: inherit` en algunos WebViews. */
-  font-family: inherit;
-  font-size: var(--ls-font-size-ui);
-  line-height: 1.2;
-  min-height: 36px;
 }/* Icono de calendario acorde al tema,
 con el mismo tamaño que los botones. */
 .settings-row input[type="date"]::-webkit-calendar-picker-indicator {
@@ -12824,4 +12813,95 @@ igual que el editor (`.block-image-line` `align-items:center`).
 }
 #view-productivity #flashcard-review-tools {
   width: 100%;
+}
+
+/* ==================== SPLASH POR SUPERFICIE ==================== */
+/* Micro-transición de Ajustes y Flashcards mientras cargan. Es distinta del
+ * splash de arranque (#app-splash, estilos solo en index.html): aquí no hay
+ * logo "Sn" ni pantalla completa. TS decide cuándo mostrarla (con retardo),
+ * así que este bloque es solo aspecto y animación. */
+.surface-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--ls-bg-primary) 82%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+/* El `hidden` del UA pierde contra display:grid: hay que reintroducirlo. */
+.surface-splash[hidden] {
+  display: none;
+}
+.surface-splash.is-visible {
+  opacity: 1;
+}
+.surface-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--ls-text-title);
+  font-size: var(--ls-font-size-ui);
+  letter-spacing: 0.02em;
+}
+.surface-splash-mark {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: var(--ls-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.surface-splash--settings .surface-splash-mark {
+  animation: surface-splash-gear 7s linear infinite;
+}
+.surface-splash--flashcards .surface-splash-mark {
+  animation: surface-splash-float 1.6s ease-in-out infinite;
+}
+.surface-splash-label {
+  font-weight: 650;
+  color: var(--ls-text-title);
+}
+.surface-splash-bar {
+  position: relative;
+  width: 74px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ls-accent) 18%, transparent);
+}
+.surface-splash-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--ls-accent);
+  animation: surface-splash-bar 1.1s ease-in-out infinite;
+}
+/* Contenedor con posición para que el splash cubra solo la vista de repaso. */
+.flashcards-container {
+  position: relative;
+}
+@keyframes surface-splash-gear {
+  to { transform: rotate(360deg); }
+}
+@keyframes surface-splash-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes surface-splash-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface-splash-mark,
+  .surface-splash-bar > span {
+    animation: none;
+  }
 }

@@ -148,10 +148,23 @@ impl CardIndexFile {
         }
     }
 
+    /// El archivo cabe en los topes de lectura: esquema/entradas y bytes
+    /// serializados. Evita guardar un binario que `load` rechazaría.
+    pub fn fits_limits(&self) -> bool {
+        self.is_usable()
+            && self
+                .to_bytes()
+                .map(|bytes| bytes.len() as u64 <= MAX_INDEX_BYTES)
+                .unwrap_or(false)
+    }
+
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let decoded: Self = bincode::options()
             .with_fixint_encoding()
             .allow_trailing_bytes()
+            // Un binario corrupto no debe poder declarar una longitud
+            // gigante y reservar memoria: el límite corta antes de asignar.
+            .with_limit(bytes.len() as u64)
             .deserialize(bytes)
             .ok()?;
         decoded.is_usable().then_some(decoded)
@@ -453,6 +466,7 @@ mod tests {
         assert_eq!(decoded, sample());
         assert_eq!(decoded.schema_version, SCHEMA_VERSION);
         assert_eq!(decoded.entries["fc-1"].card_type, CardIndexCardType::Basic);
+        assert!(decoded.fits_limits());
     }
 
     #[test]
@@ -466,6 +480,19 @@ mod tests {
     #[test]
     fn corrupt_bytes_are_ignored() {
         assert!(CardIndexFile::from_bytes(&[0, 1, 2, 3, 4]).is_none());
+    }
+
+    #[test]
+    fn absurd_length_prefix_is_rejected() {
+        // Cabecera válida (schema + huella + 1 entrada) con una clave String
+        // que declara u64::MAX bytes. Sin límite, bincode intentaría reservar
+        // esa memoria; con límite falla sin asignar.
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&SCHEMA_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&0u64.to_le_bytes());
+        bytes.extend_from_slice(&1u64.to_le_bytes());
+        bytes.extend_from_slice(&u64::MAX.to_le_bytes());
+        assert!(CardIndexFile::from_bytes(&bytes).is_none());
     }
 
     #[test]

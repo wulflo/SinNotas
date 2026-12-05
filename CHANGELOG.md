@@ -35,6 +35,34 @@ existente: sustituyen al historial `SINNOTAS-REVIEW-LOG:v1` y al experimento
 - **D10 · Markdown sigue siendo la fuente de verdad** de tarjetas y FSRS. Los
   almacenes nuevos solo guardan estadísticas y ring; nunca texto de tarjeta.
 
+## [0.7.4] - 2026-12-05
+
+### Mazos
+
+- **Un archivo por mazo:** `.sinnotas/flashcards/decks.<id>.json` guarda el mazo completo con su FSRS y, si se borró, su `deletedAt` como lápida. Crear, renombrar, editar o borrar toca un solo archivo pequeño.
+- **Fusión al leer:** se combinan el legacy `decks.json` (solo lectura, nunca se reescribe) y todos los `decks.*.json`, incluidas las copias de conflicto del sincronizador; gana `updatedAt` y las lápidas mandan sobre ediciones anteriores.
+- **Android SAF:** listado por `list_internal_files` (índice SAF) y escritura por `write_flashcard_deck_file` con MIME JSON y ruta fija validada en Rust. No se borran archivos.
+
+### Índice de tarjetas
+
+- **Sin corrupción por concurrencia:** `REPETITION_INDEX_WRITE_LOCK` serializa el read-modify-write de `save_page` y del watcher; el lock se recupera si quedó envenenado.
+- **Sin índice parcial permanente:** si el binario es ilegible o de otro esquema se reconstruye completo desde la caché de metadatos y se guarda; ya no se escribe solo la nota actual con la huella del vault entero.
+- **Memoria acotada:** la deserialización bincode usa `.with_limit(bytes.len())`; una longitud corrupta no puede forzar una reserva gigante.
+- **Topes coherentes:** `fits_limits()` (entradas y bytes) evita escribir un binario que la lectura rechazaría; `REPETITION_INDEX_OVERFLOW` desactiva la reconstrucción hasta reiniciar si la bóveda no cabe.
+
+### Interfaz
+
+- **Conteos de mazos estables:** un escaneo filtrado por mazo conserva los conteos de las demás notas y `existingTitles` poda las notas borradas; mosaicos y selectores dejan de alternar entre el total real y 0.
+- **Splash por superficie:** `SurfaceSplash` aparece solo si la carga supera 150 ms (mínimo visible 320 ms), con engranaje en Ajustes y abanico de cartas en Flashcards; distinto del splash de arranque y sin bloquear la interacción.
+
+### Seguridad
+
+- **Archivos internos como datos:** ids del ring sin caracteres de control, fechas ISO estrictas en snapshots, nombres de mazo ≤80 y títulos ≤512 caracteres de una línea. Un payload inyectado en un `.txt` o en los mazos se rechaza o queda como texto inerte; no hay `eval`/`new Function` sobre contenido de archivos.
+
+### Release
+
+- Versión alineada a **0.7.4** en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README, README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+
 ## [0.7.3] - 2026-12-04
 
 ### Escritorio (Windows)

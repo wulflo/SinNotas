@@ -4,7 +4,7 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.7.3 (`package.json`). **Reconstruido:** 2026-12-04.
+> **Versión del código indexada:** 0.7.4 (`package.json`). **Reconstruido:** 2026-12-05.
 > **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,
 > wrappers y helpers JSON legacy de tests; ver §13.2, §13.3 y §18); módulo compartido
 > de la imagen semilla (`services/seed-image.ts`, ver §3.4, §3.5, §12 y §18),
@@ -122,6 +122,7 @@ src/main.ts → src/app-mode.ts  — decide superficie
 | `src/app-mode.ts` | `resolveAppMode()`, `resolveSurfaceMode()`, `shouldUseMobileFullEditor()`, `readSurfaceRequest()`, `requestMobileMode()`, `requestDesktopMode()`. Claves `REVIEW_MODE_STORAGE_KEY`, `FULL_EDITOR_STORAGE_KEY`, `MOBILE_MODULES_KEY`. |
 | `src/boot-invariants.ts` | `shouldRenderEditorOnBoot()`, `needsEditorHydration()`. |
 | `src/splash.ts` | `hideAppSplash()`: oculta `#app-splash` con duración mínima y fade. |
+| `src/surface-splash.ts` | `SurfaceSplash`: splash local de Ajustes/Flashcards mientras cargan (retardo 150 ms, mínimo visible 320 ms, sin bloquear interacción); distinto del splash de arranque. Test: `surface-splash.test.ts`. |
 | `src/mobile/android-safe-area.ts` | `installAndroidSafeArea()`, `applyAndroidSafeArea()` para Android con editor completo; `mobile/android-safe-area.test.ts` cubre el puente y el script `scripts/patch-android-safe-area.mjs` (marcador `SinNotasSafeArea v2`, sin `OnBackInvokedCallback`). `scripts/patch-android-documentfile.mjs` (test `mobile/android-fs-patch.test.ts`) añade `androidx.documentfile` al Gradle generado; ambos corren con `android:patch`. |
 | `vite.config.ts` | Define `__APP_MODE__` y reparte chunks (`katex`, `sanitizer`, `tauri-api`). |
 | `tsconfig.json` | Strict, `noUnusedLocals`, `noUnusedParameters`, `moduleResolution: bundler`, `noEmit`. |
@@ -194,8 +195,8 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `vault.ts` | `VaultStore`, `VaultVersionView`, `initialVaultPages`, `isSafVaultRoot()`, `isMetadataOnlyBoot()`. Caché LRU acotada (`MAX_LOADED_PAGES`). |
 | `content-search.ts` | `ContentSearchIndex`, `collectTextBlocks()`, `buildSnippet()`, `locateMatch()`. |
 | `epoch-guard.ts` | `isStaleMutation()`. |
-| `flashcard-decks.ts` | `FlashcardDeckRepository` y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`). |
-| `flashcard-deck-storage.ts` | `FLASHCARD_DECKS_INTERNAL_PATH`, persistencia en `.sinnotas/flashcards/decks.json`. |
+| `flashcard-decks.ts` | Modelo y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`, `serializeFlashcardDeckRecord()`/`parseFlashcardDeckRecord()`, fusión por `updatedAt`/lápidas). |
+| `flashcard-deck-storage.ts` | `FlashcardDeckRepository` y `FLASHCARD_DECKS_INTERNAL_PATH`: un archivo por mazo en `.sinnotas/flashcards/decks.<id>.json` (el legacy `decks.json` es solo lectura y se fusiona al cargar). |
 | `flashcard-index-store.ts` | `FlashcardIndexStore`, `entriesFromPage()` (índice derivado Fase 7). |
 | `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `ReviewProgressState`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4.2 `ReviewStatsRepository.saveStatsMonthly` (espejo mensual aditivo best-effort; no toca `saveStats`/rollback). F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 10; no JSON legacy, no bloques Markdown, no migración. |
 | `legacy-review-purge.ts` | `purgeLegacyReviewLogsOnce()`, `purgeLegacyReviewLogsWeb()`, `removeLegacyReviewLogBlock()`, `LEGACY_REVIEW_PURGE_FLAG`. Purga destructiva única `sinnotas-legacy-review-purged-v1`; no migración/backup. |
@@ -302,7 +303,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 
 | Ruta | Contenido |
 | :--- | :--- |
-| `.sinnotas/` | Metadatos internos. `.sinnotas/flashcards/decks.json` (mazos), `.sinnotas/documents/links.json`, `.sinnotas/chronos/` (config por nota), `.sinnotas/revisions/*.json` (snapshots). |
+| `.sinnotas/` | Metadatos internos. `.sinnotas/flashcards/decks.<id>.json` (un archivo por mazo; `decks.json` legacy de solo lectura), `.sinnotas/documents/links.json`, `.sinnotas/chronos/` (config por nota), `.sinnotas/revisions/*.json` (snapshots). |
 | `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` + `.sinnotas/progress/review-ring.txt` | Fuente única de repasos: stats mensuales anónimas (se leen todas, se escribe solo el mes actual); ring de 10 separado. Purga única `sinnotas-legacy-review-purged-v1`. |
 | `.sinnotas/progress/focus/<YYYY>/<MM>.txt` + `.sinnotas/progress/pomodoro-state.txt` | Fuente única de foco: contadores mensuales anónimos y estado con heartbeat; sin JSON. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. |
@@ -382,7 +383,7 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
 - **`ContentSearchIndex`** (`content-search.ts`): `search(query, limit = 25)`. `update()` usa
   `VaultVersionView`: si cambia la estructura reconstruye; si no, reindexa solo notas con epoch
   distinto.
-- **`FlashcardDeckRepository`** (`flashcard-decks.ts`): gestiona los mazos en `.sinnotas/flashcards/decks.json`
+- **`FlashcardDeckRepository`** (`flashcard-deck-storage.ts`): gestiona los mazos en archivos independientes `.sinnotas/flashcards/decks.<id>.json`
   con validación, tombstones y migración legacy. `resolveFlashcardDeckPageTitles()` resuelve la
   selección de páginas, incluidos hijos.
 - **`FlashcardIndexStore`** (`flashcard-index-store.ts` + `flashcard-index-store.test.ts`) + `views/flashcard-index-contract.ts`:
@@ -611,7 +612,7 @@ al storage en bóvedas SAF.
 
 | Módulo | Comandos |
 | :--- | :--- |
-| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `save_page`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `read_flashcard_decks`, `write_flashcard_decks`, `query_repetition_cards`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
+| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `save_page`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `read_flashcard_deck_files`, `write_flashcard_deck_file`, `query_repetition_cards`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
 | `snapshots.rs` | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `read_note_snapshots`. |
 | `bibliography_lookup.rs` | `bibliography_lookup`. |
 | `content_search.rs` | `search_content`. |
@@ -819,7 +820,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Imágenes en editor de nota Mobile | [M] | `review-app.ts` → `renderNoteBlock` (`block.type === "image"`), `resolveImageUrl`; `note-block-render.ts` → `parseMobileNoteBlock` (oculta propiedades del texto junto a la imagen); `renderNoteBlockTree` → `block-children` solo en listas anidadas; `style.css` → `.block-image-preview-text` (no cargada en Mobile) |
 | Borrado de marcadores | [E][V] | `flashcard-markers.ts` → `removeFlashcardMarkers`; `flashcard-maintenance.ts` → `runFlashcardMaintenance` |
 | Índice derivado Fase 7 | [R][V][S] | `repetition_index.rs` → `query_repetition_cards`; `flashcard-index-contract.ts`, `flashcard-index-loader.ts`, `flashcard-index-store.ts` |
-| Mazos | [S][V][M] | `flashcard-decks.ts` → `FlashcardDeckRepository`; `flashcard-decks.ts` (vistas); `.sinnotas/flashcards/decks.json` |
+| Mazos | [S][V][M] | `flashcard-decks.ts` / `flashcard-deck-storage.ts` → `FlashcardDeckRepository`; `flashcard-decks.ts` (vistas); `.sinnotas/flashcards/decks.<id>.json` (legacy `decks.json` de solo lectura) |
 | Búsqueda de notas | [S] | `content-search.ts` → `ContentSearchIndex.search` |
 | Buscador de propiedades en filtros | [V] | `all-pages-property-index.ts` → `AllPagesPropertyIndex.update` (epochs); `all-pages-properties-ui.ts` → `makePropertyPicker` (tandas de 20 con `fold()`); `.all-pages-property-picker-*` en `style.css` |
 | Buscadores/listas grandes | [V][M] | `virtual-list.ts` → `VirtualList`; paginación de retroenlaces/revisiones |

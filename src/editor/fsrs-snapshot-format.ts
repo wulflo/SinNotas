@@ -36,8 +36,11 @@ function numberValue(value: unknown): number | undefined {
 }
 
 function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
+  return typeof value === "string" && TIMESTAMP_PATTERN.test(value) ? value : undefined;
 }
+
+/** Fecha o instante ISO: solo dígitos, separadores de fecha/hora y zona. */
+const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}(?:[T ][0-9:.+Z-]+)?$/;
 
 /** Serializa solo los campos presentes, en orden estable. */
 export function serializeCompactSnapshot(snapshot: CardScheduleSnapshot): string {
@@ -80,7 +83,7 @@ export function parseCompactSnapshot(raw: string): CardScheduleSnapshot | undefi
     }
     const stringField = STRING_FIELDS.find(([, candidate]) => candidate === key);
     if (stringField) {
-      if (!value) return undefined;
+      if (!value || !TIMESTAMP_PATTERN.test(value)) return undefined;
       (snapshot as Record<string, unknown>)[stringField[0]] = value;
       continue;
     }

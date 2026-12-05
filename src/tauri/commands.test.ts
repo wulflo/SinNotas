@@ -9,7 +9,7 @@ import {
   fetchRemoteImageCmd,
   findBacklinksCmd,
   findBacklinksPageCmd,
-  readFlashcardDecksCmd,
+  readFlashcardDeckFilesCmd,
   readNoteSnapshotsCmd,
   readPagesCachedCmd,
   renamePageCmd,
@@ -27,7 +27,7 @@ import {
   writePomodoroStateCmd,
   writeReviewRingCmd,
   writeReviewStatsCmd,
-  writeFlashcardDecksCmd,
+  writeFlashcardDeckFileCmd,
   writePageRevisionsCmd,
   loadFocusStatsMonthlyCmd,
   loadReviewStatsMonthlyCmd,
@@ -122,14 +122,18 @@ describe("adaptador tipado de comandos Tauri", () => {
     ]);
   });
 
-  it("mazos usan el argumento contents", async () => {
-    await writeFlashcardDecksCmd("{}");
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "write_flashcard_decks", { contents: "{}" });
+  it("los mazos por archivo envían id y contenido", async () => {
+    await writeFlashcardDeckFileCmd("deck-1", "{}");
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "write_flashcard_deck_file", {
+      deckId: "deck-1",
+      contents: "{}",
+    });
   });
 
-  it("mazos no envían argumentos", async () => {
-    await readFlashcardDecksCmd();
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_flashcard_decks");
+  it("la lectura de mazos no envían argumentos", async () => {
+    invokeMock.mockResolvedValueOnce([]);
+    await readFlashcardDeckFilesCmd();
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_flashcard_deck_files");
   });
 
   it("las estadísticas y el ring de repasos usan comandos propios", async () => {

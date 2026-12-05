@@ -66,6 +66,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Un nombre o título de mazo es texto de una línea, no marcado ni binario. */
+const DECK_TEXT_MAX_LENGTH = 512;
+
+function stripControlCharacters(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, "");
+}
+
+function plainDeckText(value: string, maxLength: number): string {
+  return stripControlCharacters(value)
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength)
+    .trim();
+}
+
 function safeTimestamp(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0
     ? value
@@ -74,7 +90,7 @@ function safeTimestamp(value: unknown, fallback = 0): number {
 
 function safeIdentifier(value: unknown): string {
   if (typeof value !== "string") return "";
-  const trimmed = value.trim();
+  const trimmed = stripControlCharacters(value).trim();
   if (!trimmed || trimmed.length > 128) return "";
   return trimmed;
 }
@@ -86,9 +102,7 @@ export function normalizeFlashcardDeckName(value: string): string {
 
 /** Recorta el nombre al límite que acepta el archivo. */
 function clampFlashcardDeckName(value: string): string {
-  return normalizeFlashcardDeckName(value)
-    .slice(0, FLASHCARD_DECK_NAME_MAX_LENGTH)
-    .trim();
+  return plainDeckText(value, FLASHCARD_DECK_NAME_MAX_LENGTH);
 }
 
 /**
@@ -117,7 +131,7 @@ export function sanitizeFlashcardDeckPageTitles(value: unknown): string[] {
   const seen = new Set<string>();
   for (const item of value) {
     if (typeof item !== "string") continue;
-    const title = item.trim();
+    const title = plainDeckText(item, DECK_TEXT_MAX_LENGTH);
     if (!title) continue;
     const key = normalizeDeckTitle(title).toLocaleLowerCase("es");
     if (seen.has(key)) continue;
@@ -540,6 +554,55 @@ export function serializeFlashcardDeckFile(file: FlashcardDeckFile): string {
       deletedAt: tombstone.deletedAt,
     })),
   });
+}
+
+/**
+ * Un archivo por mazo en `.sinnotas/flashcards/decks.<id>.json`.
+ *
+ * El registro es autosuficiente: lleva el mazo entero y, si se borró, su
+ * `deletedAt` como lápida. Así crear, renombrar, editar o borrar un mazo toca
+ * un solo archivo pequeño, y una copia de conflicto del sincronizador se
+ * fusiona por id/`updatedAt` en vez de perder datos.
+ */
+export const FLASHCARD_DECK_RECORD_VERSION = 1;
+
+export interface FlashcardDeckRecordFile {
+  version: typeof FLASHCARD_DECK_RECORD_VERSION;
+  deck: FlashcardDeck | null;
+  deletedAt?: number;
+}
+
+export function serializeFlashcardDeckRecord(
+  deck: FlashcardDeck | null,
+  deletedAt?: number
+): string {
+  const record: FlashcardDeckRecordFile = {
+    version: FLASHCARD_DECK_RECORD_VERSION,
+    deck,
+  };
+  if (deletedAt && deletedAt > 0) record.deletedAt = deletedAt;
+  return JSON.stringify(record);
+}
+
+/** Devuelve `null` si el archivo no es un registro válido de un mazo. */
+export function parseFlashcardDeckRecord(raw: string): FlashcardDeckRecordFile | null {
+  if (!raw || utf8ByteLength(raw) > FLASHCARD_DECKS_MAX_BYTES) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || parsed.version !== FLASHCARD_DECK_RECORD_VERSION) return null;
+  const deck = parsed.deck === null || parsed.deck === undefined ? null : parseDeck(parsed.deck);
+  if (parsed.deck !== null && parsed.deck !== undefined && !deck) return null;
+  if (!deck) return null;
+  const deletedAt = safeTimestamp(parsed.deletedAt);
+  return {
+    version: FLASHCARD_DECK_RECORD_VERSION,
+    deck,
+    deletedAt: deletedAt > 0 ? deletedAt : undefined,
+  };
 }
 
 /**

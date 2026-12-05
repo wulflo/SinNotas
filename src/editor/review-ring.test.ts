@@ -132,6 +132,15 @@ describe("review-ring", () => {
     expect(parsed.error.code).toBe("invalid-line");
   });
 
+  it("rechaza ids con caracteres de control y fechas inyectadas", () => {
+    const valid = serializeReviewRing(ring([event()]));
+    expect(parseReviewRing(valid.replace("|r1|", "|r1\u0000|")).ok).toBe(false);
+    expect(
+      parseReviewRing(valid.replace("due-date\\=2026-12-04T00:00:00.000Z", "due-date\\=javascript:alert(1)"))
+        .ok
+    ).toBe(false);
+  });
+
   it("purga por cardId al reiniciar FSRS", () => {
     const current = ring([
       event({ id: "r1", cardId: "card-a" }),

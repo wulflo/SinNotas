@@ -227,6 +227,51 @@ describe("FlashcardLoader", () => {
     expect(loader.isFresh(pages, 1)).toBe(false);
   });
 
+  it("conserva los conteos de las notas fuera del mazo al escanear un subconjunto", async () => {
+    const manager = new FlashcardsManager();
+    const loader = new FlashcardLoader(manager);
+    const pages = makePages(3);
+
+    await load(loader, pages, 1);
+    expect(manager.getCardCounts().size).toBe(3);
+
+    // Al elegir un mazo solo se reescanea su subconjunto de notas; los conteos
+    // del resto debe conservarse para que sus mosaicos no bajen a 0.
+    await new Promise<void>((resolve) => {
+      loader.load([pages[0]], 1, {
+        order: "new-first",
+        allowedTitles: [pages[0].title],
+        onDone: () => resolve(),
+      });
+    });
+
+    expect(manager.getCardCounts().size).toBe(3);
+    expect(manager.getCardStatsByPage().get("Nota 1")?.total).toBe(1);
+  });
+
+  it("descarta conteos de notas que ya no existen", async () => {
+    const manager = new FlashcardsManager();
+    const loader = new FlashcardLoader(manager);
+    const pages = makePages(3);
+
+    await load(loader, pages, 1);
+    expect(manager.getCardCounts().size).toBe(3);
+
+    // La nota 1 se borró del vault: el siguiente escaneo filtrado recibe la
+    // lista viva y no debe conservar su conteo.
+    await new Promise<void>((resolve) => {
+      loader.load([pages[0]], 1, {
+        order: "new-first",
+        allowedTitles: [pages[0].title],
+        existingTitles: [pages[0].title, pages[2].title],
+        onDone: () => resolve(),
+      });
+    });
+
+    expect(manager.getCardCounts().has("Nota 1")).toBe(false);
+    expect(manager.getCardCounts().size).toBe(2);
+  });
+
   it("el rescate incremental coincide con un escaneo completo tras editar notas", async () => {
     const pages = makePages(6);
     const epochs = new Map(pages.map((page) => [page.path, 1]));

@@ -12,9 +12,11 @@ vi.mock("@tauri-apps/api/core", () => ({
 import {
   FLASHCARD_DECKS_LEGACY_DECK_ID,
   addFlashcardDeck,
+  deleteFlashcardDeck,
   emptyFlashcardDeckFile,
   findFlashcardDeck,
-  serializeFlashcardDeckFile,
+  parseFlashcardDeckRecord,
+  serializeFlashcardDeckRecord,
 } from "./flashcard-decks";
 import { FlashcardDeckRepository } from "./flashcard-deck-storage";
 import { defaultFSRSParams } from "../editor/fsrs";
@@ -81,22 +83,63 @@ describe("FlashcardDeckRepository", () => {
     expect(again.file.decks[0].name).toBe("Selección anterior");
   });
 
-  it("usa los comandos Tauri cuando la app corre en escritorio/Android", async () => {
+  it("usa los comandos Tauri de mazos por archivo", async () => {
     runtime.tauri = true;
     const repository = new FlashcardDeckRepository();
     const file = addFlashcardDeck(emptyFlashcardDeckFile(), "Mazo", ["A"], 1000).file;
-    invokeMock.mockResolvedValueOnce(null);
-    invokeMock.mockResolvedValueOnce(undefined);
+    invokeMock.mockResolvedValue([]);
 
     await repository.load("/vault");
     await repository.save("/vault", file);
 
-    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_flashcard_decks");
-    // `save` relee el archivo actual antes de fusionar.
-    expect(invokeMock).toHaveBeenNthCalledWith(2, "read_flashcard_decks");
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "write_flashcard_decks", {
-      contents: serializeFlashcardDeckFile(file),
+    expect(invokeMock).toHaveBeenNthCalledWith(1, "read_flashcard_deck_files");
+    // `save` relee el estado actual antes de fusionar.
+    expect(invokeMock).toHaveBeenNthCalledWith(2, "read_flashcard_deck_files");
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "write_flashcard_deck_file", {
+      deckId: file.decks[0].id,
+      contents: serializeFlashcardDeckRecord(file.decks[0]),
     });
+  });
+
+  it("fusiona copias de conflicto por id y updatedAt", async () => {
+    runtime.tauri = true;
+    const repository = new FlashcardDeckRepository();
+    const base = addFlashcardDeck(emptyFlashcardDeckFile(), "Mazo", ["A"], 1000).deck;
+    invokeMock.mockResolvedValueOnce([
+      {
+        path: ".sinnotas/flashcards/decks.viejo.json",
+        contents: serializeFlashcardDeckRecord({ ...base, name: "Viejo", updatedAt: 1000 }),
+      },
+      {
+        path: ".sinnotas/flashcards/decks.conflicto.json",
+        contents: serializeFlashcardDeckRecord({ ...base, name: "Nuevo", updatedAt: 2000 }),
+      },
+    ]);
+
+    const loaded = await repository.load("/vault");
+    expect(loaded.decks).toHaveLength(1);
+    expect(loaded.decks[0].name).toBe("Nuevo");
+  });
+
+  it("al borrar un mazo escribe la lápida en su archivo", async () => {
+    runtime.tauri = true;
+    const repository = new FlashcardDeckRepository();
+    const created = addFlashcardDeck(emptyFlashcardDeckFile(), "Mazo", ["A"], 1000).file;
+    const deck = created.decks[0];
+    invokeMock.mockResolvedValueOnce([
+      {
+        path: ".sinnotas/flashcards/decks.mazo.json",
+        contents: serializeFlashcardDeckRecord(deck),
+      },
+    ]);
+
+    await repository.save("/vault", deleteFlashcardDeck(created, deck.id, 2000));
+
+    const write = invokeMock.mock.calls.find((call) => call[0] === "write_flashcard_deck_file");
+    expect(write?.[1]).toMatchObject({ deckId: deck.id });
+    const record = parseFlashcardDeckRecord(write?.[1]?.contents as string);
+    expect(record?.deletedAt).toBe(2000);
+    expect(record?.deck?.name).toBe("Mazo");
   });
 
   it("rechaza archivos que superan el límite antes de escribir", async () => {

@@ -85,7 +85,21 @@ fn valid_iso_like(value: &str) -> bool {
 }
 
 fn valid_id(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 256
+    !value.is_empty()
+        && value.len() <= 256
+        && !value.chars().any(|character| character.is_control())
+}
+
+/// Fecha o instante ISO: solo dígitos, separadores de fecha/hora y zona.
+fn valid_timestamp(value: &str) -> bool {
+    let Some(date) = value.get(..10) else {
+        return false;
+    };
+    valid_date(date)
+        && value[10..].chars().all(|character| {
+            character.is_ascii_digit()
+                || matches!(character, 'T' | ' ' | ':' | '.' | 'Z' | '+' | '-')
+        })
 }
 
 fn parse_rating(value: &str) -> Option<u8> {
@@ -129,7 +143,7 @@ fn valid_snapshot(raw: &str) -> bool {
                 }
             }
             "last-reviewed" | "due-date" => {
-                if value.is_empty() {
+                if !valid_timestamp(&value) {
                     return false;
                 }
             }
@@ -462,5 +476,17 @@ mod tests {
         })
         .expect("serializa");
         assert!(merge_text(Some("basura"), &valid).is_err());
+    }
+
+    #[test]
+    fn rejects_control_characters_and_injected_timestamps() {
+        let mut with_due = event("r1", "2026-12-03T10:00:00.000Z");
+        with_due.after = "due-date=2026-12-03T10:00:00.000Z".to_string();
+        let valid = serialize(&super::ReviewRing {
+            events: vec![with_due],
+        })
+        .expect("serializa");
+        assert!(parse(&valid.replace("|r1|", "|r1\u{0}|")).is_err());
+        assert!(parse(&valid.replace("due-date\\=2026", "due-date\\=javascript:")).is_err());
     }
 }

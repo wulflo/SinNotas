@@ -58,4 +58,11 @@ describe("review heatmap — desde stats anónimas", () => {
     const june = quipu.threads[5].knots.find((knot) => knot.weekStart === "2026-06-15");
     expect(june).toMatchObject({ daysStudied: 2 });
   });
+
+  it("una vista de año completo incluye el 1 de enero en año bisiesto", () => {
+    const months = buildReviewHeatmapYearFromStats([], "2024-01-01", "2024-12-31");
+    expect(months).toHaveLength(12);
+    expect(months[0].days[0].date).toBe("2024-01-01");
+    expect(months[11].days[months[11].days.length - 1].date).toBe("2024-12-31");
+  });
 });

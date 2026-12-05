@@ -33,6 +33,28 @@ function deck(overrides: Partial<FlashcardDeck> = {}): FlashcardDeck {
 }
 
 describe("nombres de mazos", () => {
+  it("normaliza nombres y títulos a una línea sin caracteres de control", () => {
+    const file = parseFlashcardDeckFile(
+      JSON.stringify({
+        version: 1,
+        decks: [
+          {
+            id: "deck-a",
+            name: "  Mazo\u0000\n<script>alert(1)</script>  ",
+            pageTitles: [" Nota\u0007 ", "x".repeat(900)],
+            createdAt: 1000,
+            updatedAt: 1000,
+          },
+        ],
+        tombstones: [],
+      })
+    );
+    // El marcado se conserva como texto inerte; el límite y los controles no.
+    expect(file.decks[0].name).toBe("Mazo <script>alert(1)</script>");
+    expect(file.decks[0].pageTitles[0]).toBe("Nota");
+    expect(file.decks[0].pageTitles[1]).toHaveLength(512);
+  });
+
   it("compara sin mayúsculas, acentos ni espacios sobrantes", () => {
     expect(flashcardDeckNameKey("  Exámen   Final ")).toBe("examen final");
   });

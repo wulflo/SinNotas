@@ -1,10 +1,19 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.7.3 · **Fecha:** 2026-12-04
+**Versión:** 0.7.4 · **Fecha:** 2026-12-05
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.7.4
+
+- **Release v0.7.4:** versión alineada en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README/README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+- **Mazos por archivo:** `.sinnotas/flashcards/decks.<id>.json` con el mazo y su lápida `deletedAt`; el legacy `decks.json` queda de solo lectura y se fusiona al leer por id/`updatedAt`, incluidas copias de conflicto. En Android se lista y escribe por `active_storage()` (SAF).
+- **Índice de tarjetas:** lock de escritura, límite de deserialización, reconstrucción completa si el binario es ilegible, recuperación de lock envenenado y guarda de topes; un `.bin` corrupto ya no bloquea Ajustes ni deja el índice incompleto.
+- **Conteos de mazos:** los escaneos filtrados conservan los conteos de otras notas y podan las notas borradas; sin saltos a 0.
+- **Splash por superficie:** `SurfaceSplash` en Ajustes y Flashcards solo si la carga supera 150 ms; distinto del splash de arranque.
+- **Archivos internos como datos:** ids y fechas estrictos en el ring, nombres/títulos de mazos acotados; sin ejecución de contenido de archivos.
 
 ## Cambios en 0.7.3
 
@@ -720,7 +729,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.3`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.4`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -732,12 +741,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.7.3"
-git tag -a v0.7.3 -m "v0.7.3"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.7.4"
+git tag -a v0.7.4 -m "v0.7.4"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.7.3
+git push origin v0.7.4
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -811,7 +820,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.7.3` (`versionCode 7003`)
+- Última release publicada: `0.7.4` (`versionCode 7004`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

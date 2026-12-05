@@ -1,16 +1,25 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { readFlashcardDecksCmd, writeFlashcardDecksCmd } from "../tauri/commands";
+import {
+  readFlashcardDeckFilesCmd,
+  writeFlashcardDeckFileCmd,
+  type FlashcardDeckFilePayload,
+} from "../tauri/commands";
 import {
   FLASHCARD_DECKS_FILE,
   FLASHCARD_DECKS_LEGACY_DECK_ID,
   FLASHCARD_DECKS_MAX_BYTES,
+  FLASHCARD_DECKS_VERSION,
+  emptyFlashcardDeckFile,
   findFlashcardDeck,
   mergeFlashcardDeckFiles,
   migrateLegacyFlashcardSelection,
   parseFlashcardDeckFile,
+  parseFlashcardDeckRecord,
   serializeFlashcardDeckFile,
+  serializeFlashcardDeckRecord,
   updateFlashcardDeck,
   type FlashcardDeckFile,
+  type FlashcardDeckRecordFile,
 } from "./flashcard-decks";
 import {
   FSRS_SETTINGS_KEY,
@@ -86,6 +95,64 @@ export interface LoadedFlashcardDecks {
   activeDeckId: string | null;
 }
 
+/** Une el archivo legacy y todos los archivos por mazo (incluye conflictos). */
+function mergeDeckSources(files: readonly FlashcardDeckFilePayload[]): FlashcardDeckFile {
+  let merged = emptyFlashcardDeckFile();
+  for (const file of files) {
+    let part: FlashcardDeckFile | null = null;
+    if (file.path === FLASHCARD_DECKS_FILE) {
+      part = parseFlashcardDeckFile(file.contents);
+    } else {
+      const record = parseFlashcardDeckRecord(file.contents);
+      if (record) part = deckFileFromRecord(record);
+    }
+    if (part) merged = mergeFlashcardDeckFiles(merged, part);
+  }
+  return merged;
+}
+
+function deckFileFromRecord(record: FlashcardDeckRecordFile): FlashcardDeckFile {
+  const deck = record.deck;
+  if (!deck) return emptyFlashcardDeckFile();
+  return {
+    version: FLASHCARD_DECKS_VERSION,
+    decks: [deck],
+    tombstones: record.deletedAt ? [{ id: deck.id, deletedAt: record.deletedAt }] : [],
+  };
+}
+
+/**
+ * Escribe solo los mazos que cambiaron respecto a lo que hay en disco.
+ * Secuencial a propósito: en SAF cada escritura es IPC y no conviene una
+ * ráfaga de escrituras concurrentes sobre la misma carpeta.
+ */
+async function persistDeckChanges(
+  current: FlashcardDeckFile,
+  merged: FlashcardDeckFile
+): Promise<void> {
+  const currentById = new Map(current.decks.map((deck) => [deck.id, deck]));
+  const mergedById = new Map(merged.decks.map((deck) => [deck.id, deck]));
+  const tombstoneById = new Map(merged.tombstones.map((t) => [t.id, t.deletedAt]));
+
+  for (const deck of merged.decks) {
+    const previous = currentById.get(deck.id);
+    if (previous && JSON.stringify(previous) === JSON.stringify(deck)) continue;
+    const serialized = serializeFlashcardDeckRecord(deck);
+    if (utf8Size(serialized) > FLASHCARD_DECKS_MAX_BYTES) {
+      throw new Error("El archivo de mazos supera el límite permitido.");
+    }
+    await writeFlashcardDeckFileCmd(deck.id, serialized);
+  }
+
+  // Un mazo que ya no está en el resultado fusionado deja lápida en su archivo.
+  for (const [id, deletedAt] of tombstoneById) {
+    if (mergedById.has(id)) continue;
+    const previous = currentById.get(id);
+    if (!previous) continue;
+    await writeFlashcardDeckFileCmd(id, serializeFlashcardDeckRecord(previous, deletedAt));
+  }
+}
+
 /**
  * Acceso al archivo de mazos del vault.
  *
@@ -93,15 +160,22 @@ export interface LoadedFlashcardDecks {
  * SAF de Android). En modo web se simula con `localStorage` para que la demo
  * y las pruebas sigan funcionando.
  */
+/**
+ * Acceso al archivo de mazos del vault.
+ *
+ * En Tauri cada mazo es un archivo pequeño (más el legacy `decks.json` de
+ * solo lectura) para que un conflicto o una corrupción afecte a un mazo, no a
+ * todos, y las escrituras SAF sean pequeñas. En modo web se simula con
+ * `localStorage` para que la demo y las pruebas sigan funcionando.
+ */
 export class FlashcardDeckRepository {
   public async load(rootPath: string | null): Promise<FlashcardDeckFile> {
-    let raw: string | null = null;
+    let file: FlashcardDeckFile;
     if (isTauri()) {
-      raw = await readFlashcardDecksCmd();
+      file = mergeDeckSources(await readFlashcardDeckFilesCmd());
     } else {
-      raw = safeGetItem(webDecksStorageKey(rootPath));
+      file = parseFlashcardDeckFile(safeGetItem(webDecksStorageKey(rootPath)));
     }
-    let file = parseFlashcardDeckFile(raw);
     // Migración: mazos sin ajustes de FSRS heredan los globales antiguos, si
     // los hay, para conservar el comportamiento anterior. Los mazos sin
     // configuración heredan valores por defecto al leerlos (`deckFSRSSettings`).
@@ -130,26 +204,26 @@ export class FlashcardDeckRepository {
   ): Promise<FlashcardDeckFile> {
     const current = await this.load(rootPath);
     const merged = mergeFlashcardDeckFiles(current, file);
+
+    if (isTauri()) {
+      await persistDeckChanges(current, merged);
+      return merged;
+    }
+
     const serialized = serializeFlashcardDeckFile(merged);
     if (utf8Size(serialized) > FLASHCARD_DECKS_MAX_BYTES) {
       throw new Error("El archivo de mazos supera el límite permitido.");
     }
-
-    if (isTauri()) {
-      await writeFlashcardDecksCmd(serialized);
-    } else {
-      const key = webDecksStorageKey(rootPath);
-      try {
-        globalThis.localStorage?.setItem(key, serialized);
-      } catch (error) {
-        throw new Error(
-          error instanceof Error
-            ? `No se pudieron guardar los mazos: ${error.message}`
-            : "No se pudieron guardar los mazos."
-        );
-      }
+    const key = webDecksStorageKey(rootPath);
+    try {
+      globalThis.localStorage?.setItem(key, serialized);
+    } catch (error) {
+      throw new Error(
+        error instanceof Error
+          ? `No se pudieron guardar los mazos: ${error.message}`
+          : "No se pudieron guardar los mazos."
+      );
     }
-
     return merged;
   }
 

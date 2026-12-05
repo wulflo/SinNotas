@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.3"><img src="https://img.shields.io/badge/version-0.7.3-4f7cff?style=flat-square" alt="Versión 0.7.3"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.4"><img src="https://img.shields.io/badge/version-0.7.4-4f7cff?style=flat-square" alt="Versión 0.7.4"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.7.3:** vuelve a funcionar el arrastre de bullets, tarjetas Kanban y columnas de tabla en las builds de escritorio de Windows; desaparece el ajuste de estilo del heatmap y la sidebar de Mobile pasa a ser una lista de navegación compacta. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.3).
+> **Novedades en 0.7.4:** los mazos pasan a un archivo pequeño por mazo, así las copias de conflicto del sincronizador se fusionan en vez de perder datos; un índice de tarjetas corrupto ya no bloquea Ajustes; los conteos de tarjetas de los mazos ya no saltan a cero; los archivos internos se leen estrictamente como datos; y Ajustes y Flashcards tienen su propio splash de carga. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.4).
 
-> **Anterior (0.7.2):** correcciones de SAF en Android, foco del Pomodoro guardado solo al completar una etapa y pulido del lector PDF e i18n.
+> **Anterior (0.7.3):** arrastre de bullets/Kanban/tablas restaurado en Windows, retirado el ajuste obsoleto de estilo del heatmap, actividad del repaso por año y sidebar Mobile compacta.
 
 ---
 

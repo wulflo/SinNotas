@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.3"><img src="https://img.shields.io/badge/version-0.7.3-4f7cff?style=flat-square" alt="Version 0.7.3"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.4"><img src="https://img.shields.io/badge/version-0.7.4-4f7cff?style=flat-square" alt="Version 0.7.4"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -33,9 +33,9 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.7.3:** drag & drop of bullets, Kanban cards and table columns works again on Windows desktop builds; the obsolete heatmap style setting is gone, and the Mobile sidebar is now a compact navigation list. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.7.3).
+> **New in 0.7.4:** decks now live as one small file per deck, so sync conflict copies merge instead of losing data; a corrupt card index can no longer block Settings; deck card counts no longer flip to zero; internal files are parsed strictly as data; and Settings and Flashcards get their own loading splash. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.7.4).
 
-> **Previous (0.7.2):** Android SAF fixes, Pomodoro focus saved only when a stage completes, and PDF/i18n polish.
+> **Previous (0.7.3):** Windows bullet/Kanban/table drag & drop restored, the obsolete heatmap style setting removed, review activity by year, and a compact Mobile sidebar.
 
 ---
 

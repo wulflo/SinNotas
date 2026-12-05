@@ -79,7 +79,12 @@ function utf8Size(value: string): number {
 }
 
 function isNonEmptyString(value: unknown, maxLength = MAX_ID_LENGTH): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= maxLength;
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= maxLength &&
+    !/[\u0000-\u001F\u007F]/.test(value)
+  );
 }
 
 function isValidIso(value: string): boolean {

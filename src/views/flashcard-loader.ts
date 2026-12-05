@@ -18,6 +18,11 @@ export interface FlashcardLoadOptions {
   order: FlashcardReviewOrder;
   /** Títulos del mazo activo; `undefined` = repasar toda la bóveda. */
   allowedTitles?: readonly string[];
+  /**
+   * Títulos que existen ahora en la bóveda. Si llega, los conteos de notas
+   * borradas se descartan aunque el escaneo esté filtrado por mazo.
+   */
+  existingTitles?: readonly string[];
   preserve?: { cardId: string; revealed: boolean };
   onProgress?: (progress: FlashcardLoadProgress) => void;
   onDone?: (cards: readonly Flashcard[]) => void;
@@ -51,6 +56,8 @@ interface LoadTask {
   version: FlashcardVersion;
   /** Mazo activo; las notas fuera de él solo aportan un conteo barato. */
   allowedTitles: ReadonlySet<string> | null;
+  /** Títulos vivos del vault para podar conteos de notas borradas. */
+  existingTitles: ReadonlySet<string> | null;
   /** Tarjetas acumuladas (semilla + escaneo) para progreso y vista parcial. */
   cards: Flashcard[];
   nextPage: number;
@@ -230,6 +237,7 @@ export class FlashcardLoader {
     // `pages` ya llega filtrado desde desktop; el set solo firma la caché para
     // detectar cambios de mazo y no reutilizar tarjetas del mazo anterior.
     const allowedTitles = options.allowedTitles ? new Set(options.allowedTitles) : null;
+    const existingTitles = options.existingTitles ? new Set(options.existingTitles) : null;
     const allowedKey = allowedKeyFor(options.allowedTitles);
     const evaluation = this.evaluateCache(pages, version, allowedKey);
     if (evaluation.state === "fresh" && evaluation.cards) {
@@ -251,6 +259,7 @@ export class FlashcardLoader {
     if (current && samePages && current.version === version && current.allowedKey === allowedKey) {
       current.order = options.order;
       if (options.preserve) current.preserve = options.preserve;
+      if (existingTitles) current.existingTitles = existingTitles;
       if (options.onProgress) {
         current.progressListeners.add(options.onProgress);
         options.onProgress(this.getProgress());
@@ -264,7 +273,6 @@ export class FlashcardLoader {
     this.generation = generation;
 
     const fullScan = evaluation.state !== "partial";
-    if (fullScan) this.manager.setCardCounts(new Map());
 
     const cache = this.cache;
     // Buckets previos que se conservan: en escaneo completo ninguno; en
@@ -303,6 +311,7 @@ export class FlashcardLoader {
       scannedBuckets: new Map(),
       version,
       allowedTitles,
+      existingTitles,
       cards,
       scanEpochs: new Map(),
       hasSkippedPages: false,
@@ -426,6 +435,27 @@ export class FlashcardLoader {
     // como cambiada en la próxima evaluación en lugar de fingir frescura.
     const epochs = new Map(this.cache && task.baseBuckets !== null ? this.cache.epochs : []);
     task.scanEpochs.forEach((value, key) => epochs.set(key, value));
+
+    // Conteos por nota: un escaneo filtrado por mazo solo reescribe sus notas,
+    // así que los conteos del resto se conservan (antes se vaciaban y los
+    // mosaicos de otros mazos caían a 0 hasta el siguiente escaneo). Se podan
+    // las notas que ya no existen; sin la lista viva, solo un recorrido
+    // completo puede podar.
+    if (task.existingTitles) {
+      const liveTitles = task.existingTitles;
+      this.manager.setCardCounts(
+        new Map(
+          [...this.manager.getCardCounts()].filter(([title]) => liveTitles.has(title))
+        )
+      );
+    } else if (task.allowedTitles === null) {
+      const currentTitles = new Set(task.requestPages.map((page) => page.title));
+      this.manager.setCardCounts(
+        new Map(
+          [...this.manager.getCardCounts()].filter(([title]) => currentTitles.has(title))
+        )
+      );
+    }
 
     if (!task.hasSkippedPages) {
       this.cache = {

@@ -13,7 +13,7 @@ Propósito: que cada cambio tenga una prueba que guarde una invariante real y qu
 
 ```bash
 npx tsc --noEmit
-npm test                 # 1052 pruebas / 129 archivos (verificación 2026-12-04 19:27)
+npm test                 # 1053 pruebas / 129 archivos (verificación 2026-12-05)
 npm run build
 cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 165 pasadas + 1 ignorada; 2 smoke de perf condicionados a SINNOTAS_PERF_VAULT
 cargo fmt --all -- --check                                        # limpio; `cargo fmt --all` para reordenar
@@ -49,6 +49,7 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 - Comparar el objeto completo, no solo `is_ok()`; comprobar también el mensaje de error y que no se escribió fuera del vault.
 - Tests de symlink bajo `#[cfg(unix)]`; en Windows se omiten si no hay privilegios.
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib` y `rustfmt --check`. Los dos tests de `perf_e2e_tests.rs` necesitan `SINNOTAS_PERF_VAULT`.
+- En Windows el harness de test usa 2 MB de stack y los tests de anidamiento profundo lo desbordan (`STATUS_STACK_OVERFLOW`): ejecutar con `RUST_MIN_STACK=16777216`.
 
 ## 4. Depuración dirigida por hipótesis
 

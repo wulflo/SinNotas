@@ -290,6 +290,7 @@ import {
 import { buildFocusAnalytics } from "./views/focus-analytics";
 import { renderStatsChart } from "./views/stats-chart";
 import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
+import { SurfaceSplash } from "./surface-splash";
 import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
 import { pomodoroHeadbarState } from "./views/pomodoro-headbar";
 import { formatPomodoroClock, pomodoroRemainingSeconds, type PomodoroState } from "./editor/pomodoro-state";
@@ -781,13 +782,21 @@ interface FlashcardProgressStats {
 }
 const flashcardProgressStorageKey = "sinnotas-flashcard-progress";
 const flashcardHeatmapSettingsKey = "sinnotas-flashcard-heatmap-settings";
-let flashcardHeatmapStartDate = `${currentLocalDate().slice(0, 4)}-01-01`;
+/** Año completo que muestra el quipu (de enero a diciembre). */
+let flashcardHeatmapYear = Number(currentLocalDate().slice(0, 4));
 try {
   const savedHeatmapSettings = JSON.parse(localStorage.getItem(flashcardHeatmapSettingsKey) || "null") as {
+    year?: unknown;
     startDate?: unknown;
   } | null;
-  if (typeof savedHeatmapSettings?.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(savedHeatmapSettings.startDate)) {
-    flashcardHeatmapStartDate = savedHeatmapSettings.startDate;
+  if (savedHeatmapSettings && Number.isInteger(savedHeatmapSettings.year)) {
+    flashcardHeatmapYear = savedHeatmapSettings.year as number;
+  } else if (
+    typeof savedHeatmapSettings?.startDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(savedHeatmapSettings.startDate)
+  ) {
+    // Migración: la versión anterior guardaba una fecha de inicio.
+    flashcardHeatmapYear = Number(savedHeatmapSettings.startDate.slice(0, 4));
   }
 } catch {
   localStorage.removeItem(flashcardHeatmapSettingsKey);
@@ -995,7 +1004,7 @@ const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTML
 const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLInputElement;
 const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLInputElement;
 const flashcardKeyEasy = document.getElementById("flashcard-key-easy") as HTMLInputElement;
-const flashcardHeatmapStartInput = document.getElementById("flashcard-heatmap-start-setting") as HTMLInputElement;
+const flashcardHeatmapYearSelect = document.getElementById("flashcard-heatmap-year-setting") as HTMLSelectElement;
 const flashcardHeatmapGrid = document.getElementById("flashcard-heatmap-grid") as HTMLDivElement;
 const flashcardHeatmapTotal = document.getElementById("flashcard-heatmap-total") as HTMLElement;
 const pageExportToggle = document.getElementById("btn-open-page-export") as HTMLButtonElement;
@@ -1007,6 +1016,22 @@ const btnSettingsToggle = document.getElementById("btn-settings-toggle") as HTML
 const settingsOverlay = document.getElementById("settings-overlay") as HTMLDivElement;
 const settingsDropdownMenu = document.getElementById("settings-dropdown-menu") as HTMLDivElement;
 const btnCloseSettings = document.getElementById("btn-close-settings") as HTMLButtonElement;
+
+// Splash propio de cada superficie: distinto del de arranque y solo visible
+// si la carga supera el retardo del controlador.
+const flashcardsSplash = new SurfaceSplash(
+  document.querySelector<HTMLElement>(".flashcards-container") as HTMLElement,
+  "flashcards",
+  "Flashcards"
+);
+const settingsSplash = new SurfaceSplash(settingsDropdownMenu, "settings", translate("Ajustes"));
+
+/** Único punto que cambia el indicador de carga del repaso y su splash. */
+function setFlashcardLoading(loading: boolean): void {
+  flashcardLoading = loading;
+  if (loading) flashcardsSplash.show();
+  else flashcardsSplash.hide();
+}
 const btnThemeSwitch = document.getElementById("btn-theme-switch") as HTMLButtonElement;
 const pageWidthSlider = document.getElementById("page-width-slider") as HTMLInputElement;
 const pageWidthValue = document.getElementById("page-width-value") as HTMLOutputElement;
@@ -2241,6 +2266,10 @@ function switchSettingsTab(tabName: string): void {
     // Al abrir/cambiar a esta pestaña, resincronizar con el vault actual para
     // que las notas borradas desaparezcan y las nuevas aparezcan.
     renderFlashcardPagesFilter(true);
+    if (!settingsOverlay.hidden) {
+      settingsSplash.show();
+      void refreshFlashcardDecksFromVault(false).finally(() => settingsSplash.hide());
+    }
   }
   if (tabName === "focus") {
     renderFocusStatistics();
@@ -4868,7 +4897,8 @@ function openSettingsOverlay(): void {
     ?.dataset.settingsTab;
   if (activeTab === "flashcards") {
     renderFlashcardPagesFilter(true);
-    void refreshFlashcardDecksFromVault(false);
+    settingsSplash.show();
+    void refreshFlashcardDecksFromVault(false).finally(() => settingsSplash.hide());
   }
   // El overlay se desmonta del DOM al cerrarse: hay que repoblar la lista al
   // volver a abrirlo, aunque la pestaña ya estuviera seleccionada.
@@ -4879,6 +4909,7 @@ function openSettingsOverlay(): void {
 }
 
 function closeSettingsOverlay(): void {
+  settingsSplash.hide();
   if (
     !settingsOverlay.isConnected ||
     settingsOverlay.hidden ||
@@ -13964,28 +13995,45 @@ function loadFlashcardProgressStats(): void {
 
 function saveFlashcardHeatmapSettings(): void {
   localStorage.setItem(flashcardHeatmapSettingsKey, JSON.stringify({
-    startDate: flashcardHeatmapStartDate,
+    year: flashcardHeatmapYear,
   }));
 }
 
 function renderFlashcardHeatmap(): void {
   const today = currentLocalDate();
-  const minimumDate = defaultHeatmapStart(today, 365);
-  const yearStart = `${today.slice(0, 4)}-01-01` < minimumDate ? minimumDate : `${today.slice(0, 4)}-01-01`;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(flashcardHeatmapStartDate) || flashcardHeatmapStartDate < minimumDate || flashcardHeatmapStartDate > today) {
-    flashcardHeatmapStartDate = yearStart;
+  const currentYear = Number(today.slice(0, 4));
+  const earliestYear = Number(defaultHeatmapStart(today, 365).slice(0, 4));
+  if (
+    !Number.isInteger(flashcardHeatmapYear) ||
+    flashcardHeatmapYear < earliestYear ||
+    flashcardHeatmapYear > currentYear
+  ) {
+    flashcardHeatmapYear = currentYear;
   }
-  flashcardHeatmapStartInput.min = minimumDate;
-  flashcardHeatmapStartInput.max = today;
-  flashcardHeatmapStartInput.value = flashcardHeatmapStartDate;
+  // El historial conserva hasta un año: se ofrecen esos años, del más reciente
+  // al más antiguo. Cada opción es el año completo (enero–diciembre).
+  const years = Array.from(
+    { length: currentYear - earliestYear + 1 },
+    (_value, index) => currentYear - index
+  );
+  const yearsKey = years.join(",");
+  if (flashcardHeatmapYearSelect.dataset.years !== yearsKey) {
+    flashcardHeatmapYearSelect.dataset.years = yearsKey;
+    flashcardHeatmapYearSelect.replaceChildren(
+      ...years.map((year) => new Option(String(year), String(year)))
+    );
+  }
+  flashcardHeatmapYearSelect.value = String(flashcardHeatmapYear);
+  syncCustomSelect(flashcardHeatmapYearSelect);
 
   // Quipu colgante: cordel horizontal arriba y doce hilos verticales con un
   // nudo por semana, teñido con el acento según los días estudiados.
-  const displayEnd = `${today.slice(0, 4)}-12-31`;
+  const startDate = `${flashcardHeatmapYear}-01-01`;
+  const endDate = `${flashcardHeatmapYear}-12-31`;
   const months = buildReviewHeatmapYearFromStats(
     reviewProgress.getStatsCounters(),
-    flashcardHeatmapStartDate,
-    displayEnd
+    startDate,
+    endDate
   );
   const quipu = buildReviewHeatmapQuipuFromMonths(months);
   const svgNS = "http://www.w3.org/2000/svg";
@@ -14063,12 +14111,14 @@ function renderFlashcardHeatmap(): void {
   flashcardHeatmapTotal.textContent = `${daysStudied} ${translate("días")}`;
   flashcardHeatmapGrid.setAttribute(
     "aria-label",
-    `${daysStudied} ${translate("días")} ${translate("entre")} ${flashcardHeatmapStartDate} ${translate("y")} ${today}`
+    `${daysStudied} ${translate("días")} · ${flashcardHeatmapYear}`
   );
 }
 
-flashcardHeatmapStartInput.addEventListener("change", () => {
-  flashcardHeatmapStartDate = flashcardHeatmapStartInput.value || defaultHeatmapStart(currentLocalDate());
+flashcardHeatmapYearSelect.addEventListener("change", () => {
+  flashcardHeatmapYear =
+    Number(flashcardHeatmapYearSelect.value) ||
+    Number(currentLocalDate().slice(0, 4));
   saveFlashcardHeatmapSettings();
   renderFlashcardHeatmap();
 });
@@ -14539,6 +14589,7 @@ async function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): Pr
     const isStale = (): boolean => scanSeq !== flashcardScanSeq;
     chasquiLoadInFlight = true;
     lastChasquiLoadAt = Date.now();
+    setFlashcardLoading(true);
     try {
       const cards = await loadFlashcardsFromIndex(
         vault,
@@ -14556,7 +14607,7 @@ async function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): Pr
       }
       chasquiCardsReady = true;
       if (import.meta.env.DEV) console.info(`[chasqui] Desktop: ${cards.length} tarjetas desde índice`);
-      flashcardLoading = false;
+      setFlashcardLoading(false);
       options.onDone?.(cards);
       if (currentView === "flashcards" && !flashcardExplorerActive) updateFlashcardUI();
       return cards;
@@ -14574,6 +14625,7 @@ async function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): Pr
       chasquiLoadPromise = null;
       chasquiLoadInFlight = false;
     }
+    setFlashcardLoading(false);
   }
 }
 
@@ -14588,17 +14640,18 @@ function legacyEnsureFlashcardScan(
   // pinta "Escaneando": al volver de otra ventana la tarjeta debe quedarse
   // quieta hasta que el nuevo escaneo termine (T18).
   const sessionActive = flashcardsManager.getCardsCount() > 0;
-  if (!cached && !sessionActive) flashcardLoading = true;
+  if (!cached && !sessionActive) setFlashcardLoading(true);
 
   return new Promise((resolve) => {
     let settled = false;
     flashcardLoader.load(pages, version, {
       order: options.order ?? flashcardReviewOrder,
       allowedTitles: options.allowedTitles,
+      existingTitles: vault.getPages().map((page) => page.title),
       preserve: options.preserve,
       onProgress: (progress) => {
         if (isStale()) return;
-        flashcardLoading = !progress.done;
+        setFlashcardLoading(!progress.done);
         updateFlashcardPagesProgress(progress);
         options.onProgress?.(progress);
         if (currentView === "flashcards") {
@@ -14612,7 +14665,7 @@ function legacyEnsureFlashcardScan(
       onDone: (cards) => {
         if (settled) return;
         settled = true;
-        flashcardLoading = false;
+        setFlashcardLoading(false);
         const stale = isStale();
         if (!stale) options.onDone?.(cards);
         resolve(stale ? flashcardsManager.getAllCards() : cards);
@@ -14646,7 +14699,7 @@ function updateFlashcardLoadingState(progress: FlashcardLoadProgress): void {
 }
 
 function renderFlashcardSessionResult(): void {
-  flashcardLoading = false;
+  setFlashcardLoading(false);
   if (flashcardsManager.getCardsCount() === 0) {
     const allCardCount = flashcardsManager.getAllCardsCount();
     const filterActive = flashcardPageFilter !== null;
@@ -14729,7 +14782,7 @@ async function startFlashcardsSession(preserve?: { cardId: string; revealed: boo
     }
   } finally {
     // Incluso si render falla, no quedar atrapada en `flashcardLoading`.
-    flashcardLoading = false;
+    setFlashcardLoading(false);
   }
 }
 
@@ -18280,6 +18333,7 @@ function migrateDesktopSelects(): void {
   migrateSelect(flashcardActiveDeckSelect);
   migrateSelect(flashcardDeckSwitcher);
   migrateSelect(flashcardExplorerSort);
+  migrateSelect(flashcardHeatmapYearSelect);
   migrateSelect(fsrsClearTargetSelect);
   migrateSelect(flashcardClearTargetSelect);
   migrateSelect(imageOcclusionShapeSelect);
