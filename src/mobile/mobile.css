@@ -1806,7 +1806,7 @@ body.mobile-review-body {
 .mobile-sidebar-sections {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 4px;
   align-content: start;
 }
 
@@ -2573,30 +2573,24 @@ body.mobile-review-body {
   display: none;
 }
 
-/* Luminosidad: más claros en oscuro, más oscuros en claro. */
-.mobile-sidebar-action {
-  filter: brightness(1.12);
-}
-
-:root[data-theme="light"] .mobile-sidebar-action {
-  filter: brightness(0.9);
-}
-
+/* Menú Inicio: lista de navegación plana. Las tarjetas con borde de acento
+ * por posición pesaban demasiado y desbordaban el drawer (10 × 64 px + gaps
+ * > alto del viewport). El tono de cada sección se conserva solo en el icono
+ * y el acento queda reservado para la entrada destacada. */
 .mobile-sidebar-action {
   --sidebar-tone: var(--mobile-accent);
   position: relative;
   display: grid;
-  grid-template-columns: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px) minmax(0, 1fr);
+  grid-template-columns: 34px minmax(0, 1fr);
   grid-template-rows: auto;
   align-items: center;
-  gap: 2px 10px;
+  gap: 10px;
   width: 100%;
-  min-height: 44px;
-  padding: 12px;
-  border: 1px solid var(--sidebar-tone); /* opacidad 100% */
-  border-radius: 10px;
-  /* fondo opaco contrastante con el acento general de la sidebar */
-  background: var(--mobile-bg-elevated); /* opacidad 100% */
+  min-height: 48px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
   opacity: 1;
   color: var(--mobile-text);
   font: inherit;
@@ -2621,27 +2615,42 @@ body.mobile-review-body {
   background: var(--mobile-bg);
 }
 
-/* El acceso a Ajustes (y al cambio de modo) queda destacado en el menú. */
 .mobile-sidebar-action > span:first-child {
   grid-row: 1;
   display: grid;
   place-items: center;
-  width: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px);
-  height: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--sidebar-tone) 16%, transparent);
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--sidebar-tone) 12%, transparent);
   color: var(--sidebar-tone);
-  font-size: calc(20px * var(--mobile-font-scale, 1));
+  font-size: calc(18px * var(--mobile-font-scale, 1));
 }
 
 .mobile-sidebar-action > span:first-child svg {
-  width: clamp(20px, calc(15px * var(--mobile-font-scale, 1)), 26px);
-  height: clamp(20px, calc(15px * var(--mobile-font-scale, 1)), 26px);
+  width: calc(18px * var(--mobile-font-scale, 1));
+  height: calc(18px * var(--mobile-font-scale, 1));
 }
 
 .mobile-sidebar-action strong {
   color: var(--mobile-title);
   font-size: calc(14px * var(--mobile-font-scale, 1));
+  font-weight: 600;
+}
+
+/* Acceso a Ajustes: única entrada destacada del menú. Va después de las
+ * reglas base para ganar por orden con la misma especificidad. */
+.mobile-sidebar-action--accent {
+  background: color-mix(in srgb, var(--mobile-accent) 10%, transparent);
+}
+
+.mobile-sidebar-action--accent strong {
+  color: var(--mobile-accent);
+}
+
+.mobile-sidebar-action--accent > span:first-child {
+  background: color-mix(in srgb, var(--mobile-accent) 16%, transparent);
+  color: var(--mobile-accent);
 }
 
 .mobile-sidebar-action .mobile-filter-badge {
@@ -2650,7 +2659,7 @@ body.mobile-review-body {
 }
 
 .mobile-learning-toggle {
-  grid-template-columns: clamp(38px, calc(20px * var(--mobile-font-scale, 1)), 46px) minmax(0, 1fr) auto;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
 }
 
 .mobile-learning-toggle:focus-visible {

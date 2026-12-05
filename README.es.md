@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.2"><img src="https://img.shields.io/badge/version-0.7.2-4f7cff?style=flat-square" alt="Versión 0.7.2"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.3"><img src="https://img.shields.io/badge/version-0.7.3-4f7cff?style=flat-square" alt="Versión 0.7.3"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.7.2:** el foco se guarda **solo cuando se completa una etapa de Pomodoro** (nuevo valor por defecto); pausar, saltar o reiniciar ya no escribe foco parcial. La imagen semilla de oclusión carga en builds Desktop/Tauri empaquetados, la nota de bienvenida lista las nueve vistas y todos los estados del lector PDF están traducidos a inglés y chino. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.2).
+> **Novedades en 0.7.3:** vuelve a funcionar el arrastre de bullets, tarjetas Kanban y columnas de tabla en las builds de escritorio de Windows; desaparece el ajuste de estilo del heatmap y la sidebar de Mobile pasa a ser una lista de navegación compacta. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.3).
 
-> **Anterior (0.7.0):** historial de repasos FSRS en Markdown con índice binario derivado, estadísticas de repaso/foco anónimas, estado Pomodoro compartido, sidebar Mobile y limpieza de código muerto (fases 1–6).
+> **Anterior (0.7.2):** correcciones de SAF en Android, foco del Pomodoro guardado solo al completar una etapa y pulido del lector PDF e i18n.
 
 ---
 

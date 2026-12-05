@@ -145,7 +145,6 @@ import { readImage as readClipboardImage, readText as readClipboardText, writeTe
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { join } from "@tauri-apps/api/path";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { platform } from "@tauri-apps/plugin-os";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -782,19 +781,13 @@ interface FlashcardProgressStats {
 }
 const flashcardProgressStorageKey = "sinnotas-flashcard-progress";
 const flashcardHeatmapSettingsKey = "sinnotas-flashcard-heatmap-settings";
-type FlashcardHeatmapStyle = "accent" | "classic";
 let flashcardHeatmapStartDate = `${currentLocalDate().slice(0, 4)}-01-01`;
-let flashcardHeatmapStyle: FlashcardHeatmapStyle = "accent";
 try {
   const savedHeatmapSettings = JSON.parse(localStorage.getItem(flashcardHeatmapSettingsKey) || "null") as {
     startDate?: unknown;
-    style?: unknown;
   } | null;
   if (typeof savedHeatmapSettings?.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(savedHeatmapSettings.startDate)) {
     flashcardHeatmapStartDate = savedHeatmapSettings.startDate;
-  }
-  if (savedHeatmapSettings?.style === "accent" || savedHeatmapSettings?.style === "classic") {
-    flashcardHeatmapStyle = savedHeatmapSettings.style;
   }
 } catch {
   localStorage.removeItem(flashcardHeatmapSettingsKey);
@@ -1003,7 +996,6 @@ const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLIn
 const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLInputElement;
 const flashcardKeyEasy = document.getElementById("flashcard-key-easy") as HTMLInputElement;
 const flashcardHeatmapStartInput = document.getElementById("flashcard-heatmap-start-setting") as HTMLInputElement;
-const flashcardHeatmapStyleSelect = document.getElementById("flashcard-heatmap-style-setting") as HTMLSelectElement;
 const flashcardHeatmapGrid = document.getElementById("flashcard-heatmap-grid") as HTMLDivElement;
 const flashcardHeatmapTotal = document.getElementById("flashcard-heatmap-total") as HTMLElement;
 const pageExportToggle = document.getElementById("btn-open-page-export") as HTMLButtonElement;
@@ -7791,17 +7783,12 @@ function clipboardHtmlImageSource(clipboard: DataTransfer | null): string | null
 }
 
 blocksContainer.addEventListener("dragover", (event: DragEvent) => {
-  if (isTauri()) return;
   if (!event.dataTransfer?.types.includes("Files")) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = "copy";
 });
 
 blocksContainer.addEventListener("drop", (event: DragEvent) => {
-  if (isTauri()) {
-    event.preventDefault();
-    return;
-  }
   const files = Array.from(event.dataTransfer?.files || []).filter((file) =>
     imageExtension(file.name) !== null || file.type.startsWith("image/")
   );
@@ -7812,51 +7799,19 @@ blocksContainer.addEventListener("drop", (event: DragEvent) => {
   for (const file of files) void insertImageFile(file, editor.dataset.id);
 });
 
-interface NativeFileDropPayload {
-  paths: string[];
-  position?: { x: number; y: number };
-}
+// Con `dragDropEnabled: false` (necesario para el HTML5 DnD en Windows) el
+// WebView gestiona los archivos soltados como un navegador: fuera del editor
+// navegaría al archivo. Se cancela el gesto para conservar la app montada.
+window.addEventListener("dragover", (event: DragEvent) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+});
 
-function editorAtNativeDropPosition(position?: { x: number; y: number }): HTMLElement | null {
-  if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
-    const scale = window.devicePixelRatio || 1;
-    const points = [
-      [position.x / scale, position.y / scale],
-      [position.x, position.y],
-      [position.x * scale, position.y * scale],
-    ];
-    for (const [x, y] of points) {
-      const editor = editorFromDropTarget(document.elementFromPoint(x, y));
-      if (editor?.dataset.id) return editor;
-    }
-    return null;
-  }
-
-  const focusedEditor = document.activeElement instanceof HTMLElement &&
-    document.activeElement.matches(".block-editor, .block-item[data-id]")
-    ? editorFromDropTarget(document.activeElement)
-    : null;
-  return focusedEditor?.dataset.id ? focusedEditor : null;
-}
-
-async function handleNativeImageDrop(payload: NativeFileDropPayload): Promise<void> {
-  if (!Array.isArray(payload.paths)) return;
-  const editor = editorAtNativeDropPosition(payload.position);
-  let blockId = editor?.dataset.id || "";
-  if (!blockId && cursorState?.blockId && findNodeLocation(currentPage.blocks, cursorState.blockId)) {
-    blockId = cursorState.blockId;
-  }
-  if (!blockId) {
-    const flatBlocks = getAllBlocksFlat(currentPage.blocks);
-    blockId = flatBlocks[flatBlocks.length - 1]?.id || "";
-  }
-  if (!blockId) return;
-  for (const path of payload.paths) {
-    if (imageExtension(path) !== null) {
-      await insertDroppedImagePath(path, blockId);
-    }
-  }
-}
+window.addEventListener("drop", (event: DragEvent) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+});
 
 function readEditorSelection(editor: HTMLElement, blockId: string): { start: number; end: number } | null {
   const selection = window.getSelection();
@@ -14010,7 +13965,6 @@ function loadFlashcardProgressStats(): void {
 function saveFlashcardHeatmapSettings(): void {
   localStorage.setItem(flashcardHeatmapSettingsKey, JSON.stringify({
     startDate: flashcardHeatmapStartDate,
-    style: flashcardHeatmapStyle,
   }));
 }
 
@@ -14024,9 +13978,6 @@ function renderFlashcardHeatmap(): void {
   flashcardHeatmapStartInput.min = minimumDate;
   flashcardHeatmapStartInput.max = today;
   flashcardHeatmapStartInput.value = flashcardHeatmapStartDate;
-  flashcardHeatmapStyleSelect.value = flashcardHeatmapStyle;
-  syncCustomSelect(flashcardHeatmapStyleSelect);
-  flashcardHeatmapGrid.dataset.style = flashcardHeatmapStyle;
 
   // Quipu colgante: cordel horizontal arriba y doce hilos verticales con un
   // nudo por semana, teñido con el acento según los días estudiados.
@@ -14118,12 +14069,6 @@ function renderFlashcardHeatmap(): void {
 
 flashcardHeatmapStartInput.addEventListener("change", () => {
   flashcardHeatmapStartDate = flashcardHeatmapStartInput.value || defaultHeatmapStart(currentLocalDate());
-  saveFlashcardHeatmapSettings();
-  renderFlashcardHeatmap();
-});
-
-flashcardHeatmapStyleSelect.addEventListener("change", () => {
-  flashcardHeatmapStyle = flashcardHeatmapStyleSelect.value === "classic" ? "classic" : "accent";
   saveFlashcardHeatmapSettings();
   renderFlashcardHeatmap();
 });
@@ -18335,7 +18280,6 @@ function migrateDesktopSelects(): void {
   migrateSelect(flashcardActiveDeckSelect);
   migrateSelect(flashcardDeckSwitcher);
   migrateSelect(flashcardExplorerSort);
-  migrateSelect(flashcardHeatmapStyleSelect);
   migrateSelect(fsrsClearTargetSelect);
   migrateSelect(flashcardClearTargetSelect);
   migrateSelect(imageOcclusionShapeSelect);
@@ -18535,20 +18479,6 @@ async function initializeDesktopApp(): Promise<void> {
     // Precalienta las vistas ocultas una vez que la app ya responde.
     window.setTimeout(() => schedulePrewarmHiddenViews(), 2500);
 
-    // El arrastre de imágenes solo se necesita cuando el usuario interactúa.
-    if (isTauri()) {
-      void (async () => {
-        try {
-          await getCurrentWebview().onDragDropEvent(({ payload }) => {
-            if (payload.type !== "drop") return;
-            void handleNativeImageDrop(payload);
-          });
-        } catch (error) {
-          console.error("No se pudo escuchar el evento de archivos arrastrados:", error);
-          showToast("No se pudo activar la importación de imágenes por arrastre.");
-        }
-      })();
-    }
     void reviewProgressReady;
   });
 }

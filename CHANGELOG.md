@@ -35,6 +35,25 @@ existente: sustituyen al historial `SINNOTAS-REVIEW-LOG:v1` y al experimento
 - **D10 · Markdown sigue siendo la fuente de verdad** de tarjetas y FSRS. Los
   almacenes nuevos solo guardan estadísticas y ring; nunca texto de tarjeta.
 
+## [0.7.3] - 2026-12-04
+
+### Escritorio (Windows)
+
+- **Arrastrar bullets, tarjetas Kanban y columnas de tabla:** `dragDropEnabled: false` en la ventana de Tauri para que WebView2 use el HTML5 drag & drop; el manejador nativo lo bloqueaba en todas las builds de Windows (EXE y MSIX), no solo en una.
+- **Soltar imágenes:** el camino nativo `onDragDropEvent` se sustituye por el `drop` HTML5 (`dataTransfer.files` → `save_image`); fuera del editor se cancela el gesto para que el WebView no navegue al archivo.
+
+### Ajustes
+
+- **Actividad del repaso:** se elimina el ajuste «Estilo del heatmap» (Color de acento / Clásico verde), ya sin uso desde que la vista es el quipu; el quipu usa siempre el acento. Solo queda «Mostrar desde».
+
+### Mobile
+
+- **Menú Inicio rediseñado:** lista de navegación plana (filas de 50 px, icono de 34 px con el tono de cada sección y acento reservado a Ajustes) en lugar de tarjetas de 64 px con borde; las 10 entradas caben sin scroll en 670 px.
+
+### Release
+
+- Versión alineada a **0.7.3** en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README, README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+
 ## [0.7.2] - 2026-12-04
 
 ### Android / SAF

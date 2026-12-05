@@ -554,18 +554,11 @@
                 </div>
 
                 <div class="settings-section-title" id="flashcard-heatmap-settings">Actividad del repaso</div>
-                <p class="settings-help">Personaliza el inicio del periodo y la paleta del heatmap. El historial local del repaso conserva hasta un año.</p>
+                <p class="settings-help">Personaliza el inicio del periodo de actividad. El historial local del repaso conserva hasta un año.</p>
                 <div class="sync-box">
                   <div class="settings-row">
                     <label for="flashcard-heatmap-start-setting">Mostrar desde</label>
                     <input id="flashcard-heatmap-start-setting" class="flashcard-heatmap-date-setting" type="date" />
-                  </div>
-                  <div class="settings-row">
-                    <label for="flashcard-heatmap-style-setting">Estilo del heatmap</label>
-                    <select id="flashcard-heatmap-style-setting">
-                      <option value="accent" selected>Color de acento</option>
-                      <option value="classic">Clásico (verde)</option>
-                    </select>
                   </div>
                 </div>
 
@@ -1248,7 +1241,7 @@
                   <div class="focus-panel-heading">
                     <div class="focus-panel-title-group">
                       <h3><span class="focus-panel-full">Actividad</span><span class="focus-panel-abbr">Ac</span></h3>
-                      <button class="btn-icon focus-panel-settings" id="btn-open-flashcard-heatmap-settings" type="button" title="Configurar actividad" aria-label="Configurar periodo y estilo del heatmap">
+                      <button class="btn-icon focus-panel-settings" id="btn-open-flashcard-heatmap-settings" type="button" title="Configurar actividad" aria-label="Configurar actividad">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                           <circle cx="12" cy="12" r="3"></circle>
                           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -1259,7 +1252,7 @@
                   </div>
                   <div class="flashcard-heatmap-scroll">
                     <div class="flashcard-heatmap-content">
-                      <div class="flashcard-heatmap-year" id="flashcard-heatmap-grid" data-style="accent" role="img" aria-label="Actividad diaria de repasos"></div>
+                      <div class="flashcard-heatmap-year" id="flashcard-heatmap-grid" role="img" aria-label="Actividad diaria de repasos"></div>
                       <div class="heatmap-legend" aria-hidden="true">
                         <span class="heatmap-cell" data-level="0"></span>
                         <span class="heatmap-cell" data-level="1"></span>

@@ -19,7 +19,7 @@ const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 const DNS_TIMEOUT: Duration = Duration::from_secs(5);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
-const USER_AGENT: &str = "SinNotas/0.7.2";
+const USER_AGENT: &str = "SinNotas/0.7.3";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

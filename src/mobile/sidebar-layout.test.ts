@@ -65,7 +65,7 @@ describe("Sidebar de Mobile (F9)", () => {
     expect(css).toContain("--mobile-sidebar-width:");
     expect(css).toContain("--mobile-sidebar-scrim:");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(css).toMatch(/\.mobile-sidebar-action\s*\{[^}]*min-height:\s*44px/m);
+    expect(css).toMatch(/\.mobile-sidebar-action\s*\{[^}]*min-height:\s*48px/m);
     expect(css).toContain("--mobile-safe-area-top");
   });
 
