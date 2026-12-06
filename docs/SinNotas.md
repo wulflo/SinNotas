@@ -1,10 +1,17 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.7.4 · **Fecha:** 2026-12-05
+**Versión:** 0.7.5 · **Fecha:** 2026-12-05
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.7.5
+
+- **Release v0.7.5:** versión alineada en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README/README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+- **`active_root()` en SAF:** devuelve un error explícito en vez de `Ok("")`; ningún comando puede resolver rutas contra el directorio actual en Android. En SAF se usa `active_storage()`.
+- **Limpieza:** se quitaron los `active_root()` muertos de `read_pages_cached` y `graph_links`; `pdf_import` responde en Android con su mensaje propio antes de tocar la raíz.
+- **Revisiones legacy:** `migrateLegacyRevisions()` se salta en bóvedas SAF y conserva el `localStorage` (Mobile no muestra historial de páginas); sin errores por nota ni reintentos en cada arranque.
 
 ## Cambios en 0.7.4
 
@@ -729,7 +736,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.4`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.5`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -741,12 +748,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.7.4"
-git tag -a v0.7.4 -m "v0.7.4"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.7.5"
+git tag -a v0.7.5 -m "v0.7.5"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.7.4
+git push origin v0.7.5
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -820,7 +827,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.7.4` (`versionCode 7004`)
+- Última release publicada: `0.7.5` (`versionCode 7005`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

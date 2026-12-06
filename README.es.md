@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.4"><img src="https://img.shields.io/badge/version-0.7.4-4f7cff?style=flat-square" alt="Versión 0.7.4"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.5"><img src="https://img.shields.io/badge/version-0.7.5-4f7cff?style=flat-square" alt="Versión 0.7.5"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.7.4:** los mazos pasan a un archivo pequeño por mazo, así las copias de conflicto del sincronizador se fusionan en vez de perder datos; un índice de tarjetas corrupto ya no bloquea Ajustes; los conteos de tarjetas de los mazos ya no saltan a cero; los archivos internos se leen estrictamente como datos; y Ajustes y Flashcards tienen su propio splash de carga. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.4).
+> **Novedades en 0.7.5:** blindaje de SAF en Android: las operaciones internas ya no resuelven rutas contra una raíz vacía, las revisiones antiguas quedan a salvo en el almacenamiento local en vez de fallar en cada arranque y se eliminaron algunos fallbacks muertos de filesystem. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.5).
 
-> **Anterior (0.7.3):** arrastre de bullets/Kanban/tablas restaurado en Windows, retirado el ajuste obsoleto de estilo del heatmap, actividad del repaso por año y sidebar Mobile compacta.
+> **Anterior (0.7.4):** un archivo por mazo con fusión de conflictos, índice de tarjetas más robusto, conteos de mazos estables y splash de carga por superficie.
 
 ---
 

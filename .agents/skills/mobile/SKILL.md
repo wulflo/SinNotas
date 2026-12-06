@@ -110,6 +110,23 @@ Señales de alarma: nombres `*.txt.json` o `*.txt (N).json`, ausencia de `review
   `androidx.documentfile:documentfile` y no lo declara; sin él aparece
   `Failed resolution of: Landroidx/documentfile/provider/DocumentFile;`.
   `scripts/patch-android-documentfile.mjs` lo añade al Gradle generado vía `npm run android:patch`.
+- **Auditoría `active_root()` (2026-12-05):** en SAF `ActiveVaultInner.root` es
+  `PathBuf::new()`, así que `active_root()` devolvía `Ok("")` (no error) y solo
+  fallaba al resolver la ruta; desde la corrección devuelve un error explícito
+  en SAF. Revisados todos sus usos:
+  - Con rama SAF: `delete_page`/`rename_page` (delegan en el storage),
+    `read_image_data` (lee por document URI).
+  - Saltados en SAF desde la superficie: `save_image` (Mobile pasa
+    `skipNativeSave` con raíz SAF), `read_pages_cached`/`graph_links` (solo
+    bóvedas locales con `VaultCacheState`), `open_note_with_default_app` (stub
+    en móvil).
+  - Solo de escritorio (no alcanzables en la APK): `pdf_*`,
+    `read_note_created_times`, `resolve_image_path`, `delete_unused_attachments`
+    y el panel de backlinks (`find_backlinks_page`).
+  - Resuelto (2026-12-05): se quitaron los `_vault_path` muertos de
+    `read_pages_cached`/`graph_links`, y `migrateLegacyRevisions()` se salta en
+    SAF (conserva `localStorage`; Mobile no muestra historial de páginas).
+    `write_page_revisions` queda como operación de escritorio.
 - **Mazos por archivo en SAF (2026-12-05):** los mazos viven en
   `.sinnotas/flashcards/decks.<id>.json` (un registro por mazo con su FSRS y,
   si se borró, `deletedAt`) más el legacy `decks.json` de solo lectura. La

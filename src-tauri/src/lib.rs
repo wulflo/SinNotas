@@ -1111,10 +1111,8 @@ async fn vault_sync_state(
 #[tauri::command]
 async fn read_pages_cached(
     paths: Vec<String>,
-    state: tauri::State<'_, ActiveVault>,
     cache_state: tauri::State<'_, VaultCacheState>,
 ) -> Result<Vec<PageData>, String> {
-    let _vault_path = active_root(&state)?;
     let Some(runtime) = cache_state.current() else {
         return Err("read_pages_cached requiere bóveda local con caché activa.".to_string());
     };
@@ -1126,10 +1124,8 @@ async fn read_pages_cached(
 /// deja de recorrer los bloques de la bóveda en cada repintado.
 #[tauri::command]
 async fn graph_links(
-    state: tauri::State<'_, ActiveVault>,
     cache_state: tauri::State<'_, VaultCacheState>,
 ) -> Result<Vec<GraphLinksEntry>, String> {
-    let _vault_path = active_root(&state)?;
     let Some(runtime) = cache_state.current() else {
         return Err("graph_links requiere bóveda local con caché activa.".to_string());
     };
@@ -1930,13 +1926,23 @@ pub(crate) fn resolve_vault_path(root: &Path, requested_path: &str) -> Result<Pa
 }
 
 fn active_root(state: &ActiveVault) -> Result<PathBuf, String> {
-    state
+    let guard = state
         .0
         .lock()
-        .map_err(|_| "No se pudo acceder al vault activo.".to_string())?
+        .map_err(|_| "No se pudo acceder al vault activo.".to_string())?;
+    let inner = guard
         .as_ref()
-        .map(|inner| inner.root.clone())
-        .ok_or_else(|| "El vault aún no está inicializado.".to_string())
+        .ok_or_else(|| "El vault aún no está inicializado.".to_string())?;
+    // En SAF no hay raíz de filesystem: devolver el PathBuf vacío haría que los
+    // comandos resolvieran rutas contra el directorio actual. Es más seguro
+    // fallar aquí que leer otra raíz; en Android se usa `active_storage()`.
+    if inner.storage.storage_id() == "saf" {
+        return Err(
+            "Esta operación necesita una bóveda local; en Android usa active_storage()."
+                .to_string(),
+        );
+    }
+    Ok(inner.root.clone())
 }
 
 fn active_storage(state: &ActiveVault) -> Result<Arc<dyn VaultStorage>, String> {
@@ -4489,10 +4495,9 @@ fn pdf_import(
     keep_days: Option<u32>,
     state: tauri::State<'_, ActiveVault>,
 ) -> Result<Option<pdf::PdfDocumentInfo>, String> {
-    let root = active_root(&state)?;
-
     #[cfg(desktop)]
     {
+        let root = active_root(&state)?;
         let Some(picked) = app
             .dialog()
             .file()
@@ -4507,7 +4512,7 @@ fn pdf_import(
 
     #[cfg(not(desktop))]
     {
-        let _ = (app, root, keep_days);
+        let _ = (app, state, keep_days);
         Err("Enlazar un PDF desde el selector del sistema estará disponible en Android en una fase posterior.".to_string())
     }
 }

@@ -402,3 +402,38 @@ describe("VaultStore.deletePage — rollback en Tauri", () => {
     expect(invokeMock).toHaveBeenCalledWith("delete_page", { filePath: "pages/A.md" });
   });
 });
+
+describe("VaultStore.migrateLegacyRevisions", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    invokeMock.mockReset();
+    invokeMock.mockResolvedValue(undefined);
+    runtime.tauri = true;
+  });
+
+  afterEach(() => {
+    runtime.tauri = false;
+    vi.clearAllMocks();
+  });
+
+  it("no migra revisiones legacy en una bóveda SAF", async () => {
+    const vault = new VaultStore();
+    vault.replaceVault(
+      [page("a")],
+      JSON.stringify({
+        topTreeUri: "content://com.android.externalstorage.documents/tree/primary%3ASinNotas",
+        relativeTerms: [],
+      }),
+      "Notas"
+    );
+    const legacy = JSON.stringify({
+      a: [{ id: "r1", timestamp: "hoy", summary: "cambio", blocks: [] }],
+    });
+    localStorage.setItem("sinnotas-revisions-v1", legacy);
+
+    await vault.migrateLegacyRevisions();
+
+    expect(invokeMock).not.toHaveBeenCalledWith("write_page_revisions", expect.anything());
+    expect(localStorage.getItem("sinnotas-revisions-v1")).toBe(legacy);
+  });
+});

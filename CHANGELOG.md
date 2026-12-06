@@ -35,6 +35,18 @@ existente: sustituyen al historial `SINNOTAS-REVIEW-LOG:v1` y al experimento
 - **D10 · Markdown sigue siendo la fuente de verdad** de tarjetas y FSRS. Los
   almacenes nuevos solo guardan estadísticas y ring; nunca texto de tarjeta.
 
+## [0.7.5] - 2026-12-05
+
+### Android / SAF
+
+- **`active_root()` falla claro en SAF:** devuelve un error explícito en vez de `Ok("")`; ningún comando puede resolver rutas contra el directorio actual en Android. Debe usarse `active_storage()`.
+- **Código muerto:** se quitaron los `active_root()` sin uso de `read_pages_cached` y `graph_links`; `pdf_import` responde en Android con su mensaje propio antes de tocar la raíz.
+- **Revisiones legacy:** `migrateLegacyRevisions()` se salta en bóvedas SAF y conserva el `localStorage` (Mobile no muestra historial de páginas), sin errores por nota ni reintentos en cada arranque. `write_page_revisions` queda como operación de escritorio.
+
+### Release
+
+- Versión alineada a **0.7.5** en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README, README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+
 ## [0.7.4] - 2026-12-05
 
 ### Mazos

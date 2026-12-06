@@ -616,6 +616,10 @@ export class VaultStore {
   /** Migración one-shot: revisiones de localStorage (clave vieja) -> disco. */
   public async migrateLegacyRevisions(): Promise<void> {
     if (!isTauri()) return;
+    // En SAF no hay raíz de filesystem para escribir `.sinnotas/revisions`.
+    // Mobile no muestra historial de páginas: se conserva el localStorage y no
+    // se reintenta con errores en cada arranque.
+    if (isSafVaultRoot(this.getActiveRootPath())) return;
     if (localStorage.getItem(REVISIONS_MIGRATED_KEY)) return;
 
     const saved = localStorage.getItem(REVISIONS_STORAGE_KEY);
