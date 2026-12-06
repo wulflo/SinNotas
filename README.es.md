@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.5"><img src="https://img.shields.io/badge/version-0.7.5-4f7cff?style=flat-square" alt="Versión 0.7.5"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.6"><img src="https://img.shields.io/badge/version-0.7.6-4f7cff?style=flat-square" alt="Versión 0.7.6"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.7.5:** blindaje de SAF en Android: las operaciones internas ya no resuelven rutas contra una raíz vacía, las revisiones antiguas quedan a salvo en el almacenamiento local en vez de fallar en cada arranque y se eliminaron algunos fallbacks muertos de filesystem. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.5).
+> **Novedades en 0.7.6:** los contadores de Flashcards se mantienen consistentes (sin alternancias ni 0 tras sincronizar), el placeholder de carga ya no se queda pegado, el menú de orden de repaso resalta la opción actual y un archivo de mazos dañado ya no rompe la colección. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.6).
 
-> **Anterior (0.7.4):** un archivo por mazo con fusión de conflictos, índice de tarjetas más robusto, conteos de mazos estables y splash de carga por superficie.
+> **Anterior (0.7.5):** blindaje de SAF en Android: errores explícitos de `active_root()`, fallbacks de filesystem muertos eliminados y revisiones antiguas a salvo en el almacenamiento local.
 
 ---
 

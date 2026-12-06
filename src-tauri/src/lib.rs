@@ -1555,6 +1555,8 @@ const MAX_POMODORO_STATE_BYTES: usize = pomodoro_state::MAX_BYTES;
 const REVIEW_PROGRESS_MAX_BYTES: usize = 5 * 1024 * 1024;
 /// Límite del archivo de mazos: 1 MB es de sobra para miles de selecciones.
 const FLASHCARD_DECKS_MAX_BYTES: usize = 1024 * 1024;
+/// Tope de archivos por mazo que se leen de una vez (incluye conflictos).
+const MAX_FLASHCARD_DECK_FILES: usize = 1000;
 /// Serializa el read→merge→write del diario: dos calificaciones rápidas (o un
 /// repaso y un ajuste) no deben sobrescribirse entre sí. SAF no es atómico.
 static REVIEW_PROGRESS_WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -4063,11 +4065,19 @@ async fn read_flashcard_deck_files(
     let paths = storage.list_internal_files(FLASHCARD_DECKS_DIR).await?;
     let mut files = Vec::new();
     for path in paths {
+        // Un archivo dañado no debe tumbar el resto de la colección.
+        if files.len() >= MAX_FLASHCARD_DECK_FILES {
+            break;
+        }
         if path != FLASHCARD_DECKS_PATH && !is_valid_flashcard_deck_file_path(&path) {
             continue;
         }
-        if let Some(contents) = storage.read_progress_file(&path).await? {
-            files.push(InternalTextFile { path, contents });
+        match storage.read_progress_file(&path).await {
+            Ok(Some(contents)) => files.push(InternalTextFile { path, contents }),
+            Ok(None) => {}
+            Err(error) => {
+                eprintln!("Se omite un archivo de mazos ilegible ({path}): {error}");
+            }
         }
     }
     Ok(files)

@@ -156,4 +156,60 @@ describe("carga de la cola desde el índice", () => {
     };
     expect(await loadFlashcardsFromIndex(source, manager, [], "new-first")).toBeNull();
   });
+
+  it("hidrata las notas secas antes de escanear la ventana", async () => {
+    const pages = [{ ...page("pages/a.md"), blocksLoaded: false }];
+    const source: FlashcardIndexSource = {
+      getPages: () => pages,
+      queryFlashcardIds: () => ({ ids: ["ci-pages/a.md::b-1"], total: 1, offset: 0 }),
+    };
+    const hydrated: string[][] = [];
+    const loaded: Flashcard[][] = [];
+    const manager: CardScanner = {
+      scanPages: (only) =>
+        only.every((item) => item.blocksLoaded !== false) ? [card("a", "b-1")] : [],
+      setDetectedCards: (detected) => loaded.push(detected),
+    };
+
+    const ok = await loadFlashcardsFromIndex(
+      source,
+      manager,
+      [],
+      "new-first",
+      undefined,
+      () => true,
+      async (chunk) => {
+        hydrated.push(chunk.map((item) => item.path));
+        for (const item of chunk) item.blocksLoaded = true;
+      }
+    );
+
+    expect(hydrated).toEqual([["pages/a.md"]]);
+    expect(ok).not.toBeNull();
+    expect(loaded[0].map((item) => item.id)).toEqual(["a"]);
+  });
+
+  it("devuelve null si una nota sigue seca tras hidratar", async () => {
+    const pages = [{ ...page("pages/a.md"), blocksLoaded: false }];
+    const source: FlashcardIndexSource = {
+      getPages: () => pages,
+      queryFlashcardIds: () => ({ ids: ["ci-pages/a.md::b-1"], total: 1, offset: 0 }),
+    };
+    const manager: CardScanner = {
+      scanPages: () => [card("a", "b-1")],
+      setDetectedCards: () => {},
+    };
+
+    expect(
+      await loadFlashcardsFromIndex(
+        source,
+        manager,
+        [],
+        "new-first",
+        undefined,
+        () => true,
+        () => {}
+      )
+    ).toBeNull();
+  });
 });

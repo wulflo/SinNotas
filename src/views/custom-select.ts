@@ -128,7 +128,12 @@ export class CustomSelect {
     this.isOpen = true;
     this.root.setAttribute("aria-expanded", "true");
     if (items.length > 0) {
-      this.setActiveItem(0, true);
+      // El elemento activo debe ser el valor actual, no siempre el primero:
+      // con «Orden mezclado» seleccionado el menú resaltaba «Nuevas primero».
+      const selectedIndex = Array.from(this.select.options).findIndex(
+        (option) => option.value === this.select.value
+      );
+      this.setActiveItem(selectedIndex >= 0 ? selectedIndex : 0, true);
     }
     document.addEventListener("mousedown", this.onDocumentMouseDown);
   }

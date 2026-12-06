@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.5"><img src="https://img.shields.io/badge/version-0.7.5-4f7cff?style=flat-square" alt="Version 0.7.5"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.6"><img src="https://img.shields.io/badge/version-0.7.6-4f7cff?style=flat-square" alt="Version 0.7.6"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -33,9 +33,9 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.7.5:** Android SAF hardening: internal operations no longer resolve paths against an empty vault root, legacy page revisions stay safe in local storage instead of failing on every launch, and some dead filesystem fallbacks were removed. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.7.5).
+> **New in 0.7.6:** Flashcards counters stay consistent (no more alternating counts or zero after syncing), the loading placeholder no longer sticks, the review-order menu highlights the current option, and a damaged deck file can no longer break the whole collection. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.7.6).
 
-> **Previous (0.7.4):** one file per deck with conflict merging, a more robust card index, stable deck card counts, and per-surface loading splashes.
+> **Previous (0.7.5):** Android SAF hardening: explicit `active_root()` errors, dead filesystem fallbacks removed, and legacy page revisions kept safe in local storage.
 
 ---
 

@@ -1,10 +1,18 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.7.5 · **Fecha:** 2026-12-05
+**Versión:** 0.7.6 · **Fecha:** 2026-12-05
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.7.6
+
+- **Release v0.7.6:** versión alineada en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README/README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+- **Contadores de Flashcards (Tauri):** la ventana del índice hidrata las notas secas del arranque metadata-only antes de escanear. Antes el contador alternaba (2→1→2) y tras sincronizar la bóveda quedaba en 0. Si una nota sigue seca se usa el escaneo completo con hidratación por lotes.
+- **Placeholder de carga:** «Preparando flashcards… %» se repinta al asentarse el escaneo (también si se cancela), en vez de quedarse pegado hasta cambiar de sección.
+- **Ajustes › Repaso:** `renderFlashcardPagesFilter()` respeta `scanVault` y la segunda pasada no reescanea (antes se recursaba hasta desbordar la pila y cerrar el diálogo). Las acciones de mazos capturan sus rechazos y un archivo de mazos ilegible se omite en vez de tumbar la colección.
+- **Selector «Orden de repaso»:** el menú abre resaltando la opción seleccionada; el orden ya se aplicaba a la cola.
 
 ## Cambios en 0.7.5
 
@@ -736,7 +744,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.5`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.6`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -748,12 +756,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.7.5"
-git tag -a v0.7.5 -m "v0.7.5"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.7.6"
+git tag -a v0.7.6 -m "v0.7.6"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.7.5
+git push origin v0.7.6
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -827,7 +835,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.7.5` (`versionCode 7005`)
+- Última release publicada: `0.7.6` (`versionCode 7006`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

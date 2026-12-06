@@ -466,6 +466,8 @@ const flashcardsManager = new FlashcardsManager(loadFSRSParameters(localStorage)
 const flashcardLoader = new FlashcardLoader(flashcardsManager, (chunk) => vault.loadPagesCached(chunk));
 let desktopReady = false;
 let flashcardLoading = false;
+/** El panel de repaso muestra el placeholder de «Preparando flashcards…». */
+let flashcardLoadingPlaceholderShown = false;
 /** Evita re-renderizar la pantalla de "completado" en cada tick. */
 let flashcardDueRecheckTimer: number | null = null;
 let flashcardDueRecheckAt: number | null = null;
@@ -2268,7 +2270,9 @@ function switchSettingsTab(tabName: string): void {
     renderFlashcardPagesFilter(true);
     if (!settingsOverlay.hidden) {
       settingsSplash.show();
-      void refreshFlashcardDecksFromVault(false).finally(() => settingsSplash.hide());
+      void refreshFlashcardDecksFromVault(false)
+        .catch((error: unknown) => console.error("No se pudieron refrescar los mazos:", error))
+        .finally(() => settingsSplash.hide());
     }
   }
   if (tabName === "focus") {
@@ -2671,6 +2675,20 @@ function pageDeckFSRSSettings(page: PageData): FSRSParameters | undefined {
 /** Guarda el archivo de mazos en serie para no pisar escrituras rápidas. */
 let flashcardDeckSaveQueue: Promise<boolean> = Promise.resolve(true);
 
+/**
+ * Acción de mazos lanzada desde la UI: si falla, se informa y se mantiene el
+ * diálogo abierto. Sin esto el rechazo llega al manejador global, que cierra
+ * todos los modales (el «se cierra Ajustes» que reportaba el usuario).
+ */
+function runDeckAction(action: () => Promise<void>): void {
+  void action().catch((error: unknown) => {
+    console.error("Falló una acción de mazos:", error);
+    showToast(
+      error instanceof Error ? error.message : "No se pudo completar la acción de mazos."
+    );
+  });
+}
+
 function persistFlashcardDeckFile(): Promise<boolean> {
   const task = flashcardDeckSaveQueue.then(async () => {
     try {
@@ -2715,7 +2733,7 @@ function createFlashcardDeckTile(options: {
       : `Activar el mazo ${options.name}`
   );
   main.addEventListener("click", () => {
-    void activateFlashcardDeck(options.id);
+    runDeckAction(() => activateFlashcardDeck(options.id));
   });
 
   const name = document.createElement("span");
@@ -2746,14 +2764,14 @@ function createFlashcardDeckTile(options: {
     edit.className = "flashcard-deck-tile-action";
     edit.textContent = "Editar";
     edit.addEventListener("click", () => {
-      void openFlashcardDeckEditorChecked(deckId, false);
+      runDeckAction(() => openFlashcardDeckEditorChecked(deckId, false));
     });
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "flashcard-deck-tile-action is-danger";
     remove.textContent = "Eliminar";
     remove.addEventListener("click", () => {
-      void removeFlashcardDeck(deckId);
+      runDeckAction(() => removeFlashcardDeck(deckId));
     });
     actions.append(edit, remove);
     tile.appendChild(actions);
@@ -2905,7 +2923,7 @@ async function openFlashcardDeckEditorChecked(
 }
 
 function openNewFlashcardDeckEditor(): void {
-  void openFlashcardDeckEditorChecked("", true);
+  runDeckAction(() => openFlashcardDeckEditorChecked("", true));
 }
 
 function closeFlashcardDeckEditor(render = true): void {
@@ -3135,7 +3153,7 @@ function updateFlashcardPagesProgress(progress: FlashcardLoadProgress): void {
   })`;
 }
 
-function renderFlashcardPagesFilter(_scanVault = true): void {
+function renderFlashcardPagesFilter(scanVault = true): void {
   if (!flashcardPagesList || !flashcardPagesContainer) return;
 
   if (!desktopReady) {
@@ -3161,7 +3179,7 @@ function renderFlashcardPagesFilter(_scanVault = true): void {
   // creada aparezca sin reiniciar la aplicación (solo se reescanearán las
   // notas modificadas).
   const scanPages = flashcardScanPages(vaultPages);
-  if (!flashcardLoader.isFresh(scanPages, version, flashcardPageFilter)) {
+  if (scanVault && !flashcardLoader.isFresh(scanPages, version, flashcardPageFilter)) {
     // Sin caché hay que escanear; `scanVault=false` solo evita reescanear
     // cuando ya hay datos, no deja la lista atascada en "Escaneando".
     // El estado de carga se pinta antes de arrancar: con un vault vacío el
@@ -3170,7 +3188,7 @@ function renderFlashcardPagesFilter(_scanVault = true): void {
     // Si ya hay un escaneo en curso, `load` engancha este `onDone` al task
     // existente en lugar de arrancar otro; así la lista no se queda en
     // "Escaneando" cuando la caché está desactualizada.
-    ensureFlashcardScan({
+    runFlashcardScan({
       order: flashcardReviewOrder,
       allowedTitles: flashcardPageFilter ?? undefined,
       onDone: () => renderFlashcardPagesFilter(false),
@@ -3179,11 +3197,14 @@ function renderFlashcardPagesFilter(_scanVault = true): void {
   }
 
   const cached = flashcardLoader.getCachedCards(scanPages, version, flashcardPageFilter);
-  if (!cached) return;
+  // Segunda pasada (`scanVault=false`): el índice derivado puede haber dejado
+  // tarjetas en el manager sin poblar la caché del loader. Se pinta con lo que
+  // hay en vez de volver a pedir un escaneo (bucle infinito → stack overflow).
+  if (!cached && scanVault) return;
 
   // Si la caché es válida pero el manager aún no la tiene (por ejemplo, tras
   // abrir Ajustes antes que Flashcards), aplicarla sin volver a escanear.
-  if (flashcardsManager.getAllCards() !== cached) {
+  if (cached && flashcardsManager.getAllCards() !== cached) {
     const active = flashcardsManager.getCurrentCard();
     flashcardsManager.setDetectedCards(
       cached,
@@ -3358,23 +3379,29 @@ btnFlashcardPagesSelectNone.addEventListener("click", () => {
 btnFlashcardPagesSave.addEventListener("click", saveFlashcardPagesSelection);
 
 flashcardActiveDeckSelect?.addEventListener("change", () => {
-  void activateFlashcardDeck(
-    flashcardActiveDeckSelect.value ? flashcardActiveDeckSelect.value : null
+  runDeckAction(() =>
+    activateFlashcardDeck(
+      flashcardActiveDeckSelect.value ? flashcardActiveDeckSelect.value : null
+    )
   );
 });
 flashcardDeckSwitcher?.addEventListener("change", () => {
-  void activateFlashcardDeck(
-    flashcardDeckSwitcher.value ? flashcardDeckSwitcher.value : null
+  runDeckAction(() =>
+    activateFlashcardDeck(
+      flashcardDeckSwitcher.value ? flashcardDeckSwitcher.value : null
+    )
   );
 });
 btnFlashcardDeckNew?.addEventListener("click", openNewFlashcardDeckEditor);
 btnFlashcardDeckEditActive?.addEventListener("click", () => {
-  if (activeFlashcardDeckId) {
-    void openFlashcardDeckEditorChecked(activeFlashcardDeckId, false);
+  const deckId = activeFlashcardDeckId;
+  if (deckId) {
+    runDeckAction(() => openFlashcardDeckEditorChecked(deckId, false));
   }
 });
 btnFlashcardDeckDeleteActive?.addEventListener("click", () => {
-  if (activeFlashcardDeckId) void removeFlashcardDeck(activeFlashcardDeckId);
+  const deckId = activeFlashcardDeckId;
+  if (deckId) runDeckAction(() => removeFlashcardDeck(deckId));
 });
 btnFlashcardDeckCancel?.addEventListener("click", () => {
   if (activeFlashcardDeckId) openFlashcardDeckEditor(activeFlashcardDeckId, false);
@@ -3519,7 +3546,7 @@ function updateFlashcardPagesDirtyState(): void {
 
 /** Guarda el mazo abierto en el editor. */
 function saveFlashcardPagesSelection(): void {
-  void saveFlashcardDeckEditor();
+  runDeckAction(() => saveFlashcardDeckEditor());
 }
 
 /** Mazo cuyos ajustes se muestran en el panel FSRS (el activo por defecto). */
@@ -4460,7 +4487,7 @@ function createFlashcardScopePicker(options: FlashcardScopePickerOptions): Flash
       );
       const needsScan = !fresh && !flashcardLoader.isLoading();
       if (needsScan) {
-        ensureFlashcardScan({
+        runFlashcardScan({
           allowedTitles: flashcardPageFilter ?? undefined,
           onDone: () => render(),
         });
@@ -4898,7 +4925,9 @@ function openSettingsOverlay(): void {
   if (activeTab === "flashcards") {
     renderFlashcardPagesFilter(true);
     settingsSplash.show();
-    void refreshFlashcardDecksFromVault(false).finally(() => settingsSplash.hide());
+    void refreshFlashcardDecksFromVault(false)
+      .catch((error: unknown) => console.error("No se pudieron refrescar los mazos:", error))
+      .finally(() => settingsSplash.hide());
   }
   // El overlay se desmonta del DOM al cerrarse: hay que repoblar la lista al
   // volver a abrirlo, aunque la pestaña ya estuviera seleccionada.
@@ -5390,7 +5419,8 @@ function switchView(view: ViewType) {
     graphView?.stopSimulation();
     startFlashcardsSession();
     // Refresca mazos por si otro equipo los cambió desde el último arranque.
-    void refreshFlashcardDecksFromVault(false);
+    void refreshFlashcardDecksFromVault(false)
+      .catch((error: unknown) => console.error("No se pudieron refrescar los mazos:", error));
     // Si otro dispositivo repasó tarjetas mientras esta vista estaba cerrada,
     // los cambios se cargan al entrar (sin interrumpir el editor).
     void synchronizeVaultFromDisk({ notify: false }).then((changed) => {
@@ -14539,6 +14569,16 @@ interface EnsureFlashcardScanOptions {
 }
 
 /**
+ * Escaneo en segundo plano sin rechazos sueltos: un error aquí llegaría al
+ * manejador global, que cierra el diálogo abierto (Ajustes) y muestra el aviso.
+ */
+function runFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
+  void ensureFlashcardScan(options).catch((error: unknown) => {
+    console.error("Falló el escaneo de Flashcards:", error);
+  });
+}
+
+/**
  * Punto único de entrada al escaneo de flashcards. Reutiliza la caché o la
  * carga en curso y reparte el trabajo en lotes para no bloquear la interfaz.
  */
@@ -14597,7 +14637,8 @@ async function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): Pr
         flashcardPageFilter ?? [],
         options.order ?? flashcardReviewOrder,
         options.preserve,
-        () => !isStale()
+        () => !isStale(),
+        (chunk) => vault.loadPagesCached(chunk)
       );
       if (isStale()) return flashcardsManager.getAllCards();
       if (!cards) {
@@ -14626,6 +14667,16 @@ async function ensureFlashcardScan(options: EnsureFlashcardScanOptions = {}): Pr
       chasquiLoadInFlight = false;
     }
     setFlashcardLoading(false);
+    // El placeholder de carga no debe sobrevivir al escaneo (tampoco si se
+    // cancela): sin esto quedaba «Preparando flashcards… 0%» hasta cambiar de
+    // sección y volver.
+    if (
+      flashcardLoadingPlaceholderShown &&
+      currentView === "flashcards" &&
+      !flashcardExplorerActive
+    ) {
+      updateFlashcardUI();
+    }
   }
 }
 
@@ -14675,6 +14726,7 @@ function legacyEnsureFlashcardScan(
 }
 
 function updateFlashcardLoadingState(progress: FlashcardLoadProgress): void {
+  flashcardLoadingPlaceholderShown = true;
   const total = Math.max(1, progress.totalPages);
   const percent = Math.min(100, Math.round((progress.scannedPages / total) * 100));
   cardProgressEl.hidden = false;
@@ -14700,6 +14752,7 @@ function updateFlashcardLoadingState(progress: FlashcardLoadProgress): void {
 
 function renderFlashcardSessionResult(): void {
   setFlashcardLoading(false);
+  flashcardLoadingPlaceholderShown = false;
   if (flashcardsManager.getCardsCount() === 0) {
     const allCardCount = flashcardsManager.getAllCardsCount();
     const filterActive = flashcardPageFilter !== null;
@@ -15068,7 +15121,7 @@ async function deleteFlashcardFromExplorer(card: Flashcard): Promise<void> {
     await vault.savePage(page, true);
     flashcardLoader.invalidate();
     invalidateChasquiIndex();
-    ensureFlashcardScan({
+    runFlashcardScan({
       onDone: () => {
         if (currentView === "flashcards") renderFlashcardExplorer();
       },
@@ -15276,7 +15329,7 @@ function renderFlashcardExplorer(): void {
   // Si se abre el explorador antes de que el escaneo arranque (por ejemplo,
   // desde una restauración de vista), iniciarlo aquí sin bloquear.
   if (willStartScan) {
-    ensureFlashcardScan({
+    runFlashcardScan({
       order: flashcardReviewOrder,
       allowedTitles: flashcardPageFilter ?? undefined,
       onDone: () => {
@@ -15368,6 +15421,7 @@ function updateFlashcardUI() {
   updateReviewHistoryButtons();
   if (btnEditFlashcard) btnEditFlashcard.hidden = true;
   if (flashcardLoading) return;
+  flashcardLoadingPlaceholderShown = false;
   const card = flashcardsManager.getCurrentCard();
   if (card) flashcardsManager.materializeCard(card);
   // updateFlashcardUI siempre deja la respuesta oculta hasta pulsar "Mostrar".
@@ -18511,7 +18565,7 @@ async function initializeDesktopApp(): Promise<void> {
       const pages = flashcardScanPages(vault.getPages());
       const version = vault.getVersionView();
       if (flashcardLoader.isFresh(pages, version, flashcardPageFilter) || flashcardLoader.isLoading()) return;
-      ensureFlashcardScan({
+      runFlashcardScan({
         order: flashcardReviewOrder,
         allowedTitles: flashcardPageFilter ?? undefined,
         onDone: () => {

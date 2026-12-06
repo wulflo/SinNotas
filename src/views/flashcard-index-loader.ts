@@ -31,6 +31,12 @@ export interface CardScanner {
   ): void;
 }
 
+/**
+ * Trae los bloques de notas que el arranque metadata-only dejó secas
+ * (`blocksLoaded === false`). Debe mutar las páginas en sitio.
+ */
+export type FlashcardPageHydrator = (pages: PageData[]) => void | Promise<void>;
+
 /** `ci-<page_path>::<block_id>` → `{ pagePath, blockId }`. */
 export function parseIndexedCardId(id: string): { pagePath: string; blockId: string } | null {
   if (!id.startsWith("ci-")) return null;
@@ -49,7 +55,8 @@ export async function loadFlashcardsFromIndex(
   order: FlashcardReviewOrder,
   preserve?: { cardId: string; revealed: boolean },
   /** Si cambia sesión/sync, no aplicar `setDetectedCards` obsoleto. */
-  shouldApply: () => boolean = () => true
+  shouldApply: () => boolean = () => true,
+  hydrate?: FlashcardPageHydrator
 ): Promise<Flashcard[] | null> {
   const allowed = new Set(allowedTitles);
   const base: RepetitionQuery = {
@@ -84,6 +91,25 @@ export async function loadFlashcardsFromIndex(
     }
     blockIds.add(parsed.blockId);
   }
+  // En Tauri el arranque es metadata-only: las notas llegan sin bloques y hay
+  // que hidratarlas antes de escanear. Sin esto la ventana del índice se
+  // escaneaba a medias y la cola (y sus contadores) oscilaban entre el total
+  // real y 0 según el estado de hidratación de cada nota.
+  const windowPages = [...blocksByPage.keys()]
+    .map((pagePath) => byPath.get(pagePath))
+    .filter((page): page is PageData => Boolean(page));
+  if (windowPages.some((page) => page.blocksLoaded === false)) {
+    if (!hydrate) return null;
+    try {
+      await hydrate(windowPages.filter((page) => page.blocksLoaded === false));
+    } catch {
+      return null;
+    }
+    // Si alguna sigue seca, el llamador debe usar el escaneo completo, que
+    // hidrata por lotes y no marca como fresca una nota sin bloques.
+    if (windowPages.some((page) => page.blocksLoaded === false)) return null;
+  }
+
   for (const [pagePath, blockIds] of blocksByPage) {
     const page = byPath.get(pagePath);
     if (!page) continue;

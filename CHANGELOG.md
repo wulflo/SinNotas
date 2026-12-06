@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-05
+
+### Corregido
+
+- **Bucle de escaneo en Ajustes › Repaso:** `renderFlashcardPagesFilter()`
+  ignoraba su parámetro `scanVault`; el `onDone` del escaneo volvía a pedir
+  otro escaneo cuando el índice derivado entregaba tarjetas sin poblar la caché
+  del loader, hasta desbordar la pila (`RangeError: Maximum call stack size
+  exceeded`) y disparar el cierre del diálogo. La segunda pasada ya no
+  reescanea y pinta con lo que el manager tiene. Las acciones y escaneos de
+  mazos capturan además sus rechazos (`runDeckAction`, `runFlashcardScan`).
+- **Contadores de Flashcards inconsistentes (Tauri):** la ventana del índice
+  escaneaba notas del arranque metadata-only sin hidratar sus bloques; con
+  hidratación parcial el contador oscilaba (2→1→2) y tras «Sincronizar cambios
+  de bóveda» quedaba en 0. `loadFlashcardsFromIndex` hidrata las notas secas
+  antes de escanear y, si alguna sigue seca, devuelve `null` para que el
+  escaneo completo (con hidratación por lotes) se encargue.
+- **Selector «Orden de repaso»:** el menú resaltaba siempre la primera opción
+  aunque el valor elegido fuera otro; ahora abre en la opción seleccionada. El
+  orden en sí ya se aplicaba a la cola.
+- **Placeholder de carga pegado en Flashcards:** si el escaneo terminaba o se
+  cancelaba, «Preparando flashcards… %» podía quedarse pintado hasta cambiar de
+  sección y volver; ahora, si el placeholder llegó a mostrarse, el asentamiento
+  del escaneo repinta el estado real.
+- **Archivos de mazos ilegibles:** `read_flashcard_deck_files` omite un archivo
+  dañado (con aviso en el log) en vez de tumbar la colección entera, con tope
+  de 1000 archivos.
+
+### Release
+
+- Versión alineada a **0.7.6** en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README, README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+
 ### Acta de decisiones — repasos sin JSON, Pomodoro compartido y Mobile con sidebar
 
 Decisiones congeladas para la implementación (F0.7). No describen código ya

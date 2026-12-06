@@ -129,6 +129,18 @@ describe("migrateSelect", () => {
     expect(menuItems()).toHaveLength(0);
   });
 
+  it("al abrir, el elemento activo es el valor seleccionado, no el primero", () => {
+    const select = makeSelect([{ value: "a", label: "Opción A" }, { value: "b", label: "Opción B" }], "b");
+    const custom = migrateSelect(select)!;
+
+    custom.root.click();
+
+    const items = menuItems();
+    expect(items[0].classList.contains("is-active")).toBe(false);
+    expect(items[1].classList.contains("is-active")).toBe(true);
+    expect(document.activeElement).toBe(items[1]);
+  });
+
   it("syncCustomSelect recomputa el texto tras cambios programáticos", () => {
     const select = makeSelect([{ value: "a", label: "Opción A" }, { value: "b", label: "Opción B" }], "a");
     const custom = migrateSelect(select)!;
