@@ -9,6 +9,12 @@ import type { ImageOcclusionRegion, OcclusionMode } from "../types";
  * coordenadas, colores o contenido SVG arbitrario.
  */
 
+/**
+ * Relación alto/ancho a partir de la cual la pista de una oclusión se escribe
+ * en vertical. 2.5 evita girar clozes casi cuadrados; 3 sería más conservador.
+ */
+const OCCLUSION_VERTICAL_HINT_RATIO = 2.5;
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -381,7 +387,49 @@ export function appendOcclusionMasks(
       hint.setAttribute("text-anchor", "middle");
       hint.setAttribute("dominant-baseline", "middle");
       hint.setAttribute("transform", `rotate(${region.rotation || 0} ${centerX} ${centerY})`);
-      hint.textContent = region.hint;
+
+      const regionWidth = Math.max(1, region.width * viewWidth);
+      const regionHeight = Math.max(1, region.height * viewHeight);
+      // Solo un cloze claramente vertical (alto ≥ 2× ancho) escribe en vertical;
+      // uno casi cuadrado o algo más alto sigue en horizontal.
+      if (regionHeight >= regionWidth * OCCLUSION_VERTICAL_HINT_RATIO) {
+        // Cloze vertical: el texto se escribe en vertical aprovechando el alto.
+        hint.style.writingMode = "vertical-rl";
+        hint.style.textOrientation = "mixed";
+        hint.style.fontSize = `${Math.max(8, Math.min(14, regionWidth / 2))}px`;
+        hint.textContent = region.hint;
+      } else {
+        // Ajusta el texto al ancho del cloze por palabras, sin desbordar.
+        const fontSize = Math.max(8, Math.min(14, regionWidth / 10));
+        hint.style.fontSize = `${fontSize}px`;
+        const maxChars = Math.max(4, Math.floor(regionWidth / (fontSize * 0.55)));
+        const lines: string[] = [];
+        let line = "";
+        for (const word of region.hint.split(/\s+/).filter(Boolean)) {
+          const candidate = line ? `${line} ${word}` : word;
+          if (candidate.length > maxChars && line) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = candidate;
+          }
+        }
+        if (line) lines.push(line);
+        const lineHeight = fontSize * 1.2;
+        const maxLines = Math.max(1, Math.floor(regionHeight / lineHeight));
+        const visible = lines.slice(0, maxLines);
+        if (lines.length > maxLines && visible.length > 0) {
+          visible[visible.length - 1] = `${visible[visible.length - 1]}…`;
+        }
+        const offsetY = -((visible.length - 1) * lineHeight) / 2;
+        visible.forEach((text, index) => {
+          const tspan = document.createElementNS(svgNamespace, "tspan");
+          tspan.setAttribute("x", String(centerX));
+          tspan.setAttribute("y", String(centerY + offsetY + index * lineHeight));
+          tspan.textContent = text;
+          hint.appendChild(tspan);
+        });
+      }
       svg.appendChild(hint);
     }
   });

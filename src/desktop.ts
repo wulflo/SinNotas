@@ -111,6 +111,7 @@ import {
   renderAllPagesView,
   resetAllPagesPage,
 } from "./views/all-pages-view";
+import { allPagesPropertyKeys, editableAllPagesYaml, normalizeAllPagesYaml, pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
 import {
   configureGraphSettingsUi,
   syncGraphSettingsUi,
@@ -191,7 +192,12 @@ import {
   buildReviewHeatmapYearFromStats,
   defaultHeatmapStart,
 } from "./views/review-heatmap";
-import { getVisibleBlockContent, runQuery, splitTaskPrefix, type QueryResult } from "./views/query-results";
+import { describeQuery, getVisibleBlockContent, runQuery, splitTaskPrefix, type QueryResult } from "./views/query-results";
+import {
+  buildQuerySuggestions,
+  queryTokenBeforeCaret,
+  type QuerySuggestion,
+} from "./views/query-suggestions";
 import {
   fetchRemoteImageCmd,
   findBacklinksPageCmd,
@@ -453,9 +459,13 @@ let tableContextMenuState: {
 let draggedRow: HTMLTableRowElement | null = null;
 let draggedColIndex: number | null = null;
 
-function executeQuery(queryText: string): QueryResult[] {
-  return runQuery(vault.getPages(), queryText);
+function executeQuery(queryText: string, limit = 10): QueryResult[] {
+  return runQuery(vault.getPages(), queryText, limit);
 }
+
+/** Tope incremental por bloque `{{query}}`; se reinicia si cambia la consulta. */
+const QUERY_RESULT_PAGE_SIZE = 10;
+const queryResultLimits = new Map<string, { text: string; limit: number }>();
 
 const flashcardsManager = new FlashcardsManager(loadFSRSParameters(localStorage));
 /**
@@ -5155,26 +5165,34 @@ window.addEventListener("click", (event) => {
   }
 });
 
+/**
+ * Exporta una nota como texto plano: diálogo nativo en Tauri y descarga en web.
+ * La usan el menú «Exportar» del editor y la columna Acciones de Todas las páginas.
+ */
+async function exportPageAsPlainText(page: PageData): Promise<void> {
+  const fileName = `${page.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_") || "pagina"}.txt`;
+  const contents = serializePageAsPlainText(page);
+  if (isTauri()) {
+    const savedPath = await invoke<string | null>("export_page_text", { contents, fileName });
+    if (!savedPath) return;
+    showToast("Página exportada como texto plano.");
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`Página exportada como ${fileName}.`);
+}
+
 document.getElementById("btn-export-current-text")?.addEventListener("click", async () => {
   setPageExportMenuOpen(false);
-  const fileName = `${currentPage.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_") || "pagina"}.txt`;
   try {
-    const contents = serializePageAsPlainText(currentPage);
-    if (isTauri()) {
-      const savedPath = await invoke<string | null>("export_page_text", { contents, fileName });
-      if (!savedPath) return;
-      showToast("Página exportada como texto plano.");
-    } else {
-      const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast(`Página exportada como ${fileName}.`);
-    }
+    await exportPageAsPlainText(currentPage);
   } catch (error) {
     console.error("No se pudo exportar la página como texto plano:", error);
     showToast("No se pudo exportar la página. Revisa la consola para más detalles.");
@@ -6365,22 +6383,91 @@ function renderMarkdownText(
 
     const queryLabel = document.createElement("div");
     queryLabel.className = "query-label";
-    queryLabel.textContent = `Query: ${queryText}`;
+    queryLabel.title = queryText;
     queryContainer.appendChild(queryLabel);
 
     const resultsList = document.createElement("div");
     resultsList.className = "query-results";
 
-    const results = executeQuery(queryText);
+    const queryBlockId = editor.dataset.id ?? "";
+    const storedLimit = queryResultLimits.get(queryBlockId);
+    const limit = storedLimit && storedLimit.text === queryText
+      ? storedLimit.limit
+      : QUERY_RESULT_PAGE_SIZE;
+    const results = executeQuery(queryText, limit);
+    // Cabecera legible: resumen humano de la sintaxis + contador acotado.
+    if (queryText) {
+      const description = describeQuery(queryText);
+      const summaryParts =
+        description.kind === "property"
+          ? [
+              translate("Propiedad"),
+              description.key,
+              description.value ? `= ${description.value}` : "",
+            ]
+          : description.kind === "link"
+            ? [translate("Enlace"), description.text]
+            : description.kind === "tag"
+              ? [translate("Etiqueta"), `#${description.text}`]
+              : description.kind === "title"
+                ? [translate("Título"), `«${description.text}»`]
+                : [];
+      const summary = document.createElement("span");
+      summary.className = "query-summary";
+      summary.textContent = summaryParts.filter(Boolean).join(" ");
+      const count = document.createElement("span");
+      count.className = "query-count";
+      count.textContent = `${results.length}${results.length >= limit ? "+" : ""}`;
+      count.title = translate("Resultados");
+      count.setAttribute("aria-label", `${translate("Resultados")}: ${count.textContent}`);
+      queryLabel.append(summary, count);
+    } else {
+      queryLabel.remove();
+    }
     if (results.length === 0) {
-      const noResults = document.createElement("div");
-      noResults.className = "query-no-results";
-      noResults.textContent = "No se encontraron resultados";
-      resultsList.appendChild(noResults);
+      if (!queryText) {
+        const hint = document.createElement("div");
+        hint.className = "query-hint";
+        hint.textContent = translate("Escribe un título, o elige qué buscar:");
+        const starters = document.createElement("div");
+        starters.className = "query-starters";
+        const addStarter = (label: string, token: string): void => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "query-starter";
+          button.textContent = label;
+          button.addEventListener("pointerdown", (event) => event.preventDefault());
+          button.addEventListener("click", (event) => {
+            event.preventDefault();
+            openQueryStarter(queryBlockId, token);
+          });
+          starters.appendChild(button);
+        };
+        addStarter(translate("Título"), "");
+        addStarter(translate("Propiedad"), "prop:");
+        addStarter(translate("Enlace"), "link:");
+        resultsList.append(hint, starters);
+      } else {
+        const noResults = document.createElement("div");
+        noResults.className = "query-no-results";
+        noResults.textContent = translate("No se encontraron resultados");
+        resultsList.appendChild(noResults);
+      }
     } else {
       results.forEach(result => {
         const resultItem = document.createElement("div");
         resultItem.className = "query-result-item";
+        const head = document.createElement("div");
+        head.className = "query-result-head";
+        const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        icon.setAttribute("viewBox", "0 0 24 24");
+        icon.setAttribute("aria-hidden", "true");
+        icon.classList.add("query-result-icon");
+        const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        outline.setAttribute("d", "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z");
+        const fold = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        fold.setAttribute("d", "M14 3v5h5");
+        icon.append(outline, fold);
         const link = document.createElement("a");
         link.className = "query-result-link";
         link.href = "#";
@@ -6396,7 +6483,8 @@ function renderMarkdownText(
             renderSidebar();
           }
         });
-        resultItem.appendChild(link);
+        head.append(icon, link);
+        resultItem.appendChild(head);
         if (result.snippet) {
           const snippet = document.createElement("div");
           snippet.className = "query-result-snippet";
@@ -6405,6 +6493,23 @@ function renderMarkdownText(
         }
         resultsList.appendChild(resultItem);
       });
+      // Incremental: si la ventana está llena puede haber más resultados.
+      if (results.length >= limit) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "query-show-more";
+        more.textContent = translate("Mostrar más");
+        more.addEventListener("pointerdown", (event) => event.preventDefault());
+        more.addEventListener("click", (event) => {
+          event.preventDefault();
+          queryResultLimits.set(queryBlockId, {
+            text: queryText,
+            limit: limit + QUERY_RESULT_PAGE_SIZE,
+          });
+          renderBlocksTree();
+        });
+        resultsList.appendChild(more);
+      }
     }
 
     queryContainer.appendChild(resultsList);
@@ -6730,12 +6835,264 @@ async function completeWikilink(title: string, create: boolean): Promise<void> {
 }
 
 document.addEventListener("pointerdown", (event) => {
-  if (!wikilinkAutocompleteMenu || wikilinkAutocompleteMenu.hidden) return;
-  if (event.target instanceof Node && !wikilinkAutocompleteMenu.contains(event.target) &&
-    !(event.target instanceof Element && event.target.closest(".block-editor"))) {
-    hideWikilinkAutocomplete();
+  if (wikilinkAutocompleteMenu && !wikilinkAutocompleteMenu.hidden) {
+    if (event.target instanceof Node && !wikilinkAutocompleteMenu.contains(event.target) &&
+      !(event.target instanceof Element && event.target.closest(".block-editor"))) {
+      hideWikilinkAutocomplete();
+    }
+  }
+  if (queryAutocompleteMenu && !queryAutocompleteMenu.hidden) {
+    if (event.target instanceof Node && !queryAutocompleteMenu.contains(event.target) &&
+      !(event.target instanceof Element && event.target.closest(".block-editor"))) {
+      hideQueryAutocomplete();
+    }
   }
 });
+
+/* ==================== AUTOCOMPLETADO DE {{query}} ==================== */
+
+interface QueryAutocompleteState {
+  editor: HTMLElement;
+  blockId: string;
+  tokenStart: number;
+  cursorEnd: number;
+  selectedIndex: number;
+  suggestions: QuerySuggestion[];
+}
+
+let queryAutocompleteMenu: HTMLDivElement | null = null;
+let queryAutocompleteSearch: HTMLInputElement | null = null;
+let queryAutocompleteOptions: HTMLDivElement | null = null;
+let queryAutocompleteState: QueryAutocompleteState | null = null;
+let queryPropertyKeys: string[] | null = null;
+let queryPropertyKeysStructural = -1;
+
+function getQueryAutocompleteMenu(): HTMLDivElement {
+  if (queryAutocompleteMenu) return queryAutocompleteMenu;
+
+  const menu = document.createElement("div");
+  // Reutiliza el estilo del autocompletado de [[…]]: mismo lenguaje visual.
+  menu.className = "wikilink-autocomplete query-autocomplete";
+  menu.hidden = true;
+
+  // Cuadro de búsqueda propio: con bóvedas grandes la lista se filtra aquí
+  // (tope de 8 opciones) en vez de renderizar todos los títulos.
+  const search = document.createElement("input");
+  search.type = "search";
+  search.className = "query-autocomplete-search";
+  search.placeholder = translate("Buscar propiedad o título…");
+  search.setAttribute("aria-label", translate("Buscar propiedad o título…"));
+  search.autocomplete = "off";
+  search.spellcheck = false;
+  search.addEventListener("input", () => {
+    const state = queryAutocompleteState;
+    if (!state) return;
+    state.suggestions = suggestionsForToken(search.value);
+    state.selectedIndex = 0;
+    renderQueryMenuOptions(state.suggestions, 0);
+  });
+  search.addEventListener("keydown", (event) => {
+    const state = queryAutocompleteState;
+    if (!state) return;
+    const total = state.suggestions.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (total === 0) return;
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      state.selectedIndex = (state.selectedIndex + delta + total) % total;
+      renderQueryMenuOptions(state.suggestions, state.selectedIndex);
+      queryAutocompleteOptions
+        ?.querySelector<HTMLElement>(".wikilink-autocomplete-option.selected")
+        ?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const selected = state.suggestions[state.selectedIndex];
+      if (selected) completeQuerySuggestion(selected.insert);
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      hideQueryAutocomplete();
+      state.editor.focus();
+    }
+  });
+
+  const options = document.createElement("div");
+  options.className = "query-options";
+  options.setAttribute("role", "listbox");
+
+  menu.append(search, options);
+  document.body.appendChild(menu);
+  queryAutocompleteMenu = menu;
+  queryAutocompleteSearch = search;
+  queryAutocompleteOptions = options;
+  return menu;
+}
+
+function hideQueryAutocomplete(): void {
+  if (queryAutocompleteMenu) queryAutocompleteMenu.hidden = true;
+  queryAutocompleteState = null;
+}
+
+function suggestionsForToken(token: string): QuerySuggestion[] {
+  return buildQuerySuggestions(token, {
+    titles: ensureWikilinkTitleIndex().map((entry) => entry.title),
+    propertyKeys: queryPropertyKeyIndex(),
+    propertyValues: queryPropertyValueIndex,
+  });
+}
+
+function renderQueryMenuOptions(
+  suggestions: readonly QuerySuggestion[],
+  selectedIndex: number
+): void {
+  const list = queryAutocompleteOptions;
+  if (!list) return;
+  list.replaceChildren();
+  if (suggestions.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "wikilink-autocomplete-empty";
+    empty.textContent = translate("No hay coincidencias.");
+    list.appendChild(empty);
+    return;
+  }
+  suggestions.forEach((suggestion, index) => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = `wikilink-autocomplete-option${index === selectedIndex ? " selected" : ""}`;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", String(index === selectedIndex));
+    option.dataset.index = String(index);
+    option.dataset.insert = suggestion.insert;
+    const label = document.createElement("span");
+    label.textContent =
+      suggestion.kind === "property"
+        ? `prop: ${suggestion.label}`
+        : suggestion.kind === "value"
+          ? `= ${suggestion.label}`
+          : suggestion.label;
+    option.appendChild(label);
+    if (suggestion.hint) {
+      const hint = document.createElement("span");
+      hint.className = "query-autocomplete-hint";
+      hint.textContent = suggestion.hint;
+      option.appendChild(hint);
+    }
+    option.addEventListener("pointerdown", (event) => event.preventDefault());
+    option.addEventListener("click", () => completeQuerySuggestion(suggestion.insert));
+    list.appendChild(option);
+  });
+}
+
+function queryPropertyKeyIndex(): string[] {
+  const structural = vault.getMutationVersion();
+  if (queryPropertyKeys && queryPropertyKeysStructural === structural) return queryPropertyKeys;
+  queryPropertyKeys = allPagesPropertyKeys(vault.getPages());
+  queryPropertyKeysStructural = structural;
+  return queryPropertyKeys;
+}
+
+/** Valores distintos de una propiedad; O(notas) solo mientras se escribe el valor. */
+function queryPropertyValueIndex(key: string): string[] {
+  const values = new Set<string>();
+  for (const page of vault.getPages()) {
+    const value = pagePropertyValue(page, key)?.trim();
+    if (value) values.add(value);
+  }
+  return [...values].sort((left, right) =>
+    left.localeCompare(right, undefined, { sensitivity: "base" })
+  );
+}
+
+function updateQueryAutocomplete(editor: HTMLElement, blockId: string): void {
+  const content = serializeEditorContent(editor);
+  const cursorEnd = getCaretOffset(editor);
+  const token = queryTokenBeforeCaret(content.slice(0, cursorEnd));
+  if (!token) {
+    if (queryAutocompleteState?.editor === editor) hideQueryAutocomplete();
+    return;
+  }
+
+  const selection = window.getSelection();
+  const caretRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+  if (!caretRange || !editor.contains(caretRange.startContainer)) return;
+  caretRange.collapse(false);
+  const caretRect = caretRange.getBoundingClientRect();
+
+  const suggestions = suggestionsForToken(token.token);
+  if (suggestions.length === 0) {
+    hideQueryAutocomplete();
+    return;
+  }
+
+  queryAutocompleteState = {
+    editor,
+    blockId,
+    tokenStart: token.start,
+    cursorEnd,
+    selectedIndex: 0,
+    suggestions,
+  };
+  const menu = getQueryAutocompleteMenu();
+  // Si el foco ya está en el buscador del menú, no se pisa lo que escribe.
+  if (queryAutocompleteSearch && document.activeElement !== queryAutocompleteSearch) {
+    queryAutocompleteSearch.value = token.token;
+  }
+  renderQueryMenuOptions(suggestions, 0);
+
+  menu.hidden = false;
+  const left = Math.max(8, Math.min(caretRect.left, window.innerWidth - 320));
+  const top = Math.min(caretRect.bottom + 4, window.innerHeight - menu.offsetHeight - 8);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${Math.max(8, top)}px`;
+}
+
+/**
+ * Sustituye el token actual por la sugerencia. Se escribe en el DOM del editor
+ * y se emite `input` para que el guardado diferido y el render de Markdown
+ * sigan el mismo camino que una tecla.
+ */
+function completeQuerySuggestion(insert: string): void {
+  const state = queryAutocompleteState;
+  if (!state) return;
+  const content = serializeEditorContent(state.editor);
+  const nextContent =
+    content.slice(0, state.tokenStart) + insert + content.slice(state.cursorEnd);
+  state.editor.focus();
+  state.editor.textContent = nextContent;
+  setCaretOffset(state.editor, state.tokenStart + insert.length);
+  state.editor.dispatchEvent(
+    new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert })
+  );
+  updateQueryAutocomplete(state.editor, state.blockId);
+}
+
+/** Abre el bloque `{{query}}` en edición con el token elegido y su menú. */
+function openQueryStarter(blockId: string, token: string): void {
+  const page = findPageForBlock(blockId);
+  const location = page ? findNodeLocation(page.blocks, blockId) : null;
+  if (!page || !location) return;
+  const node = location.parentList[location.index];
+  setVisibleBlockContent(node, token ? `{{query ${token}}}` : "{{query }}");
+  void vault.savePage(page);
+  renderBlocksTree();
+  const item = [...document.querySelectorAll<HTMLElement>(".block-item")]
+    .find((candidate) => candidate.dataset.id === blockId);
+  const editor = item?.querySelector<HTMLElement>(".block-editor");
+  if (!editor) return;
+  editor.focus();
+  // El foco puede conservar el contenedor ya renderizado: se deja el texto
+  // crudo (coincide con lo guardado) para poder autocompletar sobre él.
+  const raw = token ? `{{query ${token}}}` : "{{query }}";
+  editor.textContent = raw;
+  // El caret va DENTRO de la query (antes de `}}`), que es donde se escribe.
+  setCaretOffset(editor, raw.endsWith("}}") ? raw.length - 2 : raw.length);
+  updateQueryAutocomplete(editor, blockId);
+  // El chip es una acción gráfica: el foco pasa al buscador del menú.
+  queryAutocompleteSearch?.focus();
+}
 
 function getCaretOffset(element: HTMLElement): number {
   let offset = 0;
@@ -8779,6 +9136,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       }
       vault.scheduleSavePage(page);
       updateWikilinkAutocomplete(editor, node.id);
+      updateQueryAutocomplete(editor, node.id);
       updateSlashMenu(editor, node.id);
     });
 
@@ -8799,6 +9157,14 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       renderMarkdownText(editor, content, false);
       syncBlockTableAlignment(editor, row);
       if (wikilinkAutocompleteState?.editor === editor) hideWikilinkAutocomplete();
+      if (queryAutocompleteState?.editor === editor) {
+        // El foco puede pasar al buscador del propio menú: no cerrarlo.
+        window.setTimeout(() => {
+          if (queryAutocompleteState?.editor !== editor) return;
+          if (queryAutocompleteMenu?.contains(document.activeElement)) return;
+          hideQueryAutocomplete();
+        }, 0);
+      }
       if (slashMenuState?.editor === editor) hideSlashMenu();
     });
 
@@ -8814,13 +9180,17 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       if (event.key === "Escape") return;
       if (
         (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-        wikilinkAutocompleteState &&
-        wikilinkAutocompleteMenu &&
-        !wikilinkAutocompleteMenu.hidden
+        ((wikilinkAutocompleteState &&
+          wikilinkAutocompleteMenu &&
+          !wikilinkAutocompleteMenu.hidden) ||
+          (queryAutocompleteState &&
+            queryAutocompleteMenu &&
+            !queryAutocompleteMenu.hidden))
       ) {
         return;
       }
       updateWikilinkAutocomplete(editor, node.id);
+      updateQueryAutocomplete(editor, node.id);
     });
 
     editor.addEventListener("click", (event) => {
@@ -9964,7 +10334,7 @@ async function executeSlashCommand(commandId: string): Promise<void> {
     renderBlocksTree();
     return;
   } else if (commandId === "query") {
-    const queryText = withoutCommand.trim() || "search";
+    const queryText = withoutCommand.trim();
     setVisibleBlockContent(node, `${withoutCommand.trim()} {{query ${queryText}}}`.trim());
     cursorState = { blockId: state.blockId, offset: getVisibleBlockContent(node.content).length };
     void vault.savePage(page);
@@ -10014,6 +10384,36 @@ function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData =
   if (e.key !== "Enter" || e.shiftKey) enterOutdentedBlockId = null;
 
   if (handleSlashMenuKeyDown(e)) return;
+
+  if (queryAutocompleteState?.editor === editor && queryAutocompleteMenu && !queryAutocompleteMenu.hidden) {
+    const options = Array.from(
+      queryAutocompleteMenu.querySelectorAll<HTMLButtonElement>(".wikilink-autocomplete-option")
+    );
+    if (matchesShortcut(e, "escape")) {
+      e.preventDefault();
+      hideQueryAutocomplete();
+      return;
+    }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && options.length > 0) {
+      e.preventDefault();
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      queryAutocompleteState.selectedIndex =
+        (queryAutocompleteState.selectedIndex + delta + options.length) % options.length;
+      options.forEach((option, index) => {
+        const selected = index === queryAutocompleteState?.selectedIndex;
+        option.classList.toggle("selected", selected);
+        option.setAttribute("aria-selected", String(selected));
+      });
+      options[queryAutocompleteState.selectedIndex].scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if ((e.key === "Enter" || e.key === "Tab") && options.length > 0) {
+      e.preventDefault();
+      const selected = options[queryAutocompleteState.selectedIndex];
+      if (selected.dataset.insert) completeQuerySuggestion(selected.dataset.insert);
+      return;
+    }
+  }
 
   if (wikilinkAutocompleteState?.editor === editor && wikilinkAutocompleteMenu && !wikilinkAutocompleteMenu.hidden) {
     const options = Array.from(
@@ -10522,7 +10922,9 @@ function renderEditor() {
   setHeadbarTitle(currentPage.title);
   pagePropertiesContainer.replaceChildren();
   const frontmatter = currentPage.frontmatter || [];
-  if (frontmatter.length > 0) {
+  {
+    // El panel está siempre presente: con la nota vacía muestra el editor
+    // listo para añadir la primera propiedad.
     const properties = document.createElement("details");
     properties.className = "page-properties";
     const summary = document.createElement("summary");
@@ -10551,10 +10953,87 @@ function renderEditor() {
     label.className = "page-properties-label";
     label.textContent = translate("Propiedades");
     summary.append(icon, label);
-    const values = document.createElement("pre");
-    values.className = "page-properties-values";
-    values.textContent = frontmatter.join("\n");
-    properties.append(summary, values);
+    const values = document.createElement("textarea");
+    values.className = "page-properties-values page-properties-editor";
+    values.value = editableAllPagesYaml(frontmatter);
+    values.rows = Math.max(2, values.value.split("\n").length);
+    values.spellcheck = false;
+    values.placeholder = "clave: valor";
+    values.setAttribute("aria-label", translate("Propiedades"));
+    const status = document.createElement("p");
+    status.className = "page-properties-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = translate("Se guarda al salir del campo");
+
+    // Sin resizer ni scroll: el bloque crece con el YAML completo. `field-sizing`
+    // lo resuelve en CSS moderno; este autosize cubre WebViews sin soporte.
+    const autosize = (): void => {
+      values.style.height = "auto";
+      // `scrollHeight` no cuenta el borde y `box-sizing` es border-box.
+      const border = values.offsetHeight - values.clientHeight;
+      values.style.height = `${values.scrollHeight + border}px`;
+    };
+    values.addEventListener("input", autosize);
+    properties.addEventListener("toggle", () => {
+      if (properties.open) autosize();
+    });
+    let lastWidth = 0;
+    new ResizeObserver((entries) => {
+      const width = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (width === lastWidth) return;
+      lastWidth = width;
+      autosize();
+    }).observe(values);
+    const saveProperties = async (): Promise<void> => {
+      if (values.value === editableAllPagesYaml(currentPage.frontmatter)) {
+        status.textContent = "";
+        return;
+      }
+      let lines: string[];
+      try {
+        lines = normalizeAllPagesYaml(values.value);
+      } catch (error) {
+        status.classList.add("is-error");
+        status.textContent = `${translate("El YAML no es válido.")} ${
+          error instanceof Error ? error.message : ""
+        }`.trim();
+        return;
+      }
+      status.classList.remove("is-error");
+      status.textContent = translate("Guardando...");
+      const previous = currentPage.frontmatter;
+      currentPage.frontmatter = writePinnedToFrontmatter(
+        lines,
+        currentPage.pinned,
+        currentPage.pinnedAt
+      );
+      try {
+        await vault.savePage(currentPage, true);
+        values.value = editableAllPagesYaml(currentPage.frontmatter);
+        autosize();
+        status.textContent = translate("Propiedades guardadas.");
+      } catch (error) {
+        currentPage.frontmatter = previous;
+        console.error("No se pudieron guardar las propiedades:", error);
+        status.classList.add("is-error");
+        status.textContent = translate("No se pudieron guardar las propiedades YAML.");
+      }
+    };
+    values.addEventListener("blur", () => {
+      void saveProperties();
+    });
+    values.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        values.value = editableAllPagesYaml(currentPage.frontmatter);
+        autosize();
+        values.blur();
+      } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        void saveProperties();
+      }
+    });
+    properties.append(summary, values, status);
     pagePropertiesContainer.appendChild(properties);
   }
   renderBlocksTree();
@@ -10591,6 +11070,17 @@ configureCardEditor({
   unmountOverlay,
 });
 configureGraphSettingsUi({ getGraphView: () => graphView });
+
+/** Título libre para una nota nueva: «Nueva nota», «Nueva nota 2»… */
+function uniquePageTitle(base: string): string {
+  const used = new Set(vault.getPages().map((page) => page.title.toLocaleLowerCase()));
+  if (!used.has(base.toLocaleLowerCase())) return base;
+  for (let index = 2; ; index += 1) {
+    const candidate = `${base} ${index}`;
+    if (!used.has(candidate.toLocaleLowerCase())) return candidate;
+  }
+}
+
 configureAllPagesView({
   getPages: () => vault.getPages(),
   getVersionView: () => vault.getVersionView(),
@@ -10643,6 +11133,28 @@ configureAllPagesView({
     bibliographyView.onPagesChanged();
   },
   notify: showToast,
+  exportPageAsText: async (page) => {
+    const target = vault.getPages().find((candidate) => candidate.id === page.id) ?? page;
+    const loaded = await vault.ensurePageLoaded(target, { pin: true });
+    await exportPageAsPlainText(loaded);
+  },
+  createPage: async (title, properties) => {
+    const page = vault.createPage(uniquePageTitle(title));
+    if (properties.length > 0) {
+      let frontmatter = page.frontmatter || [];
+      for (const { key, value } of properties) {
+        frontmatter = updateAllPagesYamlProperty(frontmatter, key, value);
+      }
+      page.frontmatter = writePinnedToFrontmatter(
+        frontmatter,
+        page.pinned,
+        page.pinnedAt
+      );
+      await vault.savePage(page, true);
+    }
+    renderSidebar();
+    return page;
+  },
   scaledFontSize,
 });
 configureNavigationHistory({
@@ -18042,11 +18554,15 @@ function stampVaultSyncBaseline(snapshot: VaultSnapshot): void {
  * `load_vault` doble ni se reescribe la tarjeta activa dos veces (T18).
  */
 function scheduleVaultFocusSync(): void {
-  if (currentView !== "flashcards" || document.hidden) return;
+  if (document.hidden) return;
+  if (currentView !== "flashcards" && currentView !== "editor") return;
   if (vaultFocusSyncTimer !== null) window.clearTimeout(vaultFocusSyncTimer);
   vaultFocusSyncTimer = window.setTimeout(() => {
     vaultFocusSyncTimer = null;
-    if (currentView !== "flashcards" || document.hidden) return;
+    if (document.hidden) return;
+    if (currentView !== "flashcards" && currentView !== "editor") return;
+    // El editor de oclusiones mide la imagen viva: no recargar debajo.
+    if (!imageOcclusionOverlay.hidden) return;
     void synchronizeVaultFromDisk({ notify: false }).then((changed) => {
       if (changed || currentView !== "flashcards" || flashcardLoading) return;
       // Al volver puede haber vencido una tarjeta mientras la ventana estaba
@@ -18068,7 +18584,7 @@ function scheduleVaultFocusSync(): void {
 async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boolean } = {}): Promise<boolean> {
   if (!isTauri() || isVaultSwitching || vaultSyncInFlight) return false;
   if (!options.force && Date.now() - lastVaultSyncAt < 1500) return false;
-  if (currentView !== "flashcards") return false;
+  if (currentView !== "flashcards" && currentView !== "editor") return false;
 
   vaultSyncInFlight = true;
   // No appendDueCards mientras se recarga/rescanea; startFlashcardsSession reconstruye cola.
@@ -18078,6 +18594,10 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
     // 1) Volcar escrituras propias pendientes: el disco queda igualado a la
     //    sesión y `ownWriteEpoch` avanza (solo si escribió algo).
     //    No `load_vault` antes de `savePage` + `reviewProgress.record`.
+    //    Incluye los guardados DIFERIDOS del editor (debounce de 300 ms):
+    //    recargar de disco con ellos pendientes los descartaba en memoria
+    //    (las oclusiones recién creadas desaparecían hasta reiniciar).
+    await vault.flushPendingSaves();
     await vault.flushPendingFileOperations();
     if (pendingReviewSave) await pendingReviewSave;
     await vault.flushPendingFileOperations();
@@ -18122,6 +18642,14 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
     stampVaultSyncBaseline(snapshot);
 
     const activePagePath = currentPage.path;
+    // Si el editor tiene el foco, conserva bloque y caret al repintar.
+    const focusedEditor =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.classList.contains("block-editor")
+        ? document.activeElement
+        : null;
+    const focusedBlockId = focusedEditor?.dataset.id ?? null;
+    const focusedOffset = focusedEditor ? getCaretOffset(focusedEditor) : 0;
     clearResolvedImages();
     vault.replaceVault(snapshot.pages, snapshot.rootPath, snapshot.vaultName);
     // Si el watcher detectó que el disco se vació, se crea una nota en el vault
@@ -18166,11 +18694,26 @@ async function synchronizeVaultFromDisk(options: { notify?: boolean; force?: boo
     }
     renderSidebar();
     renderFlashcardPagesFilter(false);
-    // Un solo escaneo: antes se hacía `startFlashcardsSession()` y después
-    // `refreshCard()`, recorriendo las 1.500 notas dos veces seguidas.
-    // `Sincronizar cambios de bóveda` = sync + reset + rebuild; NO preserve
-    // activeCard por defecto. `1 de N`; `preserve` solo si existe tras rebuild.
-    await startFlashcardsSession();
+    if (currentView === "flashcards") {
+      // Un solo escaneo: antes se hacía `startFlashcardsSession()` y después
+      // `refreshCard()`, recorriendo las 1.500 notas dos veces seguidas.
+      // `Sincronizar cambios de bóveda` = sync + reset + rebuild; NO preserve
+      // activeCard por defecto. `1 de N`; `preserve` solo si existe tras rebuild.
+      await startFlashcardsSession();
+    } else {
+      // Editor: la nota abierta se repinta con lo releído del disco y se
+      // devuelve el foco/caret al bloque donde estaba.
+      renderEditor();
+      if (focusedBlockId) {
+        const restored = document.querySelector<HTMLElement>(
+          `.block-editor[data-id="${focusedBlockId}"]`
+        );
+        if (restored) {
+          restored.focus({ preventScroll: true });
+          setCaretOffset(restored, focusedOffset);
+        }
+      }
+    }
     if (snapshot.skipped && snapshot.skipped.length > 0) {
       showToast(`Se omitieron ${snapshot.skipped.length} notas (errores de lectura/permisos/tamaño).`);
     } else if (options.notify) {

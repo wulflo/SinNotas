@@ -6,7 +6,9 @@ import {
   editableAllPagesYaml,
   matchesAllPagesPropertyFilters,
   normalizeAllPagesPropertyFilters,
+  normalizeAllPagesYaml,
   pagePropertyValue,
+  propertiesForNewPageFromFilters,
   updateAllPagesYamlProperty,
 } from "./all-pages-properties";
 
@@ -99,5 +101,48 @@ describe("all-pages-properties", () => {
       { key: "", operator: "equals", value: "active" },
       { key: "status", operator: "script", value: "active" },
     ])).toEqual([{ key: "status", operator: "equals", value: "active" }]);
+  });
+});
+
+describe("propertiesForNewPageFromFilters", () => {
+  it("convierte los filtros positivos en propiedades iniciales", () => {
+    expect(
+      propertiesForNewPageFromFilters([
+        { key: " estado ", operator: "equals", value: "leyendo" },
+        { key: "tags", operator: "contains", value: "rust" },
+      ])
+    ).toEqual([
+      { key: "estado", value: "leyendo" },
+      { key: "tags", value: "rust" },
+    ]);
+  });
+
+  it("ignora filtros negativos o vacíos y deduplica por clave", () => {
+    expect(
+      propertiesForNewPageFromFilters([
+        { key: "estado", operator: "not-equals", value: "hecho" },
+        { key: "autor", operator: "is-empty", value: "" },
+        { key: "tipo", operator: "equals", value: "libro" },
+        { key: "tipo", operator: "equals", value: "otro" },
+      ])
+    ).toEqual([{ key: "tipo", value: "libro" }]);
+  });
+});
+
+describe("normalizeAllPagesYaml", () => {
+  it("acepta un bloque válido y conserva sus líneas", () => {
+    expect(normalizeAllPagesYaml("estado: leyendo\nrevisado: yes")).toEqual([
+      "estado: leyendo",
+      "revisado: yes",
+    ]);
+  });
+
+  it("un bloque vacío no declara propiedades", () => {
+    expect(normalizeAllPagesYaml("  \n ")).toEqual([]);
+  });
+
+  it("rechaza YAML inválido o que no sea un objeto", () => {
+    expect(() => normalizeAllPagesYaml("a: [")).toThrow();
+    expect(() => normalizeAllPagesYaml("- uno\n- dos")).toThrow("objeto YAML");
   });
 });

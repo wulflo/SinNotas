@@ -132,9 +132,18 @@ adapts to the status bar and the system navigation bar.
 
 Each view keeps its state when you switch between them.
 
+### `{{query ...}}` blocks
+
+Write `{{query ...}}` in a bullet to list matching pages: free text (title or
+content), `link:Title`, `tag:tag` or `prop:key=value` (also `prop:key` for pages
+where the property is non-empty). While typing inside the query a menu suggests
+properties, values and titles, with its own search box and at most 8
+suggestions. A freshly created block does not dump the whole vault: it shows a
+guide with **Title / Property / Link**. Results expand with **Show more**.
+
 ### Large vaults
 
-- `{{query ...}}` blocks show at most 10 results.
+- `{{query ...}}` blocks show at most 10 results; **Show more** expands the list.
 - Backlinks and snapshot history are shown 50 at a time with a **Show more** button.
 - The web demo caps the review journal at 4 MB (localStorage); the desktop app uses monthly shards and has no such limit.
 
@@ -221,17 +230,24 @@ cards.
 ### All pages
 
 Lists every note with its title and last modification date; both headers are
-sortable. Above the table there is a compact bar on the left with only two buttons
-(**Filter by properties** and **Columns** to show/hide columns) next to a short
-search box with soft corners. Property filters use a search box with paged results: type
-to find a property and press **Show more properties** when there are many. Click **+**
-to add a YAML column by selecting an existing property or entering a new property
-name. Edit values in the cells; they are saved to each page's frontmatter.
+sortable. Above the table there is a compact bar on the left: **New note**,
+**Filter by properties** and **Columns** (show/hide columns) next to a short
+search box with soft corners. **New note** creates a page carrying the active
+filter's properties so it stays visible under that filter.
+Property filters use a search box with paged results: type to find a property
+and press **Show more properties** when there are many.
+Each row has a selection checkbox: with several marked, **Add property (N)**
+applies a YAML property to all of them at once.
+Click **+** to add a YAML column: choose the property and its type (**Text** or
+**Checklist (yes/no)**; checklists are edited with a checkbox). Edit values in
+the cells; they are saved to each page's frontmatter.
 Created property columns can also be sorted alphabetically by clicking their
 header: the cycle is off → A→Z → Z→A → off, and pages without a value go last.
-Removing a column only removes it from the view, not from the notes. The
-properties icon in each row still lets you edit the full YAML frontmatter. Filters
-and columns are saved in the view's local configuration.
+The **Columns** menu also hides or shows active properties without deleting
+them; the header **×** does remove the column from the view. The **Actions**
+column exports the page as text or deletes it. The properties icon in each row
+still lets you edit the full YAML frontmatter. Filters and columns are saved in
+the view's local configuration.
 
 ### Graph and concept map
 

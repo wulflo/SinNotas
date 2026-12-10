@@ -437,3 +437,37 @@ describe("VaultStore.migrateLegacyRevisions", () => {
     expect(localStorage.getItem("sinnotas-revisions-v1")).toBe(legacy);
   });
 });
+
+describe("VaultStore.createPage", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    invokeMock.mockReset();
+    runtime.tauri = false;
+  });
+
+  afterEach(() => {
+    runtime.tauri = false;
+    vi.clearAllMocks();
+  });
+
+  it("crear una nota sube la versión estructural del vault", () => {
+    const vault = new VaultStore();
+    const before = vault.getMutationVersion();
+
+    vault.createPage("Nota estructural nueva");
+
+    // El autocompletado de [[…]] y otras cachés estructurales comparan esta
+    // versión: si no sube, la nota nueva no aparece hasta reiniciar.
+    expect(vault.getMutationVersion()).toBeGreaterThan(before);
+  });
+
+  it("guardar una nota existente no la sube (no es cambio estructural)", () => {
+    const vault = new VaultStore();
+    const page = vault.getPages()[0];
+    const before = vault.getMutationVersion();
+
+    void vault.savePage(page);
+
+    expect(vault.getMutationVersion()).toBe(before);
+  });
+});

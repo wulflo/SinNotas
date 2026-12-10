@@ -1,11 +1,10 @@
----
-name: Búsqueda incremental
-description: Diseñar o revisar buscadores y listas de SinNotas para que no precarguen miles de notas de golpe; usar ventanas, paginación, índices con epochs y límites; usar al añadir un buscador, lista grande o al revisar diffs que renderizan resultados.
----
-
 # Búsqueda incremental — patrón de SinNotas
 
-Propósito: que un buscador con bóvedas grandes no congele la UI ni sature la memoria. **Revisa y reporta**; no cambies código de aplicación salvo que te lo pidan explícitamente.
+Referencia de la skill `vault-performance-guard` (antes skill independiente `busqueda-incremental`).
+
+Propósito: que un buscador con bóvedas grandes no congele la UI ni sature la
+memoria. **Revisa y reporta**; no cambies código de aplicación salvo que te lo
+pidan explícitamente.
 
 ## Reglas
 

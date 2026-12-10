@@ -46,13 +46,13 @@ procedimiento de abajo, porque decidir qué símbolo documentar requiere entende
    | Cambio en el código | Sección del índice | Skills a revisar |
    | :--- | :--- | :--- |
    | Outliner, Markdown, oclusiones, FSRS | §4 | `estructure`, `fsrs7-audit`, `calidad-pruebas` |
-   | Búsqueda, índices, bóveda grande | §5, §7.4 | `busqueda-incremental`, `vault-performance-guard` |
-   | Vistas, flashcards, tarjetas | §6, §7 | `calidad-pruebas`, `diseno-visual`, `verificacion-manual` |
-   | UI, CSS, controles, temas | §11 | `estilo-ui`, `diseno-visual`, `traducciones-ui` |
+   | Búsqueda, índices, bóveda grande | §5, §7.4 | `vault-performance-guard` (búsqueda en `references/BUSQUEDA-INCREMENTAL.md`) |
+   | Vistas, flashcards, tarjetas | §6, §7 | `calidad-pruebas`, `diseno-visual` |
+   | UI, CSS, controles, temas | §11 | `diseno-visual` (controles en `references/CONTROLES.md`), `traducciones-ui` |
    | Textos visibles / ajustes | §11.1 | `traducciones-ui`, `guia-de-uso` |
-   | Tauri, CSP, ACL, IPC, Android | §13 | `tauri-desktop`, `verificacion-manual` |
-   | Mobile (review-app, note editor) | §14 | `mobile`, `estilo-ui`, `diseno-visual`, `verificacion-manual`, `traducciones-ui` |
-   | Añadir/mover/retirar una skill | — | `mantenimiento-skills` (lista de las 14) |
+   | Tauri, CSP, ACL, IPC, Android | §13 | `tauri-desktop`, `mobile` |
+   | Mobile (review-app, note editor) | §14 | `mobile`, `diseno-visual`, `traducciones-ui` |
+   | Añadir/mover/retirar una skill | — | `mantenimiento-skills` (lista de las 13) |
 
    En cada skill revisar: frontmatter (nombre + descripción con disparadores), enlaces y scripts,
    ejemplos contra el código actual y que la descripción prometa solo lo que el cuerpo cubre.
@@ -70,7 +70,7 @@ Hay tres formas de disparar el procedimiento; la recomendada es la **A** y las d
 ### A. En el mismo cambio (recomendado)
 
 El agente que edita código ejecuta el detector antes de dar el cambio por terminado. No hace falta
-instalar nada: las skills `estilo-ui`, `diseno-visual`, `verificacion-manual` y `mantenimiento-skills`
+instalar nada: las skills `diseno-visual`, `calidad-pruebas` y `mantenimiento-skills`
 ya enlazan este procedimiento en su checklist de cierre. Es la única opción que **actualiza** la
 documentación, no solo la detecta.
 

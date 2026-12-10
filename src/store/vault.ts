@@ -1033,6 +1033,10 @@ export class VaultStore {
       this.pages[idx] = updatedPage;
     } else {
       this.pages.unshift(updatedPage);
+      // Nota nueva: cambia el CONJUNTO del vault, no solo su contenido. Las
+      // cachés estructurales (autocompletado de [[…]], loader de flashcards,
+      // búsqueda) comparan esta versión y deben invalidarse.
+      this.bumpMutationVersion();
     }
     this.beforeSaveListener?.(updatedPage);
   }

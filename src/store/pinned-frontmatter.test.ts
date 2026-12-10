@@ -29,8 +29,8 @@ describe("pinned-frontmatter", () => {
       "title: Prueba",
       "tags:",
       "  - estudio",
-      "pinned:: true",
-      "pinned-at:: 2026-11-28T10:00:00.000Z",
+      "pinned: true",
+      "pinned-at: 2026-11-28T10:00:00.000Z",
     ]);
   });
 

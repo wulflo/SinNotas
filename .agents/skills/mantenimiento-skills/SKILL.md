@@ -58,7 +58,7 @@ Clasificación: `error` (la skill lleva a un resultado erróneo, fallo o brecha 
 
 ## 5. Skills actuales en este repo
 
-`estructure` (índice técnico, con `references/Estructure.md`), `busqueda-incremental`, `estilo-ui`, `diseno-visual` (crítica visual con evidencia), `traducciones-ui`, `guia-de-uso`, `vault-performance-guard`, `fsrs7-audit` (motor FSRS), `tauri-desktop` (configuración/IPC), `mobile` (app Android, SAF y compatibilidad API 33+), `calidad-pruebas`, `verificacion-manual`, `investigacion-foros` (buscar el patrón en apps similares cuando la causa no se encuentra en código propio) y esta misma. Catorce en total; revisar siempre esta lista al añadir o retirar una skill.
+`estructure` (índice técnico, con `references/Estructure.md`), `diseno-visual` (crítica visual con evidencia y controles/tokens en `references/CONTROLES.md`), `traducciones-ui`, `guia-de-uso`, `vault-performance-guard` (rendimiento y búsqueda incremental en `references/BUSQUEDA-INCREMENTAL.md`), `fsrs7-audit` (motor FSRS), `tauri-desktop` (configuración/IPC), `mobile` (app Android, SAF y compatibilidad API 33+), `calidad-pruebas` (tests y verificación manual en `references/VERIFICACION-MANUAL.md`), `investigacion-foros` (buscar el patrón en apps similares cuando la causa no se encuentra en código propio) y esta misma. Once en total; revisar siempre esta lista al añadir o retirar una skill.
 
 ## Referencias
 

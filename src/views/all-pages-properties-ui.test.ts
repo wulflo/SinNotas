@@ -118,7 +118,8 @@ describe("all-pages-properties-ui", () => {
     const input = form.querySelector<HTMLInputElement>("#all-pages-new-property-name")!;
     const suggestions = form.querySelector<HTMLDivElement>("#all-pages-property-suggestions")!;
     expect(input.value).toBe("");
-    expect(form.querySelector("select")).toBeNull();
+    expect(form.querySelector<HTMLSelectElement>("#all-pages-new-property-type")?.value)
+      .toBe("text");
     expect(suggestions.hidden).toBe(true);
 
     input.value = "sta";
@@ -130,7 +131,7 @@ describe("all-pages-properties-ui", () => {
     expect(input.value).toBe("status");
     expect(suggestions.hidden).toBe(true);
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    expect(addPropertyColumn).toHaveBeenCalledWith("status");
+    expect(addPropertyColumn).toHaveBeenCalledWith("status", "text");
   });
 
   it("permite crear una propiedad nueva sin mostrar sugerencias", () => {
@@ -143,8 +144,11 @@ describe("all-pages-properties-ui", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
 
     expect(suggestions.hidden).toBe(true);
+    // El tipo elegido en el diálogo viaja al host: checklist = casilla sí/no.
+    const type = form.querySelector<HTMLSelectElement>("#all-pages-new-property-type")!;
+    type.value = "checklist";
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    expect(addPropertyColumn).toHaveBeenCalledWith("custom-field");
+    expect(addPropertyColumn).toHaveBeenCalledWith("custom-field", "checklist");
   });
 
   it("ofrece valores de otras notas para la propiedad editada", () => {

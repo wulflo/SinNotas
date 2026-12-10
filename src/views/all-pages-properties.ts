@@ -213,7 +213,7 @@ export function applyAllPagesPropertyFilters(
 
 export function editableAllPagesYaml(frontmatter: readonly string[] | undefined): string {
   return (frontmatter || [])
-    .filter((line) => !/^\s*pinned(?:-at)?\s*::/i.test(line))
+    .filter((line) => !/^\s*pinned(?:-at)?\s*:/i.test(line))
     .join("\n");
 }
 
@@ -255,6 +255,24 @@ export function updateAllPagesYamlProperty(
   return serialized ? serialized.split("\n") : [];
 }
 
+/**
+ * Valida un bloque YAML completo (el editable de una nota) y lo devuelve como
+ * líneas. Lanza con el mensaje del parser si no es un objeto YAML válido.
+ */
+export function normalizeAllPagesYaml(raw: string): string[] {
+  const source = raw.replace(/\r\n/g, "\n").trim();
+  if (!source) return [];
+  const document = parseDocument(source, { uniqueKeys: true });
+  if (document.errors.length > 0) {
+    throw new Error(document.errors[0].message);
+  }
+  const root: unknown = document.toJS();
+  if (!root || typeof root !== "object" || Array.isArray(root)) {
+    throw new Error("Las propiedades deben ser un objeto YAML.");
+  }
+  return source.split("\n");
+}
+
 export function normalizeAllPagesPropertyFilters(value: unknown): AllPagesPropertyFilter[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
@@ -274,4 +292,25 @@ export function normalizeAllPagesPropertyFilters(value: unknown): AllPagesProper
       value: candidate.value,
     }];
   });
+}
+
+/**
+ * Propiedades que debe llevar una nota nueva para conservar el filtro activo.
+ *
+ * Solo los filtros positivos aportan valor (`equals`/`contains`): los negativos
+ * (`not-equals`, `not-contains`) y los de vacío se cumplen no escribiendo nada.
+ * Si hay varias condiciones sobre la misma clave, gana la primera.
+ */
+export function propertiesForNewPageFromFilters(
+  filters: readonly AllPagesPropertyFilter[]
+): Array<{ key: string; value: string }> {
+  const byKey = new Map<string, string>();
+  for (const filter of filters) {
+    if (filter.operator !== "equals" && filter.operator !== "contains") continue;
+    const key = filter.key.trim();
+    const value = filter.value.trim();
+    if (!key || !value || byKey.has(key)) continue;
+    byKey.set(key, value);
+  }
+  return [...byKey].map(([key, value]) => ({ key, value }));
 }

@@ -3,16 +3,16 @@
  *
  * El backend Rust solo serializa `frontmatter` y `blocks` (`save_page`), así
  * que `page.pinned`/`page.pinnedAt` vivían solo en memoria: al cerrar Tauri la
- * fijada se perdía. Guardamos dos líneas canónicas (`pinned:: true` y
- * `pinned-at:: <ISO>`) junto al resto del frontmatter y las leemos al cargar.
- * Es compatible con bóvedas antiguas: si las claves no existen, se conserva el
- * estado que ya tuviera la nota en memoria/localStorage.
+ * fijada se perdía. Guardamos dos líneas canónicas YAML (`pinned: true` y
+ * `pinned-at: <ISO>`) junto al resto del frontmatter y las leemos al cargar.
+ * Se aceptan también las claves antiguas con `::` para no perder el estado de
+ * bóvedas anteriores.
  */
 import { PageData } from "../types";
 
-const PINNED_LINE = /^\s*pinned\s*::\s*(true|false)\s*$/i;
-const PINNED_AT_LINE = /^\s*pinned-at\s*::\s*(\S.*?)\s*$/i;
-const ANY_PINNED_LINE = /^\s*pinned(?:-at)?\s*::\s*.*$/i;
+const PINNED_LINE = /^\s*pinned\s*::?\s*(true|false)\s*$/i;
+const PINNED_AT_LINE = /^\s*pinned-at\s*::?\s*(\S.*?)\s*$/i;
+const ANY_PINNED_LINE = /^\s*pinned(?:-at)?\s*::?\s*.*$/i;
 
 /** Lee las claves de fijado sin tocar ninguna otra línea del frontmatter. */
 export function readPinnedFromFrontmatter(
@@ -43,7 +43,7 @@ export function writePinnedToFrontmatter(
   const stamp = pinnedAt && !Number.isNaN(Date.parse(pinnedAt))
     ? pinnedAt
     : new Date().toISOString();
-  return [...kept, "pinned:: true", `pinned-at:: ${stamp}`];
+  return [...kept, "pinned: true", `pinned-at: ${stamp}`];
 }
 
 /** Aplica el frontmatter leído a una nota; las claves ausentes no sobrescriben. */

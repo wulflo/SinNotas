@@ -1530,16 +1530,20 @@
                 <span class="badge-tag" id="all-pages-count">0 páginas</span>
               </div>
               <div class="table-view-toolbar all-pages-toolbar">
+                <button class="all-pages-columns-button" id="all-pages-new-note-button" type="button" aria-label="Nueva nota" title="Nueva nota">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg>
+                </button>
                 <div class="all-pages-columns-control">
                   <button class="all-pages-columns-button" id="all-pages-columns-button" type="button" aria-label="Columnas" title="Columnas" aria-expanded="false" aria-controls="all-pages-columns-menu">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="1"></rect><path d="M10 5v14M14 5v14"></path></svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16M15 4v16"></path></svg>
                   </button>
                   <div class="all-pages-columns-menu" id="all-pages-columns-menu" role="group" aria-label="Columnas" hidden></div>
                 </div>
                 <button class="all-pages-property-filter-button" id="all-pages-property-filter-button" type="button" aria-label="Filtrar por propiedades" title="Filtrar por propiedades">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16l-6 7v7l-4 2v-9z" /></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18l-7 7v5l-4 2v-7z"></path></svg>
                   <span class="all-pages-property-filter-count" id="all-pages-property-filter-count" aria-hidden="true"></span>
                 </button>
+                <button class="all-pages-selection-button" id="all-pages-selection-button" type="button" hidden></button>
                 <div class="all-pages-property-filter-chips" id="all-pages-property-filter-chips"></div>
                 <div class="all-pages-search">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1559,6 +1563,7 @@
             </div>
             <table class="all-pages-table" id="all-pages-table">
               <colgroup>
+                <col data-col="select" />
                 <col data-col="title" />
                 <col data-col="updated" />
                 <col data-col="actions" />
@@ -1566,6 +1571,9 @@
               </colgroup>
               <thead>
                 <tr>
+                  <th data-col="select" class="all-pages-select-header">
+                    <input type="checkbox" id="all-pages-select-all" aria-label="Seleccionar todas las notas" />
+                  </th>
                   <th data-col="title" data-sort-key="title" aria-sort="none">
                     <button class="all-pages-sort-button" type="button" data-sort-key="title">
                       <span class="all-pages-sort-label" data-i18n="Título de Página">Título de Página</span> <span class="sort-indicator" aria-hidden="true"></span>

@@ -1,6 +1,6 @@
 ---
 name: Mobile Android
-description: Auditar y corregir la app Android de SinNotas (API 33+) cuando fallen el botón «Mostrar respuesta», los archivos de progreso .txt y el deshacer/rehacer, el borrado o renombrado de notas, o las ediciones que parecen revertirse. Usar al hablar de APK, móvil, bóveda SAF, `review-ring.txt`, `focus-stats.txt`, ediciones perdidas o compatibilidad con Android 13. No sustituye a `fsrs7-audit` (motor FSRS), `tauri-desktop` (configuración/IPC general) ni a `verificacion-manual` (matriz de pruebas).
+description: Auditar y corregir la app Android de SinNotas (API 33+) cuando fallen el botón «Mostrar respuesta», los archivos de progreso .txt y el deshacer/rehacer, el borrado o renombrado de notas, o las ediciones que parecen revertirse. Usar al hablar de APK, móvil, bóveda SAF, `review-ring.txt`, `focus-stats.txt`, ediciones perdidas o compatibilidad con Android 13. No sustituye a `fsrs7-audit` (motor FSRS) ni a `tauri-desktop` (configuración/IPC general).
 ---
 
 # Mobile Android — SinNotas
@@ -154,5 +154,5 @@ Si se tocó código: `npx tsc --noEmit`, `npm test`, tests de Rust
 
 - `fsrs7-audit`: algoritmo, pesos y snapshots FSRS; esta skill no modifica el motor.
 - `tauri-desktop`: CSP, ACL, comandos e IPC generales; esta skill se centra en el flujo SAF/Mobile.
-- `verificacion-manual`: matriz de escritorio y comprobación visual; aquí el foco es `adb` y Android.
+- `calidad-pruebas` (`references/VERIFICACION-MANUAL.md`): matriz de escritorio y comprobación visual; aquí el foco es `adb` y Android.
 - `mantenimiento-skills`: altas, bajas y sincronización de la propia skill.

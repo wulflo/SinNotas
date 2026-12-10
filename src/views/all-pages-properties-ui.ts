@@ -15,12 +15,13 @@ import {
   AllPagesPropertyIndex,
   ALL_PAGES_PROPERTY_RESULTS_CHUNK,
 } from "./all-pages-property-index";
+import type { AllPagesPropertyType } from "./all-pages-view-config";
 
 export interface AllPagesPropertiesUiHost {
   getPages(): PageData[];
   getVersionView?(): VaultVersionView;
   getPropertyColumns(): string[];
-  addPropertyColumn(key: string): boolean;
+  addPropertyColumn(key: string, type: AllPagesPropertyType): boolean;
   removePropertyColumn(key: string): void;
   refreshAllPagesView(): void;
   getPropertyFilters(): AllPagesPropertyFilter[];
@@ -66,7 +67,7 @@ function makeElement<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-function makeModal(
+export function makeModal(
   title: string,
   description?: string,
   acceptLabel = translate("Guardar"),
@@ -192,7 +193,7 @@ function renderActiveFilterList(
 }
 
 /** Selector de propiedades con búsqueda por tandas, en vez de un `<select>` gigante. */
-function makePropertyPicker(keys: readonly string[]): {
+export function makePropertyPicker(keys: readonly string[]): {
   wrapper: HTMLDivElement;
   input: HTMLInputElement;
   selectedKey(): string;
@@ -473,6 +474,13 @@ function openAddPropertyColumnDialog(): void {
   };
   input.addEventListener("input", renderSuggestions);
 
+  const typeControl = makeLabeledSelect("all-pages-new-property-type", translate("Tipo"), [
+    { value: "text", label: translate("Texto") },
+    { value: "checklist", label: translate("Checklist (sí/no)") },
+  ]);
+  body.appendChild(typeControl.wrapper);
+  migrateSelect(typeControl.select);
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     error.hidden = true;
@@ -483,7 +491,9 @@ function openAddPropertyColumnDialog(): void {
       input.focus({ preventScroll: true });
       return;
     }
-    if (!host?.addPropertyColumn(key)) {
+    const type: AllPagesPropertyType =
+      typeControl.select.value === "checklist" ? "checklist" : "text";
+    if (!host?.addPropertyColumn(key, type)) {
       error.textContent = translate("Esta propiedad ya está en la tabla.");
       error.hidden = false;
       input.focus({ preventScroll: true });
@@ -680,10 +690,57 @@ function createPropertyCellButton(
   return button;
 }
 
-export function createAllPagesPropertyCell(page: PageData, key: string): HTMLTableCellElement {
+export function createAllPagesPropertyCell(
+  page: PageData,
+  key: string,
+  type: AllPagesPropertyType = "text"
+): HTMLTableCellElement {
   const cell = makeElement("td", "all-pages-property-cell");
-  cell.appendChild(createPropertyCellButton(page, key, pagePropertyValue(page, key)));
+  if (type === "checklist") {
+    cell.classList.add("is-checklist");
+    cell.appendChild(createChecklistCell(page, key));
+  } else {
+    cell.appendChild(createPropertyCellButton(page, key, pagePropertyValue(page, key)));
+  }
   return cell;
+}
+
+const CHECKLIST_TRUE_VALUES = new Set(["yes", "true", "1", "x", "si", "sí"]);
+
+function isChecklistChecked(value: string | undefined): boolean {
+  return CHECKLIST_TRUE_VALUES.has((value || "").trim().toLowerCase());
+}
+
+/** Casilla para propiedades checklist: escribe `yes` o `no` en el YAML. */
+function createChecklistCell(page: PageData, key: string): HTMLLabelElement {
+  const label = makeElement("label", "all-pages-property-checklist");
+  const input = makeElement("input");
+  input.type = "checkbox";
+  input.checked = isChecklistChecked(pagePropertyValue(page, key));
+  input.setAttribute("aria-label", `${key}: ${input.checked ? "yes" : "no"}`);
+  input.addEventListener("change", () => {
+    void (async () => {
+      const current = host?.getPages().find((item) => item.id === page.id) || page;
+      const expected = [...(current.frontmatter || [])];
+      const next = updateAllPagesYamlProperty(expected, key, input.checked ? "yes" : "no");
+      input.disabled = true;
+      try {
+        await host!.savePageFrontmatter(page.id, expected, next);
+        host?.refreshAllPagesView();
+      } catch (error) {
+        input.checked = !input.checked;
+        host?.notify(
+          error instanceof Error
+            ? error.message
+            : translate("No se pudieron guardar las propiedades YAML.")
+        );
+      } finally {
+        input.disabled = false;
+      }
+    })();
+  });
+  label.appendChild(input);
+  return label;
 }
 
 export function configureAllPagesPropertiesUi(nextHost: AllPagesPropertiesUiHost): void {

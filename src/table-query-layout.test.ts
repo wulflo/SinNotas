@@ -13,10 +13,10 @@ describe("bullet con tabla en el editor", () => {
 });
 
 describe("bloques {{query ...}}", () => {
-  it("desktop: ancho fit-content y borde del acento", () => {
+  it("desktop: ancho fit-content y borde derivado del acento", () => {
     expect(desktopCss).toMatch(/\.query-result-container\s*\{[^}]*width:\s*fit-content/m);
     expect(desktopCss).toMatch(/\.query-result-container\s*\{[^}]*max-width:\s*100%/m);
-    expect(desktopCss).toMatch(/\.query-result-container\s*\{[^}]*border:\s*1px solid var\(--ls-accent\)/m);
+    expect(desktopCss).toMatch(/\.query-result-container\s*\{[^}]*border:\s*1px solid color-mix\(in srgb, var\(--ls-accent\)/m);
   });
 
   it("mobile: misma medida y borde del acento", () => {

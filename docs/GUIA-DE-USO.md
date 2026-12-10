@@ -220,19 +220,25 @@ convertirlas en tarjetas.
 ### Todas las páginas
 
 Lista todas las notas con título y última modificación; ambas cabeceras permiten
-ordenar. Sobre la tabla hay una barra compacta a la izquierda: solo dos botones
-(**Filtrar por propiedades** y **Columnas** para ocultar/mostrar columnas) junto
-al buscador de ancho corto y esquinas suaves. Para filtrar por propiedades, escribe en el buscador
-del diálogo: los resultados se muestran por tandas y **Mostrar más propiedades**
-amplía la lista.
-Para añadir una columna YAML, pulsa **+** y selecciona una propiedad
-existente o escribe el nombre de una nueva. Edita los valores desde las celdas;
-se guardan en el frontmatter de cada nota. Las columnas de propiedad creadas
-también se pueden ordenar alfabéticamente pulsando su cabecera: el ciclo es
-apagado → A→Z → Z→A → apagado, y las páginas sin valor quedan al final. Quitar
-una columna solo la elimina de la vista, no borra los datos. El icono de
-propiedades de cada fila sigue permitiendo editar el YAML completo. Los filtros
-y columnas quedan guardados en la configuración local de la vista.
+ordenar. Sobre la tabla hay una barra compacta a la izquierda: **Nueva nota**,
+**Filtrar por propiedades** y **Columnas** (ocultar/mostrar columnas) junto al
+buscador de ancho corto y esquinas suaves. **Nueva nota** crea una nota con las
+propiedades del filtro activo, para que siga visible bajo ese filtro.
+Para filtrar por propiedades, escribe en el buscador del diálogo: los resultados
+se muestran por tandas y **Mostrar más propiedades** amplía la lista.
+Cada fila tiene una casilla de selección: con varias marcadas aparece
+**Añadir propiedad (N)**, que aplica una propiedad YAML a todas a la vez.
+Para añadir una columna YAML, pulsa **+**, elige la propiedad y su tipo
+(**Texto** o **Checklist (sí/no)**; la checklist se edita con una casilla).
+Edita los valores desde las celdas; se guardan en el frontmatter de cada nota.
+Las columnas de propiedad creadas también se pueden ordenar alfabéticamente
+pulsando su cabecera: el ciclo es apagado → A→Z → Z→A → apagado, y las páginas
+sin valor quedan al final. El menú **Columnas** oculta o muestra también las
+propiedades activas sin borrarlas; la **×** de la cabecera sí elimina la columna
+de la vista. La columna **Acciones** permite exportar la nota como texto o
+eliminarla. El icono de propiedades de cada fila sigue permitiendo editar el
+YAML completo. Los filtros y columnas quedan guardados en la configuración
+local de la vista.
 
 ### Grafo y mapa conceptual
 
@@ -484,9 +490,20 @@ activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de e
 - **General:** mazo activo, creación y edición de mazos, notas del mazo.
 - **Repaso:** orden de las tarjetas, FSRS (retención, intervalo máximo, pasos y
   parámetros), recálculo de vencimientos, atajos de teclado y mando.
+### Consultas `{{query ...}}`
+
+Escribe `{{query ...}}` en un bullet para listar notas que coincidan: texto
+libre (título o contenido), `link:Título`, `tag:etiqueta` o `prop:clave=valor`
+(también `prop:clave` para las que tienen la propiedad no vacía). Mientras
+escribes dentro de la consulta aparece un menú con propiedades, valores y
+títulos; tiene su propio cuadro de búsqueda y muestra como máximo 8
+sugerencias. Un bloque recién creado no vuelca toda la bóveda: muestra una guía
+con **Título / Propiedad / Enlace**. Los resultados se amplían con
+**Mostrar más**.
+
 ### Límites en bóvedas grandes
 
-- Las consultas `{{query ...}}` muestran como máximo 10 resultados.
+- Las consultas `{{query ...}}` muestran como máximo 10 resultados; **Mostrar más** amplía la lista.
 - Los retroenlaces y el historial de snapshots se muestran de 50 en 50 con un botón **Mostrar más**.
 - La demo web guarda el diario de repasos con un tope de 4 MB (localStorage); el escritorio usa shards por mes y no tiene ese límite.
 

@@ -1,13 +1,15 @@
 ---
 name: vault-performance-guard
-description: Auditar SinNotas antes de cerrar un cambio en bóvedas grandes, búsqueda, índices o flashcards para evitar lecturas masivas, código muerto y lotes sin acotar; usar al revisar diffs de esas áreas o al terminar una fase.
+description: Auditar SinNotas antes de cerrar un cambio en bóvedas grandes, búsqueda, índices o flashcards para evitar lecturas masivas, código muerto y lotes sin acotar, y diseñar buscadores/listas con ventanas, paginación, epochs y límites; usar al revisar diffs de esas áreas, al añadir un buscador o lista grande, o al terminar una fase.
 ---
 
 # Rendimiento y limpieza — guardia de bóveda grande
 
 Propósito: que un cambio no congele la UI con bóvedas de miles de notas ni deje código muerto.
 **Revisa y reporta**; no cambies código de aplicación salvo que te lo pidan explícitamente.
-Complementa la skill `busqueda-incremental` (patrones de paginación y epochs).
+Los patrones de paginación, ventanas y epochs viven en
+[`references/BUSQUEDA-INCREMENTAL.md`](references/BUSQUEDA-INCREMENTAL.md)
+(fusión de la antigua skill `busqueda-incremental`).
 
 ## 1. Seguridad con bóvedas grandes
 
@@ -74,7 +76,7 @@ git diff --check
 
 | Qué | Dónde |
 | :--- | :--- |
-| Paginación y epochs | skill `busqueda-incremental`, `src/store/content-search.ts`, `src/views/flashcard-loader.ts` |
+| Paginación y epochs | `references/BUSQUEDA-INCREMENTAL.md`, `src/store/content-search.ts`, `src/views/flashcard-loader.ts` |
 | Lotes de mantenimiento | `src/views/flashcard-maintenance.ts` |
 | Topes de caché | `src/store/vault.ts`, `src/views/pdf-view.ts` |
 | Backend y comandos | `src-tauri/src/lib.rs`, `src-tauri/src/metadata_cache.rs`, `src-tauri/src/repetition_index.rs` |

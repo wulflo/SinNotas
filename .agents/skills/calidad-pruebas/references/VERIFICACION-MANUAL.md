@@ -1,11 +1,10 @@
----
-name: verificacion-manual
-description: Verificar en el navegador integrado los cambios visibles de SinNotas en modo web y preparar la matriz manual de escritorio Tauri (menú contextual, portapapeles, mando, arrastre); usar al cerrar fases con pruebas marcadas como pendientes de comprobación en la app.
----
+# Verificación manual — navegador integrado y matriz Tauri
 
-# Verificación visual y matriz manual — SinNotas
+Referencia de la skill `calidad-pruebas` (antes skill independiente `verificacion-manual`).
 
-Propósito: convertir los ítems marcados `[?]` en evidencia comprobable, sin instalar herramientas externas. **Reporta resultados**; no cambies código salvo petición explícita.
+Propósito: convertir los ítems marcados `[?]` en evidencia comprobable, sin
+instalar herramientas externas. **Reporta resultados**; no cambies código salvo
+petición explícita.
 
 **Origen:** adaptado de la skill descargada `playwright-cli` al navegador integrado de OpenCode. No se usa `playwright-cli` ni dependencias globales: se usan las herramientas `browser.*`. Se conservan las ideas útiles (snapshots con refs, espera por condición, consola/red, capturas) y se descarta lo que no aplica a una app Tauri.
 

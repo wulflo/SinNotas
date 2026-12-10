@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { BlockNode, PageData } from "../types";
-import { runQuery } from "./query-results";
+import { describeQuery, runQuery } from "./query-results";
 
 function block(content: string, id = "b"): BlockNode {
   return { id, type: "text", content, children: [] };
 }
 
-function page(title: string, contents: string[] = []): PageData {
+function page(title: string, contents: string[] = [], frontmatter: string[] = []): PageData {
   return {
     id: `p-${title}`,
     title,
     path: `pages/${title}.md`,
+    frontmatter,
     blocks: contents.map((content, index) => block(content, `${title}-${index}`)),
   };
 }
@@ -45,5 +46,41 @@ describe("runQuery", () => {
 
   it("devuelve vacío cuando no hay coincidencias", () => {
     expect(runQuery(pages, "query inexistente", 10)).toEqual([]);
+  });
+
+  it("no vuelca la bóveda entera cuando la consulta está vacía", () => {
+    expect(runQuery(pages, "query ", 10)).toEqual([]);
+    // «search» es el marcador por defecto del comando: cuenta como vacío.
+    expect(runQuery(pages, "query search", 10)).toEqual([]);
+  });
+
+  it("resume la sintaxis para la cabecera del bloque", () => {
+    expect(describeQuery("prop:estado=leyendo")).toEqual({
+      kind: "property",
+      key: "estado",
+      value: "leyendo",
+    });
+    expect(describeQuery("prop:revisado=")).toEqual({ kind: "property", key: "revisado", value: "" });
+    expect(describeQuery("link:Beta")).toEqual({ kind: "link", text: "Beta" });
+    expect(describeQuery("tag:tema")).toEqual({ kind: "tag", text: "tema" });
+    expect(describeQuery("Rust")).toEqual({ kind: "title", text: "Rust" });
+    expect(describeQuery("  ")).toEqual({ kind: "empty" });
+  });
+
+  it("prop: filtra por propiedad YAML exacta o por existencia", () => {
+    const withProps = [
+      page("A", [], ["estado: leyendo", "revisado: yes"]),
+      page("B", [], ["estado: hecho"]),
+      page("C", [], []),
+    ];
+    expect(runQuery(withProps, "query prop:estado=leyendo", 10).map((item) => item.title))
+      .toEqual(["A"]);
+    // Checklist: el valor yes se consulta igual que cualquier otro.
+    expect(runQuery(withProps, "query prop:revisado=yes", 10).map((item) => item.title))
+      .toEqual(["A"]);
+    // Sin valor: solo las notas que tienen la propiedad no vacía.
+    expect(runQuery(withProps, "query prop:estado", 10).map((item) => item.title))
+      .toEqual(["A", "B"]);
+    expect(runQuery(withProps, "query prop:otra", 10)).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   ALL_PAGES_COLUMN_IDS,
   ALL_PAGES_VIEW_STORAGE_KEY,
+  allPagesPropertyColumnId,
   defaultAllPagesViewConfig,
   normalizeAllPagesViewConfig,
   persistAllPagesViewConfig,
@@ -79,7 +80,8 @@ describe("all-pages-view-config", () => {
       "title", "property:topic", "updated", "actions", "property:status",
     ]);
     expect(config.widths["property:topic"]).toBe(260);
-    expect(config.widths["property:status"]).toBe(180);
+    // Sin ancho guardado la columna se ajusta al contenido al renderizar.
+    expect(config.widths["property:status"]).toBeUndefined();
     expect(config.widths["property:unknown"]).toBeUndefined();
   });
 
@@ -108,6 +110,21 @@ describe("all-pages-view-config", () => {
 
     expect(setAllPagesColumnVisibility(config, "updated", true)).toBe(true);
     expect(config.hidden).toEqual(["actions"]);
+  });
+
+  it("oculta una propiedad activa sin quitarla de la tabla", () => {
+    const config = defaultAllPagesViewConfig();
+    config.propertyColumns = ["estado"];
+    config.columnOrder.push(allPagesPropertyColumnId("estado"));
+
+    expect(setAllPagesColumnVisibility(config, allPagesPropertyColumnId("estado"), false))
+      .toBe(true);
+    expect(config.hidden).toEqual(["property:estado"]);
+    expect(config.propertyColumns).toEqual(["estado"]);
+
+    expect(setAllPagesColumnVisibility(config, allPagesPropertyColumnId("estado"), true))
+      .toBe(true);
+    expect(config.hidden).toEqual([]);
   });
 
   it("descarta versiones desconocidas y JSON roto", () => {

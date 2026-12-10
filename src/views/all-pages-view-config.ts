@@ -51,11 +51,18 @@ export interface AllPagesViewConfig {
   columnOrder: AllPagesColumnId[];
   hidden: AllPagesColumnId[];
   widths: Record<string, number>;
+  /** El usuario ya ajustó anchos: a partir de ahí se respetan los guardados. */
+  widthsCustomized: boolean;
   sort: AllPagesSort[];
   propertyColumns: string[];
+  /** Tipo de cada columna de propiedad: texto libre o checklist sí/no. */
+  propertyTypes: Record<string, AllPagesPropertyType>;
   propertyFilters: AllPagesPropertyFilter[];
   propertyFilterLogic: AllPagesPropertyFilterLogic;
 }
+
+/** Una propiedad de la tabla se edita como texto o como casilla. */
+export type AllPagesPropertyType = "text" | "checklist";
 
 export function allPagesPropertyColumnId(key: string): AllPagesColumnId {
   return `${PROPERTY_COLUMN_PREFIX}${key}` as AllPagesColumnId;
@@ -69,7 +76,7 @@ export function allPagesPropertyKeyFromColumnId(id: AllPagesColumnId): string | 
 
 export function setAllPagesColumnVisibility(
   config: AllPagesViewConfig,
-  id: AllPagesBuiltinColumnId,
+  id: AllPagesColumnId,
   visible: boolean
 ): boolean {
   const currentlyHidden = config.hidden.includes(id);
@@ -140,8 +147,10 @@ export function defaultAllPagesViewConfig(): AllPagesViewConfig {
     columnOrder: [...ALL_PAGES_COLUMN_IDS],
     hidden: [],
     widths,
+    widthsCustomized: false,
     sort: ["updated-desc"],
     propertyColumns: [],
+    propertyTypes: {},
     propertyFilters: [],
     propertyFilterLogic: "and",
   };
@@ -154,9 +163,15 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
   const candidate = raw as Partial<AllPagesViewConfig>;
   if (candidate.version !== ALL_PAGES_VIEW_VERSION) return config;
   config.propertyColumns = normalizePropertyColumnKeys(candidate.propertyColumns);
-  config.propertyColumns.forEach((key) => {
-    config.widths[allPagesPropertyColumnId(key)] = 180;
-  });
+  config.propertyTypes = {};
+  if (candidate.propertyTypes && typeof candidate.propertyTypes === "object") {
+    for (const [key, value] of Object.entries(
+      candidate.propertyTypes as Record<string, unknown>
+    )) {
+      if (!config.propertyColumns.includes(key)) continue;
+      if (value === "text" || value === "checklist") config.propertyTypes[key] = value;
+    }
+  }
 
   if (Array.isArray(candidate.columnOrder)) {
     const allowedIds = new Set([
@@ -196,6 +211,12 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
       config.widths[key] = Math.max(minWidth, Math.min(1200, Math.round(value)));
     }
   }
+  // 180 px era el ancho fijo antiguo de las propiedades: sin él, la columna
+  // arranca ajustada a su contenido (fit-content) y el usuario decide luego.
+  for (const key of config.propertyColumns) {
+    const id = allPagesPropertyColumnId(key);
+    if (config.widths[id] === 180) delete config.widths[id];
+  }
 
   if (Array.isArray(candidate.sort)) {
     const sorts = candidate.sort.filter(isAllPagesSort);
@@ -203,6 +224,7 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
   }
 
   config.propertyFilters = normalizeAllPagesPropertyFilters(candidate.propertyFilters);
+  config.widthsCustomized = candidate.widthsCustomized === true;
   if (candidate.propertyFilterLogic === "and" || candidate.propertyFilterLogic === "or") {
     config.propertyFilterLogic = candidate.propertyFilterLogic;
   }

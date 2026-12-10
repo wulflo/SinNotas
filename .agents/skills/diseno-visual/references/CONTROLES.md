@@ -1,11 +1,9 @@
----
-name: Estilo UI
-description: Revisar que los menúes desplegables, selectores de fecha y botones nuevos o modificados de SinNotas conserven la estética visual de la app (temas, tipografía, padding, altura, foco y visibilidad con `hidden`); usar al añadir controles, al revisar diffs de UI, o cuando el usuario diga que un botón es demasiado pequeño, que la letra se ve desigual o que aparecen campos fantasma.
----
+# Controles de la interfaz — estética y tokens
 
-# Estilo UI — revisión de controles
-
-Propósito: evitar que aparezcan controles con el estilo del sistema operativo o desalineados con el resto de la app. **Revisa y reporta**; no cambies código de aplicación salvo que te lo pidan explícitamente.
+Referencia de la skill `diseno-visual` (antes skill independiente `estilo-ui`).
+Propósito: evitar controles con el estilo del sistema operativo o desalineados
+con el resto de la app. **Revisa y reporta**; no cambia código de aplicación
+salvo petición explícita.
 
 ## Editor de oclusiones en Mobile (APK)
 
@@ -49,19 +47,13 @@ Al convertir un botón de glyph a icono: mantener `id`, `class`, `title`, `aria-
 5. **Toolbars y agrupación**
    - Agrupar acciones por contexto (insertar / mover / borrar) con separadores, como en `createTableToolbar` (`desktop.ts`).
    - Un toolbar de edición va en flujo normal, encima del contenido; nunca `position:absolute` tapando celdas.
-   - El toolbar de tablas se muestra **solo mientras una celda está seleccionada** y usa
-     `width: fit-content` + `flex-wrap: nowrap` con `overflow-x:auto`: una sola fila aunque falte ancho.
+   - El toolbar de tablas se muestra **solo mientras una celda está seleccionada** y usa `width: fit-content` + `flex-wrap: nowrap` con `overflow-x:auto`: una sola fila aunque falte ancho.
    - Objetivos táctiles de al menos 28–44 px.
 
 6. **Verificación final**
    - `npx tsc --noEmit` y `npm test`.
-   - Si el cambio afecta a símbolos documentados, actualizar la skill `estructure` y ejecutar
-     `node scripts/check-doc-drift.mjs` (ver `mantenimiento-skills/references/SINCRONIZACION.md`).
-   - Editor de nota Mobile (F6.2): `.mobile-page-block-render` y `.block-editor-rendered` deben
-     crecer con el contenido (`overflow:visible`, `word-break:break-word`); `.mobile-page-block-input`
-     usa auto-grow con `overflow-y:hidden`; `.block-children` aplica la sangría. El `<img>` de
-     `block.type === "image"` lleva `.mobile-page-image`, pero `.block-image-preview-text` solo está
-     definido en `style.css` y Mobile no lo carga: darle estilo propio en `mobile.css` si se usa.
+   - Si el cambio afecta a símbolos documentados, actualizar la skill `estructure` y ejecutar `node scripts/check-doc-drift.mjs` (ver `mantenimiento-skills/references/SINCRONIZACION.md`).
+   - Editor de nota Mobile (F6.2): `.mobile-page-block-render` y `.block-editor-rendered` deben crecer con el contenido (`overflow:visible`, `word-break:break-word`); `.mobile-page-block-input` usa auto-grow con `overflow-y:hidden`; `.block-children` aplica la sangría. El `<img>` de `block.type === "image"` lleva `.mobile-page-image`, pero `.block-image-preview-text` solo está definido en `style.css` y Mobile no lo carga: darle estilo propio en `mobile.css` si se usa.
 
 ## Referencias rápidas
 

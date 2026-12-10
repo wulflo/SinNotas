@@ -1,6 +1,6 @@
 ---
 name: calidad-pruebas
-description: Escribir y revisar pruebas Vitest y Rust de SinNotas, investigar bugs con hipótesis verificables y simplificar/refactorizar con diffs pequeños sin cambiar comportamiento; usar al añadir tests, depurar o limpiar código.
+description: Escribir y revisar pruebas Vitest y Rust de SinNotas, investigar bugs con hipótesis verificables y simplificar/refactorizar con diffs pequeños sin cambiar comportamiento; verificar en el navegador integrado los cambios visibles en modo web y preparar la matriz manual de escritorio Tauri (menú contextual, portapapeles, mando, arrastre); usar al añadir tests, depurar, limpiar código o cerrar fases con pruebas pendientes de comprobación en la app.
 ---
 
 # Calidad, pruebas y depuración — SinNotas
@@ -13,7 +13,7 @@ Propósito: que cada cambio tenga una prueba que guarde una invariante real y qu
 
 ```bash
 npx tsc --noEmit
-npm test                 # 1053 pruebas / 129 archivos (verificación 2026-12-05)
+npm test                 # 1085 pruebas / 132 archivos (verificación 2026-12-10)
 npm run build
 cargo test --manifest-path src-tauri/Cargo.toml --lib --locked   # 165 pasadas + 1 ignorada; 2 smoke de perf condicionados a SINNOTAS_PERF_VAULT
 cargo fmt --all -- --check                                        # limpio; `cargo fmt --all` para reordenar
@@ -63,6 +63,17 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 8. **No fuerces el blur con clics en otro editor para simular al usuario**: eso dispara `renderBlocksTree()` y enmascara fallos de foco. Prueba también clics en zonas no enfocables (título, fondo) y comprueba `document.activeElement` antes de dar por bueno el desenlace.
 9. Si el síntoma aparece solo en Tauri, recuerda que el WebView no repinta ni blurea igual que Chromium: verifica el valor guardado en disco/IndexedDB y el `hidden` del DOM, no solo la captura. `closeActiveImageEditor()` existe para ese caso.
 
+## 4.5 Verificación manual en el navegador integrado
+
+El procedimiento y la matriz están en
+[`references/VERIFICACION-MANUAL.md`](references/VERIFICACION-MANUAL.md) (fusión de
+la antigua skill `verificacion-manual`). Lo esencial:
+
+- Usar las herramientas `browser.*`: `snapshot` da refs que **caducan** tras cada snapshot/navegación; `wait` devuelve `met:false` sin lanzar (comprobarlo); `console`/`network.*` para errores y peticiones; `screenshot` como evidencia.
+- No sobrescribir la bóveda del navegador para probar sin permiso explícito.
+- Cada cambio de código recarga la pestaña por HMR: agrupa los cambios y ejecuta la secuencia completa al final.
+- No se puede automatizar: menú contextual nativo del WebView, portapapeles del sistema, mando y APK. Eso va a la matriz manual de Tauri/Android.
+
 ## 5. Simplificar y refactorizar sin romper
 
 - Conservar salidas, mensajes de error, firmas públicas y efectos secundarios (guardados, eventos, foco).
@@ -88,4 +99,5 @@ Antes de escribir un test, responder «¿qué puede romperse?»:
 | Índice técnico | skill `estructure` → `references/Estructure.md` §15; desvío docs/código: `node scripts/check-doc-drift.mjs` |
 | Matriz de tarjetas | `src/views/flashcard-test-matrix.ts`, `flashcard-image-layout.test.ts` |
 | CSS por regex | `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts` |
+| Verificación manual y matriz Tauri | `references/VERIFICACION-MANUAL.md` |
 | Fases y decisiones | `docs/SinNotas.md` |

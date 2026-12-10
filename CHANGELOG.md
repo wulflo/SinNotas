@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+### Añadido
+
+- **Todas las páginas:** columna de selección múltiple con acción «Añadir propiedad (N)» para aplicar una propiedad YAML a varias notas; botón «Nueva nota» que conserva las propiedades del filtro activo; exportación a texto desde la columna de acciones; iconos de acciones tokenizados (sin emoji).
+- **Propiedades checklist:** una columna de propiedad puede ser `text` o `checklist` (se elige al crearla); la checklist escribe `yes`/`no` y se muestra como casilla.
+- **Consultas del editor:** `{{query prop:clave=valor}}` filtra por propiedad YAML (también `prop:clave` para no vacías), incluidas las de tipo checklist; al escribir dentro de `{{query …}}` aparece un autocompletado con claves/valores de propiedad y títulos, sin cambiar la sintaxis.
+- **Propiedades YAML editables desde el editor:** el panel «Propiedades» de una nota es un editor de texto (se guarda al salir del campo o con Ctrl/Cmd+Enter; Escape descarta). El YAML se valida antes de escribir y las líneas `pinned` se conservan aparte.
+
+### Corregido
+
+- **Todas las páginas:** el contador concuerda en número (`1 página`, `0 páginas`); iconos de columnas y filtro simétricos; los chips de filtro activo llevan borde de acento visible.
+
 ## [0.7.6] - 2026-12-05
 
 ### Corregido
