@@ -15,6 +15,7 @@ import {
   stripTaskStatus,
 } from "../editor/markdown";
 import { occlusionGroupKey, parseImageOcclusions, parseOcclusionMode } from "../editor/image-occlusion";
+import { isLeechPage } from "../editor/leech";
 
 import { escapeHtml } from "../editor/html";
 
@@ -197,6 +198,79 @@ export interface RescheduleFSRSOptions {
   now?: Date;
 }
 
+/** Límites diarios de repaso de un mazo (0 o ausente = sin límite). */
+export interface FlashcardDailyLimits {
+  newPerDay: number;
+  reviewsPerDay: number;
+}
+
+export interface DailyLimitUsage {
+  newUsed: number;
+  reviewsUsed: number;
+}
+
+/**
+ * Tarjetas ya vistas hoy: las nuevas cuentan como «nuevas introducidas» y el
+ * resto como repasos. Se cuenta por tarjeta (no por respuesta) a partir de
+ * `last-reviewed` en Markdown, así que no necesita contadores externos ni
+ * archivos nuevos.
+ */
+export function dailyLimitUsage(
+  cards: readonly Flashcard[],
+  now: Date = new Date()
+): DailyLimitUsage {
+  const today = now.toDateString();
+  let newUsed = 0;
+  let reviewsUsed = 0;
+  for (const card of cards) {
+    const last = card.fsrs.lastReviewDate;
+    if (!last) continue;
+    const date = new Date(last);
+    if (!Number.isFinite(date.getTime()) || date.toDateString() !== today) continue;
+    if (card.fsrs.reps <= 1) newUsed += 1;
+    else reviewsUsed += 1;
+  }
+  return { newUsed, reviewsUsed };
+}
+
+/** Recorta la cola a los cupos restantes del día conservando el orden. */
+export function applyDailyLimits(
+  cards: readonly Flashcard[],
+  limits: FlashcardDailyLimits | null,
+  usage: DailyLimitUsage
+): Flashcard[] {
+  if (!limits) return [...cards];
+  const remainingNew =
+    limits.newPerDay > 0
+      ? Math.max(0, limits.newPerDay - usage.newUsed)
+      : Number.POSITIVE_INFINITY;
+  const remainingReviews =
+    limits.reviewsPerDay > 0
+      ? Math.max(0, limits.reviewsPerDay - usage.reviewsUsed)
+      : Number.POSITIVE_INFINITY;
+  if (
+    remainingNew === Number.POSITIVE_INFINITY &&
+    remainingReviews === Number.POSITIVE_INFINITY
+  ) {
+    return [...cards];
+  }
+  const result: Flashcard[] = [];
+  let newCount = 0;
+  let reviewCount = 0;
+  for (const card of cards) {
+    const isNew = !card.fsrs.lastReviewDate || card.fsrs.reps === 0;
+    if (isNew) {
+      if (newCount >= remainingNew) continue;
+      newCount += 1;
+    } else {
+      if (reviewCount >= remainingReviews) continue;
+      reviewCount += 1;
+    }
+    result.push(card);
+  }
+  return result;
+}
+
 export class FlashcardsManager {
   /** Todas las tarjetas detectadas en la bóveda, sin aplicar el filtro de notas. */
   private allCards: Flashcard[] = [];
@@ -208,6 +282,8 @@ export class FlashcardsManager {
   private sessionRevision = 0;
   private fsrs: FSRSEngine;
   private allowedPages: Set<string> | null = null;
+  /** Límites diarios del mazo activo; `null` = sin límite. */
+  private dailyLimits: FlashcardDailyLimits | null = null;
   /** Conteo barato por nota, incluso para las notas que no se escanean. */
   private cardCountsByPage = new Map<string, FlashcardPageStats>();
   /**
@@ -1307,6 +1383,10 @@ export class FlashcardsManager {
         }
       });
       const pageCards = detected.slice(startIndex);
+      if (isLeechPage(page)) {
+        // Una sanguijuela queda fuera de la cola normal hasta reactivarla.
+        for (const card of pageCards) card.leeched = true;
+      }
       this.cardCountsByPage.set(page.title, {
         total: pageCards.length,
         due: pageCards.filter((card) => this.isDue(card, new Date())).length,
@@ -1474,13 +1554,30 @@ export class FlashcardsManager {
       ? this.allCards.filter((card) => this.allowedPages!.has(card.pageTitle))
       : this.allCards;
     const now = new Date();
-    const sessionCards = this.includeAllCards
+    const dueCards = this.includeAllCards
       ? this.cards
       : this.cards.filter((card) => this.isDue(card, now));
-    this.reviewCards = this.orderReviewCards(sessionCards, order);
+    // Una sanguijuela sale de la cola normal hasta que se reactive la nota.
+    const sessionCards = dueCards.filter((card) => !card.leeched);
+    // Límites diarios por mazo: se descuentan las tarjetas ya vistas hoy.
+    const limited = applyDailyLimits(
+      sessionCards,
+      this.dailyLimits,
+      dailyLimitUsage(this.cards, now)
+    );
+    this.reviewCards = this.orderReviewCards(limited, order);
     this.currentIndex = 0;
     this.isAnswerRevealed = false;
     this.sessionRevision += 1;
+  }
+
+  /** Límites diarios del mazo activo (`null` = sin límite). */
+  public setDailyLimits(limits: FlashcardDailyLimits | null): void {
+    this.dailyLimits = limits;
+  }
+
+  public getDailyLimits(): FlashcardDailyLimits | null {
+    return this.dailyLimits;
   }
 
   public getCardsCount(): number {

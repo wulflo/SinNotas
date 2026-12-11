@@ -1,15 +1,27 @@
 import { describe, expect, it } from "vitest";
 import type { PageData } from "../types";
 import {
+  ALL_PAGES_FILTER_MAX_DEPTH,
   allPagesPropertyKeys,
+  appendToFilterGroup,
   applyAllPagesPropertyFilters,
+  countFilterLeaves,
+  createFilterId,
   editableAllPagesYaml,
+  emptyFilterGroup,
+  filterTreeLeaves,
   matchesAllPagesPropertyFilters,
+  matchesFilterTree,
+  migrateLegacyFilters,
   normalizeAllPagesPropertyFilters,
   normalizeAllPagesYaml,
+  normalizeFilterTree,
   pagePropertyValue,
   propertiesForNewPageFromFilters,
+  pruneFilterDrafts,
+  removeFilterNode,
   updateAllPagesYamlProperty,
+  updateFilterTree,
 } from "./all-pages-properties";
 
 const page = (frontmatter: string[] = []): PageData => ({
@@ -144,5 +156,148 @@ describe("normalizeAllPagesYaml", () => {
   it("rechaza YAML inválido o que no sea un objeto", () => {
     expect(() => normalizeAllPagesYaml("a: [")).toThrow();
     expect(() => normalizeAllPagesYaml("- uno\n- dos")).toThrow("objeto YAML");
+  });
+});
+
+describe("árbol de filtros", () => {
+  it("normaliza y descarta nodos inválidos", () => {
+    const tree = normalizeFilterTree({
+      kind: "group",
+      logic: "or",
+      children: [
+        { kind: "filter", key: "estado", operator: "equals", value: "leyendo" },
+        { kind: "filter", key: "", operator: "equals", value: "x" },
+        { kind: "nope" },
+      ],
+    });
+    expect(tree.kind).toBe("group");
+    if (tree.kind !== "group") return;
+    expect(tree.logic).toBe("or");
+    // El nodo inválido se descarta; la hoja sin clave es un borrador y se conserva.
+    expect(tree.children).toHaveLength(2);
+    // Un borrador no hace que un OR lo cumpla todo.
+    expect(matchesFilterTree(page(["nada: x"]), tree)).toBe(false);
+    expect(matchesFilterTree(page(["estado: leyendo"]), tree)).toBe(true);
+  });
+
+  it("evalúa grupos anidados con and/or", () => {
+    const note = page(["estado: leyendo", "autor: Ada"]);
+    const tree = normalizeFilterTree({
+      kind: "group",
+      logic: "and",
+      children: [
+        { kind: "filter", key: "autor", operator: "equals", value: "Ada" },
+        {
+          kind: "group",
+          logic: "or",
+          children: [
+            { kind: "filter", key: "estado", operator: "equals", value: "hecho" },
+            { kind: "filter", key: "estado", operator: "equals", value: "leyendo" },
+          ],
+        },
+      ],
+    });
+    expect(matchesFilterTree(note, tree)).toBe(true);
+    const failing = normalizeFilterTree({
+      kind: "group",
+      logic: "and",
+      children: [{ kind: "filter", key: "estado", operator: "equals", value: "hecho" }],
+    });
+    expect(matchesFilterTree(note, failing)).toBe(false);
+  });
+
+  it("un grupo vacío no restringe nada", () => {
+    expect(matchesFilterTree(page(["x: y"]), emptyFilterGroup())).toBe(true);
+  });
+
+  it("migra filtros planos, deduplica y extrae sus hojas", () => {
+    const tree = migrateLegacyFilters(
+      [
+        { key: "estado", operator: "equals", value: "x" },
+        { key: "estado", operator: "equals", value: "x" },
+        { key: "autor", operator: "is-empty", value: "" },
+      ],
+      "or"
+    );
+    expect(tree.kind === "group" && tree.logic).toBe("or");
+    expect(filterTreeLeaves(tree)).toHaveLength(2);
+    expect(countFilterLeaves(tree)).toBe(2);
+  });
+
+  it("respeta el tope de profundidad del árbol", () => {
+    let node: Record<string, unknown> = {
+      kind: "filter",
+      key: "x",
+      operator: "equals",
+      value: "y",
+    };
+    for (let depth = 0; depth < 8; depth += 1) {
+      node = { kind: "group", logic: "and", children: [node] };
+    }
+    const tree = normalizeFilterTree(node);
+    let depth = 0;
+    let cursor = tree;
+    while (cursor.kind === "group" && cursor.children[0]) {
+      depth += 1;
+      cursor = cursor.children[0];
+    }
+    expect(depth).toBeLessThanOrEqual(ALL_PAGES_FILTER_MAX_DEPTH);
+  });
+});
+
+describe("edición del árbol de filtros", () => {
+  it("añade, actualiza y elimina nodos por id sin mutar el original", () => {
+    const root = emptyFilterGroup("and");
+    if (root.kind !== "group") throw new Error("raíz de grupo");
+    const leaf = { kind: "filter" as const, id: createFilterId(), key: "estado", operator: "equals" as const, value: "x" };
+    const withLeaf = appendToFilterGroup(root, root.id, leaf);
+    expect(root.children).toHaveLength(0);
+    expect(countFilterLeaves(withLeaf)).toBe(1);
+
+    const updated = updateFilterTree(withLeaf, leaf.id, (node) =>
+      node.kind === "filter" ? { ...node, value: "y" } : node
+    );
+    expect(filterTreeLeaves(updated)).toEqual([{ key: "estado", operator: "equals", value: "y" }]);
+
+    expect(countFilterLeaves(removeFilterNode(updated, leaf.id))).toBe(0);
+  });
+
+  it("la raíz nunca se elimina", () => {
+    const root = emptyFilterGroup();
+    expect(removeFilterNode(root, root.id)).toBe(root);
+  });
+
+  it("añade un subgrupo anidado y lo evalúa", () => {
+    const root = emptyFilterGroup("and");
+    if (root.kind !== "group") throw new Error("raíz de grupo");
+    const sub = emptyFilterGroup("or");
+    if (sub.kind !== "group") throw new Error("subgrupo");
+    const withSub = appendToFilterGroup(root, root.id, sub);
+    const withLeaf = appendToFilterGroup(withSub, sub.id, {
+      kind: "filter",
+      id: createFilterId(),
+      key: "estado",
+      operator: "equals",
+      value: "leyendo",
+    });
+    const note = page(["estado: leyendo"]);
+    expect(matchesFilterTree(note, withLeaf)).toBe(true);
+  });
+});
+
+describe("poda de borradores al guardar una vista", () => {
+  it("descarta hojas sin clave y grupos vacíos", () => {
+    const root = emptyFilterGroup();
+    if (root.kind !== "group") throw new Error("raíz de grupo");
+    const withDraft = appendToFilterGroup(root, root.id, {
+      kind: "filter",
+      id: createFilterId(),
+      key: "",
+      operator: "equals",
+      value: "",
+    });
+    const withEmptyGroup = appendToFilterGroup(withDraft, root.id, emptyFilterGroup("or"));
+    const pruned = pruneFilterDrafts(withEmptyGroup);
+    expect(pruned).toMatchObject({ kind: "group", children: [] });
   });
 });

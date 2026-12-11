@@ -122,7 +122,7 @@ describe("cobertura de traducciones", () => {
     const dynamic = [
       "Filtrar por propiedades", "Columnas", "Propiedades",
       "Coincidir condiciones",
-      "Todas las condiciones (AND)", "Cualquiera de las condiciones (OR)", "Propiedad",
+      "Todas las condiciones (and)", "Cualquiera de las condiciones (or)", "Propiedad",
       "Operador", "Valor", "Es igual a", "No es igual a", "Contiene", "No contiene",
       "Está vacío", "No está vacío", "Añadir filtro",
       "Selecciona una propiedad y un valor para el filtro.", "Quitar filtro", "Limpiar filtros",
@@ -135,6 +135,12 @@ describe("cobertura de traducciones", () => {
       "Añadir valor", "Editar valor", "Redimensionar columna",
       "No hay propiedades YAML en esta bóveda.",
       "Las propiedades deben ser un objeto YAML.", "No se pudieron guardar las propiedades YAML.",
+      "Añadir grupo de filtros", "Quitar grupo", "Guardar vista", "Eliminar vista",
+      "Nombre de la vista", "Todas las notas", "Etiqueta", "Resultados", "Mostrar todos",
+      "Se guarda al salir del campo", "Propiedades guardadas.", "El YAML no es válido.",
+      "Buscar propiedad o título…", "No hay coincidencias.",
+      "Escribe un título, o elige qué buscar:", "Mostrar más", "página", "páginas",
+      "Texto", "Casilla",
     ];
     for (const text of dynamic) {
       expect(english.has(text), `falta en inglés: ${text}`).toBe(true);

@@ -1,6 +1,8 @@
 import { normalizeDeckTitle } from "../deck-title";
 import { normalizeFSRSParameters } from "../editor/fsrs-settings";
 import type { FSRSParameters } from "../editor/fsrs";
+import { normalizeDailyLimits, type FlashcardDeckLimits } from "./flashcard-limits";
+import { normalizeLeechThreshold } from "../editor/leech";
 
 /**
  * Mazos personalizados de flashcards.
@@ -33,6 +35,10 @@ export interface FlashcardDeck {
    * otros mazos: cada uno lleva su propia configuración.
    */
   fsrs?: FSRSParameters;
+  /** Límites diarios propios del mazo (si faltan, hereda los globales). */
+  limits?: FlashcardDeckLimits;
+  /** Lapsos para marcar una tarjeta como sanguijuela (si falta, el global). */
+  leechThreshold?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -284,7 +290,13 @@ function uniqueDeckId(decks: readonly FlashcardDeck[]): string {
 export function updateFlashcardDeck(
   file: FlashcardDeckFile,
   id: string,
-  changes: { name?: string; pageTitles?: readonly string[]; fsrs?: FSRSParameters },
+  changes: {
+    name?: string;
+    pageTitles?: readonly string[];
+    fsrs?: FSRSParameters;
+    limits?: FlashcardDeckLimits;
+    leechThreshold?: number;
+  },
   now = Date.now()
 ): FlashcardDeckFile {
   const timestamp = safeTimestamp(now, Date.now());
@@ -304,6 +316,12 @@ export function updateFlashcardDeck(
           : sanitizeFlashcardDeckPageTitles(changes.pageTitles),
       fsrs:
         changes.fsrs === undefined ? deck.fsrs : normalizeFSRSParameters(changes.fsrs),
+      limits:
+        changes.limits === undefined ? deck.limits : normalizeDailyLimits(changes.limits),
+      leechThreshold:
+        changes.leechThreshold === undefined
+          ? deck.leechThreshold
+          : normalizeLeechThreshold(changes.leechThreshold),
       updatedAt: timestamp,
     };
   });
@@ -445,6 +463,11 @@ function parseDeck(value: unknown): FlashcardDeck | null {
     pageTitles: sanitizeFlashcardDeckPageTitles(value.pageTitles),
     // Un mazo sin configuración hereda `deckFSRSSettings()` → valores por defecto.
     fsrs: value.fsrs === undefined ? undefined : normalizeFSRSParameters(value.fsrs),
+    limits: value.limits === undefined ? undefined : normalizeDailyLimits(value.limits),
+    leechThreshold:
+      value.leechThreshold === undefined
+        ? undefined
+        : normalizeLeechThreshold(value.leechThreshold),
     createdAt,
     updatedAt,
   };
@@ -546,6 +569,8 @@ export function serializeFlashcardDeckFile(file: FlashcardDeckFile): string {
       name: deck.name,
       pageTitles: deck.pageTitles,
       fsrs: deck.fsrs,
+      limits: deck.limits,
+      leechThreshold: deck.leechThreshold,
       createdAt: deck.createdAt,
       updatedAt: deck.updatedAt,
     })),

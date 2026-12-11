@@ -7,9 +7,12 @@
  */
 import { isAllPagesSort, type AllPagesSort } from "./all-pages";
 import {
+  createFilterId,
+  emptyFilterGroup,
+  migrateLegacyFilters,
   normalizeAllPagesPropertyFilters,
-  type AllPagesPropertyFilter,
-  type AllPagesPropertyFilterLogic,
+  normalizeFilterTree,
+  type AllPagesFilterNode,
 } from "./all-pages-properties";
 
 export const ALL_PAGES_VIEW_VERSION = 1;
@@ -18,7 +21,7 @@ const LEGACY_WIDTHS_KEY = "sinnotas-all-pages-widths";
 const LEGACY_SORT_KEY = "sinnotas-all-pages-sort";
 
 export const ALL_PAGES_COLUMN_IDS = [
-  "title", "updated", "actions",
+  "title", "tags", "incoming", "outgoing", "updated", "actions",
 ] as const;
 export type AllPagesBuiltinColumnId = (typeof ALL_PAGES_COLUMN_IDS)[number];
 export type AllPagesColumnId = AllPagesBuiltinColumnId | `property:${string}`;
@@ -37,6 +40,9 @@ export interface AllPagesColumnDef {
 
 export const ALL_PAGES_COLUMNS: readonly AllPagesColumnDef[] = [
   { id: "title", label: "Título de Página", type: "text", sortable: true, defaultWidth: 300, minWidth: 48 },
+  { id: "tags", label: "Etiquetas", type: "badge", sortable: false, defaultWidth: 120, minWidth: 48 },
+  { id: "incoming", label: "Enlaces entrantes", type: "badge", sortable: false, defaultWidth: 150, minWidth: 48 },
+  { id: "outgoing", label: "Enlaces salientes", type: "badge", sortable: false, defaultWidth: 150, minWidth: 48 },
   { id: "updated", label: "Última Actualización", type: "date", sortable: true, defaultWidth: 165, minWidth: 56 },
   { id: "actions", label: "Acciones", type: "actions", sortable: false, defaultWidth: 96, minWidth: 40 },
 ];
@@ -45,6 +51,39 @@ export const ALL_PAGES_COLUMNS: readonly AllPagesColumnDef[] = [
 export const ALL_PAGES_PROPERTY_MIN_WIDTH = 48;
 /** Mínimo del título al repartir el ancho disponible antes de cualquier arrastre. */
 export const ALL_PAGES_TITLE_FIT_MIN = 48;
+
+export interface AllPagesSavedView {
+  id: string;
+  name: string;
+  filter: AllPagesFilterNode;
+}
+
+const SAVED_VIEW_NAME_MAX = 80;
+const SAVED_VIEWS_MAX = 50;
+
+function normalizeSavedViews(value: unknown): AllPagesSavedView[] {
+  if (!Array.isArray(value)) return [];
+  const views: AllPagesSavedView[] = [];
+  const ids = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const candidate = item as Partial<AllPagesSavedView>;
+    const name =
+      typeof candidate.name === "string"
+        ? candidate.name.trim().slice(0, SAVED_VIEW_NAME_MAX)
+        : "";
+    if (!name) continue;
+    let id =
+      typeof candidate.id === "string" && candidate.id.trim()
+        ? candidate.id.trim().slice(0, 64)
+        : createFilterId();
+    if (ids.has(id)) id = createFilterId();
+    ids.add(id);
+    views.push({ id, name, filter: normalizeFilterTree(candidate.filter) });
+    if (views.length >= SAVED_VIEWS_MAX) break;
+  }
+  return views;
+}
 
 export interface AllPagesViewConfig {
   version: number;
@@ -57,8 +96,11 @@ export interface AllPagesViewConfig {
   propertyColumns: string[];
   /** Tipo de cada columna de propiedad: texto libre o checklist sí/no. */
   propertyTypes: Record<string, AllPagesPropertyType>;
-  propertyFilters: AllPagesPropertyFilter[];
-  propertyFilterLogic: AllPagesPropertyFilterLogic;
+  /** Árbol de filtros con grupos AND/OR anidados. */
+  filterTree: AllPagesFilterNode;
+  /** Vistas de filtros guardadas con nombre. */
+  savedViews: AllPagesSavedView[];
+  activeViewId: string | null;
 }
 
 /** Una propiedad de la tabla se edita como texto o como casilla. */
@@ -84,6 +126,22 @@ export function setAllPagesColumnVisibility(
   config.hidden = visible
     ? config.hidden.filter((column) => column !== id)
     : [...config.hidden, id];
+  return true;
+}
+
+/** Mueve una columna a la posición de otra dentro del orden completo. */
+export function reorderAllPagesColumns(
+  config: AllPagesViewConfig,
+  fromId: AllPagesColumnId,
+  toId: AllPagesColumnId
+): boolean {
+  const from = config.columnOrder.indexOf(fromId);
+  const to = config.columnOrder.indexOf(toId);
+  if (from < 0 || to < 0 || from === to) return false;
+  const order = [...config.columnOrder];
+  order.splice(from, 1);
+  order.splice(to, 0, fromId);
+  config.columnOrder = order;
   return true;
 }
 
@@ -151,8 +209,9 @@ export function defaultAllPagesViewConfig(): AllPagesViewConfig {
     sort: ["updated-desc"],
     propertyColumns: [],
     propertyTypes: {},
-    propertyFilters: [],
-    propertyFilterLogic: "and",
+    filterTree: emptyFilterGroup(),
+    savedViews: [],
+    activeViewId: null,
   };
 }
 
@@ -182,7 +241,13 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
       (id): id is AllPagesColumnId => isColumnId(id) && allowedIds.has(id)
     );
     const unique = Array.from(new Set(order));
-    ALL_PAGES_COLUMN_IDS.forEach((id) => { if (!unique.includes(id)) unique.push(id); });
+    // Las columnas integradas nuevas entran antes de Acciones, no al final.
+    ALL_PAGES_COLUMN_IDS.forEach((id) => {
+      if (unique.includes(id)) return;
+      const actionsIndex = unique.indexOf("actions");
+      if (id !== "actions" && actionsIndex >= 0) unique.splice(actionsIndex, 0, id);
+      else unique.push(id);
+    });
     config.propertyColumns.forEach((key) => {
       const id = allPagesPropertyColumnId(key);
       if (!unique.includes(id)) unique.push(id);
@@ -223,11 +288,21 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
     if (sorts.length > 0) config.sort = Array.from(new Set(sorts));
   }
 
-  config.propertyFilters = normalizeAllPagesPropertyFilters(candidate.propertyFilters);
   config.widthsCustomized = candidate.widthsCustomized === true;
-  if (candidate.propertyFilterLogic === "and" || candidate.propertyFilterLogic === "or") {
-    config.propertyFilterLogic = candidate.propertyFilterLogic;
-  }
+  const legacy = raw as Record<string, unknown>;
+  config.filterTree =
+    legacy.filterTree !== undefined
+      ? normalizeFilterTree(legacy.filterTree)
+      : migrateLegacyFilters(
+          normalizeAllPagesPropertyFilters(legacy.propertyFilters),
+          legacy.propertyFilterLogic === "or" ? "or" : "and"
+        );
+  config.savedViews = normalizeSavedViews(legacy.savedViews);
+  config.activeViewId =
+    typeof legacy.activeViewId === "string" &&
+    config.savedViews.some((view) => view.id === legacy.activeViewId)
+      ? legacy.activeViewId
+      : null;
 
   return config;
 }

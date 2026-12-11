@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { FlashcardsManager } from "./flashcards-manager";
-import { BlockNode, PageData } from "../types";
+import {
+  applyDailyLimits,
+  dailyLimitUsage,
+  FlashcardsManager,
+} from "./flashcards-manager";
+import { BlockNode, Flashcard, PageData } from "../types";
 import { FSRS7_DEFAULT_WEIGHTS } from "ts-fsrs/models/fsrs-7";
 
 function makePage(id: string, title: string, cardContent: string): PageData {
@@ -1734,5 +1738,77 @@ describe("vencimiento con precisión de tiempo (due <= now)", () => {
     manager.setIncludeAllCards(true); // Aprendizaje: `applyPageFilter` incluye no-vencidas
     expect(manager.getCardsCount()).toBeGreaterThan(0); // pero `appendDueCards` no
     expect(manager.appendDueCards(new Date())).toBe(0);
+  });
+});
+
+describe("límites diarios", () => {
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000).toISOString();
+  const card = (
+    id: string,
+    options: { last?: string; reps: number }
+  ): Flashcard =>
+    ({
+      id,
+      pageTitle: "Página",
+      blockId: `b-${id}`,
+      cardType: "basic",
+      question: id,
+      answer: "",
+      lastIntervalDays: 1,
+      easeFactor: 2.5,
+      fsrs: {
+        stability: 1,
+        difficulty: 5,
+        reps: options.reps,
+        lapses: 0,
+        lastReviewDate: options.last,
+        state: options.last ? 2 : 0,
+      },
+    }) as Flashcard;
+
+  it("cuenta nuevas y repasos vistos hoy e ignora otros días", () => {
+    const usage = dailyLimitUsage([
+      card("a", { last: today.toISOString(), reps: 1 }),
+      card("b", { last: today.toISOString(), reps: 4 }),
+      card("c", { last: yesterday, reps: 2 }),
+      card("d", { reps: 0 }),
+    ]);
+    expect(usage).toEqual({ newUsed: 1, reviewsUsed: 1 });
+  });
+
+  it("recorta a los cupos restantes conservando el orden", () => {
+    const cards = [
+      card("n1", { reps: 0 }),
+      card("r1", { last: yesterday, reps: 3 }),
+      card("n2", { reps: 0 }),
+      card("r2", { last: yesterday, reps: 2 }),
+    ];
+    const limited = applyDailyLimits(
+      cards,
+      { newPerDay: 3, reviewsPerDay: 2 },
+      { newUsed: 2, reviewsUsed: 1 }
+    );
+    expect(limited.map((item) => item.id)).toEqual(["n1", "r1"]);
+  });
+
+  it("0 o null significan sin límite", () => {
+    const cards = [card("n1", { reps: 0 }), card("r1", { last: yesterday, reps: 3 })];
+    expect(
+      applyDailyLimits(cards, { newPerDay: 0, reviewsPerDay: 0 }, { newUsed: 99, reviewsUsed: 99 })
+        .map((item) => item.id)
+    ).toEqual(["n1", "r1"]);
+    expect(applyDailyLimits(cards, null, { newUsed: 99, reviewsUsed: 99 })).toHaveLength(2);
+  });
+});
+
+describe("sanguijuelas", () => {
+  it("excluye de la cola las notas marcadas con leech: true", () => {
+    const manager = new FlashcardsManager();
+    const leeched = makePage("p3", "Nota C", "Pregunta C #card");
+    leeched.frontmatter = ["leech: true"];
+    manager.scanVault([...pages, leeched], "new-first");
+    expect(manager.getAllCardsCount()).toBe(3);
+    expect(manager.getCardsCount()).toBe(2);
   });
 });

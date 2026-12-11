@@ -237,8 +237,10 @@ sin valor quedan al final. El menú **Columnas** oculta o muestra también las
 propiedades activas sin borrarlas; la **×** de la cabecera sí elimina la columna
 de la vista. La columna **Acciones** permite exportar la nota como texto o
 eliminarla. El icono de propiedades de cada fila sigue permitiendo editar el
-YAML completo. Los filtros y columnas quedan guardados en la configuración
-local de la vista.
+YAML completo. Los filtros admiten grupos anidados: cada grupo decide si se
+cumplen **todas** o **alguna** de sus condiciones, y puedes combinarlos. Una
+combinación se puede guardar con un nombre como **vista** para reutilizarla.
+Filtros y columnas quedan guardados en la configuración local de la vista.
 
 ### Grafo y mapa conceptual
 
@@ -334,6 +336,15 @@ repaso guarda:
 Las tarjetas nuevas pasan por pasos cortos de aprendizaje (por defecto 1 y 10
 minutos) antes de entrar en el ciclo de repaso. Así se evitan intervalos
 iniciales engañosos.
+
+Puedes limitar la carga diaria con **Nuevas por día** y **Máximo de repasos por
+día** en Ajustes › Flashcards (0 = sin límite). Se aplica al mazo activo, o a
+«Todos» si no hay ninguno, y descuenta las tarjetas ya vistas hoy.
+
+Las **sanguijuelas** son tarjetas que fallan una y otra vez. Al llegar al umbral
+(8 lapsos por defecto, configurable) la nota se marca con `leech: true`, se avisa
+y la tarjeta sale de la cola normal. Quita esa propiedad de la nota para
+reactivarla.
 
 ### Sesión de repaso
 

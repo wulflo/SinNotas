@@ -149,7 +149,22 @@ export function allPagesPropertyKeys(pages: readonly PageData[]): string[] {
   );
 }
 
+/** Caché por bloque de frontmatter: con miles de notas evita reparsear en cada
+ * filtro/render. La clave es el array de líneas, que se reemplaza al guardar. */
+const propertyValueCache = new WeakMap<
+  readonly string[],
+  Map<string, string | undefined>
+>();
+
 export function pagePropertyValue(page: PageData, key: string): string | undefined {
+  const frontmatter = page.frontmatter || [];
+  let byKey = propertyValueCache.get(frontmatter);
+  if (!byKey) {
+    byKey = new Map();
+    propertyValueCache.set(frontmatter, byKey);
+  }
+  if (byKey.has(key)) return byKey.get(key);
+
   let activeKey: string | null = null;
   let activeValue = "";
   let result: string | undefined;
@@ -158,7 +173,7 @@ export function pagePropertyValue(page: PageData, key: string): string | undefin
     if (activeKey === key) result = normalizePropertyValue(activeValue);
   };
 
-  (page.frontmatter || []).forEach((line) => {
+  frontmatter.forEach((line) => {
     const property = topLevelProperty(line);
     if (property) {
       finishProperty();
@@ -171,6 +186,7 @@ export function pagePropertyValue(page: PageData, key: string): string | undefin
     }
   });
   finishProperty();
+  byKey.set(key, result);
   return result;
 }
 
@@ -271,6 +287,194 @@ export function normalizeAllPagesYaml(raw: string): string[] {
     throw new Error("Las propiedades deben ser un objeto YAML.");
   }
   return source.split("\n");
+}
+
+/** Lógica booleana de un grupo de filtros. */
+export type AllPagesFilterLogic = "and" | "or";
+
+/** Árbol de filtros: hojas de propiedad y grupos anidados AND/OR. */
+export type AllPagesFilterNode =
+  | {
+      kind: "filter";
+      id: string;
+      key: string;
+      operator: AllPagesPropertyFilterOperator;
+      value: string;
+    }
+  | { kind: "group"; id: string; logic: AllPagesFilterLogic; children: AllPagesFilterNode[] };
+
+/** Topes defensivos del árbol guardado (un YAML manipulado no lo infla). */
+export const ALL_PAGES_FILTER_MAX_DEPTH = 4;
+export const ALL_PAGES_FILTER_MAX_NODES = 100;
+
+let filterIdCounter = 0;
+
+/** id estable y único para hojas y grupos dentro de una sesión. */
+export function createFilterId(): string {
+  filterIdCounter += 1;
+  return `f-${Date.now().toString(36)}-${filterIdCounter.toString(36)}`;
+}
+
+export function emptyFilterGroup(logic: AllPagesFilterLogic = "and"): AllPagesFilterNode {
+  return { kind: "group", id: createFilterId(), logic, children: [] };
+}
+
+function normalizeFilterNode(
+  value: unknown,
+  depth: number,
+  budget: { nodes: number }
+): AllPagesFilterNode | null {
+  if (!value || typeof value !== "object" || budget.nodes >= ALL_PAGES_FILTER_MAX_NODES) {
+    return null;
+  }
+  const candidate = value as Record<string, unknown>;
+  const id =
+    typeof candidate.id === "string" && candidate.id.trim()
+      ? candidate.id.trim().slice(0, 64)
+      : createFilterId();
+  if (candidate.kind === "filter") {
+    // Una clave vacía es un borrador recién añadido: se conserva para poder
+    // editarlo, pero no cuenta ni restringe (ver `matchesFilterTree`).
+    if (candidate.key !== undefined && typeof candidate.key !== "string") return null;
+    if (typeof candidate.operator !== "string" || !isFilterOperator(candidate.operator)) {
+      return null;
+    }
+    budget.nodes += 1;
+    return {
+      kind: "filter",
+      id,
+      key: typeof candidate.key === "string" ? candidate.key.trim() : "",
+      operator: candidate.operator,
+      value: typeof candidate.value === "string" ? candidate.value : "",
+    };
+  }
+  if (candidate.kind === "group") {
+    if (depth >= ALL_PAGES_FILTER_MAX_DEPTH) return null;
+    budget.nodes += 1;
+    const children: AllPagesFilterNode[] = [];
+    if (Array.isArray(candidate.children)) {
+      for (const child of candidate.children) {
+        const normalized = normalizeFilterNode(child, depth + 1, budget);
+        if (normalized) children.push(normalized);
+      }
+    }
+    return {
+      kind: "group",
+      id,
+      logic: candidate.logic === "or" ? "or" : "and",
+      children,
+    };
+  }
+  return null;
+}
+
+/** Normaliza un árbol guardado; sin grupo raíz válido devuelve uno vacío. */
+export function normalizeFilterTree(value: unknown): AllPagesFilterNode {
+  const normalized = normalizeFilterNode(value, 0, { nodes: 0 });
+  return normalized && normalized.kind === "group" ? normalized : emptyFilterGroup();
+}
+
+/** Migra el formato plano anterior (`propertyFilters` + una sola lógica). */
+export function migrateLegacyFilters(
+  filters: readonly AllPagesPropertyFilter[],
+  logic: AllPagesFilterLogic
+): AllPagesFilterNode {
+  const root = emptyFilterGroup(logic);
+  if (root.kind !== "group") return root;
+  const seen = new Set<string>();
+  for (const filter of normalizeAllPagesPropertyFilters(filters)) {
+    const signature = `${filter.key}\u0000${filter.operator}\u0000${filter.value}`;
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    root.children.push({ kind: "filter", id: createFilterId(), ...filter });
+  }
+  return root;
+}
+
+/** ¿La nota cumple el árbol? Un grupo vacío no restringe nada. */
+export function matchesFilterTree(page: PageData, node: AllPagesFilterNode): boolean {
+  if (node.kind === "filter") {
+    // Un borrador sin clave no restringe.
+    if (!node.key) return true;
+    return matchesAllPagesPropertyFilters(
+      page,
+      [{ key: node.key, operator: node.operator, value: node.value }],
+      "and"
+    );
+  }
+  if (node.children.length === 0) return true;
+  // Los borradores sin clave no participan: en OR no deben hacerlo todo true.
+  const effective = node.children.filter((child) => countFilterLeaves(child) > 0);
+  if (effective.length === 0) return true;
+  return node.logic === "or"
+    ? effective.some((child) => matchesFilterTree(page, child))
+    : effective.every((child) => matchesFilterTree(page, child));
+}
+
+/** Hojas útiles del árbol (las claves vacías son borradores). */
+export function filterTreeLeaves(node: AllPagesFilterNode): AllPagesPropertyFilter[] {
+  if (node.kind === "filter") {
+    return node.key ? [{ key: node.key, operator: node.operator, value: node.value }] : [];
+  }
+  return node.children.flatMap((child) => filterTreeLeaves(child));
+}
+
+export function countFilterLeaves(node: AllPagesFilterNode): number {
+  if (node.kind === "filter") return node.key ? 1 : 0;
+  return node.children.reduce((sum, child) => sum + countFilterLeaves(child), 0);
+}
+
+/**
+ * Aplica `updater` al nodo con `id`. Si devuelve `null`, el nodo se elimina
+ * (salvo la raíz, que se conserva). Devuelve un árbol nuevo.
+ */
+export function updateFilterTree(
+  root: AllPagesFilterNode,
+  id: string,
+  updater: (node: AllPagesFilterNode) => AllPagesFilterNode | null
+): AllPagesFilterNode {
+  if (root.id === id) return updater(root) ?? root;
+  if (root.kind !== "group") return root;
+  const children: AllPagesFilterNode[] = [];
+  for (const child of root.children) {
+    if (child.id === id) {
+      const next = updater(child);
+      if (next) children.push(next);
+      continue;
+    }
+    children.push(updateFilterTree(child, id, updater));
+  }
+  return { ...root, children };
+}
+
+/** Añade una hoja o un grupo como hijo del grupo indicado. */
+export function appendToFilterGroup(
+  root: AllPagesFilterNode,
+  groupId: string,
+  child: AllPagesFilterNode
+): AllPagesFilterNode {
+  return updateFilterTree(root, groupId, (node) =>
+    node.kind === "group" ? { ...node, children: [...node.children, child] } : node
+  );
+}
+
+export function removeFilterNode(root: AllPagesFilterNode, id: string): AllPagesFilterNode {
+  return updateFilterTree(root, id, () => null);
+}
+
+/** Quita borradores (hojas sin clave) y grupos que quedan vacíos. */
+export function pruneFilterDrafts(node: AllPagesFilterNode): AllPagesFilterNode {
+  if (node.kind === "filter") return node;
+  const children: AllPagesFilterNode[] = [];
+  for (const child of node.children) {
+    if (child.kind === "filter") {
+      if (child.key) children.push(child);
+      continue;
+    }
+    const pruned = pruneFilterDrafts(child);
+    if (pruned.kind === "group" && pruned.children.length > 0) children.push(pruned);
+  }
+  return { ...node, children };
 }
 
 export function normalizeAllPagesPropertyFilters(value: unknown): AllPagesPropertyFilter[] {

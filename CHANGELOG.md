@@ -9,14 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ### Añadido
 
-- **Todas las páginas:** columna de selección múltiple con acción «Añadir propiedad (N)» para aplicar una propiedad YAML a varias notas; botón «Nueva nota» que conserva las propiedades del filtro activo; exportación a texto desde la columna de acciones; iconos de acciones tokenizados (sin emoji).
+- **Todas las páginas:** columna de selección múltiple con acción «Añadir propiedad (N)» para aplicar una propiedad YAML a varias notas; botón «Nueva nota» que pide el nombre y conserva las propiedades del filtro activo; exportación a texto desde la columna de acciones; iconos de acciones tokenizados (sin emoji); columnas «Etiquetas», «Enlaces entrantes» y «Enlaces salientes» (ocultables desde Columnas) con chips acotados.
+- **Filtros booleanos por grupos:** el filtro de propiedades de «Todas las páginas» es un árbol con grupos AND/OR anidados (cada grupo elige «Todas» o «Alguna» de sus condiciones) y se pueden guardar combinaciones con nombre como vistas reutilizables. Los filtros planos anteriores se migran automáticamente.
+- **Límites diarios de repaso:** por mazo («Nuevas por día» y «Máximo de repasos por día», 0 = sin límite) o globales para el mazo «Todos»; la cola descuenta las tarjetas ya vistas hoy a partir de `last-reviewed`, sin contadores ni archivos extra.
+- **Sanguijuelas:** umbral configurable (8 por defecto, por mazo o global). Al alcanzarlo, la nota se marca con `leech: true` en su Markdown, se avisa y la tarjeta sale de la cola normal; se reactiva quitando la propiedad.
 - **Propiedades checklist:** una columna de propiedad puede ser `text` o `checklist` (se elige al crearla); la checklist escribe `yes`/`no` y se muestra como casilla.
 - **Consultas del editor:** `{{query prop:clave=valor}}` filtra por propiedad YAML (también `prop:clave` para no vacías), incluidas las de tipo checklist; al escribir dentro de `{{query …}}` aparece un autocompletado con claves/valores de propiedad y títulos, sin cambiar la sintaxis.
-- **Propiedades YAML editables desde el editor:** el panel «Propiedades» de una nota es un editor de texto (se guarda al salir del campo o con Ctrl/Cmd+Enter; Escape descarta). El YAML se valida antes de escribir y las líneas `pinned` se conservan aparte.
+- **Propiedades gráficas en el editor:** el panel «Propiedades» (siempre presente, discreto) muestra una fila por propiedad con nombre, valor, tipo **Texto/Casilla** y borrar, más «+ Añadir propiedad». Guarda al salir del campo o con Ctrl/Cmd+Enter; las claves anidadas se conservan intactas y `pinned` queda fuera.
 
 ### Corregido
 
+- **`pinned`/`pinned-at`:** se escriben como YAML estándar (`:`), con lectura tolerante del formato antiguo `::`; siguen excluidos del editor de propiedades.
 - **Todas las páginas:** el contador concuerda en número (`1 página`, `0 páginas`); iconos de columnas y filtro simétricos; los chips de filtro activo llevan borde de acento visible.
+- **Añadir filtro escribiendo la propiedad:** ya no exige pulsar la sugerencia del buscador; el nombre escrito a mano se acepta igual que en el diálogo de columnas.
+- **Filtros y menús emergentes:** los conectores booleanos van en minúsculas (`and`/`or`) y se redujo el padding de las opciones de menú (selects, menú contextual, resultados de búsqueda y acciones del constructor de filtros).
 
 ## [0.7.6] - 2026-12-05
 

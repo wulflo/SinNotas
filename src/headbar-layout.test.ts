@@ -2,8 +2,15 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(fileURLToPath(new URL("../src/style.css", import.meta.url)), "utf8");
-const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
+// Normaliza CRLF: en Windows el checkout puede traer \r\n y las regex de
+// layout esperan \n (en CI con LF pasaban).
+const readNormalized = (relative: string): string =>
+  readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8").replace(
+    /\r\n/g,
+    "\n"
+  );
+const css = readNormalized("../src/style.css");
+const html = readNormalized("../index.html");
 
 describe("topbar de Desktop", () => {
   it("el nombre de la nota y su contenedor con borde están ocultos", () => {

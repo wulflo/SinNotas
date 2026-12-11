@@ -541,6 +541,20 @@
                     <label for="flashcard-fsrs-relearning-steps">Pasos de reaprendizaje</label>
                     <input id="flashcard-fsrs-relearning-steps" class="fsrs-steps-input" type="text" placeholder="10m" autocomplete="off" />
                   </div>
+                  <div class="settings-row">
+                    <label for="flashcard-limit-new">Nuevas por día</label>
+                    <input id="flashcard-limit-new" type="number" min="0" max="9999" step="1" placeholder="0" />
+                  </div>
+                  <div class="settings-row">
+                    <label for="flashcard-limit-reviews">Máximo de repasos por día</label>
+                    <input id="flashcard-limit-reviews" type="number" min="0" max="9999" step="1" placeholder="0" />
+                  </div>
+                  <div class="settings-row">
+                    <label for="flashcard-leech-threshold">Umbral de sanguijuela</label>
+                    <input id="flashcard-leech-threshold" type="number" min="1" max="99" step="1" placeholder="8" />
+                  </div>
+                  <p class="settings-help">0 = sin límite. Se descuentan las tarjetas ya vistas hoy (nuevas y repasos) según su fecha de último repaso.</p>
+                  <p class="settings-help">Al llegar al umbral de sanguijuela la nota se marca con leech: true y sale de la cola hasta que la reactives.</p>
                   <details class="fsrs-advanced-settings">
                     <summary>Parámetros FSRS-7</summary>
                     <p class="settings-help">34 valores numéricos separados por comas. Cambiarlos manualmente sustituye la optimización automática de FSRS; SinNotas no conserva todavía un historial completo para optimizarlos.</p>
@@ -552,16 +566,6 @@
                   </div>
                   <div class="settings-help" id="flashcard-fsrs-status" role="status" aria-live="polite"></div>
                 </div>
-
-                <div class="settings-section-title" id="flashcard-heatmap-settings">Actividad del repaso</div>
-                <p class="settings-help">Elige el año de actividad que quieres ver en el quipu. El historial local del repaso conserva hasta un año.</p>
-                <div class="sync-box">
-                  <div class="settings-row">
-                    <label for="flashcard-heatmap-year-setting">Ver año</label>
-                    <select id="flashcard-heatmap-year-setting"></select>
-                  </div>
-                </div>
-
                 <div class="settings-section-title">Recalcular propiedades</div>
                 <p class="settings-help">Actualiza las propiedades de programación de todas las tarjetas del vault. Cada nota se recálcula con la retención y los ajustes del mazo que la contiene.</p>
                 <div class="sync-box">
@@ -586,6 +590,15 @@
                     <button class="font-option-btn" id="btn-flashcard-recalc" type="button">Aplicar recálculo</button>
                   </div>
                   <div class="settings-help" id="flashcard-recalc-status" role="status" aria-live="polite"></div>
+                </div>
+
+                <div class="settings-section-title" id="flashcard-heatmap-settings">Actividad del repaso</div>
+                <p class="settings-help">Elige el año de actividad que quieres ver en el quipu. El historial local del repaso conserva hasta un año.</p>
+                <div class="sync-box">
+                  <div class="settings-row">
+                    <label for="flashcard-heatmap-year-setting">Ver año</label>
+                    <select id="flashcard-heatmap-year-setting"></select>
+                  </div>
                 </div>
                 </div>
 
@@ -1559,12 +1572,19 @@
                     spellcheck="false"
                   />
                 </div>
+                <label class="all-pages-view-switcher" for="all-pages-view-switcher">
+                  <span>Vista</span>
+                  <select id="all-pages-view-switcher"></select>
+                </label>
               </div>
             </div>
             <table class="all-pages-table" id="all-pages-table">
               <colgroup>
                 <col data-col="select" />
                 <col data-col="title" />
+                <col data-col="tags" />
+                <col data-col="incoming" />
+                <col data-col="outgoing" />
                 <col data-col="updated" />
                 <col data-col="actions" />
                 <col data-col="add-column" />
@@ -1579,6 +1599,18 @@
                       <span class="all-pages-sort-label" data-i18n="Título de Página">Título de Página</span> <span class="sort-indicator" aria-hidden="true"></span>
                     </button>
                     <span class="col-resizer" data-col="title" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Redimensionar columna Título"></span>
+                  </th>
+                  <th data-col="tags">
+                    <span class="all-pages-sort-label" data-i18n="Etiquetas">Etiquetas</span>
+                    <span class="col-resizer" data-col="tags" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Redimensionar columna Etiquetas"></span>
+                  </th>
+                  <th data-col="incoming">
+                    <span class="all-pages-sort-label" data-i18n="Enlaces entrantes">Enlaces entrantes</span>
+                    <span class="col-resizer" data-col="incoming" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Redimensionar columna Enlaces entrantes"></span>
+                  </th>
+                  <th data-col="outgoing">
+                    <span class="all-pages-sort-label" data-i18n="Enlaces salientes">Enlaces salientes</span>
+                    <span class="col-resizer" data-col="outgoing" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Redimensionar columna Enlaces salientes"></span>
                   </th>
                   <th data-col="updated" data-sort-key="updated" aria-sort="none">
                     <button class="all-pages-sort-button" type="button" data-sort-key="updated">
@@ -1924,6 +1956,10 @@
         <span class="menu-shortcut">Ctrl+Shift+V</span>
       </button>
       <div class="menu-divider"></div>
+
+      <button class="menu-item" id="ctx-text-equation" type="button">
+        <span data-i18n="Añadir ecuación">Añadir ecuación</span>
+      </button>
 
       <button class="menu-item" id="ctx-clear-format" type="button">
         <span>Limpiar formato</span>

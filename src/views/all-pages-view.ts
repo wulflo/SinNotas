@@ -1,4 +1,5 @@
 import type { PageData, ViewType } from "../types";
+import { migrateSelect, syncCustomSelect } from "./custom-select";
 import { currentLanguage, translate } from "../i18n";
 import { createPageIcon } from "./page-icon";
 import {
@@ -16,6 +17,7 @@ import {
 import {
   allPagesPropertyColumnId,
   allPagesPropertyKeyFromColumnId,
+  reorderAllPagesColumns,
   reorderAllPagesPropertyColumns,
 } from "./all-pages-view-config";
 import {
@@ -31,13 +33,16 @@ import {
 } from "./all-pages-view-config";
 import {
   allPagesPropertyKeys,
-  applyAllPagesPropertyFilters,
-  normalizeAllPagesPropertyFilters,
+  countFilterLeaves,
+  createFilterId,
+  emptyFilterGroup,
+  filterTreeLeaves,
+  matchesFilterTree,
+  normalizeFilterTree,
   pagePropertyValue,
   propertiesForNewPageFromFilters,
+  pruneFilterDrafts,
   updateAllPagesYamlProperty,
-  type AllPagesPropertyFilter,
-  type AllPagesPropertyFilterLogic,
 } from "./all-pages-properties";
 import {
   createAllPagesPropertyCell,
@@ -51,6 +56,7 @@ import {
   setVisiblePageSelection,
   togglePageSelection,
 } from "./all-pages-selection";
+import { incomingLinksByTitle, outgoingLinkTitles, pageTags } from "./page-links";
 
 /** Funciones de desktop.ts que la tabla «Todas las páginas» necesita. */
 export interface AllPagesHost {
@@ -89,6 +95,50 @@ let host!: AllPagesHost;
 let selectedPageIds = new Set<string>();
 /** Ids de las filas visibles en el último render (checkbox de cabecera). */
 let visiblePageIds: string[] = [];
+
+/** Selector de vista de filtros de la toolbar. */
+const allPagesViewSwitcher = document.getElementById(
+  "all-pages-view-switcher"
+) as HTMLSelectElement | null;
+
+/** Refleja la vista activa y las guardadas en el selector de la toolbar. */
+function renderAllPagesViewSwitcher(): void {
+  if (!allPagesViewSwitcher) return;
+  allPagesViewSwitcher.replaceChildren();
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = translate("Todas las notas");
+  allPagesViewSwitcher.appendChild(all);
+  for (const view of allPagesViewConfig.savedViews) {
+    const option = document.createElement("option");
+    option.value = view.id;
+    option.textContent = view.name;
+    allPagesViewSwitcher.appendChild(option);
+  }
+  allPagesViewSwitcher.value = allPagesViewConfig.activeViewId ?? "";
+  syncCustomSelect(allPagesViewSwitcher);
+}
+
+/** Aplica una vista guardada (o vuelve a la vista sin filtros). */
+function selectAllPagesSavedView(id: string | null): void {
+  const saved = id
+    ? allPagesViewConfig.savedViews.find((view) => view.id === id) ?? null
+    : null;
+  allPagesViewConfig.activeViewId = saved?.id ?? null;
+  allPagesViewConfig.filterTree = saved
+    ? normalizeFilterTree(saved.filter)
+    : emptyFilterGroup();
+  persistAllPagesViewConfig(allPagesViewConfig);
+  allPagesCurrentPage = 1;
+  renderAllPagesView();
+}
+
+if (allPagesViewSwitcher) {
+  migrateSelect(allPagesViewSwitcher);
+  allPagesViewSwitcher.addEventListener("change", () => {
+    selectAllPagesSavedView(allPagesViewSwitcher.value || null);
+  });
+}
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -143,16 +193,49 @@ export function configureAllPagesView(nextHost: AllPagesHost): void {
       removeAllPagesPropertyColumn(key);
     },
     refreshAllPagesView: renderAllPagesView,
-    getPropertyFilters: () => allPagesViewConfig.propertyFilters,
-    getPropertyFilterLogic: () => allPagesViewConfig.propertyFilterLogic,
-    setPropertyFilters: (
-      filters: AllPagesPropertyFilter[],
-      logic: AllPagesPropertyFilterLogic
-    ) => {
-      allPagesViewConfig.propertyFilters = normalizeAllPagesPropertyFilters(filters);
-      allPagesViewConfig.propertyFilterLogic = logic;
+    getFilterTree: () => allPagesViewConfig.filterTree,
+    setFilterTree: (tree) => {
+      allPagesViewConfig.filterTree = normalizeFilterTree(tree);
+      // Un ajuste manual deja de coincidir con la vista guardada.
+      allPagesViewConfig.activeViewId = null;
       persistAllPagesViewConfig(allPagesViewConfig);
       allPagesCurrentPage = 1;
+      renderAllPagesView();
+    },
+    getSavedViews: () => allPagesViewConfig.savedViews,
+    getActiveViewId: () => allPagesViewConfig.activeViewId,
+    selectSavedView: (id) => {
+      const saved = id
+        ? allPagesViewConfig.savedViews.find((view) => view.id === id) ?? null
+        : null;
+      allPagesViewConfig.activeViewId = saved?.id ?? null;
+      // «Todas las notas» vuelve a la vista sin filtros.
+      allPagesViewConfig.filterTree = saved
+        ? normalizeFilterTree(saved.filter)
+        : emptyFilterGroup();
+      persistAllPagesViewConfig(allPagesViewConfig);
+      allPagesCurrentPage = 1;
+      renderAllPagesView();
+    },
+    saveCurrentView: (name) => {
+      const trimmed = name.trim().slice(0, 80);
+      if (!trimmed) return;
+      const view = {
+        id: createFilterId(),
+        name: trimmed,
+        filter: normalizeFilterTree(pruneFilterDrafts(allPagesViewConfig.filterTree)),
+      };
+      allPagesViewConfig.savedViews = [...allPagesViewConfig.savedViews, view];
+      allPagesViewConfig.activeViewId = view.id;
+      persistAllPagesViewConfig(allPagesViewConfig);
+      renderAllPagesView();
+    },
+    deleteSavedView: (id) => {
+      allPagesViewConfig.savedViews = allPagesViewConfig.savedViews.filter(
+        (view) => view.id !== id
+      );
+      if (allPagesViewConfig.activeViewId === id) allPagesViewConfig.activeViewId = null;
+      persistAllPagesViewConfig(allPagesViewConfig);
       renderAllPagesView();
     },
     savePageFrontmatter: nextHost.savePageFrontmatter,
@@ -339,43 +422,7 @@ function applyAllPagesColumnLayout(): void {
         const next = nextPropertySort(primaryAllPagesSort(), sortKey);
         setAllPagesSort(next ?? "updated-desc");
       });
-      header.addEventListener("dragstart", (event) => {
-        const target = event.target;
-        if (target instanceof Element && target.closest(".col-resizer, .all-pages-property-column-remove")) {
-          event.preventDefault();
-          return;
-        }
-        if (!event.dataTransfer) return;
-        event.dataTransfer.setData("text/plain", id);
-        event.dataTransfer.effectAllowed = "move";
-        header.classList.add("is-dragging");
-      });
-      header.addEventListener("dragend", () => {
-        header.classList.remove("is-dragging", "is-drop-target");
-      });
-      header.addEventListener("dragover", (event) => {
-        if (!event.dataTransfer?.types.includes("text/plain")) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        header.classList.add("is-drop-target");
-      });
-      header.addEventListener("dragleave", (event) => {
-        const relatedTarget = event.relatedTarget;
-        if (!(relatedTarget instanceof Node) || !header.contains(relatedTarget)) {
-          header.classList.remove("is-drop-target");
-        }
-      });
-      header.addEventListener("drop", (event) => {
-        event.preventDefault();
-        header.classList.remove("is-drop-target");
-        const draggedId = event.dataTransfer?.getData("text/plain");
-        if (!isAllPagesColumnId(draggedId)) return;
-        const draggedKey = allPagesPropertyKeyFromColumnId(draggedId);
-        const targetKey = allPagesPropertyKeyFromColumnId(id);
-        if (draggedKey !== null && targetKey !== null) {
-          moveAllPagesPropertyColumn(draggedKey, targetKey);
-        }
-      });
+      wireAllPagesColumnDrag(header, id);
       headRow.appendChild(header);
     }
   });
@@ -393,6 +440,7 @@ function applyAllPagesColumnLayout(): void {
       .find((item) => item.dataset.col === id);
     if (header) {
       header.hidden = allPagesViewConfig.hidden.includes(id as AllPagesColumnId);
+      if (isAllPagesColumnId(id)) wireAllPagesColumnDrag(header, id);
       headRow.appendChild(header);
     }
   });
@@ -400,6 +448,9 @@ function applyAllPagesColumnLayout(): void {
 applyAllPagesColumnLayout();
 
 const ALL_PAGES_TOGGLEABLE_COLUMNS = [
+  { id: "tags", label: "Etiquetas" },
+  { id: "incoming", label: "Enlaces entrantes" },
+  { id: "outgoing", label: "Enlaces salientes" },
   { id: "updated", label: "Última Actualización" },
   { id: "actions", label: "Acciones" },
 ] as const;
@@ -511,7 +562,7 @@ function openNewNoteDialog(): void {
       try {
         await host.createPage(
           title,
-          propertiesForNewPageFromFilters(allPagesViewConfig.propertyFilters)
+          propertiesForNewPageFromFilters(filterTreeLeaves(allPagesViewConfig.filterTree))
         );
         close();
         renderAllPagesView();
@@ -652,17 +703,35 @@ document.addEventListener("click", (event) => {
   setAllPagesColumnMenuOpen(false);
 });
 
+/** Caché de enlaces salientes por nota y epoch del vault (evita reescanear
+ * cientos de bullets en cada render). */
+const outgoingLinkCache = new Map<string, { epoch: number; titles: string[] }>();
+
+function cachedOutgoingLinkTitles(page: PageData): string[] {
+  const epoch = host.getVersionView().getPageVersion(page);
+  const cached = outgoingLinkCache.get(page.path);
+  if (cached && cached.epoch === epoch) return cached.titles;
+  const titles = outgoingLinkTitles(page);
+  outgoingLinkCache.set(page.path, { epoch, titles });
+  return titles;
+}
+
+/** Tope de notas que se muestrean para calcular el fit-content de una columna. */
+const FIT_SCAN_LIMIT = 1000;
+
 /**
  * Ancho ajustado al contenido real de una columna (fit-content): el mayor
  * entre su cabecera y sus celdas, sin truncar nada en una línea.
  */
 function fitAllPagesColumnWidth(id: AllPagesColumnId): number {
+  const all = host.getPages();
+  const pages = all.length > FIT_SCAN_LIMIT ? all.slice(0, FIT_SCAN_LIMIT) : all;
   const key = allPagesPropertyKeyFromColumnId(id);
   if (key !== null) {
     const checklist = (allPagesViewConfig.propertyTypes[key] ?? "text") === "checklist";
     // Cabecera: nombre + botón quitar + padding. Celdas: el valor o la casilla.
     let width = key.length * 8 + 48;
-    for (const page of host.getPages()) {
+    for (const page of pages) {
       const value = pagePropertyValue(page, key) || "";
       width = Math.max(width, value.length * 7.5 + 32);
     }
@@ -673,9 +742,11 @@ function fitAllPagesColumnWidth(id: AllPagesColumnId): number {
     // Dos botones de acción + separación + padding de la celda.
     return 2 * 32 + 4 + 24;
   }
+  if (id === "tags") return 120;
+  if (id === "incoming" || id === "outgoing") return 150;
   if (id === "title") {
     let longest = 0;
-    for (const page of host.getPages()) {
+    for (const page of pages) {
       longest = Math.max(longest, host.pageDisplayTitle(page).length);
     }
     return Math.min(480, Math.max(ALL_PAGES_TITLE_FIT_MIN, Math.round(longest * 7.2) + 52));
@@ -742,6 +813,8 @@ export function applyAllPagesColumnWidths(): void {
 function persistAllPagesColumnWidths(): void {
   allPagesViewConfig.widths = { ...allPagesColumnWidths };
   persistAllPagesViewConfig(allPagesViewConfig);
+  // Al cambiar anchos, los chips visibles de las listas se recalculan.
+  requestAnimationFrame(fitAllPagesListCells);
 }
 
 /** Actualiza `aria-sort` y el indicador visible de la cabecera activa. */
@@ -855,7 +928,164 @@ document.addEventListener("pointerdown", (event) => {
 window.addEventListener("resize", () => {
   if (host.getView() !== "all-pages") return;
   applyAllPagesColumnWidths();
+  requestAnimationFrame(fitAllPagesListCells);
 });
+
+/** Tope de chips por celda en las columnas de etiquetas/enlaces. */
+
+/**
+ * Celda de lista acotada (etiquetas, enlaces entrantes/salientes): todos los
+ * valores juntos en UNA línea; si no caben, un `+` despliega el resto sin salir
+ * de la tabla. Cuántos se ven lo decide `fitAllPagesListCells()` según el ancho.
+ */
+function createListCell(
+  values: readonly string[],
+  className: string,
+  onOpen?: (value: string) => void
+): HTMLTableCellElement {
+  const cell = document.createElement("td");
+  cell.className = "all-pages-list-cell";
+  if (values.length === 0) {
+    cell.classList.add("is-empty");
+    cell.textContent = "—";
+    return cell;
+  }
+  const line = document.createElement("div");
+  line.className = "all-pages-list-values";
+  line.title = values.join(" · ");
+  values.forEach((value) => {
+    const chip = document.createElement(onOpen ? "button" : "span");
+    chip.className = className;
+    chip.textContent = value;
+    if (onOpen) {
+      (chip as HTMLButtonElement).type = "button";
+      chip.addEventListener("click", (event) => {
+        event.stopPropagation();
+        onOpen(value);
+      });
+    }
+    line.appendChild(chip);
+  });
+  if (values.length > 1) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "all-pages-list-toggle";
+    toggle.textContent = "+";
+    toggle.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", translate("Mostrar todos"));
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const expanded = line.classList.toggle("is-expanded");
+      toggle.textContent = expanded ? "−" : "+";
+      toggle.setAttribute("aria-expanded", String(expanded));
+      fitAllPagesListCells();
+    });
+    line.appendChild(toggle);
+  }
+  cell.appendChild(line);
+  return cell;
+}
+
+/**
+ * Ajusta cada celda de lista a su ancho: deja los chips completos que caben y
+ * muestra el `+` cuando hay alguno oculto. Desplegada, los muestra todos.
+ */
+function fitAllPagesListCells(): void {
+  document
+    .querySelectorAll<HTMLElement>("#all-pages-tbody .all-pages-list-values")
+    .forEach((line) => {
+      const toggle = line.querySelector<HTMLElement>(".all-pages-list-toggle");
+      if (!toggle) return;
+      const chips = Array.from(line.children).filter(
+        (child): child is HTMLElement => child !== toggle
+      );
+      chips.forEach((chip) => {
+        chip.hidden = false;
+      });
+      toggle.hidden = false;
+
+      if (line.classList.contains("is-expanded")) return;
+
+      const available = line.clientWidth - toggle.offsetWidth - 3;
+      let used = 0;
+      let shown = 0;
+      for (const chip of chips) {
+        const width = chip.offsetWidth + (shown > 0 ? 3 : 0);
+        if (used + width > available) break;
+        used += width;
+        shown += 1;
+      }
+      chips.forEach((chip, index) => {
+        chip.hidden = index >= shown;
+      });
+      // Si caben todos, no hace falta el desplegable.
+      toggle.hidden = shown >= chips.length;
+    });
+}
+
+/** Abre una nota existente desde un chip; si no existe, no crea nada. */
+function openExistingPage(title: string): void {
+  if (!host.getPages().some((page) => page.title === title)) return;
+  void host.loadPage(title);
+}
+
+/**
+ * Hace arrastrable una cabecera de columna (fija o de propiedad) para
+ * reordenarla horizontalmente. Idempotente: se enlaza una sola vez.
+ */
+function wireAllPagesColumnDrag(header: HTMLElement, id: AllPagesColumnId): void {
+  if (header.dataset.dragWired === "true") return;
+  header.dataset.dragWired = "true";
+  header.draggable = true;
+
+  header.addEventListener("dragstart", (event) => {
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest(".col-resizer, .all-pages-property-column-remove")
+    ) {
+      event.preventDefault();
+      return;
+    }
+    if (!event.dataTransfer) return;
+    event.dataTransfer.setData("text/plain", id);
+    event.dataTransfer.effectAllowed = "move";
+    header.classList.add("is-dragging");
+  });
+  header.addEventListener("dragend", () => {
+    header.classList.remove("is-dragging", "is-drop-target");
+  });
+  header.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer?.types.includes("text/plain")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    header.classList.add("is-drop-target");
+  });
+  header.addEventListener("dragleave", (event) => {
+    const relatedTarget = event.relatedTarget;
+    if (!(relatedTarget instanceof Node) || !header.contains(relatedTarget)) {
+      header.classList.remove("is-drop-target");
+    }
+  });
+  header.addEventListener("drop", (event) => {
+    event.preventDefault();
+    header.classList.remove("is-drop-target");
+    const draggedId = event.dataTransfer?.getData("text/plain");
+    if (!isAllPagesColumnId(draggedId) || draggedId === id) return;
+    // Entre propiedades se conserva el orden de `propertyColumns`; el resto
+    // usa el orden completo de columnas.
+    const draggedKey = allPagesPropertyKeyFromColumnId(draggedId);
+    const targetKey = allPagesPropertyKeyFromColumnId(id);
+    if (draggedKey !== null && targetKey !== null) {
+      moveAllPagesPropertyColumn(draggedKey, targetKey);
+      return;
+    }
+    if (!reorderAllPagesColumns(allPagesViewConfig, draggedId, id)) return;
+    persistAllPagesViewConfig(allPagesViewConfig);
+    renderAllPagesView();
+  });
+}
 
 export function renderAllPagesView() {
   const tbody = document.getElementById("all-pages-tbody") as HTMLTableSectionElement;
@@ -865,6 +1095,7 @@ export function renderAllPagesView() {
   const nextBtn = document.getElementById("all-pages-next") as HTMLButtonElement;
   const pageInfoEl = document.getElementById("all-pages-page-info") as HTMLSpanElement;
   renderAllPagesPropertyControls();
+  renderAllPagesViewSwitcher();
   const newNoteButton = document.getElementById("all-pages-new-note-button");
   if (newNoteButton) {
     const label = translate("Nueva nota");
@@ -877,11 +1108,15 @@ export function renderAllPagesView() {
   syncAllPagesSortHeaders();
 
   const allPages = host.getPages();
+  const visibleColumnIds = visibleAllPagesColumns();
+  // Índice inverso de enlaces solo si la columna se muestra; se apoya en la
+  // caché por nota para no reescanear cientos de bullets por página.
+  const incomingByTitle = visibleColumnIds.includes("incoming")
+    ? incomingLinksByTitle(allPages, cachedOutgoingLinkTitles)
+    : null;
   const searchedPages = filterAllPages(allPages, allPagesSearchQuery, host.pageDisplayTitle);
-  const propertyFilteredPages = applyAllPagesPropertyFilters(
-    searchedPages,
-    allPagesViewConfig.propertyFilters,
-    allPagesViewConfig.propertyFilterLogic
+  const propertyFilteredPages = searchedPages.filter((page) =>
+    matchesFilterTree(page, allPagesViewConfig.filterTree)
   );
   allPagesFiltered = sortAllPagesMulti(
     propertyFilteredPages,
@@ -934,7 +1169,7 @@ export function renderAllPagesView() {
     emptyCell.className = "all-pages-empty";
     emptyCell.textContent = allPages.length === 0
       ? translate("Todavía no hay páginas en esta bóveda.")
-      : allPagesViewConfig.propertyFilters.length > 0
+      : countFilterLeaves(allPagesViewConfig.filterTree) > 0
         ? translate("No hay páginas que coincidan con los filtros.")
         : translate("No hay notas cuyo título coincida con la búsqueda.");
     row.appendChild(emptyCell);
@@ -1017,6 +1252,25 @@ export function renderAllPagesView() {
       updated: updatedCell,
       actions: actionsCell,
     };
+    // Solo se construye lo visible: con miles de notas, escanear cada fila
+    // para columnas ocultas es trabajo tirado.
+    if (visibleColumnIds.includes("tags")) {
+      cells.tags = createListCell(pageTags(p), "all-pages-tag-chip");
+    }
+    if (incomingByTitle) {
+      cells.incoming = createListCell(
+        incomingByTitle.get(p.title.toLocaleLowerCase()) ?? [],
+        "all-pages-link-chip",
+        openExistingPage
+      );
+    }
+    if (visibleColumnIds.includes("outgoing")) {
+      cells.outgoing = createListCell(
+        cachedOutgoingLinkTitles(p),
+        "all-pages-link-chip",
+        openExistingPage
+      );
+    }
     allPagesViewConfig.propertyColumns.forEach((key) => {
       cells[allPagesPropertyColumnId(key)] = createAllPagesPropertyCell(
         p,
@@ -1065,5 +1319,7 @@ export function renderAllPagesView() {
 
     tbody.appendChild(row);
   });
+  // Ajusta los chips visibles de cada lista al ancho real de su columna.
+  requestAnimationFrame(fitAllPagesListCells);
   updateAllPagesSelectionUi();
 }

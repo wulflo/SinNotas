@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   computeDueDate,
+  DAY_MS,
   FSRSEngine,
   defaultFSRSParams,
   FSRS7_WEIGHT_COUNT,
@@ -134,10 +135,11 @@ describe("FSRS - fase de aprendizaje", () => {
     const relearning = engine.previewRatings(lapse.item, 10 / 1440)[3];
     expect(relearning.item.state).toBe(2);
     expect(relearning.item.learningStep).toBeUndefined();
-    // FSRS-7 puede graduar con un intervalo fraccionario; ya no se fuerza 1 día.
-    expect(relearning.intervalDays).toBeGreaterThan(0);
-    expect(relearning.intervalDays).toBeLessThan(1);
-    expect(relearning.intervalText).toBe("9h");
+    // `graduatingInterval` (semántica oficial FSRS): al volver a Review el
+    // intervalo mínimo es 1 día; antes se permitía graduar en 9 h y la tarjeta
+    // podía reaparecer en la misma sesión.
+    expect(relearning.intervalDays).toBeGreaterThanOrEqual(1);
+    expect(relearning.intervalText).toBe("1d");
   });
 });
 
@@ -430,5 +432,40 @@ describe("FSRS-7 - vencimientos", () => {
     expect(computeDueDate(reviewed.getTime(), 10 / 1440)).toBe(
       new Date(2026, 10, 21, 14, 20, 0, 0).toISOString()
     );
+  });
+});
+
+describe("fuzz de programación (RNG sembrado)", () => {
+  it("mantiene el orden de calificaciones y un mínimo de un día en repaso", () => {
+    let seed = 123456789;
+    const random = (): number => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const engine = new FSRSEngine();
+    const now = Date.now();
+    for (let index = 0; index < 500; index += 1) {
+      const stability = 10 ** (random() * 6 - 3);
+      const difficulty = 1 + random() * 9;
+      const elapsed = random() * 36500;
+      const item: FSRSItem = {
+        stability,
+        difficulty,
+        stabilityFast: stability * 0.8,
+        reps: 5,
+        lapses: 2,
+        state: 2,
+        lastReviewDate: new Date(now - elapsed * DAY_MS).toISOString(),
+      };
+      const preview = engine.previewRatings(item, elapsed);
+      const days = [1, 2, 3, 4].map((rating) => preview[rating as 1 | 2 | 3 | 4].intervalDays);
+      const context = JSON.stringify({ stability, elapsed, days });
+      expect(days[0], context).toBeLessThanOrEqual(days[1]);
+      expect(days[1], context).toBeLessThanOrEqual(days[2]);
+      expect(days[2], context).toBeLessThanOrEqual(days[3]);
+      for (const day of days.slice(1)) {
+        expect(day, context).toBeGreaterThanOrEqual(1);
+      }
+    }
   });
 });

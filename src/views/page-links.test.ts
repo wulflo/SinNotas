@@ -22,7 +22,7 @@ function page(title: string, contents: string[]): PageData {
 describe("page-links", () => {
   it("extrae etiquetas visibles sin duplicados ni propiedades internas", () => {
     const tags = pageTags(
-      page("A", ["#tema uno", "dos #tema y #rust", "card-s:: 2 #oculta"])
+      page("A", ["#tema uno", "dos #tema y #rust", "card-s:: 2 #oculta", "#card tarjeta"])
     );
     expect(tags).toEqual(["tema", "rust"]);
   });

@@ -2,20 +2,25 @@ import type { PageData } from "../types";
 import { translate } from "../i18n";
 import { fold } from "../store/content-search";
 import type { VaultVersionView } from "../store/vault";
-import { migrateSelect } from "./custom-select";
+import { migrateSelect, syncCustomSelect } from "./custom-select";
 import {
-  normalizeAllPagesPropertyFilters,
+  appendToFilterGroup,
+  createFilterId,
+  emptyFilterGroup,
+  filterTreeLeaves,
   pagePropertyValue,
+  removeFilterNode,
   updateAllPagesYamlProperty,
+  updateFilterTree,
+  type AllPagesFilterNode,
   type AllPagesPropertyFilter,
-  type AllPagesPropertyFilterLogic,
   type AllPagesPropertyFilterOperator,
 } from "./all-pages-properties";
 import {
   AllPagesPropertyIndex,
   ALL_PAGES_PROPERTY_RESULTS_CHUNK,
 } from "./all-pages-property-index";
-import type { AllPagesPropertyType } from "./all-pages-view-config";
+import type { AllPagesPropertyType, AllPagesSavedView } from "./all-pages-view-config";
 
 export interface AllPagesPropertiesUiHost {
   getPages(): PageData[];
@@ -24,12 +29,13 @@ export interface AllPagesPropertiesUiHost {
   addPropertyColumn(key: string, type: AllPagesPropertyType): boolean;
   removePropertyColumn(key: string): void;
   refreshAllPagesView(): void;
-  getPropertyFilters(): AllPagesPropertyFilter[];
-  getPropertyFilterLogic(): AllPagesPropertyFilterLogic;
-  setPropertyFilters(
-    filters: AllPagesPropertyFilter[],
-    logic: AllPagesPropertyFilterLogic
-  ): void;
+  getFilterTree(): AllPagesFilterNode;
+  setFilterTree(tree: AllPagesFilterNode): void;
+  getSavedViews(): AllPagesSavedView[];
+  getActiveViewId(): string | null;
+  selectSavedView(id: string | null): void;
+  saveCurrentView(name: string): void;
+  deleteSavedView(id: string): void;
   savePageFrontmatter(
     pageId: string,
     expectedFrontmatter: string[],
@@ -162,47 +168,47 @@ function filterSummary(filter: AllPagesPropertyFilter): string {
   const value = ["is-empty", "is-not-empty"].includes(filter.operator)
     ? ""
     : ` ${filter.value}`;
-  return `${filter.key} ${operatorLabel(filter.operator)}${value}`;
+  // Dentro de la frase el operador va en minúscula inicial; el desplegable de
+  // operadores conserva su etiqueta capitalizada.
+  const operator = operatorLabel(filter.operator);
+  const lowerOperator = operator.charAt(0).toLocaleLowerCase() + operator.slice(1);
+  return `${filter.key} ${lowerOperator}${value}`;
 }
 
-function renderActiveFilterList(
-  list: HTMLDivElement,
-  clearButton: HTMLButtonElement
-): void {
-  if (!host) return;
-  list.replaceChildren();
-  const filters = normalizeAllPagesPropertyFilters(host.getPropertyFilters());
-  clearButton.hidden = filters.length === 0;
-  filters.forEach((filter, index) => {
-    const item = makeElement("div", "all-pages-property-filter-item");
-    item.appendChild(
-      makeElement("span", "all-pages-property-filter-item-label", filterSummary(filter))
-    );
-    const remove = makeElement("button", "font-option-btn", "×");
-    remove.type = "button";
-    remove.title = translate("Quitar filtro");
-    remove.setAttribute("aria-label", `${translate("Quitar filtro")}: ${filter.key}`);
-    remove.addEventListener("click", () => {
-      const next = filters.filter((_, filterIndex) => filterIndex !== index);
-      host?.setPropertyFilters(next, host.getPropertyFilterLogic());
-      renderActiveFilterList(list, clearButton);
-    });
-    item.appendChild(remove);
-    list.appendChild(item);
-  });
+/** Id de la primera hoja del árbol que coincide con el filtro. */
+function firstFilterLeafId(
+  root: AllPagesFilterNode,
+  target: AllPagesPropertyFilter
+): string | null {
+  if (root.kind === "filter") {
+    return root.key === target.key &&
+      root.operator === target.operator &&
+      root.value === target.value
+      ? root.id
+      : null;
+  }
+  for (const child of root.children) {
+    const found = firstFilterLeafId(child, target);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** Selector de propiedades con búsqueda por tandas, en vez de un `<select>` gigante. */
-export function makePropertyPicker(keys: readonly string[]): {
+export function makePropertyPicker(
+  keys: readonly string[],
+  options: { idPrefix?: string; initialKey?: string } = {}
+): {
   wrapper: HTMLDivElement;
   input: HTMLInputElement;
   selectedKey(): string;
   focus(): void;
 } {
+  const prefix = options.idPrefix ?? "all-pages-filter";
   const wrapper = makeElement("div", "all-pages-modal-field all-pages-property-picker");
   const label = makeElement("label", undefined, translate("Propiedad"));
   const input = makeElement("input");
-  input.id = "all-pages-filter-property";
+  input.id = `${prefix}-property`;
   input.type = "search";
   input.autocomplete = "off";
   input.spellcheck = false;
@@ -212,7 +218,7 @@ export function makePropertyPicker(keys: readonly string[]): {
   input.setAttribute("aria-expanded", "false");
   label.htmlFor = input.id;
   const results = makeElement("div", "all-pages-property-picker-results");
-  results.id = "all-pages-filter-property-results";
+  results.id = `${prefix}-property-results`;
   results.setAttribute("role", "listbox");
   results.hidden = true;
   const more = makeElement(
@@ -224,11 +230,11 @@ export function makePropertyPicker(keys: readonly string[]): {
   input.setAttribute("aria-controls", results.id);
   wrapper.append(label, input, results);
 
-  let selected = "";
+  let selected = options.initialKey ?? "";
+  if (selected) input.value = selected;
   let query = "";
   let shown = ALL_PAGES_PROPERTY_RESULTS_CHUNK;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let skipFocusReset = false;
 
   const hideResults = (): void => {
     results.hidden = true;
@@ -252,11 +258,7 @@ export function makePropertyPicker(keys: readonly string[]): {
           selected = key;
           input.value = key;
           hideResults();
-          skipFocusReset = true;
           input.focus({ preventScroll: true });
-          queueMicrotask(() => {
-            skipFocusReset = false;
-          });
         });
         results.appendChild(option);
       });
@@ -277,13 +279,9 @@ export function makePropertyPicker(keys: readonly string[]): {
     }, 120);
   });
   input.addEventListener("focus", () => {
-    // Al volver a enfocar tras elegir una clave, se empieza una búsqueda nueva.
-    if (!selected || skipFocusReset) return;
-    selected = "";
-    input.value = "";
-    query = "";
-    shown = ALL_PAGES_PROPERTY_RESULTS_CHUNK;
-    render();
+    // Conserva la clave elegida y selecciona el texto para poder reemplazarlo:
+    // borrarla al enfocar hacía que un cambio posterior guardara solo un resto.
+    input.select();
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -311,113 +309,257 @@ export function makePropertyPicker(keys: readonly string[]): {
 
 function openPropertyFiltersDialog(): void {
   if (!host) return;
-  const filters = normalizeAllPagesPropertyFilters(host.getPropertyFilters());
   const keySet = new Set([
     ...currentPropertyKeys(),
     ...host.getPropertyColumns(),
   ]);
-  filters.forEach((filter) => keySet.add(filter.key));
+  filterTreeLeaves(host.getFilterTree()).forEach((filter) => {
+    if (filter.key) keySet.add(filter.key);
+  });
   const keys = [...keySet].sort((left, right) =>
     left.localeCompare(right, undefined, { sensitivity: "base", numeric: true })
   );
-  const { body, error } = makeModal(
+  const { body } = makeModal(
     translate("Filtros"),
     undefined,
     translate("Listo"),
     "button"
   );
 
-  const logicControl = makeLabeledSelect("all-pages-filter-logic", translate("Coincidir condiciones"), [
-    { value: "and", label: translate("Todas las condiciones (AND)") },
-    { value: "or", label: translate("Cualquiera de las condiciones (OR)") },
-  ]);
-  logicControl.select.value = host.getPropertyFilterLogic();
-  body.appendChild(logicControl.wrapper);
-  migrateSelect(logicControl.select);
+  /* ---- Vistas guardadas de filtros ---- */
+  const viewsRow = makeElement("div", "all-pages-filter-views");
+  const viewSelect = makeElement("select");
+  viewSelect.id = "all-pages-filter-view";
+  const nameInput = makeElement("input");
+  nameInput.id = "all-pages-filter-view-name";
+  nameInput.type = "text";
+  nameInput.maxLength = 80;
+  nameInput.placeholder = translate("Nombre de la vista");
+  const saveViewButton = makeElement("button", "font-option-btn", translate("Guardar vista"));
+  saveViewButton.type = "button";
+  const deleteViewButton = makeElement("button", "font-option-btn", "×");
+  deleteViewButton.type = "button";
+  deleteViewButton.title = translate("Eliminar vista");
+  viewsRow.append(viewSelect, nameInput, saveViewButton, deleteViewButton);
+  body.appendChild(viewsRow);
+  migrateSelect(viewSelect);
 
-  const filterList = makeElement("div", "all-pages-property-filter-list");
-  body.appendChild(filterList);
-  const clearButton = makeElement("button", "font-option-btn", translate("Limpiar filtros"));
-  clearButton.type = "button";
-  clearButton.addEventListener("click", () => {
-    host?.setPropertyFilters([], host.getPropertyFilterLogic());
-    renderActiveFilterList(filterList, clearButton);
-  });
-  body.appendChild(clearButton);
-  renderActiveFilterList(filterList, clearButton);
+  const treeContainer = makeElement("div", "all-pages-filter-tree");
+  body.appendChild(treeContainer);
 
-  if (keys.length === 0) {
-    body.appendChild(
-      makeElement("p", "all-pages-modal-description", translate("No hay propiedades YAML en esta bóveda."))
-    );
-  } else {
-    const builder = makeElement("div", "all-pages-filter-builder");
-    const propertyPicker = makePropertyPicker(keys);
-    const operatorControl = makeLabeledSelect(
-      "all-pages-filter-operator",
+  const commit = (tree: AllPagesFilterNode, rerender = true): void => {
+    host?.setFilterTree(tree);
+    if (rerender) renderTree();
+  };
+
+  const renderViewOptions = (): void => {
+    if (!host) return;
+    viewSelect.replaceChildren();
+    const all = makeElement("option", undefined, translate("Todas las notas"));
+    all.value = "";
+    viewSelect.appendChild(all);
+    for (const view of host.getSavedViews()) {
+      const option = makeElement("option", undefined, view.name);
+      option.value = view.id;
+      viewSelect.appendChild(option);
+    }
+    viewSelect.value = host.getActiveViewId() ?? "";
+    syncCustomSelect(viewSelect);
+    deleteViewButton.hidden = !viewSelect.value;
+  };
+
+  const renderRow = (
+    leaf: AllPagesFilterNode & { kind: "filter" },
+    index: number
+  ): HTMLElement => {
+    const row = makeElement("div", "all-pages-filter-row");
+    // El primer selector conserva los ids históricos que usan los tests.
+    const prefix = index === 0 ? "all-pages-filter" : `all-pages-filter-${leaf.id}`;
+    const picker = makePropertyPicker(keys, { idPrefix: prefix, initialKey: leaf.key });
+    const operator = makeLabeledSelect(
+      `${prefix}-operator`,
       translate("Operador"),
-      (Object.keys(OPERATOR_LABELS) as AllPagesPropertyFilterOperator[]).map((operator) => ({
-        value: operator,
-        label: operatorLabel(operator),
+      (Object.keys(OPERATOR_LABELS) as AllPagesPropertyFilterOperator[]).map((operatorId) => ({
+        value: operatorId,
+        label: operatorLabel(operatorId),
       }))
     );
-    const valueWrapper = makeElement("div", "all-pages-modal-field all-pages-filter-value-field");
+    operator.select.value = leaf.operator;
+    const valueWrapper = makeElement(
+      "div",
+      "all-pages-modal-field all-pages-filter-value-field"
+    );
     const valueInput = makeElement("input");
-    valueInput.id = "all-pages-filter-value";
+    valueInput.id = `${prefix}-value`;
     valueInput.type = "text";
+    valueInput.value = leaf.value;
     const valueLabel = makeElement("label", undefined, translate("Valor"));
     valueLabel.htmlFor = valueInput.id;
     valueWrapper.append(valueLabel, valueInput);
-    const addButton = makeElement("button", "btn-primary", translate("Añadir filtro"));
-    addButton.type = "button";
-    builder.append(
-      propertyPicker.wrapper,
-      operatorControl.wrapper,
-      valueWrapper,
-      addButton
-    );
-    body.appendChild(builder);
-    propertyPicker.focus();
-    const operatorSelect = operatorControl.select;
-    const logicSelect = logicControl.select;
-    migrateSelect(operatorSelect);
+    const remove = makeElement("button", "font-option-btn", "×");
+    remove.type = "button";
+    remove.title = translate("Quitar filtro");
+    row.append(picker.wrapper, operator.wrapper, valueWrapper, remove);
+    migrateSelect(operator.select);
 
-    const syncValueVisibility = (): void => {
-      const needsValue = operatorSelect.value !== "is-empty" &&
-        operatorSelect.value !== "is-not-empty";
-      valueWrapper.hidden = !needsValue;
-      valueInput.required = needsValue;
+    const patch = (changes: Record<string, unknown>, rerender = false): void => {
+      if (!host) return;
+      commit(
+        updateFilterTree(host.getFilterTree(), leaf.id, (node) =>
+          node.kind === "filter" ? { ...node, ...changes } : node
+        ),
+        rerender
+      );
     };
-    operatorSelect.addEventListener("change", syncValueVisibility);
-    syncValueVisibility();
+    const syncValue = (): void => {
+      const needsValue =
+        operator.select.value !== "is-empty" && operator.select.value !== "is-not-empty";
+      valueWrapper.hidden = !needsValue;
+    };
+    syncValue();
+    picker.input.addEventListener("change", () =>
+      patch({ key: picker.selectedKey() || picker.input.value.trim() })
+    );
+    operator.select.addEventListener("change", () => {
+      syncValue();
+      patch({ operator: operator.select.value });
+    });
+    valueInput.addEventListener("change", () => patch({ value: valueInput.value }));
+    remove.addEventListener("click", () => {
+      if (!host) return;
+      commit(removeFilterNode(host.getFilterTree(), leaf.id));
+    });
+    return row;
+  };
 
-    addButton.addEventListener("click", () => {
-      error.hidden = true;
-      const operator = operatorSelect.value as AllPagesPropertyFilterOperator;
-      const value = valueInput.value.trim();
-      const propertyKey = propertyPicker.selectedKey();
-      if (!propertyKey || (operator !== "is-empty" && operator !== "is-not-empty" && !value)) {
-        error.textContent = translate("Selecciona una propiedad y un valor para el filtro.");
-        error.hidden = false;
-        return;
+  const renderGroup = (
+    container: HTMLElement,
+    group: AllPagesFilterNode & { kind: "group" },
+    depth: number
+  ): void => {
+    const groupEl = makeElement(
+      "div",
+      `all-pages-filter-group${depth > 0 ? " is-nested" : ""}`
+    );
+    const header = makeElement("div", "all-pages-filter-group-header");
+    const logic = makeLabeledSelect(
+      depth === 0 ? "all-pages-filter-logic" : `all-pages-filter-logic-${group.id}`,
+      translate("Coincidir condiciones"),
+      [
+        { value: "and", label: translate("Todas las condiciones (and)") },
+        { value: "or", label: translate("Cualquiera de las condiciones (or)") },
+      ]
+    );
+    logic.select.value = group.logic;
+    header.appendChild(logic.wrapper);
+    if (depth > 0) {
+      const removeGroup = makeElement("button", "font-option-btn", "×");
+      removeGroup.type = "button";
+      removeGroup.title = translate("Quitar grupo");
+      removeGroup.addEventListener("click", () => {
+        if (!host) return;
+        commit(removeFilterNode(host.getFilterTree(), group.id));
+      });
+      header.appendChild(removeGroup);
+    }
+    groupEl.appendChild(header);
+    migrateSelect(logic.select);
+    logic.select.addEventListener("change", () => {
+      const logicValue = logic.select.value === "or" ? "or" : "and";
+      if (!host) return;
+      commit(
+        updateFilterTree(host.getFilterTree(), group.id, (node) =>
+          node.kind === "group" ? { ...node, logic: logicValue } : node
+        )
+      );
+    });
+
+    let index = 0;
+    for (const child of group.children) {
+      if (child.kind === "filter") {
+        groupEl.appendChild(renderRow(child, index));
+        index += 1;
+      } else {
+        renderGroup(groupEl, child, depth + 1);
       }
-      const next = [
-        ...host!.getPropertyFilters(),
-        { key: propertyKey, operator, value },
-      ];
-      host!.setPropertyFilters(next, host!.getPropertyFilterLogic());
-      valueInput.value = "";
-      renderActiveFilterList(filterList, clearButton);
-    });
+    }
 
-    logicSelect.addEventListener("change", () => {
-      const logic: AllPagesPropertyFilterLogic = logicSelect.value === "or" ? "or" : "and";
-      host?.setPropertyFilters(host.getPropertyFilters(), logic);
-      renderActiveFilterList(filterList, clearButton);
+    const actions = makeElement("div", "all-pages-filter-group-actions");
+    const addFilter = makeElement("button", "font-option-btn", `+ ${translate("Añadir filtro")}`);
+    addFilter.type = "button";
+    addFilter.addEventListener("click", () => {
+      if (!host) return;
+      commit(
+        appendToFilterGroup(host.getFilterTree(), group.id, {
+          kind: "filter",
+          id: createFilterId(),
+          key: "",
+          operator: "equals",
+          value: "",
+        })
+      );
     });
-  }
+    const addGroup = makeElement(
+      "button",
+      "font-option-btn",
+      `+ ${translate("Añadir grupo de filtros")}`
+    );
+    addGroup.type = "button";
+    addGroup.addEventListener("click", () => {
+      if (!host) return;
+      commit(appendToFilterGroup(host.getFilterTree(), group.id, emptyFilterGroup("or")));
+    });
+    actions.append(addFilter, addGroup);
+    groupEl.appendChild(actions);
+    container.appendChild(groupEl);
+  };
 
-  migrateSelect(logicControl.select);
+  const renderTree = (): void => {
+    treeContainer.replaceChildren();
+    if (!host) return;
+    if (keys.length === 0) {
+      treeContainer.appendChild(
+        makeElement(
+          "p",
+          "all-pages-modal-description",
+          translate("No hay propiedades YAML en esta bóveda.")
+        )
+      );
+    } else {
+      const tree = host.getFilterTree();
+      if (tree.kind === "group") renderGroup(treeContainer, tree, 0);
+      const clear = makeElement("button", "font-option-btn", translate("Limpiar filtros"));
+      clear.type = "button";
+      clear.addEventListener("click", () => {
+        host?.setFilterTree(emptyFilterGroup());
+        renderTree();
+      });
+      treeContainer.appendChild(clear);
+    }
+    renderViewOptions();
+  };
+
+  viewSelect.addEventListener("change", () => {
+    host?.selectSavedView(viewSelect.value || null);
+    renderTree();
+  });
+  saveViewButton.addEventListener("click", () => {
+    const name = nameInput.value.trim();
+    if (!name) {
+      nameInput.focus();
+      return;
+    }
+    host?.saveCurrentView(name);
+    nameInput.value = "";
+    renderTree();
+  });
+  deleteViewButton.addEventListener("click", () => {
+    if (!viewSelect.value) return;
+    host?.deleteSavedView(viewSelect.value);
+    renderTree();
+  });
+
+  renderTree();
 }
 
 function openAddPropertyColumnDialog(): void {
@@ -754,12 +896,12 @@ export function renderAllPagesPropertyControls(): void {
     "all-pages-property-filter-button"
   ) as HTMLButtonElement | null;
   const chips = document.getElementById("all-pages-property-filter-chips");
-  const filters = normalizeAllPagesPropertyFilters(host.getPropertyFilters());
+  const leaves = filterTreeLeaves(host.getFilterTree());
   if (button) {
     const count = button.querySelector<HTMLElement>(".all-pages-property-filter-count");
-    if (count) count.textContent = filters.length ? String(filters.length) : "";
-    button.classList.toggle("has-filters", filters.length > 0);
-    button.setAttribute("aria-label", `${translate("Filtrar por propiedades")}: ${filters.length}`);
+    if (count) count.textContent = leaves.length ? String(leaves.length) : "";
+    button.classList.toggle("has-filters", leaves.length > 0);
+    button.setAttribute("aria-label", `${translate("Filtrar por propiedades")}: ${leaves.length}`);
     button.title = translate("Filtrar por propiedades");
   }
   const addColumnButton = document.getElementById(
@@ -771,9 +913,9 @@ export function renderAllPagesPropertyControls(): void {
     addColumnButton.setAttribute("aria-label", translate("Añadir propiedad"));
   }
   if (!chips) return;
-  chips.hidden = filters.length === 0;
+  chips.hidden = leaves.length === 0;
   chips.replaceChildren();
-  filters.forEach((filter, index) => {
+  leaves.forEach((filter) => {
     const chip = makeElement("div", "all-pages-property-filter-chip");
     chip.appendChild(
       makeElement("span", "all-pages-property-filter-chip-label", filterSummary(filter))
@@ -783,11 +925,10 @@ export function renderAllPagesPropertyControls(): void {
     remove.title = translate("Quitar filtro");
     remove.setAttribute("aria-label", `${translate("Quitar filtro")}: ${filter.key}`);
     remove.addEventListener("click", () => {
-      const current = host?.getPropertyFilters() || [];
-      host?.setPropertyFilters(
-        current.filter((_, filterIndex) => filterIndex !== index),
-        host?.getPropertyFilterLogic() || "and"
-      );
+      if (!host) return;
+      const id = firstFilterLeafId(host.getFilterTree(), filter);
+      if (!id) return;
+      host.setFilterTree(removeFilterNode(host.getFilterTree(), id));
     });
     chip.appendChild(remove);
     chips.appendChild(chip);

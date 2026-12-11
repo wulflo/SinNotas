@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
+import { filterTreeLeaves } from "./all-pages-properties";
 import {
   ALL_PAGES_COLUMN_IDS,
   ALL_PAGES_VIEW_STORAGE_KEY,
@@ -8,6 +9,7 @@ import {
   normalizeAllPagesViewConfig,
   persistAllPagesViewConfig,
   readAllPagesViewConfig,
+  reorderAllPagesColumns,
   reorderAllPagesPropertyColumns,
   setAllPagesColumnVisibility,
 } from "./all-pages-view-config";
@@ -23,8 +25,9 @@ describe("all-pages-view-config", () => {
     expect(config.hidden).toEqual([]);
     expect(config.sort).toEqual(["updated-desc"]);
     expect(config.propertyColumns).toEqual([]);
-    expect(config.propertyFilters).toEqual([]);
-    expect(config.propertyFilterLogic).toBe("and");
+    expect(config.filterTree).toMatchObject({ kind: "group", logic: "and" });
+    expect(config.savedViews).toEqual([]);
+    expect(config.activeViewId).toBeNull();
   });
 
   it("normaliza columnas duplicadas/desconocidas y anchos fuera de rango", () => {
@@ -40,14 +43,15 @@ describe("all-pages-view-config", () => {
       ],
       propertyFilterLogic: "or",
     });
-    expect(config.columnOrder).toEqual(["title", "updated", "actions"]);
+    expect(config.columnOrder).toEqual([...ALL_PAGES_COLUMN_IDS]);
     expect(config.hidden).toEqual([]);
     expect(config.widths.title).toBe(48);
     expect(config.sort).toEqual(["title-asc"]);
-    expect(config.propertyFilters).toEqual([
+    // Los campos planos antiguos se migran al árbol de filtros.
+    expect(filterTreeLeaves(config.filterTree)).toEqual([
       { key: "status", operator: "equals", value: "active" },
     ]);
-    expect(config.propertyFilterLogic).toBe("or");
+    expect(config.filterTree).toMatchObject({ kind: "group", logic: "or" });
   });
 
   it("usa mínimos reducidos en columnas fijas y de propiedades", () => {
@@ -77,12 +81,20 @@ describe("all-pages-view-config", () => {
 
     expect(config.propertyColumns).toEqual(["status", "topic"]);
     expect(config.columnOrder).toEqual([
-      "title", "property:topic", "updated", "actions", "property:status",
+      "title", "property:topic", "updated", "tags", "incoming", "outgoing",
+      "actions", "property:status",
     ]);
     expect(config.widths["property:topic"]).toBe(260);
     // Sin ancho guardado la columna se ajusta al contenido al renderizar.
     expect(config.widths["property:status"]).toBeUndefined();
     expect(config.widths["property:unknown"]).toBeUndefined();
+  });
+
+  it("reordena cualquier columna, fija o de propiedad", () => {
+    const config = defaultAllPagesViewConfig();
+    expect(reorderAllPagesColumns(config, "actions", "title")).toBe(true);
+    expect(config.columnOrder.slice(0, 2)).toEqual(["actions", "title"]);
+    expect(reorderAllPagesColumns(config, "actions", "actions")).toBe(false);
   });
 
   it("reordena solo las columnas YAML sin mover las columnas fijas", () => {
@@ -148,8 +160,14 @@ describe("all-pages-view-config", () => {
     config.columnOrder.splice(config.columnOrder.indexOf("updated"), 0, "property:status");
     config.widths["property:status"] = 220;
     config.sort = ["title-asc", "updated-desc"];
-    config.propertyFilters = [{ key: "status", operator: "equals", value: "active" }];
-    config.propertyFilterLogic = "or";
+    config.filterTree = {
+      kind: "group",
+      id: "grupo-raiz",
+      logic: "or",
+      children: [
+        { kind: "filter", id: "hoja-1", key: "status", operator: "equals", value: "active" },
+      ],
+    };
     persistAllPagesViewConfig(config);
     expect(readAllPagesViewConfig()).toEqual(config);
   });

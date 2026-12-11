@@ -788,7 +788,7 @@ se rebajan los tintes base y las
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 10px;
+  padding: 5px 9px;
   border-radius: 6px;
   font-size: var(--ls-font-size-ui);
   color: var(--ls-text-title);
@@ -1628,7 +1628,7 @@ así que una sola regla
   font-size: var(--ls-font-size-ui);
 }
 .custom-select-menu .custom-select-item {
-  padding: 6px 10px;
+  padding: 4px 8px;
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
@@ -2884,27 +2884,24 @@ body.no-active-page #btn-delete-page {
   flex-direction: column;
 }
 .add-bullet-btn {
-  display: flex;
-  align-items: center;       
-  justify-content: center;   
-  width: 28px;               
-  height: 28px;              
-  margin: 6px 0;
-  border-radius: 20%;
-  border: none;
-  background: var(--ls-bg-secondary);
-  color: var(--ls-text-primary);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 6px 0 6px 4px;
+  border-radius: var(--ma-radius-md);
+  border: 0;
+  background: transparent;
+  color: var(--ls-accent);
   font-size: calc(16px * var(--ls-font-scale, 1));
-  line-height: 1;            
+  line-height: 1;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   align-self: flex-start;
 }
 .add-bullet-btn:hover {
-  background: var(--ls-accent);
-  color: var(--ls-accent-foreground);
-  border-color: var(--ls-accent);
-  transform: scale(1.1);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
 }
 .block-item {
   position: relative;
@@ -3946,7 +3943,7 @@ y sobresale ≈0,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 4px 8px;
   border-radius: 6px;
   cursor: pointer;
   transition: background-color 0.1s;
@@ -10860,12 +10857,12 @@ DIARIOS Y TARJETAS ==================== */
 }
 .add-bullet-btn {
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--md-surface-container-high) 62%, transparent);
-  color: var(--md-on-surface-variant);
+  background: transparent;
+  color: var(--md-primary);
 }
 .add-bullet-btn:hover {
-  background: var(--md-primary);
-  color: var(--md-on-primary);
+  background: color-mix(in srgb, var(--md-primary) 16%, transparent);
+  color: var(--md-primary);
 }
 .block-row .block-image-node {
   border-radius: var(--ma-radius-xl);
@@ -12080,6 +12077,8 @@ sin superficies grises apiladas ni sombras de acento. */
 
 .all-pages-property-filter-chip {
   display: inline-flex;
+  /* Sin encogerse: si se comprime, la etiqueta se ve como «e…». */
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   max-width: 100%;
@@ -12189,12 +12188,16 @@ sin superficies grises apiladas ni sombras de acento. */
   cursor: grab;
 }
 
-.all-pages-property-column-header.is-dragging {
+#view-all-pages .all-pages-table thead th.is-dragging {
   opacity: 0.45;
 }
 
-.all-pages-property-column-header.is-drop-target {
+#view-all-pages .all-pages-table thead th.is-drop-target {
   box-shadow: inset 2px 0 0 var(--ls-accent);
+}
+
+#view-all-pages .all-pages-table thead th[draggable="true"] {
+  cursor: grab;
 }
 
 .all-pages-property-column-label {
@@ -13291,4 +13294,816 @@ input[type="checkbox"]:disabled {
 .page-properties summary:hover {
   border-color: color-mix(in srgb, var(--ls-accent) 45%, var(--ls-border-color));
   color: var(--ls-accent);
+}
+
+/* Todas las páginas: celdas de lista (etiquetas, enlaces entrantes/salientes).
+ * El <td> debe seguir siendo table-cell: el flex vive en un div interno. */
+.all-pages-list-cell {
+  min-width: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+}
+.all-pages-list-values {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+.all-pages-list-cell.is-empty {
+  color: var(--ls-text-muted);
+}
+.all-pages-tag-chip,
+.all-pages-link-chip {
+  /* Sin encogerse: si se comprimen, el ajuste por ancho mide mal y los chips
+     quedan cortados a un solo símbolo. */
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.all-pages-tag-chip {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+.all-pages-link-chip {
+  border: 1px solid var(--ls-border-subtle);
+  background: transparent;
+  color: var(--ls-text-primary);
+  font-family: inherit;
+  cursor: pointer;
+}
+.all-pages-link-chip:hover,
+.all-pages-link-chip:focus-visible {
+  border-color: var(--ls-accent);
+  color: var(--ls-accent);
+  outline: none;
+}
+.all-pages-list-more {
+  color: var(--ls-text-muted);
+  font-size: calc(10px * var(--ls-font-scale, 1));
+}
+
+/* Editor gráfico de propiedades: una fila por propiedad con nombre, valor,
+ * tipo (Texto/Casilla) y borrar. Sustituye al textarea YAML. */
+.page-properties-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.property-row {
+  display: grid;
+  /* Clave compacta, valor flexible y dos acciones a la derecha. */
+  grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.property-row input[type="text"] {
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--ls-control-height-sm);
+  padding: 0 8px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ls-bg-secondary);
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+}
+.property-row input.property-row-key {
+  color: var(--ls-accent);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+.property-row input[type="text"]:focus {
+  border-color: var(--ls-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ls-accent) 22%, transparent);
+}
+.property-row-checkbox {
+  justify-self: center;
+}
+.property-row-type,
+.property-row-remove {
+  box-sizing: border-box;
+  min-width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-muted);
+  font: inherit;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.property-row-type[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--ls-accent) 45%, var(--ls-border-color));
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+.property-row-type:hover,
+.property-row-type:focus-visible {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+.property-row-remove {
+  min-width: 32px;
+  padding: 0;
+  font-size: calc(14px * var(--ls-font-scale, 1));
+}
+.property-row-remove:hover,
+.property-row-remove:focus-visible {
+  background: color-mix(in srgb, var(--ls-danger, #dc2626) 14%, transparent);
+  color: var(--ls-danger, #dc2626);
+  outline: none;
+}
+.property-row-add {
+  align-self: flex-start;
+  min-height: var(--ls-control-height-sm);
+  padding: 0 10px;
+  border: 1px dashed color-mix(in srgb, var(--ls-accent) 45%, var(--ls-border-color));
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-muted);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  cursor: pointer;
+}
+.property-row-add:hover,
+.property-row-add:focus-visible {
+  border-color: var(--ls-accent);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+/* Toolbar de Todas las páginas: controles planos (sin radio ni sombra) e
+ * iconos en color de acento. El buscador no dibuja anillo al enfocar. */
+.all-pages-toolbar .all-pages-columns-button,
+.all-pages-toolbar .all-pages-property-filter-button,
+.all-pages-toolbar .all-pages-selection-button {
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ls-accent);
+}
+.all-pages-toolbar .all-pages-columns-button svg,
+.all-pages-toolbar .all-pages-property-filter-button svg {
+  color: var(--ls-accent);
+  stroke: currentColor;
+}
+.all-pages-toolbar .all-pages-search input {
+  border-radius: 0;
+  box-shadow: none;
+}
+.all-pages-toolbar .all-pages-search input:focus,
+.all-pages-toolbar .all-pages-search input:focus-visible,
+.all-pages-toolbar .all-pages-search input:active {
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+/* Toolbar de Todas las páginas: sin caja. Los iconos y el placeholder van en
+ * acento; el texto escrito conserva el color tokenizado de texto. */
+.all-pages-toolbar .all-pages-columns-button,
+.all-pages-toolbar .all-pages-property-filter-button,
+.all-pages-toolbar .all-pages-selection-button,
+.all-pages-toolbar .all-pages-columns-button:hover,
+.all-pages-toolbar .all-pages-columns-button:focus-visible,
+.all-pages-toolbar .all-pages-columns-button[aria-expanded="true"],
+.all-pages-toolbar .all-pages-property-filter-button:hover,
+.all-pages-toolbar .all-pages-property-filter-button:focus-visible,
+.all-pages-toolbar .all-pages-property-filter-button.has-filters,
+.all-pages-toolbar .all-pages-selection-button:hover,
+.all-pages-toolbar .all-pages-selection-button:focus-visible {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ls-accent);
+}
+.all-pages-toolbar .all-pages-search input {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ls-text-primary);
+}
+.all-pages-toolbar .all-pages-search input::placeholder {
+  color: var(--ls-accent);
+  opacity: 1;
+}
+.all-pages-toolbar .all-pages-search > svg {
+  color: var(--ls-accent);
+}
+.all-pages-toolbar .all-pages-search input:hover,
+.all-pages-toolbar .all-pages-search input:focus,
+.all-pages-toolbar .all-pages-search input:focus-visible,
+.all-pages-toolbar .all-pages-search input:active {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+/* El placeholder también usa el token de texto atenuado, no el acento. */
+.all-pages-toolbar .all-pages-search input::placeholder {
+  color: var(--ls-text-muted);
+  opacity: 1;
+}
+
+/* Lista de etiquetas/enlaces: una línea por defecto; el botón +N la despliega
+ * en varias líneas para poder ver todos los valores. */
+.all-pages-list-values.is-expanded {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.all-pages-list-toggle {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  font: inherit;
+  font-size: calc(10px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  cursor: pointer;
+}
+.all-pages-list-toggle:hover,
+.all-pages-list-toggle:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) 22%, transparent);
+  outline: none;
+}
+
+.all-pages-list-toggle[hidden] {
+  display: none;
+}
+
+/* Divisoras de la tabla al 50 % de opacidad, en claro y en oscuro: el token
+ * --ls-table-border ya cambia con el tema. */
+#view-all-pages .all-pages-table th,
+#view-all-pages .all-pages-table td {
+  border-bottom-color: color-mix(in srgb, var(--ls-table-border) 50%, transparent);
+}
+#view-all-pages .all-pages-table th:not(:last-child),
+#view-all-pages .all-pages-table td:not(:last-child) {
+  border-right-color: color-mix(in srgb, var(--ls-table-border) 50%, transparent);
+}
+
+/* Constructor de filtros en árbol (grupos AND/OR anidados) y vistas guardadas. */
+.all-pages-filter-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.all-pages-filter-views > select {
+  min-width: 140px;
+}
+.all-pages-filter-views > input {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+.all-pages-filter-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.all-pages-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--ls-border-subtle);
+  border-radius: var(--ma-radius-md);
+}
+.all-pages-filter-group.is-nested {
+  margin-left: 12px;
+  border-left: 2px solid var(--ls-accent);
+  background: color-mix(in srgb, var(--ls-accent) 4%, transparent);
+}
+.all-pages-filter-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.all-pages-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.all-pages-filter-row .all-pages-modal-field {
+  flex: 1 1 140px;
+  min-width: 110px;
+}
+.all-pages-filter-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Padding compacto en el constructor de filtros (los menús ya se redujeron
+ * en sus reglas base). */
+.all-pages-filter-group-actions .font-option-btn,
+.all-pages-filter-views .font-option-btn {
+  padding: 4px 9px;
+}
+.all-pages-modal .custom-select {
+  padding: 4px 8px;
+}
+
+/* Panel de propiedades: un único sistema visual (mismo radio, misma familia
+ * tipográfica y bordes diferenciados entre clave y valor). Selectores con id
+ * para ganar a la capa de tema y a las reglas globales de inputs. */
+#page-properties-container .page-properties summary,
+#page-properties-container .property-row input,
+#page-properties-container .property-row-type,
+#page-properties-container .property-row-remove,
+#page-properties-container .property-row-add {
+  border-radius: var(--ma-radius-sm);
+  font-family: inherit;
+}
+#page-properties-container .property-row input.property-row-key {
+  border-color: color-mix(in srgb, var(--ls-accent) 45%, var(--ls-border-color));
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+#page-properties-container .property-row-value-wrap {
+  position: relative;
+  min-width: 0;
+}
+#page-properties-container .property-row-value-wrap input[type="text"] {
+  width: 100%;
+}
+#page-properties-container .property-row-suggestions {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ls-bg-primary);
+  box-shadow: var(--ls-menu-shadow);
+}
+#page-properties-container .property-row-suggestions[hidden] {
+  display: none;
+}
+#page-properties-container .property-row-suggestion {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+  cursor: pointer;
+}
+#page-properties-container .property-row-suggestion:hover,
+#page-properties-container .property-row-suggestion.is-active {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+
+/* Fila de propiedades: clave al ancho de su contenido, valor flexible y una
+   sola acción. El tipo se infiere del valor (texto o casilla), sin botón que
+   pueda destruir la propiedad. */
+#page-properties-container .property-row {
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+#page-properties-container .property-row input.property-row-key {
+  width: auto;
+  min-width: 6ch;
+  max-width: 220px;
+  field-sizing: content;
+}
+
+/* Valor también fit-content: el input mide lo que su texto (con mínimos y
+ * tope), en vez de estirarse por toda la fila. */
+#page-properties-container .property-row {
+  grid-template-columns: max-content max-content auto;
+}
+#page-properties-container .property-row-value-wrap {
+  width: max-content;
+  min-width: 8ch;
+  max-width: min(360px, 100%);
+}
+#page-properties-container .property-row-value-wrap input[type="text"] {
+  width: auto;
+  min-width: 8ch;
+  max-width: 100%;
+  field-sizing: content;
+}
+/* El desplegable de sugerencias necesita un mínimo aunque el valor sea corto. */
+#page-properties-container .property-row-suggestions {
+  min-width: 220px;
+}
+
+/* La fila no se estira: así la × queda pegada al valor, no al borde derecho. */
+#page-properties-container .property-row {
+  width: max-content;
+  max-width: 100%;
+}
+
+/* Panel de propiedades como un solo bloque: contenedor con borde fuerte y sin
+ * fondo; los campos bajan su opacidad de fondo para no competir. */
+#page-properties-container .page-properties-rows {
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 55%, var(--ls-border-color));
+  border-radius: var(--ma-radius-md);
+  background: transparent;
+}
+#page-properties-container .property-row input[type="text"] {
+  background: color-mix(in srgb, var(--ls-bg-secondary) 50%, transparent);
+}
+#page-properties-container .property-row input.property-row-key {
+  background: color-mix(in srgb, var(--ls-accent) 10%, transparent);
+}
+
+/* Retoque del panel de propiedades: filas compactas que no se estiran, con
+   realce sutil al pasar o al enfocar, y el botón de alta a todo el ancho. */
+#page-properties-container .property-row {
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: var(--ma-radius-sm);
+  transition: background-color 0.12s ease;
+}
+#page-properties-container .property-row:hover,
+#page-properties-container .property-row:focus-within {
+  background: color-mix(in srgb, var(--ls-bg-hover) 55%, transparent);
+}
+#page-properties-container .property-row-remove {
+  opacity: 0.65;
+  transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+#page-properties-container .property-row-remove:hover,
+#page-properties-container .property-row-remove:focus-visible {
+  opacity: 1;
+}
+#page-properties-container .property-row-add {
+  width: 100%;
+  margin-top: 2px;
+  text-align: left;
+}
+
+/* Alta de propiedad: ancho de su contenido, no toda la fila. */
+#page-properties-container .property-row-add {
+  width: max-content;
+  max-width: 100%;
+  align-self: flex-start;
+}
+
+/* Selector de vista de la toolbar de Todas las páginas. */
+.all-pages-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ls-text-muted);
+  font-size: var(--ls-font-size-control);
+  white-space: nowrap;
+}
+.all-pages-view-switcher .custom-select {
+  min-width: 110px;
+  max-width: 200px;
+}
+
+/* ==================== EDITOR GRÁFICO DE ECUACIONES ==================== */
+.equation-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--md-scrim, rgba(0, 0, 0, 0.4));
+}
+.equation-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(860px, calc(100vw - 32px));
+  max-height: min(90vh, 820px);
+  padding: 18px;
+  overflow: hidden;
+}
+.equation-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.equation-modal-header .m3-dialog-title {
+  margin: 0;
+}
+.equation-close {
+  font-size: calc(18px * var(--ls-font-scale, 1));
+}
+.equation-canvas-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.equation-canvas {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  max-height: 220px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-bg-secondary);
+  color: var(--ls-text-primary);
+  font-size: calc(22px * var(--ls-font-scale, 1));
+}
+/* Todos los huecos son clicables; el resaltado va solo en el activo. */
+.equation-canvas [data-eqslot] {
+  border-radius: 4px;
+  cursor: pointer;
+}
+.equation-canvas-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.equation-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ls-bg-secondary);
+}
+.equation-search svg {
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  color: var(--ls-text-muted);
+}
+.equation-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--ls-control-height-sm);
+  border: 0;
+  background: transparent;
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  outline: none;
+}
+.equation-body {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.equation-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding-right: 4px;
+  border-right: 1px solid var(--ls-border-subtle);
+}
+.equation-rail-tab {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-muted);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+  cursor: pointer;
+}
+.equation-rail-tab:hover {
+  background: var(--ls-bg-hover);
+  color: var(--ls-text-title);
+}
+.equation-rail-tab.is-active {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  font-weight: 600;
+}
+.equation-palette-panel {
+  min-width: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.equation-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
+.equation-palette-button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--ls-border-subtle);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ls-bg-secondary);
+  color: var(--ls-text-primary);
+  font-size: calc(16px * var(--ls-font-scale, 1));
+  cursor: pointer;
+}
+.equation-palette-button:hover,
+.equation-palette-button:focus-visible {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  outline: none;
+}
+.equation-palette-button .katex {
+  font-size: 1em;
+}
+.equation-palette-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--ls-text-muted);
+  font-size: var(--ls-font-size-control);
+}
+.equation-latex-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.equation-latex-row label {
+  color: var(--ls-text-muted);
+  font-size: var(--ls-font-size-control);
+}
+.equation-latex-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: var(--ls-control-height-sm);
+  padding: 0 8px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-sm);
+  background: var(--ls-bg-secondary);
+  color: var(--ls-text-primary);
+  font: 12px/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+.equation-latex-row input:focus {
+  border-color: var(--ls-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ls-accent) 22%, transparent);
+}
+.equation-latex-error {
+  flex: 1 1 100%;
+  color: var(--ls-danger, #dc2626);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+.equation-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.equation-mode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.equation-mode-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ls-text-primary);
+  font-size: var(--ls-font-size-control);
+  cursor: pointer;
+}
+.equation-footer-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+@media (max-width: 720px) {
+  .equation-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .equation-rail {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0 0 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ls-border-subtle);
+  }
+  .equation-rail-tab {
+    flex: 0 0 auto;
+  }
+}
+
+/* Huecos del lienzo: todos clicables, el activo resaltado. */
+.equation-canvas [data-eqslot] {
+  border-radius: 4px;
+  cursor: pointer;
+}
+.equation-canvas [data-eqslot]:hover {
+  background: color-mix(in srgb, var(--ls-accent) 10%, transparent);
+}
+/* El hueco activo se marca con un subrayado y un fondo suave: un recuadro
+ * completo invadía el numerador/denominador vecinos. */
+.equation-canvas [data-eqslot][data-active="true"] {
+  border-radius: 3px;
+  background: var(--ls-accent-subtle);
+  outline: none;
+  box-shadow: inset 0 -2px 0 var(--ls-accent);
+}
+
+/* La raíz es toda la fórmula: no se enmarca. El hueco activo se indica con
+ * un cursor parpadeante al final del contenido. */
+.equation-canvas [data-eqslot][data-root="true"] {
+  background: transparent;
+}
+.equation-canvas [data-eqslot][data-root="true"]:hover {
+  background: transparent;
+}
+.equation-canvas [data-eqslot][data-root="true"][data-active="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.equation-canvas [data-eqslot][data-root="true"][data-active="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--ls-accent);
+  animation: equation-caret 1s steps(2, start) infinite;
+}
+@keyframes equation-caret {
+  50% { opacity: 0; }
+}
+.equation-hint {
+  margin: 0;
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+
+/* Iconos de deshacer/rehacer del editor de ecuaciones: trazo tokenizado. */
+.equation-canvas-actions .btn-icon svg {
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Celdas de tabla con una línea de altura mínima: una fila recién añadida
+ * (vacía) colapsaba a ~11 px y no se podía editar. */
+.markdown-block-table th,
+.markdown-block-table td {
+  height: var(--ls-control-height-sm);
+  box-sizing: border-box;
+}
+
+/* Ítems del lienzo seleccionables para envolverlos en una estructura. */
+.equation-canvas [data-eqitem] {
+  border-radius: 3px;
+  cursor: pointer;
+}
+.equation-canvas [data-eqitem]:hover {
+  background: color-mix(in srgb, var(--ls-accent) 10%, transparent);
+}
+.equation-canvas [data-eqitem][data-selected="true"] {
+  background: color-mix(in srgb, var(--ls-accent) 24%, transparent);
+  box-shadow: 0 0 0 1px var(--ls-accent);
 }

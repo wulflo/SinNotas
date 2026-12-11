@@ -134,6 +134,8 @@ export interface Flashcard {
   occlusionMode?: OcclusionMode;
   /** Texto del bullet padre, solo como contexto visual de la tarjeta. */
   parentContent?: string;
+  /** La nota está marcada como sanguijuela (`leech: true`): fuera de la cola. */
+  leeched?: boolean;
   /** Texto plano normalizado para la búsqueda del explorador (no se persiste). */
   searchText?: string;
   /** Huella del texto sin FSRS; identifica la tarjeta aunque cambie el `b-N`. */

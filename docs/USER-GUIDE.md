@@ -246,8 +246,10 @@ header: the cycle is off → A→Z → Z→A → off, and pages without a value 
 The **Columns** menu also hides or shows active properties without deleting
 them; the header **×** does remove the column from the view. The **Actions**
 column exports the page as text or deletes it. The properties icon in each row
-still lets you edit the full YAML frontmatter. Filters and columns are saved in
-the view's local configuration.
+still lets you edit the full YAML frontmatter. Filters support nested groups:
+each group chooses whether **all** or **any** of its conditions must match, and
+groups can be combined. A combination can be saved under a name as a **view** to
+reuse it. Filters and columns are saved in the view's local configuration.
 
 ### Graph and concept map
 
@@ -342,6 +344,15 @@ review stores:
 
 New cards go through short learning steps (1 and 10 minutes by default) before
 entering the review cycle. This avoids misleading initial intervals.
+
+You can cap the daily workload with **New cards per day** and **Maximum reviews
+per day** in Settings › Flashcards (0 = no limit). It applies to the active deck,
+or to “All pages” when there is none, and subtracts the cards already seen today.
+
+**Leeches** are cards that keep failing. When they reach the threshold (8 lapses
+by default, configurable) the page is marked with `leech: true`, a notice appears
+and the card leaves the normal queue. Remove that property from the page to
+reactivate it.
 
 ### Review session
 

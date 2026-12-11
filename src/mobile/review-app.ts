@@ -85,6 +85,13 @@ import {
   type FlashcardDeck,
   type FlashcardDeckFile,
 } from "../store/flashcard-decks";
+import { deckDailyLimits } from "../store/flashcard-limits";
+import {
+  deckLeechThreshold,
+  isLeechLapses,
+  isLeechPage,
+  markLeechFrontmatter,
+} from "../editor/leech";
 import { FlashcardDeckRepository } from "../store/flashcard-deck-storage";
 import {
   applyCardMiniEditor,
@@ -1172,6 +1179,7 @@ class MobileReviewApp {
     this.manager.setFSRSParameters(
       this.activeDeck() ? deckFSRSSettings(this.activeDeck()) : this.globalFSRSSettings
     );
+    this.manager.setDailyLimits(deckDailyLimits(this.activeDeck()));
     this.learningMode = this.readStoredLearningMode();
     // El modo Aprendizaje debe incluir también las tarjetas que aún no vencen,
     // incluso si la app se abre con el interruptor ya activo.
@@ -1844,6 +1852,7 @@ class MobileReviewApp {
     this.manager.setFSRSParameters(
       deck ? deckFSRSSettings(deck) : this.globalFSRSSettings
     );
+    this.manager.setDailyLimits(deckDailyLimits(deck));
     this.manager.scanVault(this.pages, "new-first");
     this.writeStoredPageFilter(filter);
     this.reconcilePageFilter();
@@ -2450,6 +2459,24 @@ class MobileReviewApp {
       });
       // `scheduleDueRecheck` DESPUÉS savePage + reviewProgress.record.
       if (result.card.dueMs !== undefined) this.scheduleDueRecheck(result.card.dueMs);
+      // Sanguijuela: al llegar al umbral se marca la nota y sale de la cola.
+      // Con su try/catch para no revertir un repaso ya guardado.
+      if (
+        isLeechLapses(result.fsrs.lapses, deckLeechThreshold(this.activeDeck())) &&
+        !isLeechPage(page)
+      ) {
+        page.frontmatter = markLeechFrontmatter(page.frontmatter);
+        try {
+          await this.vault.savePage(page, true);
+          this.showToast(
+            translate(
+              "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true y sale de la cola; quita esa propiedad para reactivarla."
+            )
+          );
+        } catch (leechError) {
+          console.error("No se pudo marcar la sanguijuela en la nota:", leechError);
+        }
+      }
     } catch (error) {
       block.content = previousContent;
       this.clearDueRecheck();
@@ -5115,6 +5142,8 @@ class MobileReviewApp {
         );
         if (selectedDeck.id === this.activeDeckId) {
           this.manager.setFSRSParameters(parameters);
+          const savedDeck = this.activeDeck();
+          if (savedDeck) this.manager.setDailyLimits(deckDailyLimits(savedDeck));
         }
       } else {
         // Sin mazo activo: se repasan todas las notas con los ajustes globales,

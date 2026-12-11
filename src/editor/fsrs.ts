@@ -374,6 +374,11 @@ export class FSRSEngine {
         }
       }
 
+      // `graduatingInterval`: una tarjeta en Review no vence antes de un día.
+      // Los pasos de aprendizaje (< 1 día) no pasan por aquí porque su estado
+      // sigue siendo Learning/Relearning.
+      if (nextCardState === 2) intervalDays = Math.max(1, intervalDays);
+
       result[rating] = {
         item: {
           stability: nextState.stability,
@@ -388,6 +393,16 @@ export class FSRSEngine {
         intervalDays,
         intervalText: this.formatInterval(intervalDays),
       };
+    });
+
+    // Guarda monotónica (mismo criterio que el middleware oficial): una
+    // calificación más difícil nunca programa más lejos que una más fácil.
+    ([2, 3, 4] as FSRSRating[]).forEach((rating) => {
+      const previous = result[(rating - 1) as FSRSRating];
+      const current = result[rating];
+      if (current.intervalDays >= previous.intervalDays) return;
+      current.intervalDays = previous.intervalDays;
+      current.intervalText = this.formatInterval(previous.intervalDays);
     });
 
     return result;

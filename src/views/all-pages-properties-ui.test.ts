@@ -2,17 +2,16 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageData } from "../types";
 import type { AllPagesPropertiesUiHost } from "./all-pages-properties-ui";
-import type {
-  AllPagesPropertyFilter,
-  AllPagesPropertyFilterLogic,
+import {
+  filterTreeLeaves,
+  type AllPagesFilterNode,
 } from "./all-pages-properties";
 
 let ui: typeof import("./all-pages-properties-ui");
 let pages: PageData[];
 let addPropertyColumn: (key: string) => boolean;
-let setPropertyFilters: ReturnType<
-  typeof vi.fn<(filters: AllPagesPropertyFilter[], logic: AllPagesPropertyFilterLogic) => void>
->;
+let filterTree: AllPagesFilterNode;
+let setFilterTree: ReturnType<typeof vi.fn<(tree: AllPagesFilterNode) => void>>;
 
 const page = (id: string, frontmatter: string[] = []): PageData => ({
   id,
@@ -39,18 +38,29 @@ beforeEach(() => {
     page("three", ["status: paused", "owner: Luis"]),
   ];
   addPropertyColumn = vi.fn(() => true);
-  setPropertyFilters = vi.fn<
-    (filters: AllPagesPropertyFilter[], logic: AllPagesPropertyFilterLogic) => void
-  >();
+  // El árbol conserva una fila vacía para que el diálogo tenga builder.
+  filterTree = {
+    kind: "group",
+    id: "root",
+    logic: "and",
+    children: [{ kind: "filter", id: "leaf", key: "", operator: "equals", value: "" }],
+  };
+  setFilterTree = vi.fn((tree: AllPagesFilterNode) => {
+    filterTree = tree;
+  });
   const host: AllPagesPropertiesUiHost = {
     getPages: () => pages,
     getPropertyColumns: () => [],
     addPropertyColumn,
     removePropertyColumn: vi.fn(),
     refreshAllPagesView: vi.fn(),
-    getPropertyFilters: () => [],
-    getPropertyFilterLogic: () => "and",
-    setPropertyFilters,
+    getFilterTree: () => filterTree,
+    setFilterTree,
+    getSavedViews: () => [],
+    getActiveViewId: () => null,
+    selectSavedView: vi.fn(),
+    saveCurrentView: vi.fn(),
+    deleteSavedView: vi.fn(),
     savePageFrontmatter: vi.fn(async () => {}),
     notify: vi.fn(),
   };
@@ -79,15 +89,14 @@ describe("all-pages-properties-ui", () => {
     results.querySelector<HTMLButtonElement>(".all-pages-property-picker-option")!.click();
     expect(input.value).toBe("status");
     expect(results.hidden).toBe(true);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
 
     const operator = form.querySelector<HTMLSelectElement>("#all-pages-filter-operator")!;
     operator.value = "is-empty";
     operator.dispatchEvent(new Event("change", { bubbles: true }));
-    form.querySelector<HTMLButtonElement>(".all-pages-filter-builder > .btn-primary")!.click();
-    expect(setPropertyFilters).toHaveBeenCalledWith(
-      [{ key: "status", operator: "is-empty", value: "" }],
-      "and"
-    );
+    expect(filterTreeLeaves(filterTree)).toEqual([
+      { key: "status", operator: "is-empty", value: "" },
+    ]);
   });
 
   it("muestra las propiedades por tandas con «Mostrar más»", async () => {

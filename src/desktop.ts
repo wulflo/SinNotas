@@ -95,6 +95,15 @@ import {
   type FlashcardDeckFile,
 } from "./store/flashcard-decks";
 import { FlashcardDeckRepository } from "./store/flashcard-deck-storage";
+import { deckDailyLimits, normalizeDailyLimits, writeDailyLimits } from "./store/flashcard-limits";
+import {
+  deckLeechThreshold,
+  isLeechLapses,
+  isLeechPage,
+  markLeechFrontmatter,
+  normalizeLeechThreshold,
+  writeLeechThreshold,
+} from "./editor/leech";
 import { collectOutgoingLinks } from "./store/wikilinks";
 import { connectedPageTitles, referenceGraphPages } from "./views/graph-neighborhood";
 import { renderBacklinkSnippetHtml, wireBacklinkWikilinks } from "./views/backlink-render";
@@ -111,7 +120,16 @@ import {
   renderAllPagesView,
   resetAllPagesPage,
 } from "./views/all-pages-view";
+import { openEquationEditor } from "./views/equation-editor";
+import { findEquationAtCaret, insertEquationText } from "./editor/equation-text";
 import { allPagesPropertyKeys, editableAllPagesYaml, normalizeAllPagesYaml, pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
+import {
+  checkboxValue,
+  isCheckboxChecked,
+  mergePropertyRowsIntoYaml,
+  propertyRowsFromYaml,
+  type PropertyRow,
+} from "./views/property-rows";
 import {
   configureGraphSettingsUi,
   syncGraphSettingsUi,
@@ -1091,7 +1109,9 @@ const flashcardFSRSRetentionValue = document.getElementById("flashcard-fsrs-rete
 const flashcardFSRSMaximumInterval = document.getElementById("flashcard-fsrs-maximum-interval") as HTMLInputElement;
 const flashcardFSRSLearningSteps = document.getElementById("flashcard-fsrs-learning-steps") as HTMLInputElement;
 const flashcardFSRSRelearningSteps = document.getElementById("flashcard-fsrs-relearning-steps") as HTMLInputElement;
-const flashcardFSRSWeights = document.getElementById("flashcard-fsrs-weights") as HTMLTextAreaElement;
+const flashcardLimitNew = document.getElementById("flashcard-limit-new") as HTMLInputElement;
+const flashcardLimitReviews = document.getElementById("flashcard-limit-reviews") as HTMLInputElement;
+const flashcardLeechThreshold = document.getElementById("flashcard-leech-threshold") as HTMLInputElement;const flashcardFSRSWeights = document.getElementById("flashcard-fsrs-weights") as HTMLTextAreaElement;
 const flashcardFSRSStatus = document.getElementById("flashcard-fsrs-status") as HTMLElement;
 const flashcardFSRSDeckSelect = document.getElementById("flashcard-fsrs-deck-select") as HTMLSelectElement;
 const flashcardFSRSScopeHelp = document.getElementById("flashcard-fsrs-scope-help") as HTMLElement | null;
@@ -2667,6 +2687,8 @@ function applyActiveFlashcardDeckFilter(options: {
       ? deckFSRSSettings(activeFlashcardDeck())
       : flashcardFSRSDefaultSettings
   );
+  // Límites diarios del mazo activo (o los globales con «Todos»).
+  flashcardsManager.setDailyLimits(deckDailyLimits(activeFlashcardDeck()));
   renderFSRSSettings();
   if (options.renderTree) renderFlashcardPagesFilter(false);
   if (options.restartSession && currentView === "flashcards") {
@@ -3596,6 +3618,10 @@ function renderFSRSSettings(): void {
   flashcardFSRSLearningSteps.value = formatLearningSteps(parameters.learningSteps);
   flashcardFSRSRelearningSteps.value = formatLearningSteps(parameters.relearningSteps);
   flashcardFSRSWeights.value = parameters.w.join(", ");
+  const limits = deckDailyLimits(selectedDeck);
+  flashcardLimitNew.value = String(limits.newPerDay);
+  flashcardLimitReviews.value = String(limits.reviewsPerDay);
+  flashcardLeechThreshold.value = String(deckLeechThreshold(selectedDeck));
   flashcardFSRSStatus.textContent = parameters.legacyWeights
     ? translate("Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.")
     : "";
@@ -3648,21 +3674,32 @@ async function saveFSRSSettings(useDefaults = false): Promise<void> {
       relearningSteps: useDefaults ? [...defaultFSRSParams.relearningSteps] : relearningSteps,
     });
     let saved = true;
+    const limits = normalizeDailyLimits({
+      newPerDay: flashcardLimitNew.valueAsNumber,
+      reviewsPerDay: flashcardLimitReviews.valueAsNumber,
+    });
+    const leechThreshold = normalizeLeechThreshold(flashcardLeechThreshold.valueAsNumber);
     if (selectedDeckId) {
       // Los ajustes de recálculo son propios de cada mazo.
       flashcardDeckFile = updateFlashcardDeck(flashcardDeckFile, selectedDeckId, {
         fsrs: parameters,
+        limits,
+        leechThreshold,
       });
       saved = await persistFlashcardDeckFile();
       if (selectedDeckId === activeFlashcardDeckId) {
         flashcardsManager.setFSRSParameters(parameters);
+        flashcardsManager.setDailyLimits(limits);
       }
     } else {
       // Sin mazo activo se repasan todas las notas; conservamos la configuración
       // en la clave global legada para aplicaciones sin mazo.
       flashcardFSRSDefaultSettings = parameters;
       saveFSRSParameters(localStorage, parameters);
+      writeDailyLimits(limits);
+      writeLeechThreshold(leechThreshold);
       flashcardsManager.setFSRSParameters(parameters);
+      flashcardsManager.setDailyLimits(limits);
     }
     renderFSRSSettings();
     flashcardFSRSStatus.textContent = saved
@@ -7006,6 +7043,30 @@ function queryPropertyValueIndex(key: string): string[] {
   );
 }
 
+/**
+ * Valores ya usados para una propiedad en la bóveda, acotados y ordenados por
+ * coincidencia: prefijo primero, luego el resto (búsqueda incremental).
+ */
+function propertyValueSuggestions(key: string, query: string, limit = 8): string[] {
+  const trimmedKey = key.trim();
+  if (!trimmedKey) return [];
+  const values = new Set<string>();
+  for (const page of vault.getPages()) {
+    const value = pagePropertyValue(page, trimmedKey)?.trim();
+    if (value) values.add(value);
+    if (values.size >= 100) break;
+  }
+  const folded = query.trim().toLocaleLowerCase();
+  return [...values]
+    .filter((value) => value.toLocaleLowerCase().includes(folded))
+    .sort((left, right) =>
+      Number(right.toLocaleLowerCase().startsWith(folded)) -
+        Number(left.toLocaleLowerCase().startsWith(folded)) ||
+      left.localeCompare(right, undefined, { sensitivity: "base" })
+    )
+    .slice(0, limit);
+}
+
 function updateQueryAutocomplete(editor: HTMLElement, blockId: string): void {
   const content = serializeEditorContent(editor);
   const cursorEnd = getCaretOffset(editor);
@@ -8264,11 +8325,18 @@ function pasteTextInputIntoEditor(editor: HTMLElement, text: string): void {
   }
 }
 
-function setContextSelection(editor: HTMLElement, blockId: string): void {  const selection = readEditorSelection(editor, blockId) ||
+function setContextSelection(editor: HTMLElement, blockId: string): void {
+  const selection = readEditorSelection(editor, blockId) ||
     (lastEditorSelection?.blockId === blockId
       ? { start: lastEditorSelection.start, end: lastEditorSelection.end }
       : null);
-  contextSelectionRange = selection || { start: 0, end: 0 };
+  if (selection) {
+    contextSelectionRange = selection;
+    return;
+  }
+  // Sin selección se recuerda el caret: «Añadir ecuación» inserta ahí.
+  const caret = getCaretOffset(editor);
+  contextSelectionRange = { start: caret, end: caret };
 }
 
 /** Página que contiene un bloque, incluso si no es la página del editor principal. */
@@ -10104,6 +10172,53 @@ document.getElementById("ctx-insert-image")?.addEventListener("click", () => {
   imageFileInput.click();
 });
 
+function openEquationEditorFromContext(): void {
+  const blockId = contextTargetBlockId;
+  if (!blockId) return;
+  const page = getContextPage();
+  const location = findNodeLocation(page.blocks, blockId);
+  if (!location) return;
+  const visible = getVisibleBlockContent(location.parentList[location.index].content);
+  const { start, end } = contextSelectionRange;
+  const caret = Math.min(Math.max(start, end), visible.length);
+  // Si el cursor está dentro de una ecuación existente, se edita y se reemplaza.
+  const existing = findEquationAtCaret(visible, caret);
+  const rangeStart = existing ? existing.start : Math.min(start, end);
+  const rangeEnd = existing ? existing.end : Math.max(start, end);
+  hideAllContextMenus();
+  openEquationEditor({
+    initialLatex: existing?.latex,
+    initialMode: existing?.mode,
+    onInsert: (latex, mode) => {
+      const current = findNodeLocation(page.blocks, blockId);
+      if (!current) return;
+      const node = current.parentList[current.index];
+      const result = insertEquationText(
+        getVisibleBlockContent(node.content),
+        rangeStart,
+        rangeEnd,
+        latex,
+        mode
+      );
+      setVisibleBlockContent(node, result.text);
+      // `vault.onBeforeSave` registra el estado previo: un solo paso de undo.
+      void vault.savePage(page);
+      renderBlocksTree();
+      const editor = [...document.querySelectorAll<HTMLElement>(".block-item")]
+        .find((item) => item.dataset.id === blockId)
+        ?.querySelector<HTMLElement>(".block-editor");
+      if (!editor) return;
+      editor.focus({ preventScroll: true });
+      setCaretOffset(editor, result.caret);
+      cursorState = { blockId, offset: result.caret };
+    },
+  });
+}
+
+document
+  .getElementById("ctx-text-equation")
+  ?.addEventListener("click", openEquationEditorFromContext);
+
 imageFileInput.addEventListener("change", () => {
   const file = imageFileInput.files?.[0];
   const blockId = imageInsertTargetBlockId;
@@ -10127,6 +10242,7 @@ const slashCommands = [
   { id: "flashcard", label: "Crear Flashcard (#card)", keywords: "flashcard tarjeta card" },
   { id: "clear-properties", label: "Borrar propiedades del bullet", keywords: "propiedades properties clear borrar" },
   { id: "query", label: "Insertar query / consulta", keywords: "query consulta buscar búsqueda search tag etiqueta" },
+  { id: "equation", label: "Insertar ecuación", keywords: "ecuación equation formula latex math" },
   { id: "occlusion", label: "Insertar imagen y crear oclusión", keywords: "imagen oclusion occlusion" },
   ...[
     ["dc2626", "rojo"],
@@ -10332,6 +10448,25 @@ async function executeSlashCommand(commandId: string): Promise<void> {
     cursorState = { blockId: state.blockId, offset: text.length };
     void vault.savePage(page);
     renderBlocksTree();
+    return;
+  } else if (commandId === "equation") {
+    // Quita el comando «/…» y abre el editor en esa posición.
+    const visible = getVisibleBlockContent(node.content);
+    const start = Math.max(0, visible.lastIndexOf("/"));
+    const rest = visible.slice(start + 1);
+    const space = rest.indexOf(" ");
+    const end = space >= 0 ? start + 1 + space : visible.length;
+    const cleaned = visible.slice(0, start) + visible.slice(end);
+    setVisibleBlockContent(node, cleaned);
+    contextTargetBlockId = state.blockId;
+    contextTargetPage = page;
+    contextSelectionRange = {
+      start: Math.min(start, cleaned.length),
+      end: Math.min(start, cleaned.length),
+    };
+    void vault.savePage(page);
+    renderBlocksTree();
+    openEquationEditorFromContext();
     return;
   } else if (commandId === "query") {
     const queryText = withoutCommand.trim();
@@ -10953,46 +11088,175 @@ function renderEditor() {
     label.className = "page-properties-label";
     label.textContent = translate("Propiedades");
     summary.append(icon, label);
-    const values = document.createElement("textarea");
-    values.className = "page-properties-values page-properties-editor";
-    values.value = editableAllPagesYaml(frontmatter);
-    values.rows = Math.max(2, values.value.split("\n").length);
-    values.spellcheck = false;
-    values.placeholder = "clave: valor";
-    values.setAttribute("aria-label", translate("Propiedades"));
     const status = document.createElement("p");
     status.className = "page-properties-status";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
     status.textContent = translate("Se guarda al salir del campo");
 
-    // Sin resizer ni scroll: el bloque crece con el YAML completo. `field-sizing`
-    // lo resuelve en CSS moderno; este autosize cubre WebViews sin soporte.
-    const autosize = (): void => {
-      values.style.height = "auto";
-      // `scrollHeight` no cuenta el borde y `box-sizing` es border-box.
-      const border = values.offsetHeight - values.clientHeight;
-      values.style.height = `${values.scrollHeight + border}px`;
+    const rowsContainer = document.createElement("div");
+    rowsContainer.className = "page-properties-rows";
+    let rows: PropertyRow[] = propertyRowsFromYaml(editableAllPagesYaml(frontmatter).split("\n"));
+    let dirty = false;
+
+    const renderRows = (): void => {
+      rowsContainer.replaceChildren();
+      rows.forEach((row, index) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "property-row";
+        rowEl.dataset.index = String(index);
+
+        const keyInput = document.createElement("input");
+        keyInput.type = "text";
+        keyInput.className = "property-row-key";
+        keyInput.value = row.key;
+        keyInput.placeholder = translate("Propiedad");
+        keyInput.setAttribute("aria-label", translate("Propiedad"));
+        keyInput.addEventListener("input", () => {
+          row.key = keyInput.value;
+          dirty = true;
+        });
+
+        const valueControl = document.createElement("input");
+        const valueSlot = document.createElement("div");
+        valueSlot.className = "property-row-value-wrap";
+        valueSlot.appendChild(valueControl);
+        if (row.type === "checkbox") {
+          valueControl.type = "checkbox";
+          valueControl.className = "property-row-checkbox";
+          valueControl.checked = isCheckboxChecked(row.value);
+          valueControl.setAttribute("aria-label", `${row.key}: ${row.value || "no"}`);
+          valueControl.addEventListener("change", () => {
+            row.value = checkboxValue(valueControl.checked);
+            dirty = true;
+          });
+        } else {
+          valueControl.type = "text";
+          valueControl.className = "property-row-value";
+          valueControl.value = row.value;
+          valueControl.placeholder = translate("Valor");
+          valueControl.setAttribute("aria-label", translate("Valor"));
+          valueControl.setAttribute("role", "combobox");
+          valueControl.setAttribute("aria-autocomplete", "list");
+          valueControl.setAttribute("aria-expanded", "false");
+
+          // Sugerencias de valor: valores ya usados para esa propiedad en la
+          // bóveda, acotadas a 8 y con prefijo primero (búsqueda incremental).
+          const suggestions = document.createElement("div");
+          suggestions.className = "property-row-suggestions";
+          suggestions.setAttribute("role", "listbox");
+          suggestions.hidden = true;
+          valueSlot.appendChild(suggestions);
+          let activeSuggestion = -1;
+          const closeSuggestions = (): void => {
+            suggestions.hidden = true;
+            activeSuggestion = -1;
+            valueControl.setAttribute("aria-expanded", "false");
+          };
+          const renderSuggestions = (): void => {
+            const matches = propertyValueSuggestions(row.key, valueControl.value);
+            suggestions.replaceChildren();
+            activeSuggestion = -1;
+            if (matches.length === 0) {
+              closeSuggestions();
+              return;
+            }
+            matches.forEach((candidate) => {
+              const option = document.createElement("button");
+              option.type = "button";
+              option.className = "property-row-suggestion";
+              option.textContent = candidate;
+              option.setAttribute("role", "option");
+              option.addEventListener("pointerdown", (event) => event.preventDefault());
+              option.addEventListener("click", () => {
+                valueControl.value = candidate;
+                row.value = candidate;
+                dirty = true;
+                closeSuggestions();
+                valueControl.focus();
+              });
+              suggestions.appendChild(option);
+            });
+            suggestions.hidden = false;
+            valueControl.setAttribute("aria-expanded", "true");
+          };
+          valueControl.addEventListener("input", () => {
+            row.value = valueControl.value;
+            dirty = true;
+            renderSuggestions();
+          });
+          valueControl.addEventListener("focus", renderSuggestions);
+          valueControl.addEventListener("blur", () => {
+            // Cierre inmediato: las opciones usan pointerdown+preventDefault,
+            // así que hacer clic en una sugerencia no dispara este blur.
+            closeSuggestions();
+          });
+          valueControl.addEventListener("keydown", (event) => {
+            const options = [
+              ...suggestions.querySelectorAll<HTMLButtonElement>(".property-row-suggestion"),
+            ];
+            if (suggestions.hidden || options.length === 0) {
+              if (event.key === "Escape") closeSuggestions();
+              return;
+            }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const delta = event.key === "ArrowDown" ? 1 : -1;
+              activeSuggestion = (activeSuggestion + delta + options.length) % options.length;
+              options.forEach((option, index) =>
+                option.classList.toggle("is-active", index === activeSuggestion)
+              );
+              options[activeSuggestion].scrollIntoView({ block: "nearest" });
+            } else if (event.key === "Enter" || event.key === "Tab") {
+              if (activeSuggestion < 0) return;
+              event.preventDefault();
+              options[activeSuggestion].click();
+            } else if (event.key === "Escape") {
+              closeSuggestions();
+            }
+          });
+        }
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "property-row-remove";
+        remove.textContent = "×";
+        remove.title = translate("Quitar propiedad");
+        remove.setAttribute("aria-label", `${translate("Quitar propiedad")}: ${row.key || index + 1}`);
+        remove.addEventListener("click", () => {
+          rows.splice(index, 1);
+          dirty = true;
+          renderRows();
+        });
+
+        rowEl.append(keyInput, valueSlot, remove);
+        rowsContainer.appendChild(rowEl);
+      });
+
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "property-row-add";
+      add.textContent = `+ ${translate("Añadir propiedad")}`;
+      add.addEventListener("click", () => {
+        rows.push({ key: "", value: "", type: "text" });
+        renderRows();
+        const keys = rowsContainer.querySelectorAll<HTMLInputElement>(".property-row-key");
+        keys[keys.length - 1]?.focus();
+      });
+      rowsContainer.appendChild(add);
     };
-    values.addEventListener("input", autosize);
-    properties.addEventListener("toggle", () => {
-      if (properties.open) autosize();
-    });
-    let lastWidth = 0;
-    new ResizeObserver((entries) => {
-      const width = Math.round(entries[0]?.contentRect.width ?? 0);
-      if (width === lastWidth) return;
-      lastWidth = width;
-      autosize();
-    }).observe(values);
-    const saveProperties = async (): Promise<void> => {
-      if (values.value === editableAllPagesYaml(currentPage.frontmatter)) {
-        status.textContent = "";
-        return;
-      }
+
+    const saveRows = async (): Promise<void> => {
+      if (!dirty) return;
+      const currentRows = rows.filter((row) => row.key.trim() !== "");
       let lines: string[];
       try {
-        lines = normalizeAllPagesYaml(values.value);
+        lines = normalizeAllPagesYaml(
+          mergePropertyRowsIntoYaml(
+            editableAllPagesYaml(currentPage.frontmatter).split("\n"),
+            currentRows
+          ).join("\n")
+        );
       } catch (error) {
         status.classList.add("is-error");
         status.textContent = `${translate("El YAML no es válido.")} ${
@@ -11000,6 +11264,7 @@ function renderEditor() {
         }`.trim();
         return;
       }
+      dirty = false;
       status.classList.remove("is-error");
       status.textContent = translate("Guardando...");
       const previous = currentPage.frontmatter;
@@ -11010,30 +11275,44 @@ function renderEditor() {
       );
       try {
         await vault.savePage(currentPage, true);
-        values.value = editableAllPagesYaml(currentPage.frontmatter);
-        autosize();
         status.textContent = translate("Propiedades guardadas.");
       } catch (error) {
         currentPage.frontmatter = previous;
+        dirty = true;
         console.error("No se pudieron guardar las propiedades:", error);
         status.classList.add("is-error");
         status.textContent = translate("No se pudieron guardar las propiedades YAML.");
       }
     };
-    values.addEventListener("blur", () => {
-      void saveProperties();
+
+    rowsContainer.addEventListener("focusout", (event) => {
+      if (event.relatedTarget instanceof Node && rowsContainer.contains(event.relatedTarget)) {
+        return;
+      }
+      void saveRows();
     });
-    values.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        values.value = editableAllPagesYaml(currentPage.frontmatter);
-        autosize();
-        values.blur();
-      } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    rowsContainer.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
-        void saveProperties();
+        void saveRows();
+      } else if (event.key === "Escape") {
+        rows = propertyRowsFromYaml(editableAllPagesYaml(currentPage.frontmatter).split("\n"));
+        dirty = false;
+        renderRows();
       }
     });
-    properties.append(summary, values, status);
+    properties.addEventListener("toggle", () => {
+      // Al abrir con la nota vacía se inserta la primera fila y se enfoca:
+      // el usuario no tiene que buscar ningún botón extra.
+      if (properties.open && rows.length === 0) {
+        rows.push({ key: "", value: "", type: "text" });
+        renderRows();
+        rowsContainer.querySelector<HTMLInputElement>(".property-row-key")?.focus();
+      }
+    });
+
+    renderRows();
+    properties.append(summary, rowsContainer, status);
     pagePropertiesContainer.appendChild(properties);
   }
   renderBlocksTree();
@@ -16237,12 +16516,32 @@ function applyFSRSRating(
             after,
           })
         )
-        .then(() => {
+        .then(async () => {
           shouldScheduleDueAfterPersist = persist && result.card.dueMs !== undefined;
           if (rating === 4 && persist) launchEasyCelebration(celebrationOrigin);
           updateReviewHistoryButtons();
           renderFlashcardHeatmap();
           renderFocusStatistics();
+          // Sanguijuela: al llegar al umbral se marca la nota y sale de la cola.
+          // Va con su try/catch para no revertir un repaso ya guardado.
+          if (
+            persist &&
+            isLeechLapses(result.fsrs.lapses, deckLeechThreshold(activeFlashcardDeck())) &&
+            !isLeechPage(page)
+          ) {
+            page.frontmatter = markLeechFrontmatter(page.frontmatter);
+            try {
+              await vault.savePage(page, true);
+              flashcardLoader.invalidate();
+              showToast(
+                translate(
+                  "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true y sale de la cola; quita esa propiedad para reactivarla."
+                )
+              );
+            } catch (leechError: unknown) {
+              console.error("No se pudo marcar la sanguijuela en la nota:", leechError);
+            }
+          }
         })
         .catch(async (error: unknown) => {
           // Sin diario no hay deshacer posible: devuelve la tarjeta a su

@@ -27,6 +27,8 @@ export function pageTags(page: PageData): string[] {
     for (const match of content.matchAll(TAG_PATTERN)) {
       const tag = match[2];
       if (!tag) continue;
+      // `#card` es un marcador del sistema, no una etiqueta de usuario.
+      if (tag.toLocaleLowerCase() === "card") continue;
       tags.add(tag);
       if (tags.size >= PAGE_TAG_LIMIT) return [...tags];
     }
@@ -48,14 +50,16 @@ export function outgoingLinkTitles(page: PageData): string[] {
 
 /**
  * Índice inverso: título (en minúsculas) → notas que enlazan a él.
- * Se construye una sola vez por render de la tabla, no por fila.
+ * Se construye una sola vez por render de la tabla, no por fila. `outgoing`
+ * permite reutilizar una caché por nota en vez de reescanear sus bloques.
  */
 export function incomingLinksByTitle(
-  pages: readonly PageData[]
+  pages: readonly PageData[],
+  outgoing: (page: PageData) => readonly string[] = outgoingLinkTitles
 ): Map<string, string[]> {
   const index = new Map<string, string[]>();
   for (const page of pages) {
-    for (const title of outgoingLinkTitles(page)) {
+    for (const title of outgoing(page)) {
       const key = title.toLocaleLowerCase();
       const list = index.get(key) ?? [];
       list.push(page.title);
