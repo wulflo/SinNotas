@@ -53,10 +53,8 @@ import { VaultStore, isMetadataOnlyBoot } from "./store/vault";
 import { applyPinnedFrontmatter, writePinnedToFrontmatter } from "./store/pinned-frontmatter";
 import {
   DECK_SEPARATOR,
-  hasInvalidDeckTitleCharacters,
   normalizeDeckTitle,
   sanitizeDeckTitle,
-  splitDeckTitle,
 } from "./deck-title";
 import {
   buildDeckTree,
@@ -139,7 +137,8 @@ import {
 import { createRenderedSnippet } from "./views/snippet-highlight";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
 import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
-import { formatDuration, formatSnapshotRemaining } from "./views/time-format";
+import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./views/time-format";
+import { validatePageTitle } from "./store/page-title";
 import {
   OCCLUSION_ZOOM_MAX,
   OCCLUSION_ZOOM_MIN,
@@ -1683,22 +1682,6 @@ function showTextDialog(
   });
 }
 
-function validatePageTitle(value: string, pageId: string): string | null {
-  const name = normalizeDeckTitle(value);
-  if (!name) return "El nombre no puede estar vacío.";
-  if (hasInvalidDeckTitleCharacters(splitDeckTitle(name))) {
-    return 'El nombre no puede contener \\ / : * ? " < > |. Para separar mazos usa →.';
-  }
-  const duplicate = vault
-    .getPages()
-    .some(
-      (page) =>
-        page.id !== pageId &&
-        normalizeDeckTitle(page.title).toLowerCase() === name.toLowerCase()
-    );
-  if (duplicate) return "Ya existe una nota con ese nombre. Elige otro.";
-  return null;
-}
 
 function showFallbackConfirm(message: string, acceptLabel: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -7549,22 +7532,6 @@ function imageExtension(fileName: string): string | null {
   const cleanFileName = fileName.split(/[?#]/, 1)[0];
   if (!IMAGE_EXTENSION_PATTERN.test(cleanFileName)) return null;
   return cleanFileName.slice(cleanFileName.lastIndexOf(".") + 1).toLowerCase();
-}
-
-function timestampImageFileName(extension: string): string {
-  const now = new Date();
-  const twoDigits = (value: number) => String(value).padStart(2, "0");
-  const threeDigits = (value: number) => String(value).padStart(3, "0");
-  const timestamp = [
-    now.getFullYear(),
-    twoDigits(now.getMonth() + 1),
-    twoDigits(now.getDate()),
-  ].join("") + "_" + [
-    twoDigits(now.getHours()),
-    twoDigits(now.getMinutes()),
-    twoDigits(now.getSeconds()),
-  ].join("") + threeDigits(now.getMilliseconds());
-  return `img_${timestamp}.${extension}`;
 }
 
 function dataUrlToImageFile(source: string): File | null {
@@ -14551,7 +14518,7 @@ document.getElementById("sctx-rename")?.addEventListener("click", async () => {
   const oldTitle = sidebarContextPageTitle;
   hideAllContextMenus();
   const newName = await showTextDialog("Renombrar nota", "Nombre de la nota", oldTitle, {
-    validate: (value) => validatePageTitle(value, pageId),
+    validate: (value) => validatePageTitle(value, pageId, vault.getPages()),
   });
   const newTitle = newName ? normalizeDeckTitle(newName) : "";
   if (newTitle && newTitle !== oldTitle) {

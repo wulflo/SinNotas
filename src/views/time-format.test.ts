@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatSnapshotRemaining } from "./time-format";
+import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./time-format";
 
 describe("formatDuration", () => {
   it("formatea segundos, minutos y horas", () => {
@@ -24,5 +24,12 @@ describe("formatSnapshotRemaining", () => {
 
   it("acota negativos", () => {
     expect(formatSnapshotRemaining(-1000)).toBe("0 min");
+  });
+});
+
+describe("timestampImageFileName", () => {
+  it("genera un nombre único con marca de tiempo", () => {
+    const now = new Date(2026, 11, 14, 15, 30, 45, 123);
+    expect(timestampImageFileName("png", now)).toBe("img_20261214_153045123.png");
   });
 });

@@ -23,3 +23,15 @@ export function formatSnapshotRemaining(ms: number): string {
   const restHours = totalHours % 24;
   return restHours > 0 ? `${days} d ${restHours} h` : `${days} d`;
 }
+
+/** Nombre único de imagen con marca de tiempo: `img_AAAAMMDD_HHMMSSmmm.ext`. */
+export function timestampImageFileName(extension: string, now: Date = new Date()): string {
+  const twoDigits = (value: number) => String(value).padStart(2, "0");
+  const threeDigits = (value: number) => String(value).padStart(3, "0");
+  const timestamp =
+    [now.getFullYear(), twoDigits(now.getMonth() + 1), twoDigits(now.getDate())].join("") +
+    "_" +
+    [twoDigits(now.getHours()), twoDigits(now.getMinutes()), twoDigits(now.getSeconds())].join("") +
+    threeDigits(now.getMilliseconds());
+  return `img_${timestamp}.${extension}`;
+}
