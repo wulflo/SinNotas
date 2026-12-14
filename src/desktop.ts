@@ -162,6 +162,8 @@ import {
   clampFlashcardExplorerColumnWidth,
   nextFlashcardExplorerSort,
   normalizeFlashcardExplorerColumnWidths,
+  persistFlashcardExplorerSort,
+  readFlashcardExplorerSort,
   sortFlashcardExplorerCards,
   updateFlashcardExplorerSelection,
   type FlashcardExplorerColumnId,
@@ -14742,8 +14744,6 @@ const flashcardExplorerNext = document.getElementById("flashcard-explorer-next")
 const flashcardExplorerPageInfo = document.getElementById("flashcard-explorer-page-info") as HTMLSpanElement;
 let flashcardExplorerActive = false;
 const FLASHCARD_EXPLORER_PAGE_SIZE = 50;
-const FLASHCARD_EXPLORER_SORT_STORAGE_KEY = "sinnotas-flashcard-explorer-sort";
-const FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY = "sinnotas-flashcard-explorer-sort-direction";
 const FLASHCARD_EXPLORER_WIDTHS_STORAGE_KEY = "sinnotas-flashcard-explorer-widths";
 let flashcardExplorerSearchText = "";
 let flashcardExplorerPage = 1;
@@ -14792,34 +14792,8 @@ function setFlashcardExplorerColumnWidth(
   }
 }
 
-interface FlashcardExplorerSortState {
-  column: FlashcardExplorerColumnId;
-  direction: "asc" | "desc";
-}
+let flashcardExplorerSort = readFlashcardExplorerSort(localStorage);
 
-function readFlashcardExplorerSort(): FlashcardExplorerSortState {
-  const raw = localStorage.getItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY);
-  // Migra las claves del selector retirado.
-  const migrated = raw === "due-date" ? "due" : raw === "last-reviewed" ? "last" : raw === "created-at" ? "created" : raw;
-  const column = FLASHCARD_EXPLORER_COLUMNS.some((entry) => entry.id === migrated)
-    ? (migrated as FlashcardExplorerColumnId)
-    : "due";
-  const direction = localStorage.getItem(FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY) === "desc"
-    ? "desc"
-    : "asc";
-  return { column, direction };
-}
-
-let flashcardExplorerSort = readFlashcardExplorerSort();
-
-function persistFlashcardExplorerSort(): void {
-  try {
-    localStorage.setItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY, flashcardExplorerSort.column);
-    localStorage.setItem(FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY, flashcardExplorerSort.direction);
-  } catch {
-    // La sesión mantiene el orden.
-  }
-}
 
 /** Renderiza solo las tarjetas visibles: con 15.000 tarjetas, crear un nodo
  * por tarjeta bloqueaba la interfaz ~79 s y disparaba la memoria a 3,3 GB. */
@@ -16601,7 +16575,7 @@ function renderFlashcardExplorerHead(): void {
     button.textContent = translate(column.label);
     button.addEventListener("click", () => {
       flashcardExplorerSort = nextFlashcardExplorerSort(flashcardExplorerSort, column.id);
-      persistFlashcardExplorerSort();
+      persistFlashcardExplorerSort(localStorage, flashcardExplorerSort);
       renderFlashcardExplorerHead();
       flashcardExplorerPage = 1;
       flashcardExplorerVirtual.scrollToTop();

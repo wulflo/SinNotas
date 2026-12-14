@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { Flashcard } from "../types";
 import {
   FLASHCARD_EXPLORER_COLUMNS,
+  FLASHCARD_EXPLORER_SORT_STORAGE_KEY,
+  FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY,
+  persistFlashcardExplorerSort,
+  readFlashcardExplorerSort,
   clampFlashcardExplorerColumnWidth,
   nextFlashcardExplorerSort,
   normalizeFlashcardExplorerColumnWidths,
@@ -110,5 +114,51 @@ describe("anchos de columna", () => {
     expect(Object.keys(stored).sort()).toEqual(
       FLASHCARD_EXPLORER_COLUMNS.map((column) => column.id).sort()
     );
+  });
+});
+
+describe("persistencia del orden", () => {
+  function storage(initial: Record<string, string> = {}) {
+    const data = new Map(Object.entries(initial));
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value);
+      },
+    };
+  }
+
+  it("migra las claves del selector retirado y cae a próximo repaso", () => {
+    expect(readFlashcardExplorerSort(storage())).toEqual({ column: "due", direction: "asc" });
+    expect(
+      readFlashcardExplorerSort(storage({ [FLASHCARD_EXPLORER_SORT_STORAGE_KEY]: "last-reviewed" }))
+    ).toEqual({ column: "last", direction: "asc" });
+    expect(
+      readFlashcardExplorerSort(
+        storage({
+          [FLASHCARD_EXPLORER_SORT_STORAGE_KEY]: "created-at",
+          [FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY]: "desc",
+        })
+      )
+    ).toEqual({ column: "created", direction: "desc" });
+    expect(
+      readFlashcardExplorerSort(storage({ [FLASHCARD_EXPLORER_SORT_STORAGE_KEY]: "otra" }))
+    ).toEqual({ column: "due", direction: "asc" });
+  });
+
+  it("persiste y tolera almacenamiento bloqueado", () => {
+    const store = storage();
+    persistFlashcardExplorerSort(store, { column: "page", direction: "desc" });
+    expect(readFlashcardExplorerSort(store)).toEqual({ column: "page", direction: "desc" });
+    const broken = {
+      getItem: () => {
+        throw new Error("bloqueado");
+      },
+      setItem: () => {
+        throw new Error("bloqueado");
+      },
+    };
+    expect(readFlashcardExplorerSort(broken)).toEqual({ column: "due", direction: "asc" });
+    expect(() => persistFlashcardExplorerSort(broken, { column: "page", direction: "asc" })).not.toThrow();
   });
 });

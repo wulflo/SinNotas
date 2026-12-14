@@ -178,3 +178,48 @@ export function normalizeFlashcardExplorerColumnWidths(
   }
   return widths;
 }
+
+export const FLASHCARD_EXPLORER_SORT_STORAGE_KEY = "sinnotas-flashcard-explorer-sort";
+export const FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY =
+  "sinnotas-flashcard-explorer-sort-direction";
+
+export interface FlashcardExplorerStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/**
+ * Lee el orden guardado. Migra las claves del selector retirado
+ * (`due-date`, `last-reviewed`, `created-at`) y cae a próximo repaso asc.
+ */
+export function readFlashcardExplorerSort(
+  storage: FlashcardExplorerStorage
+): FlashcardExplorerSortState {
+  try {
+    const raw = storage.getItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY);
+    const migrated =
+      raw === "due-date" ? "due" : raw === "last-reviewed" ? "last" : raw === "created-at" ? "created" : raw;
+    const column = FLASHCARD_EXPLORER_COLUMNS.some((entry) => entry.id === migrated)
+      ? (migrated as FlashcardExplorerColumnId)
+      : "due";
+    const direction =
+      storage.getItem(FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY) === "desc" ? "desc" : "asc";
+    return { column, direction };
+  } catch {
+    // Almacenamiento bloqueado: orden por defecto.
+    return { column: "due", direction: "asc" };
+  }
+}
+
+/** Guarda columna y dirección; un almacenamiento bloqueado no rompe la sesión. */
+export function persistFlashcardExplorerSort(
+  storage: FlashcardExplorerStorage,
+  sort: FlashcardExplorerSortState
+): void {
+  try {
+    storage.setItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY, sort.column);
+    storage.setItem(FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY, sort.direction);
+  } catch {
+    // La sesión mantiene el orden.
+  }
+}
