@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotState } from "../types";
-import { describeSnapshotState } from "./snapshot-state";
+import { describeSnapshotState, parseSnapshotFormValues } from "./snapshot-state";
 
 function state(overrides: Partial<SnapshotState> = {}): SnapshotState {
   return {
@@ -33,5 +33,43 @@ describe("describeSnapshotState", () => {
     expect(describeSnapshotState(state({ clockAnomaly: true }))).toContain("reloj");
     expect(describeSnapshotState(state({ expired: true }))).toContain("expiró");
     expect(describeSnapshotState(state({ enabled: false }))).toContain("desactivados");
+  });
+});
+
+describe("parseSnapshotFormValues", () => {
+  const base = {
+    durationDays: "7",
+    intervalHours: "4",
+    maxPerDay: "8",
+    limitEnabled: true,
+    maxDays: 30,
+  };
+
+  it("acepta valores válidos", () => {
+    expect(parseSnapshotFormValues(base)).toEqual({
+      ok: true,
+      values: { durationDays: 7, intervalHours: 4, maxPerDay: 8 },
+    });
+  });
+
+  it("ignora el límite cuando está desactivado", () => {
+    expect(parseSnapshotFormValues({ ...base, limitEnabled: false, maxPerDay: "999" })).toEqual({
+      ok: true,
+      values: { durationDays: 7, intervalHours: 4, maxPerDay: 0 },
+    });
+  });
+
+  it("rechaza cada campo fuera de rango", () => {
+    for (const input of [
+      { ...base, durationDays: "0" },
+      { ...base, durationDays: "31" },
+      { ...base, intervalHours: "0" },
+      { ...base, intervalHours: "169" },
+      { ...base, maxPerDay: "0" },
+      { ...base, maxPerDay: "97" },
+      { ...base, durationDays: "no" },
+    ]) {
+      expect(parseSnapshotFormValues(input).ok).toBe(false);
+    }
   });
 });

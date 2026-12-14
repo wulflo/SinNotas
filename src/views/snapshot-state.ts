@@ -31,3 +31,37 @@ export function describeSnapshotState(state: SnapshotState | null): string {
   }
   return translate("Snapshots desactivados. Actívalos para registrar versiones automáticamente.");
 }
+
+export interface SnapshotFormValues {
+  durationDays: number;
+  intervalHours: number;
+  maxPerDay: number;
+}
+
+export type SnapshotFormParse =
+  | { ok: true; values: SnapshotFormValues }
+  | { ok: false; error: string };
+
+/** Valida los campos del formulario de snapshots (texto crudo de los inputs). */
+export function parseSnapshotFormValues(input: {
+  durationDays: string;
+  intervalHours: string;
+  maxPerDay: string;
+  limitEnabled: boolean;
+  maxDays: number;
+}): SnapshotFormParse {
+  const durationDays = Math.trunc(Number(input.durationDays));
+  const intervalHours = Math.trunc(Number(input.intervalHours));
+  const maxPerDay = input.limitEnabled ? Math.trunc(Number(input.maxPerDay)) : 0;
+
+  if (!Number.isFinite(durationDays) || durationDays < 1 || durationDays > input.maxDays) {
+    return { ok: false, error: translate("La duración debe estar entre 1 y 30 días.") };
+  }
+  if (!Number.isFinite(intervalHours) || intervalHours < 1 || intervalHours > 168) {
+    return { ok: false, error: translate("El intervalo debe estar entre 1 y 168 horas.") };
+  }
+  if (input.limitEnabled && (!Number.isFinite(maxPerDay) || maxPerDay < 1 || maxPerDay > 96)) {
+    return { ok: false, error: translate("El límite diario debe estar entre 1 y 96 snapshots.") };
+  }
+  return { ok: true, values: { durationDays, intervalHours, maxPerDay } };
+}

@@ -138,7 +138,7 @@ import { createRenderedSnippet } from "./views/snippet-highlight";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
 import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
 import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./views/time-format";
-import { describeSnapshotState } from "./views/snapshot-state";
+import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot-state";
 import { ensureOmnibarSection, omnibarIcon } from "./views/omnibar-sections";
 import { validatePageTitle } from "./store/page-title";
 import {
@@ -11856,26 +11856,18 @@ function showRevisionPreview(revId: string, revisions: PageRevision[]) {
 // configuración solo se muestran cuando están desactivados, así que la acción
 // de activar usa los valores visibles en ese momento.
 function readSnapshotFormValues(): { durationDays: number; intervalHours: number; maxPerDay: number } | null {
-  const durationDays = Math.trunc(Number(snapshotDurationDays.value));
-  const intervalHours = Math.trunc(Number(snapshotIntervalHours.value));
-  const maxPerDay = snapshotLimitEnabled.checked
-    ? Math.trunc(Number(snapshotMaxPerDay.value))
-    : 0;
-
-  if (!Number.isFinite(durationDays) || durationDays < 1 || durationDays > SNAPSHOT_MAX_DAYS) {
-    snapshotFormError.textContent = translate("La duración debe estar entre 1 y 30 días.");
+  const parsed = parseSnapshotFormValues({
+    durationDays: snapshotDurationDays.value,
+    intervalHours: snapshotIntervalHours.value,
+    maxPerDay: snapshotMaxPerDay.value,
+    limitEnabled: snapshotLimitEnabled.checked,
+    maxDays: SNAPSHOT_MAX_DAYS,
+  });
+  if (!parsed.ok) {
+    snapshotFormError.textContent = parsed.error;
     return null;
   }
-  if (!Number.isFinite(intervalHours) || intervalHours < 1 || intervalHours > 168) {
-    snapshotFormError.textContent = translate("El intervalo debe estar entre 1 y 168 horas.");
-    return null;
-  }
-  if (snapshotLimitEnabled.checked && (!Number.isFinite(maxPerDay) || maxPerDay < 1 || maxPerDay > 96)) {
-    snapshotFormError.textContent = translate("El límite diario debe estar entre 1 y 96 snapshots.");
-    return null;
-  }
-
-  return { durationDays, intervalHours, maxPerDay };
+  return parsed.values;
 }
 
 async function activateSnapshotsFromForm(): Promise<void> {
