@@ -139,6 +139,7 @@ import {
 import { createRenderedSnippet } from "./views/snippet-highlight";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
 import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
+import { formatDuration, formatSnapshotRemaining } from "./views/time-format";
 import {
   OCCLUSION_ZOOM_MAX,
   OCCLUSION_ZOOM_MIN,
@@ -11647,19 +11648,6 @@ let snapshotPollTimer: number | null = null;
 let snapshotBusy = false;
 
 /** Formatea una duración en milisegundos de forma legible y sin depender del reloj. */
-function formatSnapshotRemaining(ms: number): string {
-  const totalMinutes = Math.max(0, Math.ceil(ms / 60_000));
-  if (totalMinutes < 60) return `${totalMinutes} min`;
-  const totalHours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (totalHours < 48) {
-    return minutes > 0 ? `${totalHours} h ${minutes} min` : `${totalHours} h`;
-  }
-  const days = Math.floor(totalHours / 24);
-  const restHours = totalHours % 24;
-  return restHours > 0 ? `${days} d ${restHours} h` : `${days} d`;
-}
-
 function describeSnapshotState(state: SnapshotState | null): string {
   if (!state) return translate("Snapshots no disponibles fuera de la aplicación.");
   if (state.clockAnomaly) {
@@ -12144,14 +12132,6 @@ btnOpenSnapshotHistory.addEventListener("click", () => {
 });
 
 /* ==================== KANBAN BOARD VIEW ==================== */
-function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${hours}h ${minutes}m`;
-}
-
 completionProgress.addEventListener("animationend", () => {
   completionProgress.classList.remove("is-active");
 });
