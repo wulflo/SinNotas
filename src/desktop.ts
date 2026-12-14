@@ -138,6 +138,7 @@ import { createRenderedSnippet } from "./views/snippet-highlight";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
 import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
 import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./views/time-format";
+import { describeSnapshotState } from "./views/snapshot-state";
 import { validatePageTitle } from "./store/page-title";
 import {
   OCCLUSION_ZOOM_MAX,
@@ -11615,27 +11616,6 @@ let snapshotPollTimer: number | null = null;
 let snapshotBusy = false;
 
 /** Formatea una duración en milisegundos de forma legible y sin depender del reloj. */
-function describeSnapshotState(state: SnapshotState | null): string {
-  if (!state) return translate("Snapshots no disponibles fuera de la aplicación.");
-  if (state.clockAnomaly) {
-    return translate("Snapshots en pausa: el reloj del sistema retrocedió.");
-  }
-  if (state.enabled && !state.expired) {
-    const limit = state.maxPerDay > 0
-      ? `${translate("máx.")} ${state.maxPerDay} ${translate("al día")}`
-      : translate("sin límite diario");
-    return [
-      translate("Snapshots activos"),
-      `${translate("quedan")} ${formatSnapshotRemaining(state.remainingMs)}`,
-      `${translate("cada")} ${state.intervalHours} h`,
-      limit,
-    ].join(" · ");
-  }
-  if (state.expired) {
-    return translate("La ventana de snapshots expiró. Actívala de nuevo para seguir registrando versiones.");
-  }
-  return translate("Snapshots desactivados. Actívalos para registrar versiones automáticamente.");
-}
 
 function updateSnapshotUi(): void {
   const state = snapshotState;
