@@ -129,7 +129,8 @@ import {
   FLASHCARD_FILTER_VALUES,
   flashcardStateBucket,
   matchesFlashcardFilter,
-  normalizeFlashcardFilterTree,
+  persistFlashcardFilterTree,
+  readFlashcardFilterTree,
   removeFlashcardFilterNode,
   updateFlashcardFilterNode,
   type FlashcardFilterField,
@@ -137,6 +138,27 @@ import {
 } from "./views/flashcard-filters";
 import { createRenderedSnippet } from "./views/snippet-highlight";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
+import { renderReferenceBlocks, type ReferenceBlocksHost } from "./views/reference-blocks";
+import {
+  flashcardSearchHaystack,
+  formatFlashcardDate,
+  plainFlashcardPreview,
+} from "./views/flashcard-explorer-format";
+import {
+  MAX_REFERENCE_NOTES,
+  persistReferenceTitles,
+  readReferenceTitles,
+} from "./views/reference-slot-titles";
+import { createReferenceSlot, type ReferenceSlotHost } from "./views/reference-slots";
+import {
+  FLASHCARD_EXPLORER_COLUMNS,
+  clampFlashcardExplorerColumnWidth,
+  nextFlashcardExplorerSort,
+  normalizeFlashcardExplorerColumnWidths,
+  sortFlashcardExplorerCards,
+  updateFlashcardExplorerSelection,
+  type FlashcardExplorerColumnId,
+} from "./views/flashcard-explorer-state";
 import { TAG_RESULTS_LIMIT, TagSearchIndex, type TagMatch } from "./views/tag-search";
 import { createOutgoingLinkIcon, createPageIcon } from "./views/page-icon";
 import {
@@ -182,7 +204,6 @@ import { selectSidebarPages } from "./store/sidebar-selection";
 import {
   ContentSearchIndex,
   visibleBlockText,
-  fold,
   locateMatch,
   type ContentHit,
 } from "./store/content-search";
@@ -199,7 +220,6 @@ import {
 import { GraphView } from "./views/graph-view";
 import {
   FlashcardsManager,
-  parseIsoMs,
   type CardScheduleSnapshot,
   type FlashcardReviewOrder,
   type FlashcardPageStats,
@@ -304,7 +324,15 @@ import {
   saveWebAttachmentAt,
 } from "./services/web-attachments";
 import { installSeedImage } from "./services/seed-image";
-import { findMatchesInBlocks, type NoteMatch } from "./editor/note-search";
+import { findMatchesInBlocks, replaceMatchesInBlocks, type NoteMatch } from "./editor/note-search";
+import {
+  getCaretOffset,
+  getRenderedCaretOffset,
+  serializeEditorContent,
+  serializeEditorNode,
+  setCaretOffset,
+  setVisibleBlockContent,
+} from "./editor/content-editable";
 import {
   installNoteScrollNav,
   type NoteScrollNavController,
@@ -312,7 +340,6 @@ import {
 import {
   editMarkdownTableCell,
   editMarkdownTable,
-  escapeTableCell,
   findMarkdownTableRanges,
   type MarkdownTableModel,
   type TableEditAction,
@@ -1369,17 +1396,53 @@ function hasMountedModalExcept(overlay: HTMLElement | null): boolean {
   return modalOverlays.some((candidate) => candidate !== overlay && candidate.isConnected);
 }
 
+/** Pila de modales montados: el último es el superior. */
+const mountedModalStack: HTMLElement[] = [];
+
 function mountOverlay(overlay: HTMLElement | null): void {
   if (!overlay) return;
   if (!overlay.isConnected) document.body.appendChild(overlay);
   overlay.hidden = false;
+  if (!mountedModalStack.includes(overlay)) mountedModalStack.push(overlay);
 }
 
 function unmountOverlay(overlay: HTMLElement | null): void {
   if (!overlay) return;
   overlay.hidden = true;
   overlay.remove();
+  const index = mountedModalStack.indexOf(overlay);
+  if (index >= 0) mountedModalStack.splice(index, 1);
 }
+
+/**
+ * Atrapa Tab/Shift+Tab dentro del modal superior: sin esto el foco se escapaba
+ * a la página de detrás. En captura para adelantarse a otros manejadores.
+ */
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (event.key !== "Tab") return;
+    const overlay = mountedModalStack[mountedModalStack.length - 1];
+    if (!overlay) return;
+    const focusable = [
+      ...overlay.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+      ),
+    ].filter((element) => element.getClientRects().length > 0);
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !overlay.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !overlay.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+  },
+  true
+);
 
 /* ==================== MOVIMIENTO DE MENÚS ==================== */
 const MENU_CLOSE_MS = 150;
@@ -5978,87 +6041,6 @@ btnPdfToggleEditor?.addEventListener("click", () => {
 
 
 /* ==================== OUTLINER EDITOR ==================== */
-function isBlockElement(node: Node): boolean {
-  if (!(node instanceof HTMLElement) || !["DIV", "P"].includes(node.tagName)) return false;
-  // Los nodos atómicos de matemáticas/código se serializan con sus propios
-  // delimitadores; no deben añadir saltos de línea extra a su alrededor.
-  return node.dataset.mathSource === undefined && node.dataset.codeSource === undefined;
-}
-
-function serializeEditorNode(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent || "";
-  if (node instanceof HTMLElement) {
-    // Elementos de interfaz (por ejemplo la barra de acciones de una tabla) no
-    // forman parte del contenido Markdown.
-    if (node.dataset.editorUi !== undefined) return "";
-    // Nodos atómicos generados al renderizar: se reconstruye el Markdown exacto.
-    const mathSource = node.dataset.mathSource;
-    if (mathSource !== undefined) {
-      return node.dataset.mathDisplay === "true" ? `$$${mathSource}$$` : `$${mathSource}$`;
-    }
-    const codeSource = node.dataset.codeSource;
-    if (codeSource !== undefined) {
-      if (node.tagName === "CODE") return `\`${codeSource}\``;
-      const language = node.dataset.codeLanguage || "";
-      return `${"```"}${language}\n${codeSource}\n${"```"}`;
-    }
-  }
-  if (node instanceof HTMLElement && node.tagName === "STRONG") {
-    return `**${Array.from(node.childNodes).map(serializeEditorNode).join("")}**`;
-  }
-  if (node instanceof HTMLElement && node.tagName === "EM") {
-    return `*${Array.from(node.childNodes).map(serializeEditorNode).join("")}*`;
-  }
-  if (node instanceof HTMLElement && node.tagName === "U") {
-    return `<u>${Array.from(node.childNodes).map(serializeEditorNode).join("")}</u>`;
-  }
-  if (node instanceof HTMLElement && node.tagName === "MARK") {
-    return `==${Array.from(node.childNodes).map(serializeEditorNode).join("")}==`;
-  }
-  if (
-    node instanceof HTMLElement &&
-    node.classList.contains("wikilink-anchor") &&
-    node.dataset.wikilinkTitle
-  ) {
-    return `[[${node.dataset.wikilinkTitle}]]`;
-  }
-  if (node instanceof HTMLElement && node.tagName === "TABLE" && node.classList.contains("markdown-block-table")) {
-    const rows = Array.from(node.querySelectorAll("tr"));
-    return rows.map((row, rowIndex) => {
-      const cells = Array.from(row.querySelectorAll("th, td"));
-      const cellTexts = cells.map((cell) => escapeTableCell(serializeEditorNode(cell).trim()));
-      const line = `| ${cellTexts.join(" | ")} |`;
-      if (rowIndex === 0) {
-        const separator = cells
-          .map((cell) => {
-            const alignment = cell instanceof HTMLElement ? cell.dataset.align : "";
-            if (alignment === "center") return ":---:";
-            if (alignment === "right") return "---:";
-            if (alignment === "left") return ":---";
-            return "---";
-          })
-          .join(" | ");
-        return `${line}\n| ${separator} |`;
-      }
-      return line;
-    }).join("\n");
-  }
-  if (node instanceof HTMLElement && node.classList.contains("query-result-container")) {
-    const queryText = node.dataset.query || "";
-    return `{{query ${queryText}}}`;
-  }
-  if (node instanceof HTMLBRElement) return "\n";
-
-  return Array.from(node.childNodes).map((child, index) => {
-    const separator = index > 0 && isBlockElement(child) ? "\n" : "";
-    return separator + serializeEditorNode(child);
-  }).join("");
-}
-
-function serializeEditorContent(editor: HTMLElement): string {
-  return serializeEditorNode(editor);
-}
-
 const IMAGE_EXTENSION_PATTERN = /\.(?:png|jpe?g|webp|svg|gif|bmp)$/i;
 const MAX_REMOTE_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_MIME_EXTENSIONS: Record<string, string> = {
@@ -7354,161 +7336,6 @@ function openQueryStarter(blockId: string, token: string): void {
   updateQueryAutocomplete(editor, blockId);
   // El chip es una acción gráfica: el foco pasa al buscador del menú.
   queryAutocompleteSearch?.focus();
-}
-
-function getCaretOffset(element: HTMLElement): number {
-  let offset = 0;
-  const sel = window.getSelection();
-  if (sel && sel.rangeCount > 0) {
-    const range = sel.getRangeAt(0);
-    const preCaretRange = range.cloneRange();
-    preCaretRange.selectNodeContents(element);
-    preCaretRange.setEnd(range.endContainer, range.endOffset);
-    offset = serializeEditorNode(preCaretRange.cloneContents()).length;
-  }
-  return offset;
-}
-
-function getRenderedCaretOffset(element: HTMLElement): number {
-  const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0) return getCaretOffset(element);
-  const range = selection.getRangeAt(0);
-  const endpoint = range.endContainer;
-  if (!element.contains(endpoint) && endpoint !== element) return getCaretOffset(element);
-
-  let offset = 0;
-  let found = false;
-  const visit = (node: Node): void => {
-    if (found) return;
-    if (node === endpoint) {
-      if (node.nodeType === Node.TEXT_NODE) {
-        offset += Math.min(range.endOffset, node.textContent?.length || 0);
-      } else {
-        for (let index = 0; index < Math.min(range.endOffset, node.childNodes.length); index += 1) {
-          offset += serializeEditorNode(node.childNodes[index]).length;
-        }
-      }
-      found = true;
-      return;
-    }
-    if (node.nodeType === Node.TEXT_NODE) {
-      offset += node.textContent?.length || 0;
-      return;
-    }
-    if (
-      node instanceof HTMLElement &&
-      (node.dataset.mathSource !== undefined || node.dataset.codeSource !== undefined)
-    ) {
-      offset += serializeEditorNode(node).length;
-      return;
-    }
-    if (node instanceof HTMLElement && node.classList.contains("wikilink-anchor")) {
-      offset += serializeEditorNode(node).length;
-      return;
-    }
-    if (node instanceof HTMLBRElement) {
-      offset += serializeEditorNode(node).length;
-      return;
-    }
-
-    const delimiters = node instanceof HTMLElement
-      ? node.tagName === "STRONG" ? ["**", "**"]
-        : node.tagName === "EM" ? ["*", "*"]
-          : node.tagName === "U" ? ["<u>", "</u>"]
-            : node.tagName === "MARK" ? ["==", "=="]
-              : null
-      : null;
-    if (delimiters) offset += delimiters[0].length;
-    for (const child of Array.from(node.childNodes)) {
-      visit(child);
-      if (found) return;
-    }
-    if (delimiters) offset += delimiters[1].length;
-  };
-  visit(element);
-  return found ? offset : getCaretOffset(element);
-}
-
-function setCaretOffset(element: HTMLElement, offset: number) {
-  const sel = window.getSelection();
-  if (!sel) return;
-
-  const range = document.createRange();
-  let current = 0;
-  let found = false;
-
-  function traverse(node: Node) {
-    if (found) return;
-    if (node.nodeType === Node.TEXT_NODE) {
-      const len = (node.textContent || "").length;
-      if (current + len >= offset) {
-        range.setStart(node, Math.min(offset - current, len));
-        range.collapse(true);
-        found = true;
-        return;
-      }
-      current += len;
-    } else if (
-      node instanceof HTMLElement &&
-      (node.dataset.mathSource !== undefined || node.dataset.codeSource !== undefined)
-    ) {
-      const atomicLength = serializeEditorNode(node).length;
-      if (offset <= current + atomicLength) {
-        if (offset - current > atomicLength / 2) range.setStartAfter(node);
-        else range.setStartBefore(node);
-        range.collapse(true);
-        found = true;
-        return;
-      }
-      current += atomicLength;
-    } else if (node instanceof HTMLElement && node.classList.contains("wikilink-anchor")) {
-      const linkLength = serializeEditorNode(node).length;
-      if (offset <= current + linkLength) {
-        if (offset - current > linkLength / 2) range.setStartAfter(node);
-        else range.setStartBefore(node);
-        range.collapse(true);
-        found = true;
-        return;
-      }
-      current += linkLength;
-    } else if (node instanceof HTMLImageElement && node.dataset.markdownSource) {
-      const imageLength = serializeEditorNode(node).length;
-      if (offset <= current + imageLength) {
-        range.setStartBefore(node);
-        range.collapse(true);
-        found = true;
-        return;
-      }
-      current += imageLength;
-    } else if (node instanceof HTMLBRElement) {
-      if (offset <= current + 1) {
-        range.setStartBefore(node);
-        range.collapse(true);
-        found = true;
-        return;
-      }
-      current += 1;
-    } else {
-      for (let i = 0; i < node.childNodes.length; i++) {
-        traverse(node.childNodes[i]);
-      }
-    }
-  }
-
-  traverse(element);
-  if (!found) {
-    range.selectNodeContents(element);
-    range.collapse(false);
-  }
-
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-function setVisibleBlockContent(node: BlockNode, text: string): void {
-  const { properties } = splitBlockProperties(node.content);
-  const { prefix } = splitTaskPrefix(splitBlockProperties(node.content).text);
-  node.content = `${prefix}${text}${properties.length ? `\n${properties.join("\n")}` : ""}`;
 }
 
 function ensureBlockCreatedAt(node: BlockNode): void {
@@ -14918,42 +14745,15 @@ let flashcardExplorerProgressRenderTimer: number | null = null;
 
 /* Columnas de la tabla del explorador: una tarjeta por fila, anchos
    arrastrables y orden por clic en la cabecera (sin selector aparte). */
-type FlashcardExplorerColumnId = "card" | "page" | "type" | "state" | "due" | "last" | "created";
-interface FlashcardExplorerColumn {
-  id: FlashcardExplorerColumnId;
-  label: string;
-  minWidth: number;
-  defaultWidth: number;
-}
-const FLASHCARD_EXPLORER_COLUMNS: FlashcardExplorerColumn[] = [
-  { id: "card", label: "Tarjeta", minWidth: 120, defaultWidth: 260 },
-  { id: "page", label: "Nota", minWidth: 80, defaultWidth: 120 },
-  { id: "type", label: "Tipo", minWidth: 60, defaultWidth: 70 },
-  { id: "state", label: "Estado", minWidth: 80, defaultWidth: 96 },
-  { id: "due", label: "Próximo repaso", minWidth: 90, defaultWidth: 116 },
-  { id: "last", label: "Último repaso", minWidth: 90, defaultWidth: 116 },
-  { id: "created", label: "Creada", minWidth: 90, defaultWidth: 100 },
-];
-
 function readExplorerColumnWidths(): Record<FlashcardExplorerColumnId, number> {
-  const widths = Object.fromEntries(
-    FLASHCARD_EXPLORER_COLUMNS.map((column) => [column.id, column.defaultWidth])
-  ) as Record<FlashcardExplorerColumnId, number>;
   try {
-    const stored: unknown = JSON.parse(
-      localStorage.getItem(FLASHCARD_EXPLORER_WIDTHS_STORAGE_KEY) || "null"
+    return normalizeFlashcardExplorerColumnWidths(
+      JSON.parse(localStorage.getItem(FLASHCARD_EXPLORER_WIDTHS_STORAGE_KEY) || "null")
     );
-    if (!stored || typeof stored !== "object") return widths;
-    for (const column of FLASHCARD_EXPLORER_COLUMNS) {
-      const value = (stored as Record<string, unknown>)[column.id];
-      if (typeof value === "number" && Number.isFinite(value)) {
-        widths[column.id] = Math.max(column.minWidth, Math.min(600, Math.round(value)));
-      }
-    }
   } catch {
     // Sin almacenamiento válido se usan los anchos por defecto.
+    return normalizeFlashcardExplorerColumnWidths(null);
   }
-  return widths;
 }
 
 const flashcardExplorerColumnWidths = readExplorerColumnWidths();
@@ -14970,11 +14770,7 @@ function setFlashcardExplorerColumnWidth(
   width: number,
   persist = false
 ): void {
-  const column = FLASHCARD_EXPLORER_COLUMNS.find((entry) => entry.id === id);
-  if (!column) return;
-  flashcardExplorerColumnWidths[id] = Math.round(
-    Math.max(column.minWidth, Math.min(600, width))
-  );
+  flashcardExplorerColumnWidths[id] = clampFlashcardExplorerColumnWidth(id, width);
   applyFlashcardExplorerColumnWidths();
   flashcardExplorerScrollbar.update();
   if (persist) {
@@ -15035,6 +14831,7 @@ const flashcardExplorerVirtual = new VirtualList<Flashcard>({
 const flashcardExplorerScrollbar = installHorizontalScrollbar({
   scroller: flashcardExplorerPane,
   host: flashcardExplorerPane.parentElement ?? flashcardExplorerPane,
+  label: translate("Desplazamiento horizontal"),
 });
 const allPagesTableContainer = document.getElementById("all-pages-table-container");
 const allPagesViewPanel = document.getElementById("view-all-pages");
@@ -15043,6 +14840,7 @@ if (allPagesTableContainer && allPagesViewPanel) {
     scroller: allPagesTableContainer,
     host: allPagesViewPanel,
     placement: "below",
+    label: translate("Desplazamiento horizontal"),
   });
 }
 
@@ -15056,18 +14854,7 @@ const flashcardFiltersPanel = document.getElementById(
 const flashcardFilterTreeHost = document.getElementById("flashcard-filter-tree") as HTMLDivElement;
 const flashcardFilterCount = document.getElementById("flashcard-filter-count") as HTMLSpanElement;
 
-const FLASHCARD_FILTER_STORAGE_KEY = "sinnotas-flashcard-filter-tree";
-
-function readFlashcardFilterTree(): FlashcardFilterNode {
-  try {
-    const raw = localStorage.getItem(FLASHCARD_FILTER_STORAGE_KEY);
-    return normalizeFlashcardFilterTree(raw ? JSON.parse(raw) : null);
-  } catch {
-    return emptyFlashcardFilterGroup();
-  }
-}
-
-let flashcardFilterTree = readFlashcardFilterTree();
+let flashcardFilterTree = readFlashcardFilterTree(localStorage);
 
 const FILTER_FIELD_LABELS: Record<FlashcardFilterField, string> = {
   state: "Estado",
@@ -15107,11 +14894,7 @@ function updateFlashcardFilterChrome(): void {
 
 function commitFlashcardFilter(tree: FlashcardFilterNode): void {
   flashcardFilterTree = tree;
-  try {
-    localStorage.setItem(FLASHCARD_FILTER_STORAGE_KEY, JSON.stringify(tree));
-  } catch {
-    // Sin almacenamiento el filtro sigue activo en la sesión.
-  }
+  persistFlashcardFilterTree(localStorage, tree);
   renderFlashcardFilterEditor();
   updateFlashcardFilterChrome();
   flashcardExplorerPage = 1;
@@ -16262,14 +16045,6 @@ flashcardExplorerNext.addEventListener("click", () => {
   renderFlashcardExplorer();
 });
 
-function formatFlashcardDate(value?: string): string {
-  if (!value) return "Sin registro";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Fecha no válida"
-    : new Intl.DateTimeFormat(currentLanguage(), { dateStyle: "medium", timeStyle: "short" }).format(date);
-}
-
 /** Tope y paso del zoom del repaso de oclusiones (1×: tamaño normal). */
 const OCCLUSION_ZOOM_MIN = 1;
 const OCCLUSION_ZOOM_MAX = 4;
@@ -16443,47 +16218,6 @@ function createImageOcclusionPreview(card: Flashcard, revealed: boolean): HTMLDi
   return viewport;
 }
 
-/** Valor comparable de una tarjeta para la columna indicada. */
-function flashcardExplorerSortValue(
-  card: Flashcard,
-  column: FlashcardExplorerColumnId
-): number | string {
-  switch (column) {
-    case "card":
-      return plainFlashcardPreview(card).toLocaleLowerCase();
-    case "page":
-      return card.pageTitle.toLocaleLowerCase();
-    case "type":
-      return card.cardType;
-    case "state":
-      return ["learning", "new", "young", "mature", "suspended"].indexOf(flashcardStateBucket(card));
-    case "due":
-      return card.dueMs ?? (card.dueDate ? parseIsoMs(card.dueDate) : Number.POSITIVE_INFINITY);
-    case "last":
-      return card.lastReviewedMs
-        ?? (card.fsrs.lastReviewDate ? parseIsoMs(card.fsrs.lastReviewDate) : Number.POSITIVE_INFINITY);
-    case "created": {
-      const time = card.createdAt ? parseIsoMs(card.createdAt) : Number.NaN;
-      return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
-    }
-  }
-}
-
-/** Orden actual del explorador, estable ante empates por nota e id. */
-function compareFlashcardExplorerCards(left: Flashcard, right: Flashcard): number {
-  const leftValue = flashcardExplorerSortValue(left, flashcardExplorerSort.column);
-  const rightValue = flashcardExplorerSortValue(right, flashcardExplorerSort.column);
-  const compare =
-    typeof leftValue === "number" && typeof rightValue === "number"
-      ? leftValue - rightValue
-      : String(leftValue).localeCompare(String(rightValue));
-  const tie =
-    compare ||
-    left.pageTitle.localeCompare(right.pageTitle) ||
-    left.id.localeCompare(right.id);
-  return flashcardExplorerSort.direction === "desc" ? -tie : tie;
-}
-
 /** Abre la nota de una tarjeta del explorador y enfoca su bullet. */
 async function openFlashcardBlock(card: Flashcard): Promise<void> {
   const page = vault.getPageByTitle(card.pageTitle);
@@ -16527,13 +16261,6 @@ let explorerCardsById = new Map<string, Flashcard>();
 let explorerContextMenu: HTMLDivElement | null = null;
 
 /** Texto plano de la tarjeta para la fila (una línea, sin HTML). */
-function plainFlashcardPreview(card: Flashcard): string {
-  if (card.cardType === "image-occlusion") return translate("Imagen");
-  const holder = document.createElement("div");
-  holder.innerHTML = sanitizeHtml(card.question);
-  return (holder.textContent || "").replace(/\s+/g, " ").trim() || translate("Sin contenido");
-}
-
 function flashcardTypeLabel(card: Flashcard): string {
   return card.cardType === "image-occlusion"
     ? translate("Imagen")
@@ -16641,24 +16368,15 @@ function selectExplorerCard(
   card: Flashcard,
   event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">
 ): void {
-  if (event.shiftKey && explorerSelectionAnchorId) {
-    const from = explorerVisibleCardIds.indexOf(explorerSelectionAnchorId);
-    const to = explorerVisibleCardIds.indexOf(card.id);
-    if (from >= 0 && to >= 0) {
-      explorerSelectedCardIds.clear();
-      explorerVisibleCardIds
-        .slice(Math.min(from, to), Math.max(from, to) + 1)
-        .forEach((id) => explorerSelectedCardIds.add(id));
-    }
-  } else if (event.ctrlKey || event.metaKey) {
-    if (explorerSelectedCardIds.has(card.id)) explorerSelectedCardIds.delete(card.id);
-    else explorerSelectedCardIds.add(card.id);
-    explorerSelectionAnchorId = card.id;
-  } else {
-    explorerSelectedCardIds.clear();
-    explorerSelectedCardIds.add(card.id);
-    explorerSelectionAnchorId = card.id;
-  }
+  const selection = updateFlashcardExplorerSelection(
+    { ids: explorerSelectedCardIds, anchor: explorerSelectionAnchorId },
+    explorerVisibleCardIds,
+    card.id,
+    event
+  );
+  explorerSelectedCardIds.clear();
+  selection.ids.forEach((id) => explorerSelectedCardIds.add(id));
+  explorerSelectionAnchorId = selection.anchor;
   refreshExplorerSelection();
 }
 
@@ -16890,13 +16608,7 @@ function renderFlashcardExplorerHead(): void {
     button.dataset.direction = active ? flashcardExplorerSort.direction : "none";
     button.textContent = translate(column.label);
     button.addEventListener("click", () => {
-      flashcardExplorerSort = {
-        column: column.id,
-        direction:
-          flashcardExplorerSort.column === column.id && flashcardExplorerSort.direction === "asc"
-            ? "desc"
-            : "asc",
-      };
+      flashcardExplorerSort = nextFlashcardExplorerSort(flashcardExplorerSort, column.id);
       persistFlashcardExplorerSort();
       renderFlashcardExplorerHead();
       flashcardExplorerPage = 1;
@@ -16955,13 +16667,6 @@ flashcardExplorerHead.addEventListener("pointerdown", (event) => {
 applyFlashcardExplorerColumnWidths();
 renderFlashcardExplorerHead();
 
-function flashcardSearchHaystack(card: Flashcard): string {
-  if (card.searchText) return card.searchText;
-  return normalizeDeckSearchText(
-    `${card.pageTitle} ${card.question} ${card.answer}`.replace(/<[^>]*>/g, " ")
-  );
-}
-
 function renderFlashcardExplorer(): void {
   if (!flashcardExplorerActive) return;
 
@@ -16990,7 +16695,7 @@ function renderFlashcardExplorer(): void {
 
   // Un solo comparador por render: evita ~200.000 Date.parse por cambio de
   // orden con 15.000 tarjetas.
-  const ordered = [...filtered].sort(compareFlashcardExplorerCards);
+  const ordered = sortFlashcardExplorerCards(filtered, flashcardExplorerSort, plainFlashcardPreview);
 
   const total = ordered.length;
   const totalPages = Math.max(1, Math.ceil(total / FLASHCARD_EXPLORER_PAGE_SIZE));
@@ -19160,29 +18865,13 @@ function replaceNoteFind(all: boolean): void {
       : [];
   if (targets.length === 0) return;
 
-  const byBlock = new Map<string, NoteMatch[]>();
-  for (const match of targets) {
-    const list = byBlock.get(match.blockId) ?? [];
-    list.push(match);
-    byBlock.set(match.blockId, list);
-  }
-
-  let replaced = 0;
-  for (const [blockId, list] of byBlock) {
-    const location = findNodeLocation(currentPage.blocks, blockId);
-    if (!location) continue;
-    const node = location.parentList[location.index];
-    const { text, properties } = splitBlockProperties(node.content);
-    let next = text;
-    // De atrás hacia delante: los offsets anteriores no se desplazan.
-    for (const match of [...list].sort((left, right) => right.start - left.start)) {
-      if (match.end > next.length) continue;
-      next = `${next.slice(0, match.start)}${replacement}${next.slice(match.end)}`;
-      replaced += 1;
-    }
-    node.content = properties.length > 0 ? `${next}\n${properties.join("\n")}` : next;
-  }
+  const { blocks, replaced } = replaceMatchesInBlocks(
+    currentPage.blocks,
+    targets,
+    replacement
+  );
   if (replaced === 0) return;
+  currentPage.blocks = blocks;
 
   void vault
     .savePage(currentPage)
@@ -19333,48 +19022,17 @@ const SPLIT_VIEW_FLAG_KEY = "sinnotas-split-view";
 const SPLIT_REFERENCE_KEY = "sinnotas-split-reference-page";
 const SPLIT_REFERENCE_LIST_KEY = "sinnotas-split-reference-pages";
 const SPLIT_OPEN_KEY = "sinnotas-split-open";
-const MAX_REFERENCE_NOTES = 2;
-/** Resultados montados por tanda en el buscador de notas de referencia. */
-const REFERENCE_RESULTS_CHUNK = 20;
 
 /** Flag de emergencia: `localStorage["sinnotas-split-view"] = "false"` lo oculta. */
 function splitViewEnabled(): boolean {
   return localStorage.getItem(SPLIT_VIEW_FLAG_KEY) !== "false";
 }
 
-function readReferenceNoteTitles(): string[] {
-  const normalize = (values: unknown[]): string[] => {
-    const seen = new Set<string>();
-    const titles: string[] = [];
-    for (const value of values) {
-      if (typeof value !== "string") continue;
-      const title = value.trim();
-      if (!title || seen.has(title) || titles.length >= MAX_REFERENCE_NOTES) continue;
-      seen.add(title);
-      titles.push(title);
-    }
-    return titles;
-  };
-
-  try {
-    const raw = localStorage.getItem(SPLIT_REFERENCE_LIST_KEY);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const titles = normalize(parsed);
-        return titles.length > 0 ? titles : [""];
-      }
-    }
-    // Migración desde la clave antigua de una sola nota de referencia.
-    const legacy = localStorage.getItem(SPLIT_REFERENCE_KEY)?.trim();
-    if (legacy) return [legacy];
-  } catch {
-    // Un localStorage corrupto no debe impedir abrir el panel.
-  }
-  return [""];
-}
-
-let referenceNoteTitles: string[] = readReferenceNoteTitles();
+let referenceNoteTitles: string[] = readReferenceTitles(
+  localStorage,
+  SPLIT_REFERENCE_LIST_KEY,
+  SPLIT_REFERENCE_KEY
+);
 
 /* Ancho ajustable del panel de referencias, igual que la sidebar izquierda. */
 const referencePaneResizer = document.getElementById(
@@ -19472,222 +19130,40 @@ referencePaneResizer?.addEventListener("keydown", (event) => {
   }
 });
 
-function persistReferenceNoteTitles(): void {
-  const titles = referenceNoteTitles
-    .map((title) => title.trim())
-    .filter((title, index, all) => Boolean(title) && all.indexOf(title) === index)
-    .slice(0, MAX_REFERENCE_NOTES);
-  try {
-    localStorage.setItem(SPLIT_REFERENCE_LIST_KEY, JSON.stringify(titles));
-    localStorage.removeItem(SPLIT_REFERENCE_KEY);
-  } catch {
-    // La selección sigue funcionando durante la sesión.
-  }
-}
+const referenceBlocksHost: ReferenceBlocksHost = {
+  translate,
+  scheduleSave: (page) => vault.scheduleSavePage(page),
+  save: (page) => vault.savePage(page),
+  flushSaves: () => vault.flushPendingSaves(),
+  renderSlots: () => renderReferenceSlots(),
+};
 
-/** Pinta una nota como texto enriquecido; doble clic (o Enter) edita el bloque. */
-function renderReferenceBlocks(
-  nodes: BlockNode[],
-  container: HTMLElement,
-  page: PageData,
-  depth = 0
-): void {
-  nodes.forEach((node) => {
-    const wrapper = document.createElement("div");
-    wrapper.className = "reference-block";
-    wrapper.style.setProperty("--reference-depth", String(Math.min(depth, 12)));
-
-    if (node.type === "image") {
-      const image = document.createElement("div");
-      image.className = "reference-block-image";
-      image.textContent = `🖼 ${node.imageAlt?.trim() || "Imagen"}`;
-      wrapper.appendChild(image);
-    } else {
-      const content = document.createElement("div");
-      content.className = "reference-block-content markdown-rendered";
-      content.dataset.blockId = node.id;
-      content.dataset.placeholder = translate("Escribe algo...");
-      paintReferenceBlock(content, node);
-      content.tabIndex = 0;
-      content.setAttribute("role", "button");
-      content.setAttribute("aria-label", translate("Editar bloque de referencia"));
-      content.title = translate("Doble clic para editar");
-      content.addEventListener("click", () => mountReferenceBlockEditor(content, node, page));
-      content.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== "F2") return;
-        if (content.dataset.editing === "true") return;
-        event.preventDefault();
-        mountReferenceBlockEditor(content, node, page);
-      });
-      wrapper.appendChild(content);
-    }
-
-    if (node.children.length > 0) {
-      const children = document.createElement("div");
-      children.className = "reference-children";
-      renderReferenceBlocks(node.children, children, page, depth + 1);
-      if (children.childElementCount > 0) wrapper.appendChild(children);
-    }
-
-    if (wrapper.childElementCount > 0) container.appendChild(wrapper);
-  });
-}
-
-/** Cursor pendiente tras una operación estructural en una referencia. */
-let referenceCursor: { pageId: string; blockId: string; offset: number } | null = null;
-
-/** Elemento editable de un bloque de referencia (por id estable). */
-function referenceBlockElement(blockId: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(
-    `.reference-block-content[data-block-id="${CSS.escape(blockId)}"]`
-  );
-}
-
-/** Vista formateada y saneada del bloque (fuera de edición). */
-function paintReferenceBlock(content: HTMLElement, node: BlockNode): void {
-  content.innerHTML = sanitizeHtml(
-    renderMarkdownToHtml(splitBlockProperties(node.content).text)
-  );
-}
-
-/**
- * Convierte un bloque de referencia en editor de texto con el mismo modelo que
- * la nota en foco: Markdown crudo mientras se edita, guardado por la ruta del
- * vault y operaciones de árbol compartidas (Enter, Tab, Backspace).
- */
-function mountReferenceBlockEditor(
-  content: HTMLElement,
-  node: BlockNode,
-  page: PageData,
-  offset?: number
-): void {
-  if (content.dataset.editing === "true") return;
-  content.dataset.editing = "true";
-  content.contentEditable = "true";
-  content.spellcheck = false;
-  content.setAttribute("role", "textbox");
-  content.setAttribute("aria-multiline", "true");
-  content.textContent = splitBlockProperties(node.content).text;
-  content.focus();
-  setCaretOffset(content, offset ?? content.textContent.length);
-
-  const controller = new AbortController();
-  const { signal } = controller;
-  content.addEventListener(
-    "input",
-    () => {
-      setVisibleBlockContent(node, serializeEditorContent(content));
-      vault.scheduleSavePage(page);
-    },
-    { signal }
-  );
-  content.addEventListener(
-    "paste",
-    (event) => {
-      event.preventDefault();
-      const text = event.clipboardData?.getData("text/plain") ?? "";
-      document.execCommand("insertText", false, text);
-    },
-    { signal }
-  );
-  content.addEventListener(
-    "keydown",
-    (event) => handleReferenceBlockKeyDown(event, page, node, content),
-    { signal }
-  );
-  content.addEventListener(
-    "blur",
-    () => {
-      controller.abort();
-      content.dataset.editing = "false";
-      content.contentEditable = "false";
-      content.setAttribute("role", "button");
-      void vault.flushPendingSaves();
-      paintReferenceBlock(content, node);
-    },
-    { signal }
-  );
-}
-
-/** Restaura foco y cursor tras reconstruir las ranuras. */
-function focusReferenceBlock(page: PageData, blockId: string, offset: number): void {
-  referenceCursor = { pageId: page.id, blockId, offset };
-  requestAnimationFrame(() => {
-    const cursor = referenceCursor;
-    if (!cursor || cursor.blockId !== blockId) return;
-    referenceCursor = null;
-    const element = referenceBlockElement(blockId);
-    const location = findNodeLocation(page.blocks, blockId);
-    if (!element || !location) return;
-    mountReferenceBlockEditor(element, location.parentList[location.index], page, offset);
-  });
-}
-
-/** Enter/Tab/Backspace con las mismas operaciones de árbol del editor. */
-function handleReferenceBlockKeyDown(
-  event: KeyboardEvent,
-  page: PageData,
-  node: BlockNode,
-  editor: HTMLElement
-): void {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    const result = splitBlock(page.blocks, node.id, getCaretOffset(editor));
-    if (!result) return;
-    page.blocks = result.newTree;
-    void vault.savePage(page);
-    renderReferenceSlots();
-    focusReferenceBlock(page, result.newBlockId, 0);
-    return;
-  }
-  if (event.key === "Tab") {
-    event.preventDefault();
-    const offset = getCaretOffset(editor);
-    const tree = event.shiftKey
-      ? outdentBlock(page.blocks, node.id)
-      : indentBlock(page.blocks, node.id);
-    if (!tree) return;
-    page.blocks = tree;
-    void vault.savePage(page);
-    renderReferenceSlots();
-    focusReferenceBlock(page, node.id, offset);
-    return;
-  }
-  if (event.key === "Backspace" && getCaretOffset(editor) === 0) {
-    event.preventDefault();
-    const result = deleteOrMergeBlock(page.blocks, node.id);
-    if (!result) return;
-    page.blocks = result.newTree;
-    void vault.savePage(page);
-    renderReferenceSlots();
-    if (result.targetFocusId) {
-      focusReferenceBlock(page, result.targetFocusId, result.cursorOffset);
-    }
-  }
-}
-
-function referencePageChoices(): PageData[] {
-  return vault
-    .getPages()
-    .filter((page) => page.title !== currentPage.title)
-    .slice()
-    .sort((a, b) =>
-      pageDisplayTitle(a).localeCompare(pageDisplayTitle(b), currentLanguage(), {
-        numeric: true,
-        sensitivity: "base",
-      })
+const referenceSlotHost: ReferenceSlotHost = {
+  translate,
+  getPages: () => vault.getPages(),
+  getPageByTitle: (title) => vault.getPageByTitle(title),
+  displayTitle: pageDisplayTitle,
+  language: currentLanguage,
+  excludeTitle: () => currentPage.title,
+  ensurePageLoaded: (page) => vault.ensurePageLoaded(page),
+  renderBlocks: (container, page) =>
+    renderReferenceBlocks(page.blocks, container, page, referenceBlocksHost),
+  currentTitleAt: (index) => referenceNoteTitles[index],
+  isPaneVisible: () => referencePane !== null && !referencePane.hidden,
+  onRemove: (index) => {
+    referenceNoteTitles.splice(index, 1);
+    if (referenceNoteTitles.length === 0) referenceNoteTitles = [""];
+    persistReferenceTitles(
+      localStorage,
+      SPLIT_REFERENCE_LIST_KEY,
+      SPLIT_REFERENCE_KEY,
+      referenceNoteTitles
     );
-}
-
-function referencePageMatches(query: string): PageData[] {
-  const tokens = fold(query).split(/\s+/).filter(Boolean);
-  const pages = referencePageChoices();
-  if (tokens.length === 0) return pages;
-  return pages.filter((page) => {
-    const haystack = fold(`${pageDisplayTitle(page)}\u0000${page.title}\u0000${page.path}`);
-    return tokens.every((token) => haystack.includes(token));
-  });
-}
+    renderReferenceSlots();
+  },
+  onSelect: (index, title) => selectReferenceNote(index, title),
+  onReload: () => renderReferenceSlots(),
+};
 
 function updateReferencePaneChrome(): void {
   if (referencePaneCount) {
@@ -19703,249 +19179,20 @@ function updateReferencePaneChrome(): void {
 function selectReferenceNote(index: number, title: string): void {
   if (index < 0 || index >= referenceNoteTitles.length) return;
   referenceNoteTitles[index] = title;
-  persistReferenceNoteTitles();
+  persistReferenceTitles(
+    localStorage,
+    SPLIT_REFERENCE_LIST_KEY,
+    SPLIT_REFERENCE_KEY,
+    referenceNoteTitles
+  );
   renderReferenceSlots();
-}
-
-/** Crea el buscador de una ranura de referencia con resultados filtrados. */
-function createReferenceNotePicker(
-  index: number,
-  selectedTitle: string,
-  actions: HTMLElement[] = []
-): HTMLElement {
-  const picker = document.createElement("div");
-  picker.className = "reference-note-picker";
-
-  // El valor guardado es el título interno; en el buscador mostramos el mismo
-  // título legible que aparece en la lista (p. ej. la fecha de un diario).
-  const selectedPage = selectedTitle ? vault.getPageByTitle(selectedTitle) : null;
-  const selectedDisplayTitle = selectedPage
-    ? pageDisplayTitle(selectedPage)
-    : selectedTitle;
-
-  const search = document.createElement("div");
-  search.className = "reference-note-search";
-
-  const icon = document.createElement("span");
-  icon.className = "reference-note-search-icon";
-  icon.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
-
-  const input = document.createElement("input");
-  input.type = "search";
-  input.className = "reference-note-search-input";
-  input.placeholder = translate("Buscar nota de referencia…");
-  input.setAttribute("aria-label", translate("Buscar nota de referencia"));
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  input.value = selectedDisplayTitle;
-  if (selectedDisplayTitle) input.title = selectedDisplayTitle;
-
-  const results = document.createElement("div");
-  results.className = "reference-note-results";
-  results.setAttribute("role", "listbox");
-  results.hidden = true;
-
-  // La ranura recorta su contenido: limitar la altura de la lista al espacio
-  // real evita que las últimas opciones queden fuera de la vista.
-  const fitResultsToSlot = (): void => {
-    const slot = picker.closest(".reference-slot");
-    const top = results.getBoundingClientRect().top;
-    const bottom = slot ? slot.getBoundingClientRect().bottom : window.innerHeight;
-    const available = bottom - top - 8;
-    results.style.maxHeight = `${Math.max(72, Math.min(230, available))}px`;
-  };
-
-  let activeChoices: PageData[] = [];
-
-  const hideResults = (): void => {
-    results.hidden = true;
-    results.replaceChildren();
-  };
-
-  const choose = (title: string): void => {
-    hideResults();
-    const page = vault.getPageByTitle(title);
-    const displayTitle = page ? pageDisplayTitle(page) : title;
-    input.value = displayTitle;
-    input.title = displayTitle;
-    selectReferenceNote(index, title);
-  };
-
-  const renderResults = (query: string): void => {
-    activeChoices = referencePageMatches(query);
-    results.replaceChildren();
-    if (activeChoices.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "reference-note-results-empty";
-      empty.textContent = translate("No hay notas coincidentes.");
-      results.appendChild(empty);
-      results.hidden = false;
-      fitResultsToSlot();
-      return;
-    }
-
-    // Solo se monta un trozo de la lista: con vaults grandes crear un botón
-    // por nota congelaba la interfaz al enfocar el buscador.
-    const createOption = (page: PageData): HTMLButtonElement => {
-      const option = document.createElement("button");
-      option.type = "button";
-      option.className = "reference-note-option";
-      option.setAttribute("role", "option");
-      option.setAttribute("aria-selected", String(page.title === selectedTitle));
-      const label = document.createElement("span");
-      label.className = "reference-note-option-title";
-      label.textContent = pageDisplayTitle(page);
-      const meta = document.createElement("span");
-      meta.className = "reference-note-option-meta";
-      meta.textContent = page.isJournal ? translate("Diario") : translate("Página");
-      option.append(label, meta);
-      // `pointerdown` evita que el blur del input cierre la lista antes del clic.
-      option.addEventListener("pointerdown", (event) => {
-        event.preventDefault();
-        choose(page.title);
-      });
-      return option;
-    };
-
-    let shown = 0;
-    const appendChunk = (): void => {
-      const more = results.querySelector<HTMLButtonElement>(".reference-note-more");
-      if (more) more.remove();
-      const chunk = activeChoices.slice(shown, shown + REFERENCE_RESULTS_CHUNK);
-      chunk.forEach((page) => results.appendChild(createOption(page)));
-      shown += chunk.length;
-      if (shown < activeChoices.length) {
-        const moreButton = document.createElement("button");
-        moreButton.type = "button";
-        moreButton.className = "reference-note-more";
-        moreButton.textContent = translate("Mostrar más") +
-          ` (${activeChoices.length - shown})`;
-        moreButton.addEventListener("pointerdown", (event) => event.preventDefault());
-        moreButton.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          appendChunk();
-          fitResultsToSlot();
-        });
-        results.appendChild(moreButton);
-      }
-    };
-    appendChunk();
-    results.hidden = false;
-    fitResultsToSlot();
-  };
-
-  let searchDebounce: number | null = null;
-  input.addEventListener("focus", () => {
-    if (selectedDisplayTitle && input.value === selectedDisplayTitle) input.select();
-    renderResults("");
-  });
-  input.addEventListener("input", () => {
-    if (searchDebounce !== null) window.clearTimeout(searchDebounce);
-    searchDebounce = window.setTimeout(() => renderResults(input.value), 120);
-  });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      const first = activeChoices[0];
-      if (first && !results.hidden) choose(first.title);
-    } else if (event.key === "Escape") {
-      hideResults();
-      input.value = selectedDisplayTitle;
-      input.title = selectedDisplayTitle;
-      input.blur();
-    }
-  });
-  input.addEventListener("blur", () => {
-    window.setTimeout(hideResults, 120);
-  });
-
-  search.append(icon, input, ...actions);
-  picker.append(search, results);
-  return picker;
-}
-
-function createReferenceSlot(index: number, selectedTitle: string): HTMLElement {
-  const slot = document.createElement("section");
-  slot.className = "reference-slot";
-  slot.dataset.referenceIndex = String(index);
-  slot.setAttribute("aria-label", `${translate("Nota de referencia")} ${index + 1}`);
-
-  const header = document.createElement("header");
-  header.className = "reference-slot-header";
-
-  const label = document.createElement("span");
-  label.className = "reference-slot-label";
-  label.textContent = `${translate("Referencia")} ${index + 1}`;
-
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "btn-icon reference-slot-remove";
-  remove.title = translate("Quitar nota de referencia");
-  remove.setAttribute("aria-label", translate("Quitar nota de referencia"));
-  remove.textContent = "×";
-  remove.addEventListener("click", () => {
-    referenceNoteTitles.splice(index, 1);
-    if (referenceNoteTitles.length === 0) referenceNoteTitles = [""];
-    persistReferenceNoteTitles();
-    renderReferenceSlots();
-  });
-
-  header.append(label);
-
-  // La × vive en la misma línea que el buscador, no en la cabecera.
-  const picker = createReferenceNotePicker(index, selectedTitle, [remove]);
-
-  const body = document.createElement("div");
-  body.className = "reference-slot-body";
-
-  const page = selectedTitle ? vault.getPageByTitle(selectedTitle) : null;
-  if (!selectedTitle) {
-    const empty = document.createElement("div");
-    empty.className = "reference-pane-empty";
-    empty.textContent = translate("Busca y elige una nota para verla aquí.");
-    body.appendChild(empty);
-  } else if (!page) {
-    const missing = document.createElement("div");
-    missing.className = "reference-pane-empty";
-    missing.textContent = translate("Esta nota ya no existe en la bóveda.");
-    body.appendChild(missing);
-  } else {
-    const pageBody = document.createElement("div");
-    pageBody.className = "reference-page";
-    renderReferenceBlocks(page.blocks, pageBody, page);
-    if (pageBody.childElementCount === 0) {
-      const empty = document.createElement("div");
-      empty.className = "reference-pane-empty";
-      empty.textContent = translate("Esta nota no tiene contenido.");
-      body.appendChild(empty);
-    } else {
-      body.appendChild(pageBody);
-    }
-  }
-
-  // En arranque metadata-only los bloques pueden no estar residentes: sin
-  // esta rehidratación, "ver sin truncar" mostraría una nota vacía.
-  if (page && page.blocksLoaded === false) {
-    void vault.ensurePageLoaded(page).then(() => {
-      if (referenceNoteTitles[index] === selectedTitle && referencePane && !referencePane.hidden) {
-        renderReferenceSlots();
-      }
-    }).catch((error: unknown) => {
-      console.error("No se pudo cargar la nota de referencia:", error);
-    });
-  }
-
-  slot.append(header, picker, body);
-  return slot;
 }
 
 function renderReferenceSlots(): void {
   if (!referenceSlots) return;
   referenceSlots.replaceChildren();
   referenceNoteTitles.forEach((title, index) => {
-    referenceSlots.appendChild(createReferenceSlot(index, title));
+    referenceSlots.appendChild(createReferenceSlot(index, title, referenceSlotHost));
   });
   updateReferencePaneChrome();
 }
@@ -19971,7 +19218,12 @@ function renderReferencePane(title?: string): void {
   if (referenceNoteTitles.length > MAX_REFERENCE_NOTES) {
     referenceNoteTitles = referenceNoteTitles.slice(0, MAX_REFERENCE_NOTES);
   }
-  persistReferenceNoteTitles();
+  persistReferenceTitles(
+    localStorage,
+    SPLIT_REFERENCE_LIST_KEY,
+    SPLIT_REFERENCE_KEY,
+    referenceNoteTitles
+  );
   renderReferenceSlots();
 }
 

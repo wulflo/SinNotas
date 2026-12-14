@@ -68,6 +68,9 @@ jobs:
       - name: Run frontend tests
         run: npm test
 
+      - name: Check documentation drift
+        run: node scripts/check-doc-drift.mjs
+
       - name: Build frontend and verify seed image asset
         run: |
           npm run build

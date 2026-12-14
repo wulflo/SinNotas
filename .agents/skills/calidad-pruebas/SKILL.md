@@ -104,3 +104,7 @@ la antigua skill `verificacion-manual`). Lo esencial:
 
 
 Para la verificación funcional exhaustiva usa la skill `protocolo-e2e`.
+
+## Lección CI (v0.8.0)
+
+El job «Run Rust tests» falló en `serialize_blocks_respects_max_depth_limit`: el test construía un árbol de 10.000 niveles y su **Drop recursivo** desbordaba la pila (STATUS_STACK_OVERFLOW) sin `RUST_MIN_STACK`. Se desmonta iterativamente al final del test y la suite pasa con la pila por defecto. No ocultar esto con `RUST_MIN_STACK` en CI: si un test necesita más pila, primero reducir la recursión o desmontar de forma iterativa.

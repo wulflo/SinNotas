@@ -7130,11 +7130,18 @@ mod tests {
         }
 
         // serializar no debe hacer stack overflow (usa iterativo con límite 64)
-        let output = serialize_blocks_to_markdown(&[root], 0);
+        let output = serialize_blocks_to_markdown(std::slice::from_ref(&root), 0);
         assert!(output.contains("nivel 0"));
         assert!(output.contains("nivel 63")); // depth 63 = último serializado
         assert!(!output.contains("nivel 64")); // depth 64 = descartado
         assert!(!output.contains("nivel 10000")); // depth 10000 = descartado
+
+        // El Drop recursivo de un árbol de 10.000 niveles desborda la pila por
+        // defecto (era el fallo del CI): se desmonta iterativamente.
+        let mut stack = vec![root];
+        while let Some(mut node) = stack.pop() {
+            stack.append(&mut node.children);
+        }
     }
 
     #[test]

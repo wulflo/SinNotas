@@ -13,6 +13,7 @@ import { part8 } from "./i18n-ko.part8";
  */
 export const koreanBySpanish: Record<string, string> = {
   "Buscar": "검색",
+  "Desplazamiento horizontal": "가로 스크롤",
   "Buscar…": "검색…",
   "Guardar": "저장",
   "Cancelar": "취소",

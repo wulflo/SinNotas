@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BlockNode } from "../types";
-import { findFoldedRanges, findMatchesInBlocks } from "./note-search";
+import { findFoldedRanges, findMatchesInBlocks, replaceMatchesInBlocks } from "./note-search";
 
 function text(id: string, content: string, children: BlockNode[] = []): BlockNode {
   return { id, type: "text", content, children };
@@ -65,5 +65,48 @@ describe("opciones de búsqueda", () => {
     // «mund» siempre está dentro de una palabra: wholeWord no deja ninguna.
     expect(findMatchesInBlocks(blocks, "mund", { wholeWord: true })).toHaveLength(0);
     expect(findMatchesInBlocks(blocks, "mundo", { wholeWord: true })).toHaveLength(3);
+  });
+});
+
+describe("replaceMatchesInBlocks", () => {
+  const block = (id: string, content: string): BlockNode => ({
+    id,
+    type: "text",
+    content,
+    children: [],
+  });
+
+  it("reemplaza varias coincidencias del mismo bloque sin desplazar offsets", () => {
+    const blocks = [block("b1", "uno dos uno")];
+    const matches = findMatchesInBlocks(blocks, "uno");
+    const result = replaceMatchesInBlocks(blocks, matches, "UNO");
+    expect(result.replaced).toBe(2);
+    expect(result.blocks[0].content).toBe("UNO dos UNO");
+    // El original no se muta.
+    expect(blocks[0].content).toBe("uno dos uno");
+  });
+
+  it("conserva las propiedades del bloque", () => {
+    const blocks = [block("b1", "Pregunta #card\ncard-s:: 1.2\ncard-d:: 5")];
+    const matches = findMatchesInBlocks(blocks, "Pregunta");
+    const result = replaceMatchesInBlocks(blocks, matches, "Respuesta");
+    expect(result.blocks[0].content).toBe(
+      "Respuesta #card\ncard-s:: 1.2\ncard-d:: 5"
+    );
+  });
+
+  it("trata el reemplazo como texto literal y descarta rangos fuera de rango", () => {
+    const blocks = [block("b1", "abc")];
+    const result = replaceMatchesInBlocks(
+      blocks,
+      [
+        { blockId: "b1", start: 0, end: 3 },
+        { blockId: "b1", start: 8, end: 9 },
+        { blockId: "b-no-existe", start: 0, end: 1 },
+      ],
+      "$&"
+    );
+    expect(result.replaced).toBe(1);
+    expect(result.blocks[0].content).toBe("$&");
   });
 });

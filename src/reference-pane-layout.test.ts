@@ -10,6 +10,7 @@ const read = (relative: string): string =>
 const css = read("../src/style.css");
 const html = read("../index.html");
 const source = read("../src/desktop.ts");
+const referenceBlocksSource = read("../src/views/reference-blocks.ts");
 
 describe("panel de referencias", () => {
   it("un solo botón de referencias, con flecha", () => {
@@ -90,18 +91,18 @@ describe("panel de referencias", () => {
   });
 
   it("el bloque de referencia se edita en el panel con el modelo del editor", () => {
-    expect(source).toContain("mountReferenceBlockEditor");
-    expect(source).toMatch(
+    expect(referenceBlocksSource).toContain("mountReferenceBlockEditor");
+    expect(referenceBlocksSource).toMatch(
       /setVisibleBlockContent\(node, serializeEditorContent\(content\)\)/
     );
-    expect(source).toMatch(/vault\.scheduleSavePage\(page\)/);
-    expect(source).toMatch(/splitBlock\(page\.blocks, node\.id, getCaretOffset\(editor\)\)/);
-    expect(source).toMatch(/indentBlock\(page\.blocks, node\.id\)/);
-    expect(source).toMatch(/deleteOrMergeBlock\(page\.blocks, node\.id\)/);
-    expect(source).toMatch(/content\.innerHTML = sanitizeHtml\(/);
-    expect(source).not.toContain("reference-block-editor");
-    expect(source).not.toContain("reference-slot-edit");
-    expect(source).not.toContain("createReferenceExpandButton");
+    expect(referenceBlocksSource).toMatch(/host\.scheduleSave\(page\)/);
+    expect(referenceBlocksSource).toMatch(/splitBlock\(page\.blocks, node\.id, getCaretOffset\(editor\)\)/);
+    expect(referenceBlocksSource).toMatch(/indentBlock\(page\.blocks, node\.id\)/);
+    expect(referenceBlocksSource).toMatch(/deleteOrMergeBlock\(page\.blocks, node\.id\)/);
+    expect(referenceBlocksSource).toMatch(/content\.innerHTML = sanitizeHtml\(/);
+    expect(referenceBlocksSource).not.toContain("reference-block-editor");
+    expect(referenceBlocksSource).not.toContain("reference-slot-edit");
+    expect(referenceBlocksSource).not.toContain("createReferenceExpandButton");
     expect(css).not.toMatch(/\.reference-slot\.is-expanded/);
   });
 });

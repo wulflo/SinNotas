@@ -18,6 +18,8 @@ export interface HorizontalScrollbarOptions {
   trackPercent?: number;
   /** Longitud mínima del asa en px. */
   minThumb?: number;
+  /** Nombre accesible de la barra (rol scrollbar). */
+  label?: string;
   /**
    * `overlay` flota sobre el borde inferior del scroller; `below` se coloca
    * justo debajo (para contenedores con espacio libre y sin tapar filas).
@@ -79,6 +81,7 @@ export function installHorizontalScrollbar(
   bar.setAttribute("role", "scrollbar");
   bar.setAttribute("aria-orientation", "horizontal");
   bar.setAttribute("aria-controls", scroller.id);
+  bar.setAttribute("aria-label", options.label ?? "Horizontal scroll");
   bar.tabIndex = 0;
 
   const track = document.createElement("div");

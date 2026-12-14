@@ -1,6 +1,6 @@
 # Benchmark en vivo: apertura de flashcards con 10.000 tarjetas
 
-Medición: 2026-11-29. Actualizado: 2026-12-13 (flujo de tarjetas y estado del
+Medición: 2026-11-29. Actualizado: 2026-12-14 (flujo de tarjetas y estado del
 índice; las cifras no se repitieron). Entorno: Chromium del navegador integrado,
 `npm run dev` en `http://localhost:1420/`, **modo web** (sin Tauri/IPC). Bóveda
 sintética inyectada en `localStorage["sinnotas-vault-v4"]`, sin tocar una bóveda
@@ -130,8 +130,24 @@ ruta de repaso. Estado actual:
 - **Pruebas**: `flashcard-test-matrix.ts` cubre los 3 tipos × Desktop/Mobile en
   `flashcard-image-layout.test.ts`.
 
-No hay una medición nueva del arranque con 10.000 tarjetas: las cifras de este
-documento no deben citarse como rendimiento actual sin repetir el arnés.
+### Medición 2026-12-14 (flujo actual, web)
+
+- Bóveda sintética: 5.000 notas × 2 tarjetas = **10.000 tarjetas** (1.635.013
+  caracteres de JSON en `localStorage`), con la sintaxis actual (básica con
+  reverso hijo y cloze por `==resaltado==`).
+- Entorno: Chromium del navegador integrado, `npm run dev`, modo web; la bóveda
+  ya está parseada en el arranque (no incluye el tiempo de arranque de la app).
+- Método: clic en Flashcards → sondeo cada 50 ms hasta que la pregunta de la
+  tarjeta visible aparece y el contador está poblado.
+
+| Medición | Valor |
+|---|---|
+| Primera tarjeta tras el clic | **56 ms** (resolución del sondeo: 50 ms) |
+| Reentrada a la vista | **56 ms** |
+| Heap JS | 45 MB tras la primera, 57 MB tras la reentrada |
+
+La mediana histórica de 4.370 ms se tomó ANTES del render diferido de la Fase 7;
+esta cifra mide el mismo arranque con esas optimizaciones aplicadas.
 
 ## Limitaciones
 

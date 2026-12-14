@@ -1,4 +1,29 @@
+import { MOBILE_ICONS } from "./mobile-icons";
+import { renderAboutSection } from "./settings-about";
+import { renderFocusSection as renderFocusSectionView } from "./focus-section";
+import { renderPomodoroUi } from "./pomodoro-ui";
+import { PomodoroTimer } from "./pomodoro-timer";
+import {
+  nextBreakPhase,
+  phaseDurationSeconds,
+  type PomodoroDurations,
+} from "./pomodoro-transitions";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import {
+  ACCENT_COLORS,
+  isAndroidRuntime,
+  requireElement,
+  DEFAULT_ACCENT,
+  RATING_BUTTONS,
+  cloneOcclusionRegion,
+  clonePages,
+  errorMessage,
+  formatTaskDateKey,
+  hexToHsl,
+  isAccentColor,
+  sameStringArray,
+  type AccentColor,
+} from "./review-helpers";
 import { join } from "@tauri-apps/api/path";
 import "katex/dist/katex.min.css";
 import { FSRS7_WEIGHT_COUNT, defaultFSRSParams, type FSRSRating } from "../editor/fsrs";
@@ -25,12 +50,9 @@ import {
   PomodoroStore,
   readFocusSaveMode,
 } from "../store/pomodoro";
-import { buildFocusAnalytics } from "../views/focus-analytics";
-import { buildReviewAnalyticsFromStats, statsReferenceForYear } from "../views/review-analytics";
-import { renderStatsChart } from "../views/stats-chart";
 import { loadFlashcardsFromIndex } from "../views/flashcard-index-loader";
-import { buildPomodoroBeads, renderPomodoroBeads } from "../views/pomodoro-beads";
-import { formatPomodoroClock, pomodoroProgress, pomodoroRemainingSeconds, type PomodoroState } from "../editor/pomodoro-state";
+import { buildPomodoroBeads } from "../views/pomodoro-beads";
+import { pomodoroRemainingSeconds, type PomodoroState } from "../editor/pomodoro-state";
 import {
   appendOcclusionMasks,
   assignOcclusionGroupIds,
@@ -105,7 +127,7 @@ import {
   resizeCardMiniEditorTextarea,
   type CardMiniEditorRow,
 } from "../views/card-mini-editor";
-import type { BlockNode, Flashcard, FlashcardType, ImageOcclusionRegion, KanbanStatus, KanbanTask, PageData } from "../types";
+import type { BlockNode, Flashcard, FlashcardType, KanbanStatus, KanbanTask, PageData } from "../types";
 import { FlashcardsManager, type FlashcardPageStats } from "../views/flashcards-manager";
 import {
   findReviewCardTarget,
@@ -126,7 +148,6 @@ import {
   type DeckNode,
 } from "../views/flashcard-decks";
 import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
-import packageInfo from "../../package.json";
 import { hideAppSplash } from "../splash";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
 import {
@@ -214,251 +235,15 @@ const ACCENT_STORAGE_KEY = "sinnotas-accent";
 const THEME_STORAGE_KEY = "sinnotas-theme";
 const FLASHCARD_PAGES_STORAGE_KEY = "sinnotas-flashcard-pages";
 const LEARNING_MODE_STORAGE_KEY = "sinnotas-learning-mode";
-const DEFAULT_ACCENT = "teal" as const;
 type MobileTheme = "light" | "dark";
-const ACCENT_COLORS = [
-  { id: "blue", label: "Azul" },
-  { id: "green", label: "Verde" },
-  { id: "violet", label: "Violeta" },
-  { id: "amber", label: "Ámbar" },
-  { id: "rose", label: "Rosa" },
-  { id: "cyan", label: "Cian" },
-  { id: "teal", label: "Turquesa" },
-  { id: "indigo", label: "Índigo" },
-  { id: "orange", label: "Naranja" },
-  { id: "fuchsia", label: "Fucsia" },
-  { id: "gray", label: "Gris" },
-] as const;
-type AccentColor = (typeof ACCENT_COLORS)[number]["id"];
 
-function isAccentColor(value: string | null | undefined): value is AccentColor {
-  return ACCENT_COLORS.some((accent) => accent.id === value);
-}
-
-function isAndroidRuntime(): boolean {
-  const platform = (import.meta.env.TAURI_ENV_PLATFORM || "").toLowerCase();
-  return isTauri() && (platform === "android" || /android/i.test(navigator.userAgent));
-}
-
-function cloneOcclusionRegion(region: ImageOcclusionRegion): ImageOcclusionRegion {
-  return {
-    ...region,
-    ...(region.points ? { points: region.points.map(({ x, y }) => ({ x, y })) } : {}),
-  };
-}
-
-const RATING_BUTTONS: Array<{ rating: FSRSRating; label: string; className: string }> = [
-  { rating: 1, label: "Otra vez", className: "again" },
-  { rating: 2, label: "Difícil", className: "hard" },
-  { rating: 3, label: "Bien", className: "good" },
-  { rating: 4, label: "Fácil", className: "easy" },
-];
 
 /** Hex → HSL para derivar matices sin depender de `oklch(from …)`. */
-function hexToHsl(hex: string): [number, number, number] {
-  const value = hex.replace("#", "");
-  const r = parseInt(value.slice(0, 2), 16) / 255;
-  const g = parseInt(value.slice(2, 4), 16) / 255;
-  const b = parseInt(value.slice(4, 6), 16) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const delta = max - min;
-  let hue = 0;
-  if (delta > 0) {
-    if (max === r) hue = ((g - b) / delta) % 6;
-    else if (max === g) hue = (b - r) / delta + 2;
-    else hue = (r - g) / delta + 4;
-    hue = (hue * 60 + 360) % 360;
-  }
-  const lightness = (max + min) / 2;
-  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
-  return [hue, Math.round(saturation * 100), Math.round(lightness * 100)];
-}
 
-const MOBILE_ICONS = {
-  back: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m15 5-7 7 7 7"/>
-    </svg>`,
-  play: `
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M8 5.5v13l11-6.5z"/>
-    </svg>`,
-  pause: `
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M7 5h4v14H7zM13 5h4v14h-4z"/>
-    </svg>`,
-  reset: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
-    </svg>`,
-  skip: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m5 5 9 7-9 7z"/><path d="M19 5v14"/>
-    </svg>`,
-  focus: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>
-    </svg>`,
-  clock: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
-    </svg>`,
-  learning: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>
-      <path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/>
-    </svg>`,
-  activity: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 3v18h18"/><path d="M8 16v-4"/><path d="M13 16V7"/><path d="M18 16v-7"/>
-    </svg>`,
-  info: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>
-    </svg>`,
-  arrowLeft: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M20 12H4"/><path d="m10 6-6 6 6 6"/>
-    </svg>`,
-  note: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M14 3v6h6"/><path d="M8 13h6"/><path d="M8 17h4"/>
-    </svg>`,
-  calendar: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M3 10h18"/>
-    </svg>`,
-  arrowRight: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 12h16"/><path d="m14 6 6 6-6 6"/>
-    </svg>`,
-  minus: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M8 12h8"/>
-    </svg>`,
-  shortBreak: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 9h2a2 2 0 0 1 0 4h-2"/><path d="M8 3v2M12 3v2"/>
-    </svg>`,
-  longBreak: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
-    </svg>`,
-  cards: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="3" y="7" width="14" height="12" rx="2.5"></rect>
-      <path d="M7 3.5h10.5A2.5 2.5 0 0 1 20 6v9"></path>
-      <path d="M7.5 12h5"></path>
-    </svg>`,
-  notes: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="4" y="3" width="16" height="18" rx="2.5"></rect>
-      <path d="M8 8h8"></path>
-      <path d="M8 12h8"></path>
-      <path d="M8 16h5"></path>
-    </svg>`,
-  decks: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="3" y="8" width="13" height="11" rx="2.2"></rect>
-      <path d="M7 5.5h10.5A2.5 2.5 0 0 1 20 8v8"></path>
-      <path d="M6.5 13h6"></path>
-      <path d="M6.5 16h4"></path>
-    </svg>`,
-  plus: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 5v14"></path>
-      <path d="M5 12h14"></path>
-    </svg>`,
 
-  trash: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 7h16"></path>
-      <path d="M9 7V4h6v3"></path>
-      <path d="m6 7 1 13h10l1-13"></path>
-    </svg>`,
-  editor: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 20h9"></path>
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
-    </svg>`,
-  settings: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 7h10"></path>
-      <path d="M18 7h2"></path>
-      <circle cx="16" cy="7" r="2"></circle>
-      <path d="M4 17h2"></path>
-      <path d="M10 17h10"></path>
-      <circle cx="8" cy="17" r="2"></circle>
-    </svg>`,
-  fsrs: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M5 20V10"></path>
-      <path d="M12 20V4"></path>
-      <path d="M19 20v-7"></path>
-      <circle cx="5" cy="7" r="2"></circle>
-      <circle cx="12" cy="14" r="2"></circle>
-      <circle cx="19" cy="10" r="2"></circle>
-    </svg>`,
-  close: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M18 6 6 18"></path>
-      <path d="m6 6 12 12"></path>
-    </svg>`,
-  undo: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M9 14 4 9l5-5"></path>
-      <path d="M4 9h9a7 7 0 1 1 0 14h-2"></path>
-    </svg>`,
-  redo: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m15 14 5-5-5-5"></path>
-      <path d="M20 9h-9a7 7 0 1 0 0 14h2"></path>
-    </svg>`,
-  sun: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4"></circle>
-      <path d="M12 2v2"></path>
-      <path d="M12 20v2"></path>
-      <path d="m4.93 4.93 1.42 1.42"></path>
-      <path d="m17.65 17.65 1.42 1.42"></path>
-      <path d="M2 12h2"></path>
-      <path d="M20 12h2"></path>
-      <path d="m6.35 17.65-1.42 1.42"></path>
-      <path d="m19.07 4.93-1.42 1.42"></path>
-    </svg>`,
-  moon: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 7 7 0 1 0 20 14.5Z"></path>
-    </svg>`,
-  check: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m5 12 4 4L19 6"></path>
-    </svg>`,
-};
 
-function formatTaskDateKey(dateKey: string): string {
-  return new Date(`${dateKey}T00:00:00`).toLocaleDateString(currentLanguage(), { day: "2-digit", month: "short", year: "numeric" });
-}
 
-function requireElement<T extends Element>(root: ParentNode, selector: string): T {
-  const element = root.querySelector<T>(selector);
-  if (!element) throw new Error(`Falta el elemento ${selector} en la vista móvil.`);
-  return element;
-}
 
-function clonePages(pages: PageData[]): PageData[] {
-  return JSON.parse(JSON.stringify(pages)) as PageData[];
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function sameStringArray(left: string[] | null, right: string[] | null): boolean {
-  if (left === null || right === null) return left === right;
-  return left.length === right.length && left.every((value, index) => value === right[index]);
-}
 
 class MobileReviewApp {
   private readonly manager = new FlashcardsManager();
@@ -476,9 +261,8 @@ class MobileReviewApp {
   private diskSyncInFlight = false;
   private mobileScanSeq = 0;
   private historyActionInFlight = false;
-  private pomodoroTimerId: number | null = null;
   private readonly pomodoroFocusCommit = new FocusCommitTracker();
-  private pomodoroHeartbeatTicks = 0;
+  private readonly pomodoroTimer = new PomodoroTimer({ onTick: () => this.pomodoroTick() });
   private sidebarExpanded = false;
   private sidebarReturnFocus: HTMLElement | null = null;
   /** Rechequeo único del próximo vencimiento, sin sondear toda la colección. */
@@ -2728,30 +2512,6 @@ class MobileReviewApp {
   /* ==================== ACERCA DE ==================== */
 
   /** Réplica del panel Ajustes › Acerca de de Desktop, dentro del box Mobile. */
-  private renderAboutSection(panel: HTMLElement): void {
-    panel.replaceChildren();
-    const title = document.createElement("h3");
-    title.className = "mobile-about-title";
-    title.textContent = translate("Acerca de SinNotas");
-    const rows = ([
-      ["Versión", packageInfo.version],
-      ["Creador", "Wulflo (Alonso)"],
-      ["Licencia", "MIT"],
-    ] as const).map(([label, value]) => {
-      const row = document.createElement("div");
-      row.className = "mobile-about-row";
-      const name = document.createElement("span");
-      name.textContent = translate(label);
-      const detail = document.createElement("strong");
-      detail.textContent = value;
-      row.append(name, detail);
-      return row;
-    });
-    // M11 — quitar la descripción de la app.
-    // Sin subcontenedor `.mobile-about-card`: las filas van directas en el contenedor «Acerca de».
-    panel.append(title, ...rows);
-  }
-
   /* ==================== ENFOQUE Y REPASOS: ESTADÍSTICAS ==================== */
 
   /** F6.2: borrar historial de repasos (stats + ring); refresca Enfoque y repasos. */
@@ -2822,113 +2582,30 @@ class MobileReviewApp {
   }
 
   private async renderFocusSection(panel: HTMLElement): Promise<void> {
-    // Una tienda corrupta (p. ej. una línea inválida en el estado del
-    // Pomodoro) no debe dejar la sección en blanco.
-    await Promise.all([
-      this.reviewProgress.load().catch((error: unknown) => {
-        console.error("No se pudieron cargar las estadísticas de repaso:", error);
-      }),
-      this.pomodoroStore.load().catch((error: unknown) => {
-        console.error("No se pudo cargar el estado del Pomodoro:", error);
-      }),
-    ]);
-    // Las cargas son asíncronas: si mientras tanto se abrió otra sección, no
-    // pintar «Enfoque y repasos» encima de su contenido.
-    if (
-      this.currentSection !== "focus"
-      || this.root.querySelector<HTMLElement>("[data-section-view-body]") !== panel
-    ) return;
-    const reference = statsReferenceForYear(this.focusStatsYear);
-    // F5.8/F8.6: analíticas desde stats mensuales, no del ring ni JSON.
-    const reviews = buildReviewAnalyticsFromStats(
-      this.reviewProgress.getStatsCounters().filter((day) => day.date.startsWith(String(this.focusStatsYear))),
-      statsReferenceForYear(this.focusStatsYear),
-      this.focusStatsYear
-    );
-    const focus = buildFocusAnalytics(
-      this.pomodoroStore.getStats().days.filter((day) => day.date.startsWith(String(this.focusStatsYear))),
-      reference
-    );
-
-    panel.replaceChildren();
-    const header = document.createElement("div");
-    header.className = "mobile-stats-header";
-    const previous = document.createElement("button");
-    previous.type = "button";
-    previous.className = "mobile-page-button";
-    previous.innerHTML = MOBILE_ICONS.arrowLeft;
-    previous.setAttribute("aria-label", "Año anterior");
-    previous.addEventListener("click", () => {
-      this.focusStatsYear -= 1;
-      void this.renderFocusSection(panel);
+    await renderFocusSectionView(panel, {
+      load: async () => {
+        await Promise.all([
+          this.reviewProgress.load().catch((error: unknown) => {
+            console.error("No se pudieron cargar las estadísticas de repaso:", error);
+          }),
+          this.pomodoroStore.load().catch((error: unknown) => {
+            console.error("No se pudo cargar el estado del Pomodoro:", error);
+          }),
+        ]);
+      },
+      isCurrent: (target) =>
+        this.currentSection === "focus" &&
+        this.root.querySelector<HTMLElement>("[data-section-view-body]") === target,
+      getYear: () => this.focusStatsYear,
+      setYear: (year) => {
+        this.focusStatsYear = year;
+      },
+      getReviewCounters: () => this.reviewProgress.getStatsCounters(),
+      getFocusDays: () => this.pomodoroStore.getStats().days,
+      rerender: (target) => {
+        void this.renderFocusSection(target);
+      },
     });
-    const label = document.createElement("strong");
-    label.textContent = String(this.focusStatsYear);
-    const next = document.createElement("button");
-    next.type = "button";
-    next.className = "mobile-page-button";
-    next.innerHTML = MOBILE_ICONS.arrowRight;
-    next.setAttribute("aria-label", "Año siguiente");
-    next.addEventListener("click", () => {
-      this.focusStatsYear += 1;
-      void this.renderFocusSection(panel);
-    });
-    header.append(previous, label, next);
-
-    const metrics = document.createElement("div");
-    metrics.className = "mobile-stats-metrics";
-    ([
-      ["Repasos", reviews.totalReviews],
-      ["Días activos", reviews.activeDays30],
-      ["Racha actual", reviews.currentStreak],
-      ["Racha más larga", reviews.longestStreak],
-      ["Minutos de enfoque", Math.floor(focus.totalSeconds / 60)],
-      ["Sesiones", focus.sessions],
-    ] as const).forEach(([title, value]) => {
-      const card = document.createElement("div");
-      card.className = "mobile-stats-metric";
-      const name = document.createElement("span");
-      name.textContent = translate(title);
-      const number = document.createElement("strong");
-      number.textContent = String(value);
-      card.append(name, number);
-      metrics.appendChild(card);
-    });
-
-    const monthLabels = Array.from({ length: 12 }, (_value, index) =>
-      new Intl.DateTimeFormat("es", { month: "short" }).format(new Date(this.focusStatsYear, index, 1))
-    );
-    const weekdayLabels = ["D", "L", "M", "X", "J", "V", "S"];
-    const bucketHours = (values: number[]) =>
-      Array.from({ length: 6 }, (_value, index) =>
-        values.slice(index * 4, index * 4 + 4).reduce((sum, value) => sum + value, 0)
-      );
-    const hourLabels = Array.from(
-      { length: 6 },
-      (_value, index) => `${String(index * 4).padStart(2, "0")}–${String(index * 4 + 3).padStart(2, "0")}`
-    );
-
-    const charts = document.createElement("div");
-    charts.className = "mobile-stats-charts";
-    ([
-      ["Repasos por día de la semana", reviews.weekdayCounts, weekdayLabels, (v: number) => String(v)],
-      ["Repasos por mes", reviews.monthCounts, monthLabels, (v: number) => String(v)],
-      ["Repasos por franja horaria", bucketHours(reviews.hourCounts), hourLabels, (v: number) => String(v)],
-      ["Enfoque por mes", focus.monthMinutes, monthLabels, (v: number) => `${Math.round(v)}m`],
-      ["Enfoque por franja horaria", bucketHours(focus.hourMinutes), hourLabels, (v: number) => `${Math.round(v)}m`],
-    ] as const).forEach(([title, values, labels, format]) => {
-      const card = document.createElement("section");
-      card.className = "mobile-stats-chart";
-      const heading = document.createElement("h3");
-      heading.textContent = translate(title);
-      const bars = document.createElement("div");
-      bars.className = "stats-bars";
-      renderStatsChart(bars, [...values], [...labels], format);
-      card.append(heading, bars);
-      charts.appendChild(card);
-    });
-
-    panel.append(header, metrics, charts);
   }
 
   /* ==================== PÁGINAS: HOJA DE EDICIÓN ==================== */
@@ -3863,80 +3540,39 @@ class MobileReviewApp {
     return this.pomodoroStore.getPomodoroState();
   }
 
+  private pomodoroDurations(): PomodoroDurations {
+    return {
+      focusMinutes: this.pomodoroFocusMinutes,
+      breakMinutes: this.pomodoroBreakMinutes,
+      longBreakMinutes: this.pomodoroLongBreakMinutes,
+      sessionsBeforeLongBreak: this.pomodoroSessionsBeforeLongBreak,
+    };
+  }
+
   private pomodoroActiveDurationSeconds(): number {
-    const phase = this.pomodoroState().phase;
-    if (phase === "long-break") return this.pomodoroLongBreakMinutes * 60;
-    if (phase === "short-break") return this.pomodoroBreakMinutes * 60;
-    return this.pomodoroFocusMinutes * 60;
+    return phaseDurationSeconds(this.pomodoroState().phase, this.pomodoroDurations());
   }
 
   /** F8.3/F8.4: una sola fuente (estado compartido) para reloj, arco y cinta. */
-  /**
-   * Recoloca las cuentas si la píldora cambió de tamaño (80 % en vertical,
-   * 55 % en horizontal). `buildPomodoroBeads()` reparte por longitud de arco
-   * una cápsula del tamaño real, no de los 220×58 por defecto.
-   */
-  private layoutPomodoroBeads(clock: HTMLElement): void {
-    const beads = clock.querySelector<HTMLElement>(".pomodoro-beads");
-    if (!beads) return;
-    const width = Math.round(clock.clientWidth);
-    const height = Math.round(clock.clientHeight);
-    if (width <= 0 || height <= 0) return;
-    const layout = `${width}x${height}`;
-    if (beads.dataset.layout === layout) return;
-    beads.dataset.layout = layout;
-    buildPomodoroBeads(beads, width, height);
-  }
-
   private updatePomodoroUI(statusText?: string): void {
-    const state = this.pomodoroState();
-    const total = Math.max(1, state.durationSeconds || this.pomodoroActiveDurationSeconds());
-    const remaining = pomodoroRemainingSeconds(state);
-    const progress = pomodoroProgress(state);
-    const elapsed = Math.max(0, Math.min(total, total - remaining));
-    const displayed = this.pomodoroCountUp ? elapsed : remaining;
-    const time = formatPomodoroClock(displayed, this.pomodoroCountUp, total >= 3600);
-
-    const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
-    if (clock) {
-      clock.style.setProperty("--pomodoro-progress", String(progress * 100));
-      this.layoutPomodoroBeads(clock);
-      renderPomodoroBeads(clock.querySelector<HTMLElement>(".pomodoro-beads"), progress);
-      clock.classList.toggle("is-break", state.phase !== "focus");
-    }
-    const timeEl = this.root.querySelector<HTMLElement>("[data-pomodoro-time]");
-    if (timeEl) timeEl.textContent = time;
-    const statusEl = this.root.querySelector<HTMLElement>("[data-pomodoro-status]");
-    if (statusEl && statusText) statusEl.textContent = statusText;
-
-    const toggle = this.root.querySelector<HTMLButtonElement>("[data-pomodoro-toggle]");
-    if (toggle) {
-      const running = state.status === "running";
-      toggle.querySelector(".pomodoro-icon-play")?.toggleAttribute("hidden", running);
-      toggle.querySelector(".pomodoro-icon-pause")?.toggleAttribute("hidden", !running);
-    }
-    const inFocus = state.phase === "focus";
-    this.root.querySelectorAll<HTMLButtonElement>("[data-pomodoro-phase]").forEach((button) => {
-      const phase = button.dataset.pomodoroPhase;
-      button.setAttribute("aria-pressed", String(
-        phase === "focus" ? inFocus
-          : phase === "short" ? state.phase === "short-break"
-            : state.phase === "long-break"
-      ));
+    renderPomodoroUi({
+      root: this.root,
+      state: this.pomodoroState(),
+      countUp: this.pomodoroCountUp,
+      activeDurationSeconds: this.pomodoroActiveDurationSeconds(),
+      statusText,
+      onProgress: (progress) => {
+        // F8.4: la cinta usa la misma fuente que el reloj.
+        this.ribbonPomodoroProgress = progress;
+        this.updateRibbons();
+      },
     });
-    const skip = this.root.querySelector<HTMLButtonElement>("[data-pomodoro-skip]");
-    if (skip) skip.disabled = this.pomodoroCountUp;
-
-    // F8.4: la cinta usa la misma fuente que el reloj.
-    this.ribbonPomodoroProgress = progress;
-    this.updateRibbons();
   }
 
   /** Pausa y guarda los segundos pendientes en la fuente mensual de enfoque. */
   private async pomodoroStop(): Promise<void> {
-    if (this.pomodoroTimerId !== null) {
-      window.clearInterval(this.pomodoroTimerId);
-      this.pomodoroTimerId = null;
+    if (this.pomodoroTimer.running) {
+      this.pomodoroTimer.stop();
       // F10: en `on-complete` la pausa conserva el acumulador; solo el modo
       // heredado `continuous` sigue haciendo flush al pausar.
       if (this.pomodoroState().phase === "focus") {
@@ -3950,11 +3586,7 @@ class MobileReviewApp {
 
   private async pomodoroPreparePhase(phase: PomodoroState["phase"]): Promise<void> {
     await this.pomodoroStop();
-    const duration = phase === "focus"
-      ? this.pomodoroFocusMinutes * 60
-      : phase === "long-break"
-        ? this.pomodoroLongBreakMinutes * 60
-        : this.pomodoroBreakMinutes * 60;
+    const duration = phaseDurationSeconds(phase, this.pomodoroDurations());
     const iso = new Date().toISOString();
     await this.pomodoroStore.saveState({
       ...this.pomodoroState(),
@@ -3982,7 +3614,8 @@ class MobileReviewApp {
         const iso = new Date().toISOString();
         await this.pomodoroStore.saveState({ ...state, sessionIndex, updatedAt: iso, heartbeatAt: iso });
       }
-      const long = finished && (state.sessionIndex + 1) % this.pomodoroSessionsBeforeLongBreak === 0;
+      const long =
+        finished && nextBreakPhase(state.sessionIndex + 1, this.pomodoroDurations()).isLong;
       await this.pomodoroPreparePhase(long ? "long-break" : "short-break");
     } else {
       await this.pomodoroPreparePhase("focus");
@@ -4012,10 +3645,7 @@ class MobileReviewApp {
   }
 
   private async pomodoroComplete(): Promise<void> {
-    if (this.pomodoroTimerId !== null) {
-      window.clearInterval(this.pomodoroTimerId);
-      this.pomodoroTimerId = null;
-    }
+    this.pomodoroTimer.stop();
     const state = this.pomodoroState();
     const now = new Date();
     const iso = now.toISOString();
@@ -4026,11 +3656,10 @@ class MobileReviewApp {
       if (seconds > 0) await this.pomodoroStore.recordFocusSeconds(seconds, now);
       await this.pomodoroStore.recordCompletedSession(now);
       const sessionIndex = state.sessionIndex + 1;
-      const long = sessionIndex % this.pomodoroSessionsBeforeLongBreak === 0;
-      const phase: PomodoroState["phase"] = long ? "long-break" : "short-break";
-      const duration = long
-        ? this.pomodoroLongBreakMinutes * 60
-        : this.pomodoroBreakMinutes * 60;
+      const breakPhase = nextBreakPhase(sessionIndex, this.pomodoroDurations());
+      const long = breakPhase.isLong;
+      const phase: PomodoroState["phase"] = breakPhase.phase;
+      const duration = breakPhase.durationSeconds;
       await this.pomodoroStore.saveState({
         ...state,
         updatedAt: iso,
@@ -4066,16 +3695,14 @@ class MobileReviewApp {
   private async pomodoroTick(): Promise<void> {
     const state = this.pomodoroState();
     if (state.status !== "running") {
-      if (this.pomodoroTimerId !== null) window.clearInterval(this.pomodoroTimerId);
-      this.pomodoroTimerId = null;
+      this.pomodoroTimer.stop();
       this.updatePomodoroUI();
       return;
     }
     if (state.phase === "focus" && state.ownerDeviceId === this.pomodoroStore.getDeviceId()) {
       this.pomodoroFocusCommit.add(1);
     }
-    this.pomodoroHeartbeatTicks += 1;
-    if (this.pomodoroHeartbeatTicks % 5 === 0) {
+    if (this.pomodoroTimer.heartbeatDue()) {
       // F8.4: el owner escribe heartbeat; los demás solo leen el estado compartido.
       if (state.ownerDeviceId === this.pomodoroStore.getDeviceId()) {
         await this.pomodoroStore.heartbeat();
@@ -4092,7 +3719,7 @@ class MobileReviewApp {
 
   /** Iniciar/reanudar: este dispositivo toma el control (F8.4). */
   private async pomodoroToggle(): Promise<void> {
-    if (this.pomodoroTimerId !== null) {
+    if (this.pomodoroTimer.running) {
       await this.pomodoroStop();
       return;
     }
@@ -4112,8 +3739,7 @@ class MobileReviewApp {
         state.durationSeconds || this.pomodoroActiveDurationSeconds()
       );
     }
-    this.pomodoroHeartbeatTicks = 0;
-    this.pomodoroTimerId = window.setInterval(() => { void this.pomodoroTick(); }, 1000);
+    this.pomodoroTimer.start();
     this.updatePomodoroUI(translate("Enfoque en curso."));
   }
 
@@ -4162,10 +3788,7 @@ class MobileReviewApp {
 
     const reset = iconButton("mobile-secondary", translate("Reiniciar"), MOBILE_ICONS.reset, () => {
       void (async () => {
-        if (this.pomodoroTimerId !== null) {
-          window.clearInterval(this.pomodoroTimerId);
-          this.pomodoroTimerId = null;
-        }
+        this.pomodoroTimer.stop();
         this.pomodoroFocusCommit.discard();
         await this.pomodoroStore.resetPomodoro();
         await this.pomodoroStore.saveState({
@@ -4223,7 +3846,7 @@ class MobileReviewApp {
         else if (key === "break") { this.pomodoroBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-break", String(value)); }
         else if (key === "long") { this.pomodoroLongBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-long-break", String(value)); }
         else { this.pomodoroSessionsBeforeLongBreak = value; localStorage.setItem("sinnotas-pomodoro-sessions", String(value)); }
-        if (this.pomodoroTimerId === null) {
+        if (!this.pomodoroTimer.running) {
           void this.pomodoroPreparePhase(this.pomodoroState().phase);
         }
       });
@@ -5114,7 +4737,7 @@ class MobileReviewApp {
       this.renderPomodoroPanel(panel);
       return;
     } else if (name === "about") {
-      this.renderAboutSection(panel);
+      renderAboutSection(panel);
       return;
     } else {
       info.textContent = `${this.pages.length} ${translate("páginas en la bóveda. El historial de snapshots se gestiona en Desktop.")}`;

@@ -1,6 +1,7 @@
 import type { BlockNode } from "../types";
-import { getAllBlocksFlat } from "./tree-engine";
+import { cloneTree, findNodeLocation, getAllBlocksFlat } from "./tree-engine";
 import { fold, visibleBlockText } from "../store/content-search";
+import { splitBlockProperties } from "./flashcard-markers";
 
 /** Coincidencia dentro de una nota, con offsets sobre el texto visible. */
 export interface NoteMatch {
@@ -85,4 +86,45 @@ export function findMatchesInBlocks(
   }
 
   return matches;
+}
+
+export interface NoteReplaceResult {
+  blocks: BlockNode[];
+  replaced: number;
+}
+
+/**
+ * Reemplaza las coincidencias indicadas (por bloque y offsets del texto
+ * visible) sin tocar las propiedades `clave::` del bloque. Aplica de atrás
+ * hacia delante para no desplazar los offsets pendientes y devuelve un árbol
+ * nuevo (el original no se muta).
+ */
+export function replaceMatchesInBlocks(
+  blocks: readonly BlockNode[],
+  matches: readonly NoteMatch[],
+  replacement: string
+): NoteReplaceResult {
+  const tree = cloneTree([...blocks]);
+  const byBlock = new Map<string, NoteMatch[]>();
+  for (const match of matches) {
+    const list = byBlock.get(match.blockId) ?? [];
+    list.push(match);
+    byBlock.set(match.blockId, list);
+  }
+
+  let replaced = 0;
+  for (const [blockId, list] of byBlock) {
+    const location = findNodeLocation(tree, blockId);
+    if (!location) continue;
+    const node = location.parentList[location.index];
+    const { text, properties } = splitBlockProperties(node.content);
+    let next = text;
+    for (const match of [...list].sort((left, right) => right.start - left.start)) {
+      if (match.start < 0 || match.end > next.length || match.end <= match.start) continue;
+      next = `${next.slice(0, match.start)}${replacement}${next.slice(match.end)}`;
+      replaced += 1;
+    }
+    node.content = properties.length > 0 ? `${next}\n${properties.join("\n")}` : next;
+  }
+  return { blocks: tree, replaced };
 }

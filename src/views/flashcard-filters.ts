@@ -194,3 +194,33 @@ export function removeFlashcardFilterNode(
       .map((child) => removeFlashcardFilterNode(child, id)),
   };
 }
+
+/** Clave del árbol en el almacenamiento local. */
+export const FLASHCARD_FILTER_STORAGE_KEY = "sinnotas-flashcard-filter-tree";
+
+export interface FlashcardFilterStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** Lee el árbol guardado; JSON corrupto o ausente cae a un grupo vacío. */
+export function readFlashcardFilterTree(storage: FlashcardFilterStorage): FlashcardFilterNode {
+  try {
+    const raw = storage.getItem(FLASHCARD_FILTER_STORAGE_KEY);
+    return normalizeFlashcardFilterTree(raw ? JSON.parse(raw) : null);
+  } catch {
+    return emptyFlashcardFilterGroup();
+  }
+}
+
+/** Guarda el árbol; un almacenamiento lleno o bloqueado no rompe la sesión. */
+export function persistFlashcardFilterTree(
+  storage: FlashcardFilterStorage,
+  tree: FlashcardFilterNode
+): void {
+  try {
+    storage.setItem(FLASHCARD_FILTER_STORAGE_KEY, JSON.stringify(tree));
+  } catch {
+    // El filtro sigue activo en la sesión.
+  }
+}

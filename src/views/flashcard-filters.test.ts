@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Flashcard } from "../types";
 import {
+  FLASHCARD_FILTER_STORAGE_KEY,
   MATURE_INTERVAL_DAYS,
   appendToFlashcardFilterGroup,
   countFlashcardFilterLeaves,
@@ -9,6 +10,8 @@ import {
   flashcardStateBucket,
   matchesFlashcardFilter,
   normalizeFlashcardFilterTree,
+  persistFlashcardFilterTree,
+  readFlashcardFilterTree,
   removeFlashcardFilterNode,
   type FlashcardFilterNode,
 } from "./flashcard-filters";
@@ -133,5 +136,39 @@ describe("árbol de filtros de tarjetas", () => {
     tree = removeFlashcardFilterNode(tree, tree.children[0].id);
     expect(tree.kind === "group" && tree.children).toHaveLength(0);
     expect(tree.id).toBe(rootId);
+  });
+});
+
+describe("persistencia del árbol de filtros", () => {
+  function storage(initial: Record<string, string> = {}) {
+    const data = new Map(Object.entries(initial));
+    return {
+      data,
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value);
+      },
+    };
+  }
+
+  it("guarda y relee el árbol", () => {
+    const store = storage();
+    const tree = emptyFlashcardFilterGroup("or");
+    persistFlashcardFilterTree(store, tree);
+    expect(readFlashcardFilterTree(store)).toEqual(tree);
+  });
+
+  it("tolera JSON corrupto y almacenamiento bloqueado", () => {
+    expect(readFlashcardFilterTree(storage({ [FLASHCARD_FILTER_STORAGE_KEY]: "{no" })).kind).toBe("group");
+    const broken = {
+      getItem: () => {
+        throw new Error("bloqueado");
+      },
+      setItem: () => {
+        throw new Error("bloqueado");
+      },
+    };
+    expect(readFlashcardFilterTree(broken).kind).toBe("group");
+    expect(() => persistFlashcardFilterTree(broken, emptyFlashcardFilterGroup())).not.toThrow();
   });
 });

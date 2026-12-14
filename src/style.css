@@ -5138,7 +5138,7 @@ sin el
 }
 .image-occlusion-dialog,
 .app-dialog {
-  width: min(900px, 100%);
+  width: min(440px, 100%);
   max-height: min(90vh, 900px);
   display: flex;
   flex-direction: column;
@@ -5147,8 +5147,8 @@ sin el
   overflow: auto;
   color: var(--ls-text-primary);
   background: var(--ls-bg-primary);
-  border: 1px solid var(--ls-border-color);
-  box-shadow: var(--ls-menu-shadow);
+  border: 0;
+  box-shadow: none;
 }/* La imagen ocupa todo el alto disponible y las herramientas pasan a una
  * columna lateral; así una imagen alta se recorre dentro del viewport en vez
  * de comprimirse en un recuadro de 58vh con overflow:hidden. */
@@ -5207,9 +5207,7 @@ sin el
     max-height: 32dvh;
   }
 }
-.app-dialog {
-  width: min(440px, 100%);
-}/* ==================== VAULT MANAGER ==================== */
+/* ==================== VAULT MANAGER ==================== */
 .vault-manager-overlay {
   z-index: 2400;
 }
@@ -5797,13 +5795,17 @@ no un botón. */
   width: 100%;
   padding: 10px 12px;
   color: var(--ls-text-primary);
-  background: var(--ls-bg-secondary);
-  border: 1px solid var(--ls-border-color);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  border: 0;
   border-radius: 8px;
   outline: none;
 }
 .app-dialog input:focus {
-  border-color: var(--ls-accent);
+  background: color-mix(
+    in srgb,
+    var(--md-surface-container-low, var(--ls-bg-secondary)) 86%,
+    var(--ls-accent)
+  );
 }
 .app-dialog-error {
   margin: 6px 0 0;
@@ -15226,7 +15228,8 @@ input[type="checkbox"]:disabled {
 
 /* PNB en referencias vinculadas, enlaces salientes y navegación de la nota. */
 #app .references-panel {
-  --pnb-surface: var(--md-surface-container-low, var(--ls-bg-secondary));
+  /* Superficie teñida de acento: la capa baja casi no se distinguía del fondo. */
+  --pnb-surface: color-mix(in srgb, var(--ls-accent) 10%, var(--ls-bg-primary));
   border: 0;
   background: var(--pnb-surface);
 }
@@ -15861,15 +15864,11 @@ input[type="checkbox"]:disabled {
 ):hover {
   background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface)) !important;
 }
-#settings-overlay .settings-tab.active,
 #settings-overlay .settings-subtab.active,
 #settings-overlay .font-option-btn.active,
 #settings-overlay .custom-select[aria-expanded="true"] {
   background: var(--ls-accent) !important;
   color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
-}
-#settings-overlay .settings-tab.active {
-  box-shadow: none !important;
 }
 #settings-overlay :is(
   input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
@@ -15951,12 +15950,6 @@ input[type="checkbox"]:disabled {
 #settings-overlay .settings-tab:focus-visible {
   background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface)) !important;
   color: var(--ls-accent) !important;
-}
-#settings-overlay .settings-tab.active {
-  background: var(--ls-accent-subtle) !important;
-  color: var(--ls-accent) !important;
-  font-weight: 650;
-  box-shadow: none !important;
 }
 /* Cerrar sin fondo: solo el icono. */
 #settings-overlay #btn-close-settings {
@@ -16249,4 +16242,330 @@ input[type="checkbox"]:disabled {
    huecos a los lados). */
 #app .note-find-bar {
   align-items: stretch;
+}
+
+/* Rail de Ajustes con el mismo lenguaje que el ribbon: activo relleno de
+   acento y divisoria del mismo grosor/color. */
+#settings-overlay #settings-dropdown-menu > .settings-tabs {
+  border-right: 2px solid var(--ls-divider-color) !important;
+}
+#settings-overlay .settings-tab.active {
+  background: var(--ls-accent) !important;
+  color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
+  font-weight: 650;
+  box-shadow: none !important;
+}
+#settings-overlay .settings-tab.active svg {
+  color: inherit;
+  stroke: currentColor;
+}
+
+/* PNB en el Historial de versiones (snapshots). */
+body .history-modal {
+  border: 0 !important;
+  background: var(--md-surface-container-low, var(--ls-bg-secondary)) !important;
+  box-shadow: none !important;
+}
+#btn-close-history {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+body .history-modal-footer {
+  border-top: 0;
+}
+#snapshot-state-dot {
+  box-shadow: none;
+}
+#snapshot-activate-form {
+  border: 0;
+  border-radius: var(--ma-radius-lg);
+  background: var(--md-surface-container-highest, var(--ls-bg-secondary));
+}
+#snapshot-activate-form input[type="number"] {
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: var(--md-surface-container-low);
+  box-shadow: none;
+}
+.snapshot-toggle-slider {
+  border: 0;
+}
+#snapshot-limit-enabled {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  cursor: pointer;
+}
+#snapshot-limit-enabled::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px) scale(0);
+}
+#snapshot-limit-enabled:checked {
+  background: var(--ls-accent);
+}
+#snapshot-limit-enabled:checked::before {
+  transform: rotate(-45deg) translateY(-1px) scale(1);
+}
+
+/* PNB en Atajos de teclado. */
+#shortcuts-modal-overlay .settings-dropdown-menu {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#shortcuts-modal-overlay .btn-icon {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#shortcuts-modal-overlay .shortcut-row {
+  border-bottom: 0;
+}
+#shortcuts-modal-overlay kbd {
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+
+/* Cierre de los menús: solo icono, sin fondo (relleno al pasar el cursor). */
+#btn-close-history,
+#shortcuts-modal-overlay .btn-icon {
+  background: transparent !important;
+  color: var(--ls-accent) !important;
+}
+#btn-close-history:hover,
+#shortcuts-modal-overlay .btn-icon:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+}
+
+/* Interruptor de snapshots apagado: pista un poco más oscura. */
+.snapshot-toggle-switch input[type="checkbox"]:not(:checked) + .snapshot-toggle-slider {
+  background: color-mix(in srgb, var(--ls-bg-tertiary) 72%, var(--ls-text-muted));
+}
+
+/* Botones de cierre homogéneos: tamaño mediano, acento y vector tokenizado. */
+:is(#btn-close-history, #btn-close-shortcuts, #btn-close-concept-map, #btn-close-concept-map-node) {
+  border: 0;
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+  min-width: var(--ls-control-height-md);
+  min-height: var(--ls-control-height-md);
+  padding: 0;
+  color: var(--ls-accent);
+}
+:is(#btn-close-history, #btn-close-shortcuts, #btn-close-concept-map, #btn-close-concept-map-node) svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* En claro, los controles de Todas las páginas van con menos relleno. */
+:root[data-theme="light"] #app #view-all-pages .all-pages-toolbar :is(button, .custom-select),
+:root[data-theme="light"] #app #view-all-pages .all-pages-search input {
+  background: color-mix(in srgb, var(--ls-accent) 16%, var(--ls-bg-primary));
+}
+:root[data-theme="light"] #app #view-all-pages .all-pages-toolbar :is(button, .custom-select):hover {
+  background: color-mix(in srgb, var(--ls-accent) 24%, var(--ls-bg-primary));
+}
+
+/* En claro, los controles de Propiedades con menos relleno. */
+:root[data-theme="light"] #app .page-properties summary,
+:root[data-theme="light"] #app .property-row input[type="text"],
+:root[data-theme="light"] #app .property-row-add {
+  background: color-mix(in srgb, var(--ls-accent) 16%, var(--ls-bg-primary));
+}
+:root[data-theme="light"] #app .property-row input[type="text"]:focus {
+  background: color-mix(in srgb, var(--ls-accent) 24%, var(--ls-bg-primary));
+}
+:root[data-theme="light"] #app .property-row-remove {
+  background: color-mix(in srgb, var(--ls-danger, #dc2626) 10%, transparent);
+}
+
+/* En claro, los contenedores de Ajustes › Flashcards se separan del blanco
+   y sus controles mantienen la jerarquía (más oscuros que el contenedor). */
+:root[data-theme="light"] #settings-overlay [data-settings-panel="flashcards"] .sync-box {
+  background: color-mix(
+    in srgb,
+    var(--md-surface-container-highest) 35%,
+    var(--ls-bg-primary)
+  ) !important;
+}
+:root[data-theme="light"] #settings-overlay [data-settings-panel="flashcards"] .sync-box :is(.custom-select, .font-option-btn) {
+  background: color-mix(in srgb, var(--ls-accent) 26%, var(--ls-bg-primary)) !important;
+}
+
+/* Paginador del filtro global de notas: fila compacta, sin caja gigante. */
+#settings-overlay .table-pagination {
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#settings-overlay .table-pagination .btn-pagination {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  font-size: calc(12px * var(--ls-font-scale, 1));
+}
+#settings-overlay .table-pagination .pagination-info {
+  color: var(--ls-text-secondary);
+  font-size: calc(11.5px * var(--ls-font-scale, 1));
+}
+
+/* Resumen de FSRS avanzado: píldora del tamaño de su texto. */
+#settings-overlay details.fsrs-advanced-settings summary {
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  font-weight: 600;
+}
+#settings-overlay details.fsrs-advanced-settings[open] summary {
+  margin-bottom: 8px;
+}
+#settings-overlay #btn-flashcard-fsrs-save,
+#settings-overlay #btn-flashcard-fsrs-defaults {
+  flex: 0 0 auto;
+  width: fit-content;
+}
+
+/* Recuadros interiores del filtro global y de FSRS: sin caja propia. */
+#settings-overlay #settings-dropdown-menu .table-pagination {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#settings-overlay #settings-dropdown-menu #flashcard-fsrs-weights {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Identidad de la app centrada en la cabecera de la sidebar. */
+#app .sidebar-header {
+  justify-content: center;
+}
+
+/* El diálogo de la app se define por su superficie, sin caja. */
+#app-dialog-overlay .app-dialog {
+  border: 0;
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  box-shadow: none;
+}
+
+/* Contraste AA en Propiedades: el acento puro sobre su propio tinte no llega
+   a 4.5:1; se mezcla con el color de texto del tema. */
+#app .page-properties summary,
+#app .property-row-add {
+  color: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-title));
+}
+
+/* PNB · texto de controles: mezcla del acento con el color de texto del tema
+   para alcanzar contraste AA sobre el relleno de acento. */
+:root {
+  --pnb-text: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-title));
+}
+#app :is(
+  .custom-select,
+  .font-option-btn,
+  .btn-pagination,
+  .flashcard-tab:not(.active),
+  .sidebar-panel-tab:not(.active),
+  .sidebar-panel-arrow,
+  .kanban-clean-button,
+  .journals-carousel-value,
+  .journals-carousel-arrow,
+  .all-pages-tag-chip,
+  .flashcard-type-pill
+),
+#settings-overlay :is(
+  .custom-select,
+  .font-option-btn,
+  .btn-pagination,
+  .settings-tab,
+  .settings-subtab:not(.active),
+  .badge-tag
+) {
+  color: var(--pnb-text) !important;
+}
+/* Los estados sólidos conservan el texto de contraste. */
+#settings-overlay :is(
+  .settings-tab.active,
+  .settings-subtab.active,
+  .font-option-btn.active,
+  .custom-select[aria-expanded="true"]
+),
+#app :is(
+  .flashcard-tab.active,
+  .sidebar-panel-tab.active,
+  .font-option-btn.active
+) {
+  color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
+}
+
+/* Mismo criterio de texto en los controles restantes con relleno de acento. */
+#app :is(
+  .bib-filter-tab.active,
+  .bib-count-badge,
+  #btn-toggle-graph-settings,
+  .journal-calendar-day.is-today,
+  .journal-calendar-navigation .btn-icon,
+  .kanban-add-task,
+  .pdf-import-button,
+  .pdf-fit-button,
+  .pdf-tool-button,
+  .pdf-action-primary,
+  .pdf-action-icon,
+  .productivity-stats-button,
+  #flashcard-heatmap-total,
+  #pomodoro-mode,
+  #kanban-total-count,
+  #all-pages-count
+) {
+  color: var(--pnb-text) !important;
+}
+#app :is(
+  .all-pages-list-toggle,
+  .ref-count-badge,
+  .reference-pane .btn-icon,
+  .kanban-column-header .badge-tag
+) {
+  color: var(--pnb-text) !important;
+}
+#app .bib-filter-tab.active {
+  color: color-mix(in srgb, var(--ls-accent) 40%, var(--ls-text-title)) !important;
+}
+#app .reference-pane-count {
+  color: var(--pnb-text) !important;
+}
+/* La pestaña activa de la biblioteca va sobre un fondo claro: texto del tema. */
+#app .bib-filter-tab.active {
+  color: var(--ls-text-title) !important;
+}
+#app #view-bibliography .bib-filter-tab.active {
+  color: var(--ls-text-title) !important;
 }

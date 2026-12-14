@@ -21,8 +21,11 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+// `URL.pathname` en Windows devuelve «/C:/…» y path.resolve lo duplica
+// («C:\C:\…»). fileURLToPath da la ruta nativa correcta.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const QUIET = process.argv.includes("--quiet");
 const DOCS = [
   ".agents/skills/estructure/references/Estructure.md",
@@ -82,7 +85,7 @@ const codeFiles = [
 ];
 // Para resolver rutas citadas en las skills (tauri.conf.json, capabilities/…).
 const allFiles = walk(ROOT).filter(
-  (f) => !/\/(?:node_modules|\.git|target|dist)\//.test(f)
+  (f) => !/(^|[\\/])(?:node_modules|\.git|target|dist)([\\/]|$)/.test(f)
 );
 const codeText = new Map(
   codeFiles.map((f) => [f, readFileSync(f, "utf8")])
@@ -102,7 +105,7 @@ function hasLiteral(text) {
 function resolvePath(token, doc) {
   let clean = token.replace(/[`"()]/g, "").trim();
   if (clean.startsWith("~/")) {
-    clean = path.join(process.env.HOME || "", clean.slice(2));
+    clean = path.join(process.env.HOME || process.env.USERPROFILE || "", clean.slice(2));
     return existsSync(clean);
   }
   const candidates = [
@@ -235,6 +238,8 @@ function checkCodeChanges() {
   const issues = changed
     .split("\n")
     .filter(Boolean)
+    // Los artefactos generados no se documentan.
+    .filter((f) => !/(^|[\\/])(?:gen|target|dist|node_modules)([\\/]|$)/.test(f))
     .filter((f) => {
       const baseName = path.basename(f).replace(/\.(ts|rs|css|html)$/, "");
       return !docsText.includes(path.basename(f)) && !docsText.includes(baseName);

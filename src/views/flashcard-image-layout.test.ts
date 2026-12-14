@@ -189,7 +189,11 @@ describe("matriz de tarjetas: filtros y suspensión del explorador", () => {
   it("el explorador aplica el árbol de filtros sobre las tarjetas", () => {
     expect(desktopSource).toContain("matchesFlashcardFilter(card, flashcardFilterTree");
     expect(desktopSource).toContain("flashcardFilterActive()");
-    expect(desktopSource).toContain("sinnotas-flashcard-filter-tree");
+    const filtersSource = readFileSync(
+      fileURLToPath(new URL("./flashcard-filters.ts", import.meta.url)),
+      "utf8"
+    );
+    expect(filtersSource).toContain("sinnotas-flashcard-filter-tree");
   });
 
   it("la suspensión por tarjeta se escribe en el bullet y se puede reactivar", () => {

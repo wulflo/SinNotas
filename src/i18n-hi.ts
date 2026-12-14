@@ -13,6 +13,7 @@ import { part8 } from "./i18n-hi.part8";
  */
 export const hindiBySpanish: Record<string, string> = {
   "Buscar": "खोजें",
+  "Desplazamiento horizontal": "क्षैतिज स्क्रॉल",
   "Buscar…": "खोजें…",
   "Guardar": "सहेजें",
   "Cancelar": "रद्द करें",

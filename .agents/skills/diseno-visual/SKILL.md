@@ -62,6 +62,9 @@ Los estilos por sección y el registro de decisiones viven en:
 - [ ] El diff usa tokens `--ls-*` y no colores fijos nuevos.
 - [ ] Comprobado en tema claro/oscuro y en móvil cuando aplica.
 - [ ] `npx tsc --noEmit`, `npm test`, `git diff --check` en verde.
+- [ ] El presupuesto de `!important` de `src/css-budget.test.ts` no sube (bájalo al consolidar).
+
+**Capas de `style.css`**: base → capa de tema (`:root:is([data-theme], :not([data-theme])) …`) → PNB al final. Un mismo selector repetido entre capas es intencional (cada capa aporta un modo); solo se consolidan bloques **de la misma capa** que se pisan entre sí. `node scripts/frontend-size-report.mjs` lista los duplicados y `src/css-budget.test.ts` impide que suba el número de `!important`.
 
 ## Referencias
 
