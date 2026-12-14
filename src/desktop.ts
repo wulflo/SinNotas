@@ -138,6 +138,7 @@ import {
 } from "./views/flashcard-filters";
 import { createRenderedSnippet } from "./views/snippet-highlight";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
+import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
 import {
   OCCLUSION_ZOOM_MAX,
   OCCLUSION_ZOOM_MIN,
@@ -12155,47 +12156,8 @@ completionProgress.addEventListener("animationend", () => {
   completionProgress.classList.remove("is-active");
 });
 
-function localDayStart(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function parseTaskDueDateValue(value: string): Date | null {
-  const dateOnly = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (dateOnly) {
-    const date = new Date(
-      Number(dateOnly[1]),
-      Number(dateOnly[2]) - 1,
-      Number(dateOnly[3])
-    );
-    return Number.isFinite(date.getTime()) ? date : null;
-  }
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return null;
-  return localDayStart(new Date(timestamp));
-}
-
-function taskDueUrgency(value: string): number {
-  const due = parseTaskDueDateValue(value);
-  if (!due) return 0;
-  const days = Math.round((due.getTime() - localDayStart(new Date()).getTime()) / 86_400_000);
-  return Math.max(0, Math.min(1, 1 - days / 21));
-}
-
-function formatTaskDueDate(value: string): string {
-  const due = parseTaskDueDateValue(value);
-  if (!due) return value;
-  return due.toLocaleDateString(currentLanguage(), {
-    day: "numeric",
-    month: "short",
-    ...(due.getFullYear() === new Date().getFullYear() ? {} : { year: "2-digit" as const }),
-  });
-}
-
 function applyTaskDueTint(card: HTMLElement, dueDate: string): void {
-  const urgency = taskDueUrgency(dueDate);
-  const surface = Math.round(urgency * 10);
-  const text = Math.round(urgency * 22);
-  const border = Math.round(35 + urgency * 55);
+  const { surface, text, border } = taskDueTint(taskDueUrgency(dueDate));
   card.classList.add("has-due");
   card.style.setProperty("--due-surface", `${surface}%`);
   card.style.setProperty("--due-surface-rest", `${100 - surface}%`);
