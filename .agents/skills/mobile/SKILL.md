@@ -76,7 +76,8 @@ adb shell 'find "/sdcard/Documents/Archivos/Sin Notas/.sinnotas/progress" -type 
 adb shell 'run-as com.sinnotas.desktop sh -c "find .sinnotas -type f | sort"'
 ```
 
-Señales de alarma: nombres `*.txt.json` o `*.txt (N).json`, ausencia de `review-ring.txt`,
+Señales de alarma: nombres `*.txt.json` o `*.txt (N).json`, `review-ring.txt` que se sigue
+escribiendo (el ring vive en app data desde 2026-12-13),
 `E Tauri/Console: … El vault activo no está disponible.`, y `busy` que no libera tras calificar.
 
 ## 4. Hallazgos registrados (2026-12-04; C1 corregido, pendiente de verificar en móvil)
@@ -156,3 +157,42 @@ Si se tocó código: `npx tsc --noEmit`, `npm test`, tests de Rust
 - `tauri-desktop`: CSP, ACL, comandos e IPC generales; esta skill se centra en el flujo SAF/Mobile.
 - `calidad-pruebas` (`references/VERIFICACION-MANUAL.md`): matriz de escritorio y comprobación visual; aquí el foco es `adb` y Android.
 - `mantenimiento-skills`: altas, bajas y sincronización de la propia skill.
+- **Filtro global, límites y suspensión (2026-12-13):** `applyActiveDeckFilter()`
+  aplica además la lista blanca/negra global (`readPageScopeSettings` de
+  `src/store/flashcard-page-scope.ts`) y los límites diarios del mazo. Las
+  tarjetas con `suspended: true` no entran en la cola (`card.suspended`); las
+  sanguijuelas sí, marcadas. Tras responder, las hermanas de la misma nota se
+  entierran en la sesión.
+
+## 7. Permisos y compatibilidad Android 13+ (revisión 2026-12-13)
+
+- `capabilities/android.json` solo añade el scope HTTP del actualizador
+  (GitHub Releases y sus hosts de assets). **No hay permisos de
+  almacenamiento**: el acceso a la bóveda va por SAF
+  (`ACTION_OPEN_DOCUMENT_TREE` + permiso persistible), que es justo lo que evita
+  pedir `READ/WRITE_EXTERNAL_STORAGE` en API 33+.
+- `tauri.conf.json` fija `minSdkVersion = 33`. El manifest se genera en
+  `gen/android` (no versionado): para auditar permisos reales usar
+  `adb shell dumpsys package com.sinnotas.desktop | grep -i permission`.
+- El plugin android-fs necesita `androidx.documentfile` (§1); se aplica con
+  `npm run android:patch` tras cada `android init`.
+- Sin `OnBackInvokedCallback`: el botón Atrás conserva el comportamiento por
+  defecto; no activarlo sin decidir antes qué hace.
+- El permiso SAF de la carpeta debe persistir tras reiniciar la app (probarlo
+  en dispositivo; no basta con la emulación web).
+
+- **Cierre de auditoría (2026-12-13):** `setBusy()` deshabilita los botones
+  `[data-action='rate']` (con `aria-busy`), porque `rate()` descarta el tap
+  mientras persiste. `SafStorage::write_file_truncating()` relee el documento
+  tras escribir y lo compara con lo esperado (`verify_written_contents`): un
+  proveedor SAF puede aceptar la escritura y dejar el archivo incompleto sin
+  devolver error.
+
+- **Ring de deshacer/rehacer (2026-12-13):** ya no se escribe en la bóveda. Vive
+  en `app_data_dir()/review/<huella>/ring.json` (comandos
+  `read_review_ring_cache`/`write_review_ring_cache`) o en `localStorage` v2 en
+  web. `review-ring.txt` solo se importa una vez; su ausencia no es un fallo.
+
+- **Caché de metadatos (2026-12-13):** el `.sinnotas_cache.bin` y su delta se
+  guardan en `app_data_dir()/metadata/<huella>/`, no en la bóveda SAF. Si una
+  bóveda antigua conserva `.sinnotas/incremental/`, se migra al abrir.

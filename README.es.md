@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.7.6"><img src="https://img.shields.io/badge/version-0.7.6-4f7cff?style=flat-square" alt="Versión 0.7.6"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.0"><img src="https://img.shields.io/badge/version-0.8.0-4f7cff?style=flat-square" alt="Versión 0.8.0"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,7 +33,7 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.7.6:** los contadores de Flashcards se mantienen consistentes (sin alternancias ni 0 tras sincronizar), el placeholder de carga ya no se queda pegado, el menú de orden de repaso resalta la opción actual y un archivo de mazos dañado ya no rompe la colección. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.7.6).
+> **Novedades en 0.8.0:** Listado de tarjetas renovado (columnas redimensionables, filtros booleanos, menú contextual y suspensión por tarjeta), cinco idiomas de interfaz (coreano e hindi), bóveda semilla localizada, buscar y reemplazar en la nota, y el historial de deshacer y las cachés de metadatos fuera de la bóveda, en datos de la app. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.0).
 
 > **Anterior (0.7.5):** blindaje de SAF en Android: errores explícitos de `active_root()`, fallbacks de filesystem muertos eliminados y revisiones antiguas a salvo en el almacenamiento local.
 

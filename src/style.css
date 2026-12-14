@@ -92,13 +92,13 @@ y esa regla de autor gana al `[hidden]` del
   --ls-accent-option-inset: 0px;
   --ls-accent-option-active-scale: 1.18;
   /* Switch de tema (Ajustes): píldora suave, borde y pulgar tokenizados. */
-  --ls-theme-switch-width: 72px;
-  --ls-theme-switch-height: var(--ls-control-height-sm);
-  --ls-theme-switch-thumb-size: calc(var(--ls-theme-switch-height) - 8px);
-  --ls-theme-switch-radius: var(--ma-radius-md);
-  --ls-theme-switch-border-width: 2px;
-  --ls-theme-switch-inset: 2px;
-  --ls-theme-switch-border-color: color-mix(in srgb, var(--ls-accent) 70%, var(--ls-border-color));
+  --ls-theme-switch-width: 80px;
+  --ls-theme-switch-height: 34px;
+  --ls-theme-switch-thumb-size: 26px;
+  --ls-theme-switch-radius: var(--ma-radius-lg);
+  --ls-theme-switch-border-width: 0px;
+  --ls-theme-switch-inset: 4px;
+  --ls-theme-switch-border-color: transparent;
   --ls-theme-switch-border-active: var(--ls-accent);
   /* Borde compartido por el contenedor de subpestañas y sus pestañas inactivas. */
   --ls-settings-subtab-border-color: color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
@@ -726,11 +726,7 @@ se rebajan los tintes base y las
   background-color: var(--md-surface-container-high);
   border: 1px solid color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
   border-radius: var(--ls-sidebar-radius);
-  padding:
-    10px
-    12px
-    10px
-    clamp(34px, calc(28px + 7px * var(--ls-font-scale, 1)), 50px);
+  padding: 10px 12px;
   font-size: var(--ls-font-size-ui);
   color: var(--md-on-surface);
   outline: none;
@@ -750,14 +746,7 @@ se rebajan los tintes base y las
   color: color-mix(in srgb, var(--ls-text-muted) 78%, var(--ls-text-title));
   opacity: 1;
 }
-.sidebar-search-icon {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ls-accent);
-  font-size: calc(11px * var(--ls-font-scale, 1));
-}/* Omnibar Floating Dropdown Results */
+/* Omnibar Floating Dropdown Results */
 .search-results-dropdown {
   position: absolute;
   top: calc(100% + 6px);
@@ -811,30 +800,150 @@ se rebajan los tintes base y las
   color: var(--ls-accent);
 }/* ==================== BÚSQUEDA DE CONTENIDO (OMNIBAR) ==================== */
 
-/* Cabecera de la sección "En el contenido" dentro del desplegable. */
-.search-dropdown-content-title {
-  padding: 8px 10px 4px;
-  font-size: var(--ls-font-size-ui);
-  font-weight: 600;
+/* ==================== OMNIBAR: SECCIONES Y FILAS ==================== */
+/* Cada grupo (Notas, Etiquetas, En el contenido) es una sección propia: la
+   cabecera queda pegajosa al hacer scroll y el conteo va en una píldora. */
+.search-dropdown-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.search-dropdown-section + .search-dropdown-section {
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--ls-border-subtle);
+}
+.search-dropdown-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px 4px;
   color: var(--ls-text-muted);
-}/* Resultado de contenido: título y fragmento apilados; el texto se ajusta al
+  font-size: calc(10.5px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.search-dropdown-section-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  font-size: calc(10px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+/* Fila genérica: icono, texto que se encoge y metadatos a la derecha. */
+.search-dropdown-item-icon {
+  display: inline-flex;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ls-accent);
+}
+.search-dropdown-item-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.search-dropdown-item-meta {
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ls-text-muted);
+  font-size: calc(10.5px * var(--ls-font-scale, 1));
+  font-weight: 500;
+}
+.search-dropdown-note,
+.search-dropdown-tag {
+  gap: 9px;
+}
+.search-dropdown-note .search-dropdown-page {
+  flex: 1 1 auto;
+}
+.search-dropdown-create-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-dropdown-create-label strong {
+  color: var(--ls-accent);
+}
+.search-dropdown-tag-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  font-weight: 600;
+}
+.search-dropdown-item.selected .search-dropdown-tag-chip,
+.search-dropdown-item:hover .search-dropdown-tag-chip {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+.search-dropdown-item.selected .search-dropdown-item-meta,
+.search-dropdown-item:hover .search-dropdown-item-meta {
+  color: inherit;
+  opacity: 0.85;
+}
+/* Resultado de contenido: título y fragmento apilados; el texto se ajusta al
    ancho del panel en lugar de recortarse con ellipsis de una sola línea. */
 .search-dropdown-content {
   display: block;
   white-space: normal;
   padding: 8px 10px;
   overflow-wrap: anywhere;
-}/* Solo el TÍTULO de la fila: las negritas del Markdown del fragmento deben
-   seguir siendo inline (si no,
-cada `**palabra**` salta a su propia línea). */
-.search-dropdown-content > strong {
-  display: block;
+}/* Cabecera del resultado de contenido: icono, título y conteo en una línea;
+   las negritas del Markdown del fragmento siguen siendo inline. */
+.search-dropdown-content-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.search-dropdown-content-head > strong {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--ls-text-title);
   font-weight: 600;
   font-size: var(--ls-font-size-ui);
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-dropdown-content-count {
+  flex: 0 0 auto;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  font-size: calc(10px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
 }
 .search-dropdown-snippet {
   display: block;
@@ -2018,7 +2127,7 @@ no repartirse entre filas. */
   width: 100%;
   min-height: 72px;
   padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 40%, var(--ls-border-color));
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 60%, var(--ls-border-color));
   border-radius: 6px;
   background: var(--ls-bg-primary);
   color: var(--ls-text-primary);
@@ -2066,7 +2175,9 @@ no repartirse entre filas. */
   content: "";
   position: absolute;
   inset: var(--ls-accent-option-inset);
-  border-radius: var(--ls-accent-option-radius);
+  /* Concéntrico con el borde de 2 px: con el mismo radio que el exterior el
+     relleno se percibía circular dentro de una forma casi cuadrada. */
+  border-radius: calc(var(--ls-accent-option-radius) - 2px);
   background: var(--swatch-color);
   transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
@@ -2110,7 +2221,9 @@ no repartirse entre filas. */
     0 0 12px color-mix(in srgb, var(--swatch-color) 70%, transparent);
 }
 
-/* Switch de tema con sol y luna: el pulgar marca el modo activo. */
+/* Switch de tema: superficie rellena con esquinas suaves (radio de la app, no
+   píldora) y pulgar de acento. La luna va a la izquierda (oscuro) y el sol a la
+   derecha (claro), coincidiendo con el lado del pulgar y con `aria-checked`. */
 #settings-overlay .theme-switch {
   position: relative;
   flex: 0 0 auto;
@@ -2120,13 +2233,13 @@ no repartirse entre filas. */
   padding: 0;
   border: var(--ls-theme-switch-border-width) solid var(--ls-theme-switch-border-color);
   border-radius: var(--ls-theme-switch-radius);
-  background: var(--ls-bg-secondary);
+  background: color-mix(in srgb, var(--ls-text-title) 16%, var(--ls-bg-primary));
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 #settings-overlay .theme-switch:hover,
 #settings-overlay .theme-switch:focus-visible {
-  border-color: var(--ls-theme-switch-border-active);
+  background: color-mix(in srgb, var(--ls-text-title) 22%, var(--ls-bg-primary));
 }
 #settings-overlay .theme-switch:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--ls-accent) 45%, transparent);
@@ -2138,7 +2251,7 @@ no repartirse entre filas. */
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px;
+  padding: 0 9px;
 }
 #settings-overlay .theme-switch-icon {
   z-index: 1;
@@ -2150,6 +2263,11 @@ no repartirse entre filas. */
   stroke-linecap: round;
   stroke-linejoin: round;
   color: var(--ls-text-muted);
+  transition: color 0.15s ease;
+}
+/* Luna a la izquierda: el pulgar en oscuro (izquierda) la marca a ella. */
+#settings-overlay .theme-switch-moon {
+  order: -1;
 }
 #settings-overlay .theme-switch-thumb {
   position: absolute;
@@ -2158,17 +2276,18 @@ no repartirse entre filas. */
   left: var(--ls-theme-switch-inset);
   width: var(--ls-theme-switch-thumb-size);
   height: var(--ls-theme-switch-thumb-size);
-  border-radius: var(--ls-theme-switch-radius);
-  background: color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-secondary));
-  border: 1px solid var(--ls-theme-switch-border-active);
+  border-radius: calc(var(--ls-theme-switch-radius) - 2px);
+  background: var(--ls-accent);
+  box-shadow: var(--md-elevation-1);
   transition: left 0.18s ease, background-color 0.18s ease;
 }
 :root[data-theme="light"] #settings-overlay .theme-switch-thumb {
   left: calc(100% - var(--ls-theme-switch-thumb-size) - var(--ls-theme-switch-inset));
 }
+/* El icono bajo el pulgar va en el color de contraste del acento. */
 #settings-overlay .theme-switch-moon,
 :root[data-theme="light"] #settings-overlay .theme-switch-sun {
-  color: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
 }
 :root[data-theme="light"] #settings-overlay .theme-switch-moon {
   color: var(--ls-text-muted);
@@ -2740,12 +2859,16 @@ no repartirse entre filas. */
 .note-scroll-nav-button:active {
   transform: scale(0.92);
 }/* El panel de referencias ocupa el costado derecho: la navegación se queda
-   sobre el lienzo principal,
-no encima de las notas de referencia. */
+   sobre el lienzo principal (usa el ancho real del panel, que es arrastrable),
+   no encima de las notas de referencia. */
 body.editor-split-active .note-scroll-nav {
-  right: calc(clamp(320px, 44%, 620px) + max(20px, env(safe-area-inset-right, 0px)));
+  right: calc(
+    var(--reference-pane-width, clamp(320px, 44%, 620px)) +
+    clamp(16px, 2.5vw, 40px) +
+    max(12px, env(safe-area-inset-right, 0px))
+  );
 }
-@media (max-width: 1100px) {body.editor-split-active .note-scroll-nav {
+@media (max-width: 960px) {body.editor-split-active .note-scroll-nav {
     right: max(20px, env(safe-area-inset-right, 0px));
   }
 }body.mobile-full-editor .note-scroll-nav {
@@ -4297,10 +4420,13 @@ y sobresale ≈0,
   padding: 16px 16px 8px;
   border: 0;
   background: transparent;
-  color: var(--ls-text-title);
+  /* Mismo color que el botón de la columna y en mayúsculas: el título de la
+     subsección se lee como encabezado, no como texto corrido. */
+  color: var(--kanban-accent);
   font-size: calc(13px * var(--ls-font-scale, 1));
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .kanban-column-header > span:first-of-type {
   display: inline-flex;
@@ -4385,7 +4511,12 @@ con el mismo padding reducido. */
   transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 :root:is([data-theme], :not([data-theme])) .kanban-card {
-  background: var(--ls-kanban-card-bg);
+  /* Tinte de la subsección (por hacer / en progreso / completadas). */
+  background: color-mix(
+    in srgb,
+    var(--kanban-accent, var(--ls-accent)) 14%,
+    var(--md-surface-container-highest)
+  );
   box-shadow: var(--ls-kanban-card-shadow);
 }
 .kanban-card.has-due {
@@ -4397,7 +4528,11 @@ con el mismo padding reducido. */
   );
 }
 .kanban-card:hover {
-  background: color-mix(in srgb, var(--ls-kanban-card-bg) 94%, var(--kanban-accent) 6%);
+  background: color-mix(
+    in srgb,
+    var(--kanban-accent, var(--ls-accent)) 22%,
+    var(--md-surface-container-high)
+  );
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
   transform: translateY(-1px);
 }
@@ -4493,7 +4628,7 @@ con el mismo padding reducido. */
   color: color-mix(
     in srgb,
     var(--ls-accent) var(--due-badge-text, 55%),
-    var(--ls-text-primary) var(--due-badge-text-rest, 45%)
+    var(--ls-text-title) var(--due-badge-text-rest, 45%)
   );
   font: inherit;
   font-size: calc(11px * var(--ls-font-scale, 1));
@@ -4505,12 +4640,12 @@ con el mismo padding reducido. */
 }
 .kanban-due-badge.is-empty,
 .kanban-due-badge.is-done {
-  background: color-mix(in srgb, var(--ls-text-muted) 9%, transparent);
-  color: var(--ls-text-muted);
+  background: color-mix(in srgb, var(--ls-text-title) 12%, transparent);
+  color: var(--ls-text-primary);
 }
 .kanban-due-badge.is-empty {
   padding: 2px 5px;
-  opacity: 0.7;
+  opacity: 0.9;
 }
 .kanban-due-badge.is-empty:hover {
   background: var(--ls-accent-subtle);
@@ -4533,8 +4668,8 @@ con el mismo padding reducido. */
   overflow: hidden;
   padding: 2px 7px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--ls-text-muted) 10%, transparent);
-  color: var(--ls-text-muted);
+  background: color-mix(in srgb, var(--ls-text-title) 12%, transparent);
+  color: var(--ls-text-primary);
   font-size: calc(11px * var(--ls-font-scale, 1));
   text-decoration: none;
   text-overflow: ellipsis;
@@ -4549,8 +4684,8 @@ con el mismo padding reducido. */
 .kanban-duration-badge {
   padding: 2px 7px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--ls-text-muted) 9%, transparent);
-  color: var(--ls-text-muted);
+  background: color-mix(in srgb, var(--ls-text-title) 12%, transparent);
+  color: var(--ls-text-primary);
   font-size: calc(11px * var(--ls-font-scale, 1));
 }/* ==================== PAGE HISTORY MODAL ==================== */
 .history-modal-overlay {
@@ -6425,6 +6560,104 @@ pero
 .flashcard-history-button:disabled {
   opacity: 0.42;
   cursor: default;
+}
+
+/* Protocolo «new buttons»: sin borde ni sombra; el contraste lo da el fondo.
+ * #app gana a las reglas de tema (claro/oscuro) que fijan border-color. */
+:root {
+  /* En claro el acento es oscuro: mezclarlo sobre el contenedor lo oscurece. */
+  --pnb-fill: 30%;
+  --pnb-fill-hover: 40%;
+}
+/* Sobre fondos oscuros el acento aclara: se sube la mezcla sin llegar al
+   acento pleno para que el contraste no sea excesivo. */
+:root:not([data-theme="light"]) {
+  --pnb-fill: 22%;
+  --pnb-fill-hover: 32%;
+}
+#app .flashcard-tab {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: transparent;
+  color: var(--ls-text-secondary);
+  box-shadow: none;
+}
+#app .flashcard-tab:hover {
+  background: color-mix(in srgb, var(--ls-accent) 12%, transparent);
+  color: var(--ls-accent);
+}
+#app .flashcard-tab.active {
+  background: var(--md-primary, var(--ls-accent));
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  font-weight: 650;
+}
+#app .flashcard-toolbar {
+  --pnb-surface: var(--fc-bar-bg, var(--ls-card-bg));
+}
+#app .flashcard-toolbar .custom-select {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+  box-shadow: none;
+  color: var(--ls-accent);
+}
+#app .flashcard-toolbar .custom-select:hover,
+#app .flashcard-toolbar .custom-select[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+}
+#app .flashcard-toolbar .font-option-btn {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app .flashcard-toolbar .font-option-btn:hover,
+#app .flashcard-toolbar .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-accent);
+}
+#app .flashcard-toolbar .font-option-btn:disabled {
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  color: var(--ls-text-muted);
+}
+#app .flashcard-toolbar .flashcard-focus-toggle[aria-pressed="true"] {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+#app .flashcard-card-tools,
+#app .flashcard-size-controls {
+  --pnb-surface: var(--ls-card-bg);
+}
+#app .flashcard-card-tools .btn-icon,
+#app .flashcard-size-button {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  /* Mismo nivel de contraste que los botones de la cabecera de Flashcards. */
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app .flashcard-card-tools .btn-icon:hover,
+#app .flashcard-card-tools .btn-icon:focus-visible,
+#app .flashcard-size-button:hover:not(:disabled),
+#app .flashcard-size-button:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-accent);
+}
+#app #btn-show-answer {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  box-shadow: none;
+  font-weight: 650;
+}
+#app #btn-show-answer:hover {
+  background: color-mix(in srgb, var(--ls-accent) 88%, var(--ls-text-title));
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
 }/* Interruptor que muestra u oculta el panel de productividad. Vive debajo de
  * la flashcard para que el ajuste esté siempre a la vista. */
 .flashcard-title {
@@ -6646,25 +6879,136 @@ la barra y la lista forman la misma superficie
   gap: 10px;
   flex: 1 1 320px;
 }
+/* #app + .flashcards-container: gana a las reglas de tema de .font-option-btn. */
+#app .flashcards-container .flashcard-explorer-filters-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  /* Relleno de acento: más contraste que la superficie del buscador. */
+  background: color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .flashcards-container .flashcard-explorer-filters-toggle:hover,
+#app .flashcards-container .flashcard-explorer-filters-toggle:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
+  outline: none;
+}
+#app .flashcards-container .flashcard-explorer-filters-toggle.active {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+#app .flashcards-container .flashcard-explorer-filters-toggle.active .flashcard-filter-count {
+  background: color-mix(in srgb, var(--ls-accent-foreground, var(--md-on-primary)) 20%, transparent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+.flashcard-filter-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  font-size: calc(10px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.flashcard-explorer-filters {
+  /* PNB: el contenedor se define por su fondo, no por un borde. */
+  --pnb-surface: var(--ls-bg-secondary);
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--ma-radius-lg);
+  background: var(--ls-bg-secondary);
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.flashcard-explorer-filters[hidden] {
+  display: none;
+}
+/* PNB también dentro del constructor de filtros: sin bordes, contraste por
+   fondo y el mismo nivel de relleno para todos los controles. */
+#app .flashcard-explorer-filters .all-pages-filter-group {
+  border: 0;
+  /* Sin subcontenedor: el grupo raíz no pinta halo propio. */
+  background: transparent;
+}
+#app .flashcard-explorer-filters .all-pages-filter-group.is-nested {
+  border-left: 0;
+  background: color-mix(in srgb, var(--ls-accent) 6%, transparent);
+}
+#app .flashcard-explorer-filters .custom-select {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-text-title);
+}
+#app .flashcard-explorer-filters .custom-select:hover,
+#app .flashcard-explorer-filters .custom-select[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+}
+#app .flashcard-explorer-filters .font-option-btn {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .flashcard-explorer-filters .font-option-btn:hover,
+#app .flashcard-explorer-filters .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
 .flashcard-explorer-search {
   position: relative;
-  flex: 1 1 220px;
-  min-width: 160px;
+  flex: 0 1 220px;
+  min-width: 140px;
+  max-width: 220px;
+}
+/* El marco visible era de la etiqueta contenedora, no del input. */
+#app .flashcards-container .flashcard-explorer-search {
+  border: 0 !important;
+  background: transparent;
+}
+.flashcard-explorer-search input,
+.flashcard-explorer-filters-toggle {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+}
+.flashcard-explorer-filters-toggle {
+  display: inline-flex;
+  align-items: center;
 }
 .flashcard-explorer-search input {
   width: 100%;
   min-height: 34px;
-  padding: 6px 11px;
-  border: 1px solid var(--ls-border-color);
-  border-radius: 8px;
-  background: var(--ls-bg-secondary);
+  padding: 6px 12px;
+  /* Sin borde ni sombra: el campo se define por su superficie hundida. Se
+     desactiva la apariencia nativa de searchfield (dibuja su propio bisel). */
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  background-image: none;
+  box-shadow: none;
   color: var(--ls-text-title);
   font: inherit;
   font-size: calc(13px * var(--ls-font-scale, 1));
 }
+.flashcard-explorer-search input::placeholder {
+  color: var(--ls-text-muted);
+}
+.flashcard-explorer-search input::-webkit-search-decoration,
+.flashcard-explorer-search input::-webkit-search-cancel-button {
+  appearance: none;
+  -webkit-appearance: none;
+}
 .flashcard-explorer-search input:focus {
   outline: none;
-  border-color: var(--ls-accent);
+  box-shadow: none;
+  /* Feedback de foco sin anillo: solo se aclara hacia el acento. */
+  background: color-mix(in srgb, var(--md-surface-container-low) 86%, var(--ls-accent));
 }
 .flashcard-explorer-sort {
   display: inline-flex;
@@ -6704,6 +7048,26 @@ la barra y la lista forman la misma superficie
 .flashcard-explorer-list {
   display: flex;
   flex-direction: column;
+}
+/* La barra horizontal la pinta el componente virtual
+   (horizontal-scrollbar.ts): la nativa se oculta solo en ese eje. Hay que
+   devolver `scrollbar-width`/`scrollbar-color` a auto (el `*` global los fija)
+   o Chromium desactiva los pseudo-elementos `::-webkit-scrollbar`. */
+.flashcard-explorer {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  /* Espacio al final de la subsección: la barra queda lejos de la tabla. */
+  padding-bottom: 56px;
+}
+.flashcard-explorer::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.flashcard-explorer::-webkit-scrollbar:horizontal {
+  height: 0;
+}
+.flashcard-explorer::-webkit-scrollbar-corner {
+  background: transparent;
 }/* Listas virtualizadas: solo existen en el DOM las filas visibles. */
 .virtual-list-spacer {
   position: relative;
@@ -6721,43 +7085,6 @@ la barra y la lista forman la misma superficie
   text-align: center;
   color: var(--ls-text-muted);
 }
-.flashcard-explorer-item {
-  padding: 14px 16px;
-  border: 1px solid var(--ls-border-color);
-  border-radius: 8px;
-  background: var(--ls-bg-secondary);
-  font-size: calc(12px * var(--ls-font-scale, 1));
-}
-.flashcard-explorer-item header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  color: var(--ls-text-muted);
-  font-size: calc(12px * var(--ls-font-scale, 1));
-}
-.flashcard-explorer-item header strong {
-  color: var(--ls-accent);
-}
-.flashcard-explorer-dates {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
-  margin: 8px 0;
-  color: var(--ls-text-muted);
-  font-size: calc(12px * var(--ls-font-scale, 1));
-}
-.flashcard-explorer-dates > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.flashcard-explorer-dates dt {
-  font-weight: 600;
-}
-.flashcard-explorer-dates dd {
-  margin: 0;
-}
 .flashcard-explorer-title-group {
   display: flex;
   align-items: center;
@@ -6766,94 +7093,225 @@ la barra y la lista forman la misma superficie
 .flashcard-explorer-title-group h3 {
   margin: 0;
 }
-@media (max-width: 640px) {.flashcard-explorer-dates {
-    grid-template-columns: 1fr;
-  }
+
+/* Tabla del explorador: una tarjeta por fila, cabecera fija y anchos
+   arrastrables (--flashcard-explorer-columns la fija el JS). */
+.flashcard-explorer-head,
+.flashcard-explorer-row {
+  display: grid;
+  grid-template-columns: var(--flashcard-explorer-columns);
+  align-items: center;
+  min-width: max-content;
 }
-.flashcard-source-link {
-  padding: 0;
-  border: 0;
+.flashcard-explorer-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--ls-card-bg);
+  /* Misma línea que las filas para que el divisor sea continuo. */
+  border-bottom: 1px solid var(--ls-border-subtle);
+}
+.flashcard-explorer-head-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 10px;
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.flashcard-explorer-sort-button {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  background: transparent;
-  color: var(--ls-text-muted);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
   text-overflow: ellipsis;
+  text-transform: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
-.flashcard-source-link:hover {
+.flashcard-explorer-sort-button[data-direction="asc"]::after {
+  content: " ↑";
+}
+.flashcard-explorer-sort-button[data-direction="desc"]::after {
+  content: " ↓";
+}
+.flashcard-explorer-sort-button:hover,
+.flashcard-explorer-sort-button:focus-visible {
   color: var(--ls-accent);
-  text-decoration: underline;
 }
-.flashcard-explorer-remove {
-  margin-left: auto;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 6px;
+.flashcard-explorer-col-resizer {
+  /* Centrado en el límite real de la columna (el padding de la celda mide 10). */
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -5px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.flashcard-explorer-col-resizer::after {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 100%;
+  margin: 0 auto;
+  /* Sin línea en reposo: el divisor vertical se cortaba contra las filas. */
   background: transparent;
-  color: var(--ls-text-muted);
-  font-size: calc(13px * var(--ls-font-scale, 1));
-  line-height: 1;
-  cursor: pointer;
+  transition: background-color 120ms ease;
 }
-.flashcard-explorer-remove:hover {
-  border-color: #e06c75;
-  color: #e06c75;
-  background: rgba(224, 108, 117, 0.15);
+.flashcard-explorer-col-resizer:hover::after,
+.flashcard-explorer-col-resizer:focus-visible::after,
+.flashcard-explorer-col-resizer.is-resizing::after {
+  background: var(--ls-accent);
 }
-.flashcard-explorer-locate {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
+body.explorer-column-resizing,
+body.explorer-column-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.flashcard-explorer-row {
+  min-height: 40px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ls-text-muted);
-  font-size: calc(13px * var(--ls-font-scale, 1));
-  line-height: 1;
+  border-bottom: 1px solid var(--ls-border-subtle);
+  color: var(--ls-text-primary);
+  font-size: calc(12.5px * var(--ls-font-scale, 1));
   cursor: pointer;
+  transition: background-color 0.12s ease;
 }
-.flashcard-explorer-locate:hover,
-.flashcard-explorer-locate:focus-visible {
-  border-color: var(--ls-accent);
-  color: var(--ls-accent);
-  background: var(--ls-accent-subtle);
+.flashcard-explorer-row:hover {
+  background: color-mix(in srgb, var(--ls-accent) 6%, transparent);
 }
-.flashcard-explorer-question:not(.has-image),
-.flashcard-explorer-answer:not(.has-image) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+.flashcard-explorer-row:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: -2px;
+}
+.flashcard-explorer-row.is-selected {
+  background: color-mix(in srgb, var(--ls-accent) 14%, transparent);
+}
+/* El fondo diferencial es SOLO de selección: los estados se ven en el chip
+   de Estado y en el icono de sanguijuela, sin teñir la fila entera. */
+.flashcard-explorer-row.is-suspended .flashcard-explorer-card-text {
+  color: var(--ls-text-secondary);
+}
+.flashcard-explorer-cell {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flashcard-explorer-cell.cell-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flashcard-explorer-card-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: pre-wrap;
+  white-space: nowrap;
 }
-.flashcard-explorer-question {
-  color: var(--ls-text-title);
-  font-weight: 600;
+/* Sanguijuela: cualidad de la tarjeta; icono compacto con nombre accesible. */
+.flashcard-explorer-leech {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ls-danger, #e06c75) 22%, transparent);
+  /* Mezcla con el texto del tema: más claro en oscuro, más oscuro en claro. */
+  color: color-mix(in srgb, var(--ls-danger, #e06c75) 78%, var(--ls-text-title));
 }
-.flashcard-explorer-answer {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--ls-border-color);
-  color: var(--ls-text-primary);
-}/* La parte revelada de una cloze usa el acento tanto en el explorador como en
- * la tarjeta de repaso,
-en lugar del verde de las calificaciones. */
-.flashcard-explorer-answer .cloze-revealed,
-#view-flashcards .card-answer .cloze-revealed {
-  background-color: color-mix(in srgb, var(--ls-accent) 18%, transparent);
+.flashcard-explorer-leech svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flashcard-state-chip {
+  display: inline-flex;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: calc(10.5px * var(--ls-font-scale, 1));
+  font-weight: 650;
+}
+.flashcard-state-chip.is-new {
+  background: var(--ls-accent-subtle);
   color: var(--ls-accent);
-  border-color: color-mix(in srgb, var(--ls-accent) 45%, transparent);
+}
+.flashcard-state-chip.is-learning {
+  background: color-mix(in srgb, var(--ls-todo-color) 18%, transparent);
+  color: var(--ls-todo-color);
+}
+.flashcard-state-chip.is-young {
+  background: color-mix(in srgb, var(--ls-doing-color) 18%, transparent);
+  color: var(--ls-doing-color);
+}
+.flashcard-state-chip.is-mature {
+  background: color-mix(in srgb, var(--ls-done-color) 18%, transparent);
+  color: var(--ls-done-color);
+}
+.flashcard-state-chip.is-suspended {
+  background: color-mix(in srgb, var(--ls-todo-color) 20%, transparent);
+  color: var(--ls-todo-color);
+}
+
+/* Menú contextual de la fila: iconos tokenizados en currentColor. */
+.flashcard-explorer-menu {
+  min-width: 240px;
+  padding: 6px;
+  border-radius: 12px;
+}
+.flashcard-explorer-menu .menu-item {
+  display: flex;
+  align-items: center;
+  /* Texto a la izquierda, junto al icono (la regla base lo separa a la derecha). */
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: calc(12.5px * var(--ls-font-scale, 1));
+}
+.flashcard-explorer-menu .menu-item.is-danger {
+  color: var(--ls-danger, #e06c75);
+}
+.flashcard-explorer-menu .menu-item.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.flashcard-explorer-menu-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--ls-accent);
+}
+.flashcard-explorer-menu .menu-item.is-danger .flashcard-explorer-menu-icon {
+  color: inherit;
+}
+.flashcard-explorer-menu-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .flashcard-type-pill {
   font-size: calc(11px * var(--ls-font-scale, 1));
@@ -7020,19 +7478,36 @@ sin borde
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 6px;
+  margin-bottom: 12px;
 }
-.stats-toolbar .font-option-btn {
-  min-width: var(--ls-control-height-sm);
-  min-height: var(--ls-control-height-sm);
+#settings-overlay .stats-toolbar .font-option-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 7px;
+}
+#settings-overlay .stats-toolbar .font-option-btn svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .stats-toolbar strong {
-  min-width: 4.5em;
+  min-width: 4em;
   text-align: center;
-  font-size: calc(15px * var(--ls-font-scale, 1));
+  font-size: calc(14px * var(--ls-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 .stats-grid {
   display: grid;
@@ -7047,9 +7522,14 @@ sin borde
   background: color-mix(in srgb, var(--ls-accent) 4%, var(--ls-card-bg));
 }
 .stats-card h4 {
-  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  /* Más aire entre el título y su gráfica: antes quedaban pegados. */
+  margin: 0 0 16px;
   color: var(--ls-text-title);
-  font-size: calc(13px * var(--ls-font-scale, 1));
+  font-size: calc(12.5px * var(--ls-font-scale, 1));
+  font-weight: 650;
 }
 .stats-kpis {
   display: grid;
@@ -7070,24 +7550,31 @@ sin borde
 }
 .stats-kpi strong {
   color: var(--ls-text-title);
-  font-size: calc(18px * var(--ls-font-scale, 1));
+  font-size: calc(19px * var(--ls-font-scale, 1));
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 .stats-chart {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 .stats-bar-row {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 42px;
+  grid-template-columns: 36px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 8px;
   font-size: calc(11px * var(--ls-font-scale, 1));
+  transition: background-color 0.15s ease;
+}
+.stats-bar-row:hover {
+  background: color-mix(in srgb, var(--ls-text-title) 6%, transparent);
 }
 .stats-bar-label,
 .stats-bar-value {
-  color: var(--ls-text-muted);
+  color: var(--ls-text-secondary);
 }
 .stats-bar-value {
   text-align: right;
@@ -7096,14 +7583,19 @@ sin borde
 .stats-bar-track {
   height: 8px;
   border-radius: 999px;
-  background: var(--ls-bg-tertiary);
+  background: color-mix(in srgb, var(--ls-text-title) 16%, transparent);
   overflow: hidden;
 }
 .stats-bar-fill {
   height: 100%;
-  min-width: 2px;
+  min-width: 3px;
   border-radius: inherit;
-  background: var(--ls-accent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ls-accent) 70%, transparent),
+    var(--ls-accent)
+  );
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ls-accent) 45%, transparent);
   transition: width 180ms ease;
 }/* El título va alineado con los de Actividad y Progreso (padding común de
  * 16 px). Lo que se reparte es el espacio ENTRE los elementos del panel. */
@@ -7883,14 +8375,14 @@ sin el hueco vacío encima. */
   border: 1px solid rgba(229, 192, 123, 0.3);
 }
 .btn-fsrs.good {
-  background: rgba(97, 175, 239, 0.18);
-  color: #61afef;
-  border: 1px solid rgba(97, 175, 239, 0.3);
-}
-.btn-fsrs.easy {
   background: rgba(152, 195, 121, 0.18);
   color: #98c379;
   border: 1px solid rgba(152, 195, 121, 0.3);
+}
+.btn-fsrs.easy {
+  background: rgba(97, 175, 239, 0.18);
+  color: #61afef;
+  border: 1px solid rgba(97, 175, 239, 0.3);
 }/* En claro los tonos pastel del tema oscuro no alcanzan contraste sobre la
    tarjeta blanca. Se mantienen los mismos cuatro colores semánticos,
 pero con
@@ -7906,14 +8398,14 @@ pero con
   border-color: color-mix(in srgb, #8a5a00 35%, transparent);
 }
 [data-theme="light"] .btn-fsrs.good {
-  background: color-mix(in srgb, #1d4ed8 10%, var(--ls-card-bg));
-  color: #1d4ed8;
-  border-color: color-mix(in srgb, #1d4ed8 35%, transparent);
-}
-[data-theme="light"] .btn-fsrs.easy {
   background: color-mix(in srgb, #166534 10%, var(--ls-card-bg));
   color: #166534;
   border-color: color-mix(in srgb, #166534 35%, transparent);
+}
+[data-theme="light"] .btn-fsrs.easy {
+  background: color-mix(in srgb, #1d4ed8 10%, var(--ls-card-bg));
+  color: #1d4ed8;
+  border-color: color-mix(in srgb, #1d4ed8 35%, transparent);
 }
 [data-theme="light"] .btn-fsrs small {
   opacity: 1;
@@ -7928,10 +8420,10 @@ pero con
   background: color-mix(in srgb, #8a5a00 16%, var(--ls-card-bg));
 }
 [data-theme="light"] .btn-fsrs.good:hover {
-  background: color-mix(in srgb, #1d4ed8 16%, var(--ls-card-bg));
+  background: color-mix(in srgb, #166534 16%, var(--ls-card-bg));
 }
 [data-theme="light"] .btn-fsrs.easy:hover {
-  background: color-mix(in srgb, #166534 16%, var(--ls-card-bg));
+  background: color-mix(in srgb, #1d4ed8 16%, var(--ls-card-bg));
 }/* ==================== GRAPH VIEW ==================== */
 .graph-container {
   width: 100%;
@@ -8976,16 +9468,44 @@ el splash cambiaría de apariencia justo al llegar el CSS y
 .graph-settings-box {
   gap: 12px;
 }
-#view-graph #btn-toggle-graph-settings,
-#view-graph #btn-toggle-graph-settings:hover,
-#view-graph #btn-toggle-graph-settings.active,
-#view-graph #graph-settings-panel,
-#view-graph #graph-settings-panel .sync-box,
-#view-graph #graph-settings-panel .graph-settings-box {
-  border-color: var(--ls-accent);
+#view-graph #btn-toggle-graph-settings {
+  border: 0;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
 }
+#view-graph #btn-toggle-graph-settings:hover,
+#view-graph #btn-toggle-graph-settings.active {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+/* Menú del grafo sin bordes (externos ni internos): el panel sube de
+   superficie y las cajas interiores bajan, así se separan por contraste. */
 #view-graph #graph-settings-panel {
   width: min(561.68px, calc(100% - 32px));
+  border: 0;
+  background: var(--ls-bg-tertiary);
+}
+#view-graph #graph-settings-panel .graph-toolbar-header {
+  border-bottom: 0;
+}
+#view-graph #graph-settings-panel .sync-box,
+#view-graph #graph-settings-panel .graph-settings-box {
+  border: 0;
+  background: var(--ls-bg-primary);
+}
+#view-graph #graph-settings-panel .font-option-btn {
+  border: 0;
+  background: var(--ls-bg-secondary);
+}
+#view-graph #graph-settings-panel .font-option-btn:hover,
+#view-graph #graph-settings-panel .font-option-btn:focus-visible {
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+#view-graph #graph-settings-panel input[type="text"],
+#view-graph #graph-settings-panel input[type="color"] {
+  border: 0;
+  background: var(--ls-bg-secondary);
 }
 #view-graph #graph-settings-panel .settings-section-title {
   margin-top: 16px;
@@ -9187,11 +9707,10 @@ el splash cambiaría de apariencia justo al llegar el CSS y
   --mobile-full-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--sinnotas-safe-area-bottom, 0px));
   --mobile-full-safe-left: max(env(safe-area-inset-left, 0px), var(--sinnotas-safe-area-left, 0px));
 }/* En pantalla vertical el mosaico de la sidebar no debe ofrecer Documentos y
- * el panel de herramientas de la nota no debe ofrecer grafo/referencias: se
+ * el panel de herramientas de la nota no debe ofrecer referencias: se
  * abren paneles laterales que no caben. Se ocultan aquí (no en TS) para que
  * el escritorio y la build de repaso sigan intactos. */
 body.mobile-full-editor .sidebar-nav #nav-pdf,
-body.mobile-full-editor #btn-graph-neighborhood,
 body.mobile-full-editor #btn-split-view {
   display: none;
 }body.mobile-full-editor #app {
@@ -9463,22 +9982,75 @@ body.editor-split-active #view-editor > .content-scroll {
   padding: 0 24px 80px 0;
 }
 .reference-pane {
+  position: relative;
   display: flex;
-  flex: 0 0 clamp(320px, 44%, 620px);
+  flex: 0 0 var(--reference-pane-width, clamp(320px, 44%, 620px));
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   overscroll-behavior: contain;
   padding: 0 4px 24px 24px;
-  border-left: 1px solid var(--ls-border-subtle);
+  /* La línea divisoria la dibuja el asa (que cubre todo el borde), para que
+     agarrar el borde siempre inicie el redimensionado. */
+  border-left: 0;
 }
 .reference-pane[hidden] {
   display: none;
 }
+/* Asa de arrastre del ancho del panel (mismo patrón que la sidebar). Es un
+   elemento de ancho 0 junto al panel; su zona sensible se solapa con el borde
+   y con el editor vecino para que agarrar el borde siempre redimensione. */
+.reference-pane-resizer {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 0;
+  width: 0;
+  align-self: stretch;
+}
+.reference-pane-resizer-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -9px;
+  width: 18px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Línea divisoria del panel, en su borde. */
+.reference-pane-resizer-hit::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 1px;
+  background: var(--ls-border-subtle);
+}
+.reference-pane-resizer-hit::after {
+  content: "";
+  position: absolute;
+  inset: 0 5px;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.reference-pane-resizer:hover .reference-pane-resizer-hit::after,
+.reference-pane-resizer:focus-visible .reference-pane-resizer-hit::after,
+body.reference-resizing .reference-pane-resizer-hit::after {
+  background: color-mix(in srgb, var(--ls-accent) 70%, transparent);
+}
+.reference-pane-resizer:focus-visible {
+  outline: none;
+}
+body.reference-resizing,
+body.reference-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
 .reference-pane-header {
-  flex: 0 0 auto;
-  display: flex;
+  flex: 0 0 auto;  display: flex;
   align-items: center;
   gap: 8px;
   padding: 2px 0 10px;
@@ -9514,14 +10086,16 @@ apilado encima de las notas de referencia. */
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  margin-bottom: 12px;
-  border: 1px solid var(--ls-border-subtle);
-  border-radius: 10px;
-  background: var(--ls-bg-secondary);
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  /* Sin caja ni borde inferior: el grafo es una sección más del panel. */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   overflow: hidden;
   /* Límite de altura para que el grafo de la nota actual no crezca sin
    * control y ocupe toda la sidebar derecha. */
-  max-height: 220px;
+  max-height: 240px;
 }
 .reference-pane-graph[hidden] {
   display: none;
@@ -9531,22 +10105,66 @@ apilado encima de las notas de referencia. */
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px 4px 10px;
+  padding: 2px 0 6px;
   color: var(--ls-text-muted);
-  font-size: calc(11px * var(--ls-font-scale, 1));
-  font-weight: 600;
+  font-size: calc(10.5px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* El lienzo ocupa el alto restante de la sección: GraphView.resize() mide su
+   padre, así que la cabecera no puede quedar dentro de esa cuenta. */
+.reference-pane-graph-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
 }
 .reference-pane-graph canvas {
   display: block;
+  flex: 1 1 auto;
   width: 100%;
-  height: 170px;
+  min-height: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ls-bg-secondary) 55%, transparent);
   touch-action: none;
 }
+/* El grafo se pliega/despliega desde su cabecera: ocultarlo nunca es
+   irreversible. */
+.reference-pane-graph-toggle svg {
+  display: block;
+  /* Más pequeño que el icono estándar: dentro del botón de 24 px se veía
+     desproporcionado. */
+  width: calc(11px * var(--ls-font-scale, 1));
+  height: calc(11px * var(--ls-font-scale, 1));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.reference-pane-graph-toggle .icon-eye-off {
+  display: none;
+}
+.reference-pane-graph.is-collapsed .reference-pane-graph-toggle .icon-eye {
+  display: none;
+}
+.reference-pane-graph.is-collapsed .reference-pane-graph-toggle .icon-eye-off {
+  display: block;
+}
+.reference-pane-graph.is-collapsed {
+  max-height: none;
+}
+.reference-pane-graph.is-collapsed canvas {
+  display: none;
+}
+
 .reference-slots {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -9554,25 +10172,26 @@ apilado encima de las notas de referencia. */
 }
 .reference-slot {
   display: flex;
-  /* Altura mínima para que la nota se pueda recorrer con scroll en vez de
-   * quedar comprimida cuando el grafo ocupa la parte superior. Se permite
-   * scroll dentro de cada ranura para ver todo el contenido de la referencia. */
-  flex: 1 0 200px;
+  /* La nota crece con su contenido; el scroll único lo lleva la lista de
+   * referencias, no cada ranura (antes se truncaban a 200 px). */
+  flex: 0 0 auto;
   flex-direction: column;
-  min-height: 200px;
-  max-height: 520px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--ls-border-subtle);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ls-bg-secondary) 62%, transparent);
+  min-height: 0;
+  overflow: visible;
+  padding: 10px 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.reference-slot + .reference-slot {
+  border-top: 1px solid var(--ls-border-subtle);
 }
 .reference-slot-header {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 8px 4px 10px;
+  padding: 0 0 6px;
 }
 .reference-slot-label {
   flex: 1;
@@ -9596,12 +10215,13 @@ apilado encima de las notas de referencia. */
 .reference-note-picker {
   position: relative;
   flex: 0 0 auto;
-  padding: 0 8px 8px;
+  padding: 0 0 8px;
 }
 .reference-note-search {
   position: relative;
   display: flex;
   align-items: center;
+  gap: 6px;
 }
 .reference-note-search-icon {
   position: absolute;
@@ -9619,10 +10239,11 @@ apilado encima de las notas de referencia. */
   stroke-linecap: round;
 }
 .reference-note-search-input {
-  width: 100%;
+  flex: 1 1 auto;
+  width: auto;
   min-width: 0;
   height: 30px;
-  padding: 0 28px 0 28px;
+  padding: 0 10px 0 28px;
   border: 1px solid var(--ls-border-color);
   border-radius: 8px;
   background: var(--ls-menu-bg);
@@ -9705,25 +10326,9 @@ apilado encima de las notas de referencia. */
   font-style: italic;
 }
 .reference-slot-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 10px 12px;
-}/* Botón «ver sin truncar»: la nota crece hasta su altura completa y el
- * recorrido lo hace la sección de referencias (o la vista apilada),
-no una
- * caja interior con doble scroll que volvía a truncar el contenido. */
-.reference-slot.is-expanded {
   flex: 0 0 auto;
-  min-height: 0;
-  max-height: none;
-  height: auto;
   overflow: visible;
-}
-.reference-slot.is-expanded .reference-slot-body {
-  max-height: none;
-  overflow: visible;
+  padding: 0 0 8px;
 }
 .reference-page {
   min-width: 0;
@@ -9739,12 +10344,31 @@ no una
   font-size: calc(14px * var(--ls-font-scale, 1));
   line-height: 1.55;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.reference-block-content:focus-visible {
+  outline: none;
+}
+/* Igual que `.block-editor` en la nota en foco: sin caja de foco; el cursor
+   de texto y el caret ya indican dónde se escribe. */
+.reference-block-content[contenteditable="true"] {
+  outline: none;
+  cursor: text;
+}
+.reference-block-content:empty::after {
+  content: attr(data-placeholder);
+  color: var(--ls-text-muted);
+  font-style: italic;
 }
 .reference-block-content::before {
-  content: "•";
+  content: "";
   position: absolute;
-  left: 0;
-  color: var(--ls-text-muted);
+  top: calc(0.6em);
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-muted));
 }
 .reference-block-content img {
   max-width: 100%;
@@ -9764,40 +10388,39 @@ no una
 }
 
 /* En portátiles estrechos el panel lateral dejaría el editor demasiado
-   comprimido: las referencias pasan a mostrarse debajo de la nota. */
-@media (max-width: 1100px) {body.editor-split-active #view-editor > .content-scroll {
-    display: block;
+   comprimido: las referencias pasan a mostrarse ENCIMA de la nota, dentro del
+   mismo scroll, para que abrir el panel siempre lo deje a la vista. */
+@media (max-width: 960px) {body.editor-split-active #view-editor > .content-scroll {
+    display: flex;
+    flex-direction: column;
+    /* Sin esto el centrado vertical de la fila recorta el panel por arriba. */
+    justify-content: flex-start;
     overflow-y: auto;
     padding: 24px 16px 80px;
   }body.editor-split-active #view-editor .canvas-wrapper {
+    flex: 0 0 auto;
     overflow: visible;
     padding: 0;
   }
 .reference-pane {
-    max-height: none;
-    margin-top: 24px;
+    /* Apilado va DESPUÉS de la nota, con altura acotada. */
+    flex: 0 0 auto;
+    max-height: 60vh;
+    margin: 24px 0 0;
     padding: 16px 0 0;
     border-top: 1px solid var(--ls-border-color);
+    border-bottom: 0;
     border-left: 0;
-  }/* Sin una altura definida para el panel,
-las ranuras con `flex-basis: 0`
-     se colapsarían: en modo apilado se dimensionan por su contenido. */
+  }
+.reference-pane-resizer {
+    display: none;
+  }
   .reference-slots {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
+    min-height: 120px;
   }
 .reference-slot {
     flex: 0 0 auto;
-  }
-.reference-slot-body {
-    max-height: 42vh;
-  }
-.reference-slot.is-expanded {
-    flex: 0 0 auto;
-    height: auto;
-  }
-.reference-slot.is-expanded .reference-slot-body {
-    max-height: none;
-    overflow: visible;
   }
 }/* ==================== SIDEBAR EN MOSAICO ==================== */
 /* Las vistas se muestran como una cuadrícula de iconos; el nombre aparece en
@@ -10414,19 +11037,7 @@ body {
     0 0 0 3px color-mix(in srgb, var(--md-primary) 18%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent);
 }
-.sidebar-search-icon {
-  font-size: 0;
-}
-.sidebar-search-icon::before {
-  content: "";
-  display: block;
-  width: 15px;
-  height: 15px;
-  background: currentColor;
-  color: var(--md-on-surface-variant);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.2-3.2'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.2-3.2'/%3E%3C/svg%3E") center / contain no-repeat;
-}.vault-tree-page{
+.vault-tree-page{
   border-radius: var(--ma-radius-md);
   color: var(--md-on-surface-variant);
 }.vault-tree-page:hover{
@@ -10900,16 +11511,40 @@ KANBAN Y GRAFO ==================== */
 }
 .kanban-card {
   border-radius: var(--ma-radius-xl);
-  /* Antes: 74% de una superficie ya oscura con 26% de transparencia sobre la
-   * columna, lo que dejaba la tarjeta casi negra. Se usa el rol más claro y
-   * casi opaco para que se lea sin despegarse del tema. */
-  background: color-mix(in srgb, var(--md-surface-container-highest) 88%, var(--md-surface-bright));
-  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 58%, transparent);
+  /* Tinte de la subsección (por hacer / en progreso / completadas) sobre la
+     superficie de la tarjeta: así cada tarea pertenece visualmente a su columna. */
+  background: color-mix(
+    in srgb,
+    var(--kanban-accent, var(--ls-accent)) 14%,
+    var(--md-surface-container-highest)
+  );
+  border: 1px solid
+    color-mix(in srgb, var(--kanban-accent, var(--ls-accent)) 38%, transparent);
   box-shadow: var(--md-elevation-1);
 }
 .kanban-card:hover {
-  background: color-mix(in srgb, var(--md-primary) 10%, var(--md-surface-container-high));
+  background: color-mix(
+    in srgb,
+    var(--kanban-accent, var(--ls-accent)) 22%,
+    var(--md-surface-container-high)
+  );
   box-shadow: var(--md-elevation-2);
+}
+/* En claro el tinte pesa más a igual porcentaje: se aclara la tarjeta para que
+   el texto siga leyéndose sin perder la pertenencia a su columna. */
+:root[data-theme="light"] .kanban-card {
+  background: color-mix(
+    in srgb,
+    var(--kanban-accent, var(--ls-accent)) 8%,
+    var(--md-surface-bright)
+  );
+}
+:root[data-theme="light"] .kanban-card:hover {
+  background: color-mix(
+    in srgb,
+    var(--kanban-accent, var(--ls-accent)) 14%,
+    var(--md-surface-bright)
+  );
 }
 .kanban-column-header .badge-tag {
   border-radius: var(--ma-radius-sm);
@@ -11504,6 +12139,14 @@ sin superficies grises apiladas ni sombras de acento. */
   min-height: var(--ls-control-height-sm);
 }
 
+/* El selector de tipografía del sistema se ajusta a su texto en vez de ocupar
+   toda la fila. */
+label[for="system-font-select"] .custom-select {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+}
+
 #settings-overlay .font-option-btn,
 #settings-overlay .settings-subtab,
 #settings-overlay .advanced-actions .font-option-btn,
@@ -11704,23 +12347,33 @@ sin superficies grises apiladas ni sombras de acento. */
   height: 28px;
   border: 1px solid color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
   border-radius: var(--ma-radius-md);
-  background: transparent;
+  /* Fondo opaco: antes eran transparentes y el texto/scrollbar se veía detrás. */
+  background: var(--ls-bg-secondary);
   color: var(--ls-accent);
 }
 
-/* Charts de Enfoque > Estadísticas con el mismo borde que el resto de Ajustes. */
+/* Charts de Enfoque > Estadísticas sin bordes: contraste por superficie
+   (tarjeta elevada y KPI hundido) en vez de contornos. */
 #settings-overlay .stats-card,
 #settings-overlay .stats-kpi {
-  border: 1px solid color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
+  border: 0;
 }
 
 #settings-overlay .stats-card {
   border-radius: var(--ma-radius-xl);
+  /* Tinte de acento + elevación: sobre el fondo del panel la tarjeta necesita
+     separarse sin volver a los bordes. */
+  background: color-mix(in srgb, var(--ls-accent) 7%, var(--ls-bg-secondary));
+  box-shadow: var(--md-elevation-1);
 }
 
 #settings-overlay .stats-kpi {
   border-radius: var(--ma-radius-md);
-  background: transparent;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ls-accent) 6%, var(--ls-bg-primary)),
+    var(--ls-bg-primary)
+  );
 }
 
 /* Restaurar atajos: icono tokenizado y botón independiente como los demás. */
@@ -12132,26 +12785,69 @@ sin superficies grises apiladas ni sombras de acento. */
 #view-all-pages .table-view-container {
   scrollbar-width: auto;
   scrollbar-color: auto;
-  /* Más aire entre la tabla y la barra horizontal. */
-  padding-bottom: 18px;
+  /* La barra va debajo del contenedor; solo un poco de aire dentro. */
+  padding-bottom: 12px;
 }
 #view-all-pages .table-view-container::-webkit-scrollbar {
   width: 0;
   height: 0;
 }
-#view-all-pages .table-view-container::-webkit-scrollbar:vertical {
+#view-all-pages .table-view-container::-webkit-scrollbar:vertical,
+#view-all-pages .table-view-container::-webkit-scrollbar:horizontal {
   width: 0;
   height: 0;
 }
-#view-all-pages .table-view-container::-webkit-scrollbar-track {
-  /* Carril al 40 %: el asa (proporcional al carril) ocupa ~40 % del ancho y
-     queda centrada al no haber desplazamiento. */
-  margin: 0 30%;
-  background: transparent;
+#view-all-pages {
+  position: relative;
 }
-#view-all-pages .table-view-container::-webkit-scrollbar-thumb {
+
+/* ==================== BARRA DE SCROLL HORIZONTAL VIRTUAL ==================== */
+/* Sustituye a la nativa en las listas anchas: carril al 30 %, margen a los
+   lados, asa proporcional y arrastrable. Ver views/horizontal-scrollbar.ts. */
+.virtual-hscroll {
+  position: absolute;
+  z-index: 9;
+  box-sizing: border-box;
+  height: 22px;
+  /* Aire vertical (arriba y abajo) para que la barra no se pegue a la fila ni
+     al borde del contenedor. */
+  padding: 6px 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.virtual-hscroll.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.virtual-hscroll:focus-visible {
   border-radius: 999px;
-  background: var(--ls-accent);
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+.virtual-hscroll-track {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ls-text-title) 5%, transparent);
+}
+.virtual-hscroll-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  min-width: 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ls-accent) 32%, transparent);
+  cursor: grab;
+  transition: background-color 0.15s ease;
+}
+.virtual-hscroll-thumb:hover,
+.virtual-hscroll.is-dragging .virtual-hscroll-thumb {
+  background: color-mix(in srgb, var(--ls-accent) 50%, transparent);
+  cursor: grabbing;
 }
 
 .all-pages-table .all-pages-add-column-header {
@@ -12636,10 +13332,29 @@ igual que el editor (`.block-image-line` `align-items:center`).
   gap: 8px;
   width: var(--ls-sidebar-rail-width);
   padding: calc(var(--ls-headbar-height) + 12px) 7px 12px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  /* Sin recorte: los helpers `::after` de cada botón se pintan a la derecha
+     del riel (con overflow quedaban ocultos salvo el tooltip nativo). */
+  overflow: visible;
   border-right: 1px solid var(--ls-border-color);
   background: var(--visual-sidebar-bg);
+}
+
+/* El panel de productividad y Ajustes forman el grupo anclado al fondo. */
+#app .sidebar-nav #nav-productivity {
+  margin-top: auto;
+}
+
+/* Ventanas bajas: el riel se compacta para que todos los botones quepan sin
+   volver a recortar los helpers (no hay scroll que los esconda). */
+@media (max-height: 620px) {
+  #app .sidebar-nav {
+    gap: 4px;
+    padding-top: calc(var(--ls-headbar-height) + 8px);
+  }
+  #app .sidebar-nav .nav-item {
+    min-height: 36px;
+    padding-block: 4px;
+  }
 }
 
 #app .sidebar-nav::before {
@@ -12729,6 +13444,8 @@ igual que el editor (`.block-image-line` `align-items:center`).
   box-shadow: inset 3px 0 0 var(--ls-accent);
 }
 
+
+
 #app .sidebar-nav .nav-item::after {
   left: calc(100% + 8px);
   top: 50%;
@@ -12754,29 +13471,11 @@ igual que el editor (`.block-image-line` `align-items:center`).
   padding: 16px 14px 12px;
 }
 
-#app .sidebar-search-icon {
-  display: grid;
-  place-items: center;
-  width: var(--ls-icon-size-md);
-  height: var(--ls-icon-size-md);
-}
-
-#app .sidebar-search-icon svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 #app .sidebar-panel-switcher {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  margin: 0 14px 8px;
+  margin: 12px 14px 8px;
   padding: 3px;
   border: 1px solid var(--ls-border-color);
   border-radius: var(--ma-radius-md);
@@ -12784,10 +13483,12 @@ igual que el editor (`.block-image-line` `align-items:center`).
 }
 
 #app .sidebar-panel-tab {
+  display: grid;
+  place-items: center;
   box-sizing: border-box;
   min-width: 0;
   min-height: var(--ls-control-height-sm);
-  padding: 5px 8px;
+  padding: 5px;
   border: 1px solid transparent;
   border-radius: var(--ma-radius-sm);
   background: transparent;
@@ -12796,6 +13497,17 @@ igual que el editor (`.block-image-line` `align-items:center`).
   font-size: var(--ls-font-size-control);
   font-weight: 550;
   cursor: pointer;
+}
+
+#app .sidebar-panel-tab svg {
+  display: block;
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 #app .sidebar-panel-tab:hover,
@@ -12816,6 +13528,69 @@ igual que el editor (`.block-image-line` `align-items:center`).
   min-height: 0;
   padding: 4px 10px 12px;
   scrollbar-gutter: stable;
+}
+
+#app .sidebar-pages-list[hidden] {
+  display: none;
+}
+
+/* Panel propio de búsqueda: el omnibar deja de flotar y hace scroll dentro. */
+#app .sidebar-search-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#app .sidebar-search-panel[hidden] {
+  display: none;
+}
+
+#app .sidebar-search-panel .sidebar-search-container {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 0;
+  padding: 2px 14px 12px;
+}
+
+#app .sidebar-search-panel .sidebar-search-box {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#app .sidebar-search-panel .search-results-dropdown {
+  position: static;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  margin-top: 8px;
+  /* Dentro del panel no flota: sin superficie propia, como la lista de notas. */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#app .sidebar-search-hint {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--ls-border-subtle);
+  border-radius: var(--ma-radius-md);
+  color: var(--ls-text-muted);
+  font-size: calc(11.5px * var(--ls-font-scale, 1));
+  line-height: 1.4;
+}
+
+#app .sidebar-search-hint[hidden] {
+  display: none;
 }
 
 #app .sidebar-footer {
@@ -13011,6 +13786,11 @@ igual que el editor (`.block-image-line` `align-items:center`).
   #settings-overlay .settings-dropdown-menu {
     grid-template-columns: var(--ls-sidebar-rail-width) minmax(0, 1fr);
   }
+  /* El rail de Ajustes es vertical: sin recorte horizontal para que los
+     helpers `::after` de cada sección se vean al pasar el cursor. */
+  #settings-overlay .settings-tabs {
+    overflow: visible;
+  }
 }
 #settings-overlay .settings-tabs {
   align-items: center;
@@ -13098,11 +13878,36 @@ igual que el editor (`.block-image-line` `align-items:center`).
 #view-productivity .productivity-view {
   padding: 24px 32px;
 }
-#view-productivity .productivity-view-title {
+#view-productivity .productivity-view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin: 0 0 20px;
+}
+#view-productivity .productivity-view-title {
+  margin: 0;
   font-size: calc(22px * var(--ls-font-scale, 1));
   font-weight: 700;
   color: var(--ls-text-title);
+}
+#view-productivity .productivity-stats-button {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: 999px;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+  font: inherit;
+  font-size: calc(12px * var(--ls-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+#view-productivity .productivity-stats-button:hover,
+#view-productivity .productivity-stats-button:focus-visible {
+  border-color: var(--ls-accent);
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
 }
 #view-productivity #flashcard-review-tools {
   width: 100%;
@@ -14106,4 +14911,1342 @@ input[type="checkbox"]:disabled {
 .equation-canvas [data-eqitem][data-selected="true"] {
   background: color-mix(in srgb, var(--ls-accent) 24%, transparent);
   box-shadow: 0 0 0 1px var(--ls-accent);
+}
+
+/* Marcas de sanguijuela (explorador, tarjeta de repaso y móvil). */
+.flashcard-leech-badge,
+.flashcard-leech-pill,
+.mobile-card-leech {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--ls-danger, #dc2626) 55%, var(--ls-border-color));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ls-danger, #dc2626) 12%, transparent);
+  color: var(--ls-danger, #dc2626);
+  font-size: calc(10px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.flashcard-leech-pill[hidden],
+.mobile-card-leech[hidden] {
+  display: none;
+}
+.flashcard-explorer-reactivate {
+  min-height: var(--ls-control-height-sm);
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 45%, var(--ls-border-color));
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-accent);
+  font: inherit;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  cursor: pointer;
+}
+.flashcard-explorer-reactivate:hover,
+.flashcard-explorer-reactivate:focus-visible {
+  background: var(--ls-accent-subtle);
+  outline: none;
+}
+
+/* Píldora de tarjeta suspendida (Desktop), en ámbar. */
+.flashcard-suspended-pill {
+  border-color: color-mix(in srgb, var(--ls-warning, #f59e0b) 55%, var(--ls-border-color));
+  background: color-mix(in srgb, var(--ls-warning, #f59e0b) 12%, transparent);
+  color: var(--ls-warning, #f59e0b);
+}
+
+/* Listas de notas del filtro global de repaso. */
+.settings-row textarea.flashcard-page-list-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  width: min(420px, 100%);
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: 8px;
+  background: var(--ls-bg-secondary);
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  resize: vertical;
+}
+
+/* Lista de selección del filtro global de repaso (3 estados por nota). */
+.flashcard-page-scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--ls-border-subtle);
+  border-radius: 8px;
+  background: var(--ls-bg-tertiary);
+}
+.flashcard-page-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--ls-text-primary);
+  font-size: var(--ls-font-size-ui);
+  cursor: pointer;
+}
+.flashcard-page-scope-row:hover {
+  background: var(--ls-bg-hover);
+}
+.flashcard-page-scope-row input {
+  flex: 0 0 auto;
+  accent-color: var(--ls-accent);
+}
+.flashcard-page-scope-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Buscador del filtro global de repaso: misma superficie que el resto de
+ * buscadores de Ajustes (borde tokenizado, foco de acento). */
+.settings-row input.flashcard-page-scope-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+  height: var(--ls-control-height-sm);
+  padding: 0 10px;
+  border: 1px solid var(--ls-border-color);
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-bg-secondary);
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+}
+.settings-row input.flashcard-page-scope-search:focus {
+  border-color: var(--ls-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ls-accent) 22%, transparent);
+}
+
+/* PNB en la sidebar izquierda: controles por superficie, sin bordes. */
+#app .sidebar-left {
+  --pnb-surface: var(--visual-sidebar-bg);
+}
+#app .sidebar-nav .nav-item {
+  border: 0;
+}
+#app .sidebar-nav .nav-item:hover,
+#app .sidebar-nav .nav-item:focus-visible {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+}
+#app .sidebar-panel-tab {
+  border: 0;
+  background: transparent;
+  color: var(--ls-text-muted);
+  box-shadow: none;
+}
+#app .sidebar-panel-tab:hover,
+#app .sidebar-panel-tab:focus-visible {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--ls-accent);
+  outline: none;
+}
+#app .sidebar-panel-tab.active {
+  border: 0;
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  font-weight: 650;
+}
+#app .sidebar-search-input {
+  border: 0;
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  box-shadow: none;
+}
+#app .sidebar-search-input:hover {
+  border: 0;
+}
+#app .sidebar-search-input:focus {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--md-surface-container-low) 86%, var(--ls-accent));
+}
+#app .sidebar-search-hint {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-text-title) 6%, transparent);
+}
+#app .vault-switch-button {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--ls-text-title);
+}
+#app .vault-switch-button:hover {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+}
+
+/* PNB en el panel de búsqueda de la sidebar: contenedores y filas por
+   superficie, sin bordes, con el relleno derivado de su contenedor. */
+#app .sidebar-panel-switcher {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-text-title) 4%, transparent);
+}
+#app .sidebar-search-input {
+  background: var(--md-surface-container-highest, var(--ls-bg-secondary));
+}
+#app .search-dropdown-section + .search-dropdown-section {
+  border-top: 0;
+}
+#app .search-dropdown-item {
+  border: 0;
+}
+#app .search-dropdown-item:hover,
+#app .search-dropdown-item.selected {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--ls-text-title);
+}
+#app .search-dropdown-item.create-new {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--ls-accent);
+}
+#app .search-dropdown-item.create-new:hover,
+#app .search-dropdown-item.create-new.selected {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  color: var(--ls-accent);
+}
+#app .search-dropdown-more {
+  border-top: 0;
+}
+
+/* PNB en la sidebar derecha (referencias): controles por superficie, sin
+   bordes, con el relleno derivado de la superficie del panel. */
+#reference-pane {
+  --pnb-surface: var(--ls-bg-primary);
+}
+#app .reference-pane .btn-icon {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app .reference-pane .btn-icon:hover,
+#app .reference-pane .btn-icon:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  color: var(--ls-accent);
+}
+#app .reference-note-search-input {
+  border: 0;
+  background: var(--md-surface-container-highest, var(--ls-bg-secondary));
+  box-shadow: none;
+}
+#app .reference-note-search-input:focus {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--md-surface-container-highest) 86%, var(--ls-accent));
+}
+
+/* Mismo tamaño y padding para todos los botones de la cabecera de referencias. */
+#app .reference-pane-header .btn-icon,
+#app .reference-pane-graph-header .btn-icon {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+/* PNB en el editor de propiedades de la nota. */
+#app .page-properties summary {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app .page-properties summary:hover {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .page-properties-rows {
+  padding: 10px;
+  border: 0;
+  border-radius: var(--ma-radius-lg);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+#app .property-row input[type="text"] {
+  border: 0;
+  background: var(--md-surface-container-highest, var(--ls-bg-secondary));
+  box-shadow: none;
+}
+#app .property-row input[type="text"]:focus {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--md-surface-container-highest) 86%, var(--ls-accent));
+}
+#app .property-row-remove {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-danger, #dc2626) 14%, transparent);
+  color: var(--ls-danger, #dc2626);
+}
+#app .property-row-remove:hover,
+#app .property-row-remove:focus-visible {
+  background: color-mix(in srgb, var(--ls-danger, #dc2626) 24%, transparent);
+}
+#app .property-row-add {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .property-row-add:hover,
+#app .property-row-add:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .property-row-suggestions {
+  border: 0;
+  background: var(--ls-menu-bg);
+  box-shadow: none;
+}
+#app .property-row-suggestion {
+  border: 0;
+  background: transparent;
+}
+#app .property-row-suggestion:hover,
+#app .property-row-suggestion.is-active {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+
+/* PNB en referencias vinculadas, enlaces salientes y navegación de la nota. */
+#app .references-panel {
+  --pnb-surface: var(--md-surface-container-low, var(--ls-bg-secondary));
+  border: 0;
+  background: var(--pnb-surface);
+}
+#app .ref-count-badge {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--ls-accent);
+}
+#app .backlink-card {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--pnb-surface));
+  box-shadow: none;
+}
+#app .backlink-card:hover {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+}
+#app .note-scroll-nav-button {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .note-scroll-nav-button:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+
+/* PNB en la vista Diarios: calendario y controles por superficie. */
+#app .journal-calendar {
+  border: 0;
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+#app .journals-size-chip {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .journals-size-chip:hover,
+#app .journals-size-chip.active {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .journals-pagination .btn-pagination,
+#app .journals-pagination .font-option-btn {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .journals-pagination .btn-pagination:hover:not(:disabled),
+#app .journals-pagination .font-option-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+}
+#app .journal-calendar-navigation .btn-icon {
+  /* En el calendario los paginadores van sin fondo; el acento solo aparece
+     al pasar el cursor. */
+  border: 0;
+  background: transparent;
+  color: var(--ls-accent);
+}
+#app .journal-calendar-navigation .btn-icon:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+}
+#app .journal-calendar-day.is-today {
+  outline: none;
+  background: var(--ls-accent-subtle);
+  color: var(--ls-accent);
+}
+#app .journals-list-meta {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+
+/* Carruseles de Diarios (tamaño de página y paginación): una sola opción
+   visible y todos los elementos con la misma altura de 24 px, centrados. */
+.journals-size-carousel,
+.journals-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.journals-carousel-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  line-height: 1;
+  cursor: pointer;
+}
+.journals-carousel-arrow:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+}
+.journals-carousel-arrow:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.journals-carousel-arrow svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journals-carousel-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.journals-pagination-info.journals-carousel-value {
+  justify-content: flex-start;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Paginador del calendario: caja más pequeña, sin padding extra. */
+#app .journal-calendar-navigation .btn-icon {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  font-size: calc(14px * var(--ls-font-scale, 1));
+}
+#app .journal-calendar-navigation .btn-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Más aire vertical entre el título de Diarios, los paginadores y la lista. */
+#app .journals-list-header {
+  margin-bottom: 20px;
+}
+#app .journals-list-controls {
+  margin: 20px 0;
+}
+#app .journals-list {
+  /* 30 % menos de separación entre diarios (10 px → 7 px). */
+  gap: 7px;
+}
+/* Indicador de bullets: metadato discreto, cifras tabulares y sin borde. */
+#app .journals-list-meta {
+  padding: 1px 7px;
+  /* Rectángulo suave, no píldora: el radio completo se veía excesivo. */
+  border-radius: var(--ma-radius-sm);
+  background: color-mix(in srgb, var(--ls-text-title) 8%, transparent);
+  color: var(--ls-text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+/* El indicador de bullets va junto al nombre del diario, no al borde derecho. */
+#app #view-journals .journals-list-item {
+  justify-content: flex-start;
+}
+#app #view-journals .journals-list-item .journals-list-label {
+  flex: 0 1 auto;
+}
+
+/* Conmutador de paneles como carrusel compacto: una pestaña visible y flechas. */
+#app .sidebar-panel-switcher {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  margin: 12px auto 8px;
+}
+#app .sidebar-panel-switcher .sidebar-panel-tab:not(.active) {
+  display: none;
+}
+#app .sidebar-panel-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ls-text-muted);
+  cursor: pointer;
+}
+#app .sidebar-panel-arrow:hover,
+#app .sidebar-panel-arrow:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--visual-sidebar-bg)));
+  color: var(--ls-accent);
+  outline: none;
+}
+#app .sidebar-panel-arrow svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Carrusel de paneles: sin fondo propio y con el padding del ribbon. */
+#app .sidebar-panel-switcher {
+  padding: 7px;
+  background: transparent;
+}
+
+/* Mismo padding y caja que un elemento del ribbon (40 px, 4 px de padding). */
+#app .sidebar-panel-tab {
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+  min-height: var(--ls-control-height-md);
+  padding: 4px;
+}
+#app .sidebar-panel-arrow {
+  padding: 4px;
+}
+
+/* Nombre de la sección junto al icono, fuera de la caja de color. */
+#app .sidebar-panel-label {
+  padding: 0 4px;
+  /* Mismo estilo que las entradas de la lista de páginas. */
+  color: var(--ls-text-title);
+  font-family: inherit;
+  font-size: var(--ls-font-size-ui);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Carrusel de paneles: icono sin caja de color, del tamaño del texto y con
+   menos aire vertical. */
+#app .sidebar-panel-switcher {
+  padding: 2px 7px;
+  /* 12 px arriba y (8 + 4 del padding de la lista) abajo: misma distancia. */
+  margin: 12px auto 8px;
+}
+#app .sidebar-panel-tab {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 2px;
+  background: transparent;
+  color: var(--ls-text-secondary);
+  font-size: var(--ls-font-size-ui);
+}
+#app .sidebar-panel-tab svg {
+  width: 1em;
+  height: 1em;
+}
+#app .sidebar-panel-tab.active {
+  background: transparent;
+  color: var(--ls-accent);
+}
+#app .sidebar-panel-arrow {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+}
+
+/* Conmutador de bóveda: sin fondo, sin punto ni flecha, centrado y con el
+   tamaño del carrusel de paneles. */
+#app .vault-switch-button {
+  width: fit-content;
+  height: 24px;
+  min-height: 24px;
+  margin: 0 auto;
+  padding: 0 7px;
+  justify-content: center;
+  gap: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--ls-font-size-ui);
+}
+#app .vault-switch-button .vault-status-dot,
+#app .vault-switch-button > span[aria-hidden="true"] {
+  display: none;
+}
+
+/* Mismo texto que la lista de páginas en el conmutador de bóveda. */
+#app .vault-switch-button,
+#app .vault-switch-button #active-vault-name {
+  color: var(--ls-text-title);
+  font-family: inherit;
+  font-size: var(--ls-font-size-ui);
+  font-weight: 500;
+}
+
+/* PNB en la vista de grafo: el panel y sus cajas se separan por superficie,
+   sin sombras. */
+#app #graph-settings-panel {
+  border: 0;
+  box-shadow: none;
+}
+#app #graph-settings-panel .sync-box,
+#app #graph-settings-panel .graph-settings-box {
+  box-shadow: none;
+}
+#app #graph-settings-panel input[type="range"] {
+  accent-color: var(--ls-accent);
+}
+
+/* PNB en Todas las páginas: controles y chips por superficie, sin bordes. */
+#app #view-all-pages .all-pages-toolbar :is(button, .custom-select) {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app #view-all-pages .all-pages-toolbar :is(button, .custom-select):hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app #view-all-pages .all-pages-search input {
+  border: 0;
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  box-shadow: none;
+}
+#app #view-all-pages #all-pages-count {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app #view-all-pages .all-pages-link-chip {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  color: var(--ls-text-title);
+}
+#app #view-all-pages .all-pages-link-chip:hover,
+#app #view-all-pages .all-pages-link-chip:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+/* Casillas tokenizadas: sin el bisel nativo. */
+#app :is(#view-all-pages, #view-kanban) input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  cursor: pointer;
+}
+#app :is(#view-all-pages, #view-kanban) input[type="checkbox"]::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px) scale(0);
+  transition: transform 120ms ease;
+}
+#app :is(#view-all-pages, #view-kanban) input[type="checkbox"]:checked {
+  background: var(--ls-accent);
+}
+#app :is(#view-all-pages, #view-kanban) input[type="checkbox"]:checked::before {
+  transform: rotate(-45deg) translateY(-1px) scale(1);
+}
+
+/* PNB: nunca controles cuadrados; mismo radio suave en toda la barra. */
+#app #view-all-pages .all-pages-toolbar :is(button, .custom-select),
+#app #view-all-pages .all-pages-search input {
+  border-radius: var(--ma-radius-md);
+}
+
+/* PNB en Documentos (PDF): controles por superficie, sin bordes ni sombras. */
+#app #view-pdf :is(
+  .pdf-tool-button,
+  .pdf-fit-button,
+  .pdf-import-button,
+  .pdf-action-primary,
+  .pdf-action-icon,
+  #pdf-copy-selection,
+  #pdf-insert-capture
+) {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app #view-pdf :is(
+  .pdf-tool-button,
+  .pdf-fit-button,
+  .pdf-import-button,
+  .pdf-action-primary,
+  .pdf-action-icon,
+  #pdf-copy-selection,
+  #pdf-insert-capture
+):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+}
+#app #view-pdf .custom-select,
+#app #view-pdf .pdf-retention-select {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  /* Relleno de acento: la superficie hundida se perdía en la sidebar. */
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app #view-pdf .pdf-stage-empty {
+  border: 0;
+  border-radius: var(--ma-radius-lg);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+
+/* PNB en Bibliografía. */
+#app #view-bibliography :is(.bib-add-button, .bib-empty-action) {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  box-shadow: none;
+}
+#app #view-bibliography .bib-search {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  box-shadow: none;
+}
+#app #view-bibliography .bib-search-input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#app #view-bibliography .bib-filter-tabs {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+#app #view-bibliography .bib-filter-tab {
+  border: 0;
+  background: transparent;
+  color: var(--ls-text-secondary);
+}
+#app #view-bibliography .bib-filter-tab.active {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app #view-bibliography .custom-select,
+#app #view-bibliography .bib-status-filter {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app #view-bibliography .bib-empty-icon {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+
+/* Opción seleccionada/activa de cualquier desplegable: contraste real. */
+.custom-select-menu .custom-select-item[aria-selected="true"] {
+  background-color: color-mix(in srgb, var(--ls-accent) 16%, transparent);
+  color: var(--ls-accent);
+  font-weight: 600;
+}
+.custom-select-menu .custom-select-item:hover,
+.custom-select-menu .custom-select-item.is-active {
+  background-color: color-mix(in srgb, var(--ls-accent) 22%, transparent);
+  color: var(--ls-accent);
+}
+
+/* Iconos tokenizados del paginador de Documentos. */
+#app #view-pdf .pdf-tool-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#app #view-pdf .pdf-tool-button svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* PNB en la cabecera de Seguimiento de tareas. */
+#app #view-kanban #kanban-total-count {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app #view-kanban .kanban-clean-button {
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app #view-kanban .kanban-clean-button:hover,
+#app #view-kanban .kanban-clean-button:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+
+/* PNB en el Panel de productividad. */
+#app #view-productivity .focus-panel {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) 6%, var(--ls-bg-primary));
+  box-shadow: none;
+}
+#app #view-productivity .productivity-stats-button,
+#app #view-productivity .focus-panel-settings,
+#app #view-productivity .pomodoro-actions .font-option-btn {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app #view-productivity .productivity-stats-button:hover,
+#app #view-productivity .focus-panel-settings:hover,
+#app #view-productivity .pomodoro-actions .font-option-btn:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+}
+#app #view-productivity #btn-pomodoro-toggle {
+  border: 0;
+  box-shadow: none;
+}
+
+/* PNB en Flashcards y en el tablero de tareas: contenedores y tarjetas por
+   superficie, sin bordes; los botones «Añadir tarea» con el acento de su columna. */
+#app #view-flashcards .flashcard-header,
+#app #view-flashcards .flashcard-explorer {
+  border: 0;
+}
+#app #view-kanban .kanban-column,
+#app #view-kanban .kanban-card {
+  border: 0;
+}
+#app #view-kanban .kanban-add-task {
+  border: 0;
+  background: color-mix(in srgb, var(--kanban-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--kanban-accent, var(--ls-accent));
+}
+#app #view-kanban .kanban-add-task:hover,
+#app #view-kanban .kanban-add-task:focus-visible {
+  background: color-mix(in srgb, var(--kanban-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--kanban-accent, var(--ls-accent));
+}
+#app #view-flashcards .flashcard-explorer,
+#app #view-kanban .kanban-card {
+  box-shadow: none;
+}
+
+/* PNB en Flashcards: sin borde en la tarjeta de repaso y controles más
+   contrastados sobre la superficie clara. */
+#app #view-flashcards .flashcard-box {
+  border: 0;
+  box-shadow: none;
+}
+#app #view-flashcards .flashcard-explorer-search input {
+  background: var(--md-surface-container-highest, var(--ls-bg-secondary));
+}
+#app #view-flashcards .flashcard-state-chip.is-new {
+  background: color-mix(in srgb, var(--ls-accent) 22%, transparent);
+}
+#app #view-flashcards .flashcard-explorer-head-cell {
+  color: var(--ls-text-secondary);
+}
+
+/* Mismo criterio que los paneles de productividad: la superficie blanca se
+   tiñe con el acento para contrastar con el fondo de la página. */
+#app #view-flashcards :is(.flashcard-header, .flashcard-explorer, .flashcard-box) {
+  background: color-mix(in srgb, var(--ls-accent) 7%, var(--ls-bg-primary));
+}
+#app #view-flashcards .flashcard-explorer-head {
+  background: transparent;
+}
+/* Barra superior un paso más oscura que el cuerpo del panel. */
+#app #view-flashcards .flashcard-header {
+  background: color-mix(in srgb, var(--ls-accent) 16%, var(--ls-bg-primary));
+}
+
+/* Pestaña inactiva de Flashcards: también con superficie, no transparente. */
+#app .flashcard-tab:not(.active) {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .flashcard-tab:not(.active):hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+
+/* ==================== PNB EN AJUSTES ==================== */
+#settings-overlay {
+  --pnb-surface: var(--ls-bg-primary);
+}
+#settings-overlay :is(
+  .custom-select,
+  .font-option-btn,
+  .settings-tab,
+  .settings-subtab,
+  .btn-icon,
+  .btn-pagination
+) {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface)) !important;
+  color: var(--ls-accent) !important;
+}
+#settings-overlay :is(
+  .custom-select,
+  .font-option-btn,
+  .settings-tab,
+  .settings-subtab,
+  .btn-icon,
+  .btn-pagination
+):hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface)) !important;
+}
+#settings-overlay .settings-tab.active,
+#settings-overlay .settings-subtab.active,
+#settings-overlay .font-option-btn.active,
+#settings-overlay .custom-select[aria-expanded="true"] {
+  background: var(--ls-accent) !important;
+  color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
+}
+#settings-overlay .settings-tab.active {
+  box-shadow: none !important;
+}
+#settings-overlay :is(
+  input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
+  textarea
+) {
+  border: 0 !important;
+  border-radius: var(--ma-radius-md) !important;
+  background: var(--md-surface-container-high, var(--ls-bg-secondary)) !important;
+  box-shadow: none !important;
+}
+#settings-overlay :is(
+  input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
+  textarea
+):focus {
+  background: color-mix(
+    in srgb,
+    var(--md-surface-container-high, var(--ls-bg-secondary)) 86%,
+    var(--ls-accent)
+  ) !important;
+  outline: none;
+  box-shadow: none !important;
+}
+#settings-overlay :is(
+  .sync-box,
+  .settings-row,
+  .settings-subtabs,
+  .settings-tabs,
+  .flashcard-pages-list,
+  .flashcard-page-scope-list,
+  .table-pagination,
+  .flashcard-deck-tile,
+  details.fsrs-advanced-settings
+) {
+  border: 0 !important;
+  border-radius: var(--ma-radius-lg);
+  box-shadow: none !important;
+}
+#settings-overlay :is(
+  .settings-tabs,
+  .sync-box,
+  .settings-subtabs,
+  .flashcard-pages-list,
+  .flashcard-page-scope-list,
+  .table-pagination,
+  .flashcard-deck-tile,
+  details.fsrs-advanced-settings
+) {
+  background: var(--md-surface-container-low, var(--ls-bg-secondary)) !important;
+}
+#settings-overlay #settings-dropdown-menu {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#settings-overlay .theme-switch-thumb {
+  box-shadow: none !important;
+}
+#settings-overlay .accent-option {
+  border: 0 !important;
+}
+#settings-overlay .accent-option.active,
+#settings-overlay .accent-option:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
+}
+/* Sin sombras tampoco en las gráficas de Estadísticas: el tinte de la tarjeta
+   y las pistas ya separan los niveles. */
+#settings-overlay .stats-card,
+#settings-overlay .stats-bar-fill {
+  box-shadow: none;
+}
+
+/* La columna lateral de Ajustes vuelve a su estilo anterior: pestañas
+   transparentes y activa con acento sutil (sin relleno sólido). */
+#settings-overlay .settings-tab {
+  background: transparent !important;
+  color: var(--ls-text-muted) !important;
+}
+#settings-overlay .settings-tab:hover,
+#settings-overlay .settings-tab:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface)) !important;
+  color: var(--ls-accent) !important;
+}
+#settings-overlay .settings-tab.active {
+  background: var(--ls-accent-subtle) !important;
+  color: var(--ls-accent) !important;
+  font-weight: 650;
+  box-shadow: none !important;
+}
+/* Cerrar sin fondo: solo el icono. */
+#settings-overlay #btn-close-settings {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#settings-overlay #btn-close-settings:hover,
+#settings-overlay #btn-close-settings:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface)) !important;
+  color: var(--ls-accent) !important;
+}
+
+/* La columna de Ajustes vuelve a ser transparente, con la misma línea
+   divisoria que el ribbon principal. */
+#settings-overlay .settings-tabs {
+  border: 0 !important;
+  border-right: 1px solid var(--ls-border-color) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* Columna de Ajustes: transparente y con la misma línea lateral que el ribbon.
+   Doble id para ganar a la capa de tema sin depender del orden. */
+#settings-overlay #settings-dropdown-menu > .settings-tabs {
+  border: 0 !important;
+  border-right: 1px solid var(--ls-border-color) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* Cabecera de Flashcards: el texto secundario se mezcla con el título para
+   leerse mejor sobre el tinte, en oscuro y en claro. */
+#app #view-flashcards .flashcard-header {
+  --ls-text-muted: color-mix(in srgb, var(--ls-text-muted) 45%, var(--ls-text-title));
+}
+#app #view-flashcards .flashcard-header :is(
+  .flashcard-tab:not(.active),
+  .flashcard-deck-switcher,
+  .flashcard-progress
+) {
+  color: var(--ls-text-title);
+}
+#app #view-flashcards .flashcard-card-context {
+  --ls-text-muted: color-mix(in srgb, var(--ls-text-muted) 45%, var(--ls-text-title));
+}
+#app #view-flashcards .card-source-tag,
+#app #view-flashcards .flashcard-card-context-arrow {
+  color: var(--ls-text-title);
+}
+
+/* En oscuro los botones de herramientas de la tarjeta bajan un poco su
+   relleno: el contenedor ya es oscuro y el acento pesaba de más. */
+:root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon,
+:root:not([data-theme="light"]) #app .flashcard-size-button {
+  background: color-mix(in srgb, var(--ls-accent) 15%, var(--ls-bg-primary));
+}
+:root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon:hover,
+:root:not([data-theme="light"]) #app .flashcard-size-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-primary));
+}
+:root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon,
+:root:not([data-theme="light"]) #app .flashcard-size-button {
+  background: color-mix(in srgb, var(--ls-accent) 18%, var(--ls-bg-primary));
+}
+:root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon:hover,
+:root:not([data-theme="light"]) #app .flashcard-size-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ls-accent) 26%, var(--ls-bg-primary));
+}
+
+/* Línea lateral de Ajustes con más saturación, como el divisor del ribbon. */
+#settings-overlay #settings-dropdown-menu > .settings-tabs {
+  border-right: 1px solid
+    color-mix(in srgb, var(--ls-accent) 55%, var(--ls-border-color)) !important;
+}
+
+/* PNB en el mosaico de mazos: superficies de acento, sin borde discontinuo. */
+#settings-overlay .flashcard-deck-tile {
+  border: 0 !important;
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary)) !important;
+}
+#settings-overlay .flashcard-deck-tile.is-active {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  color: var(--ls-accent) !important;
+}
+#settings-overlay .flashcard-deck-tile-new {
+  border: 0 !important;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  color: var(--ls-accent) !important;
+}
+#settings-overlay .flashcard-deck-tile-new:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary)) !important;
+}
+
+/* «Nuevo mazo»: centrado y con menos relleno que el mazo activo. */
+#settings-overlay .flashcard-deck-tile-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: color-mix(
+    in srgb,
+    var(--ls-accent) calc(var(--pnb-fill) / 2),
+    var(--ls-bg-primary)
+  ) !important;
+}
+
+/* «Nuevo mazo» en dos líneas centradas: el «+» ya no descentra el texto. */
+#settings-overlay .flashcard-deck-tile-new {
+  flex-direction: column;
+  gap: 2px;
+}
+#settings-overlay .flashcard-deck-tile-plus {
+  font-size: calc(15px * var(--ls-font-scale, 1));
+  line-height: 1;
+}
+
+/* Mantenimiento: botones del mismo tamaño llenando su celda de la rejilla. */
+#settings-overlay .advanced-actions {
+  align-items: stretch;
+}
+#settings-overlay .advanced-actions .font-option-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  text-align: center;
+}
+#settings-overlay .maintenance-actions {
+  grid-auto-rows: 54px;
+}
+
+/* Conmutador de bóveda: chip suave con icono tokenizado. */
+#app .vault-switch-button {
+  gap: 6px;
+  min-height: 24px;
+  padding: 3px 10px;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  color: var(--ls-text-title);
+}
+#app .vault-switch-button:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+}
+#app .vault-switch-icon {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ls-accent);
+}
+
+/* Aire entre la topbar y el conmutador de bóveda. */
+#app .sidebar-footer {
+  padding-top: 14px;
+  padding-bottom: 4px;
+}
+
+/* PNB en el buscador dentro de la nota. */
+#app .note-find-bar {
+  --pnb-surface: var(--md-surface-container-low, var(--ls-bg-secondary));
+  border: 0;
+  background: var(--pnb-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#app .note-find-input {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: var(--md-surface-container-highest, var(--ls-bg-secondary));
+  box-shadow: none;
+}
+#app .note-find-input::-webkit-search-decoration,
+#app .note-find-input::-webkit-search-cancel-button {
+  appearance: none;
+  -webkit-appearance: none;
+}
+#app .note-find-count {
+  color: var(--ls-text-secondary);
+}
+#app .note-find-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+#app .note-find-button:hover,
+#app .note-find-button:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--ls-accent);
+}
+
+/* Buscador de la nota sin contenedor externo: los controles son la barra. */
+#app .note-find-bar {
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Buscador de la nota en dos filas: buscar/navegar y reemplazar/opciones. */
+#app .note-find-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#app .note-find-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#app .note-find-leading {
+  display: inline-flex;
+  flex: 0 0 16px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ls-text-muted);
+}
+#app .note-find-leading svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#app .note-find-input {
+  flex: 1 1 auto;
+}
+#app .note-find-action {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  font: inherit;
+  font-size: calc(11.5px * var(--ls-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+#app .note-find-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+}
+#app .note-find-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#app .note-find-option {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ls-text-title) 8%, transparent);
+  color: var(--ls-text-secondary);
+  font: inherit;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  cursor: pointer;
+}
+#app .note-find-option[aria-pressed="true"] {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+
+/* La herramienta de búsqueda es flotante: su contenedor vuelve a ser opaco
+   (sin borde ni sombra) para que el texto de la nota no se cuele detrás. */
+#app .note-find-bar {
+  padding: 6px 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+
+/* Ambas filas ocupan todo el ancho del buscador (antes se centraban y dejaban
+   huecos a los lados). */
+#app .note-find-bar {
+  align-items: stretch;
 }

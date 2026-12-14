@@ -79,8 +79,15 @@ describe("índice derivado web/Mobile", () => {
         fingerprint: index,
         due: index + 1,
         stability: 2.5,
+        stability_fast: 2.0,
         difficulty: 5,
         reps: 1,
+        lapses: 0,
+        last_review: 0,
+        state: 2,
+        step: -1,
+        flags: 0,
+        card_count: 1,
         search_text: `tarjeta ${index}`,
       };
     }

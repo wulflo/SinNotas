@@ -21,8 +21,15 @@ const entry: CardIndexEntry = {
   fingerprint: 123456,
   due: 1_700_000_000_000,
   stability: 4.8,
+  stability_fast: 3.8,
   difficulty: 5.2,
   reps: 3,
+  lapses: 1,
+  last_review: 1_699_000_000_000,
+  state: 2,
+  step: -1,
+  flags: 0,
+  card_count: 1,
   search_text: "Pregunta :: Respuesta",
 };
 
@@ -30,7 +37,7 @@ describe("contrato del índice de flashcards", () => {
   it("fija la ruta del binario y la clave web (espejo con Rust)", () => {
     expect(CARD_INDEX_RELATIVE_PATH).toBe(".sinnotas/repetition/cards-index.bin");
     expect(CARD_INDEX_STORAGE_KEY).toBe("sinnotas-repetition-index-v1");
-    expect(CARD_INDEX_SCHEMA_VERSION).toBe(2);
+    expect(CARD_INDEX_SCHEMA_VERSION).toBe(3);
   });
 
   it("ID y fingerprint coinciden con el espejo Rust", () => {

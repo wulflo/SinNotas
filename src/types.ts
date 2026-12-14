@@ -136,6 +136,8 @@ export interface Flashcard {
   parentContent?: string;
   /** La nota está marcada como sanguijuela (`leech: true`): fuera de la cola. */
   leeched?: boolean;
+  /** La nota está suspendida (`suspended: true`): fuera de la cola. */
+  suspended?: boolean;
   /** Texto plano normalizado para la búsqueda del explorador (no se persiste). */
   searchText?: string;
   /** Huella del texto sin FSRS; identifica la tarjeta aunque cambie el `b-N`. */

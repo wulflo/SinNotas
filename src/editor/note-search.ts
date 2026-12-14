@@ -45,6 +45,16 @@ export function findFoldedRanges(
   return ranges;
 }
 
+/** Opciones del buscador de la nota. */
+export interface NoteSearchOptions {
+  /** Diferencia mayúsculas de minúsculas (los acentos se siguen plegando). */
+  caseSensitive?: boolean;
+  /** Solo coincidencias que no estén dentro de una palabra mayor. */
+  wholeWord?: boolean;
+}
+
+const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
+
 /**
  * Recorre la nota en orden de lectura, incluyendo bullets colapsados (la
  * navegación se encarga de expandir sus ancestros). Las propiedades `clave::`
@@ -52,7 +62,8 @@ export function findFoldedRanges(
  */
 export function findMatchesInBlocks(
   blocks: readonly BlockNode[],
-  query: string
+  query: string,
+  options: NoteSearchOptions = {}
 ): NoteMatch[] {
   if (!fold(query)) return [];
   const matches: NoteMatch[] = [];
@@ -63,6 +74,12 @@ export function findMatchesInBlocks(
     const text = visibleBlockText(block.content);
     if (!text) continue;
     findFoldedRanges(text, query).forEach((range) => {
+      if (options.caseSensitive && text.slice(range.start, range.end) !== query) return;
+      if (options.wholeWord) {
+        const before = range.start > 0 ? text[range.start - 1] : "";
+        const after = range.end < text.length ? text[range.end] : "";
+        if (WORD_CHARACTER.test(before) || WORD_CHARACTER.test(after)) return;
+      }
       matches.push({ blockId: block.id, ...range });
     });
   }

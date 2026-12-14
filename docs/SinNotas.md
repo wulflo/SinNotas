@@ -1,10 +1,20 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.7.6 · **Fecha:** 2026-12-05
+**Versión:** 0.8.0 · **Fecha:** 2026-12-14
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
 escritorio completa y una APK Android centrada en el repaso de flashcards.
+
+## Cambios en 0.8.0
+
+- **Release v0.8.0:** versión alineada en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml`, Flatpak metainfo, `USER_AGENT`, README/README.es, `CONTRIBUTING.md`, `docs/SinNotas.md`, `CHANGELOG.md` y `Estructure`.
+- **Listado de tarjetas:** tabla de una fila por tarjeta con columnas redimensionables, orden por cabecera, filtros AND/OR por estado (nueva, aprendizaje, joven, madura, suspendida), sanguijuela y vencimiento, menú contextual, selección múltiple y suspensión por tarjeta.
+- **Cinco idiomas:** coreano e hindi además de español, inglés y chino, con la bóveda semilla localizada.
+- **Buscador de la nota:** reemplazo de una o todas las coincidencias, mayúsculas y palabra completa.
+- **Datos fuera de la bóveda:** el ring de deshacer/rehacer y la caché de metadatos viven en datos de la app, con migración única.
+- **Protocolos:** PNB (controles sin borde/sombra) y protocolo E2E como skills de diseño y pruebas.
+- **Pomodoro:** reloj sin horas innecesarias y nombres completos de los descansos; un estado corrupto ya no bloquea el temporizador.
 
 ## Cambios en 0.7.6
 
@@ -205,9 +215,10 @@ Rutas principales:
 Dentro de la bóveda, la app gestiona los datos en `.sinnotas/`:
 - **Progreso de repasos**: las tarjetas y su programación FSRS viven en el
   Markdown de cada nota. Los contadores anónimos se guardan en
-  `.sinnotas/progress/review-stats.txt` y el historial acotado de
-  deshacer/rehacer en `.sinnotas/progress/review-ring.txt`; ambos son texto
-  plano, no contienen identidad de tarjeta y no sustituyen al Markdown.
+  `.sinnotas/progress/reviews/AAAA/MM.txt`; el historial acotado de
+  deshacer/rehacer es caché local del dispositivo (app data o `localStorage`
+  v2), no viaja con la bóveda. No contienen identidad de tarjeta y no
+  sustituyen al Markdown.
 - **Snapshots**: viven en `.sinnotas/chronos/`.
 - **Registro de documentos enlazados**: en `.sinnotas/documents/links.json`.
 - Las carpetas antiguas `chronos/` y `progress/` se migran automáticamente
@@ -627,7 +638,7 @@ Correcciones de solo CSS en `src/style.css`; no cambian HTML ni TypeScript.
 
 ## Cache de metadatos y watcher
 
-Las bóvedas locales guardan un índice binario (`.sinnotas/incremental/.sinnotas_cache.bin`) para que
+Las bóvedas locales usan un índice binario en el directorio de datos de la app (fuera de la bóveda) para que
 un arranque caliente solo procese notas nuevas o modificadas. Un watcher nativo
 aplica cambios externos de forma incremental. El benchmark crea 5.000 notas y
 compara arranque frío/caliente:
@@ -677,7 +688,7 @@ Los resultados registrados están en [BENCHMARK.md](BENCHMARK.md).
 
 ## Rendimiento
 
-- Caché binaria de metadatos (`.sinnotas/incremental/.sinnotas_cache.bin`) para arranques calientes.
+- Caché binaria de metadatos en el directorio de datos de la app (fuera de la bóveda) para arranques calientes.
 - Watcher nativo para cambios externos.
 - Escaneo de flashcards por lotes con caché y cancelación.
 - Listas virtuales para grandes volúmenes.
@@ -744,7 +755,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.7.6`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.8.0`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -756,12 +767,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.7.6"
-git tag -a v0.7.6 -m "v0.7.6"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.8.0"
+git tag -a v0.8.0 -m "v0.8.0"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.7.6
+git push origin v0.8.0
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -835,7 +846,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.7.6` (`versionCode 7006`)
+- Última release publicada: `0.8.0` (`versionCode 8000`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

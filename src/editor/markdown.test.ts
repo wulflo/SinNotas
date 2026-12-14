@@ -211,3 +211,11 @@ describe("renderMarkdownToHtml ReDoS resistance", () => {
     expect(typeof html).toBe("string");
   });
 });
+
+describe("precedencia de código en línea sobre matemáticas de bloque", () => {
+  it("un $$ dentro de backticks no se convierte en bloque de matemáticas", () => {
+    const html = renderMarkdownToHtml("Texto `$$x$$` y más");
+    expect(html).not.toContain("math-display");
+    expect(html).toContain("$$x$$");
+  });
+});

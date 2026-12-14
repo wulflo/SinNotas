@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   emptyPomodoroState,
+  parsePomodoroState,
   serializePomodoroState,
   type PomodoroState,
 } from "../editor/pomodoro-state";
@@ -63,11 +64,29 @@ describe("espejo web del Pomodoro", () => {
     expect(loadPomodoroStateWeb(ROOT)).toEqual(newer);
   });
 
-  it("no reescribe un estado corrupto", () => {
+  it("ignora un estado corrupto sin bloquear el Pomodoro", () => {
     const key = webPomodoroStateKey(ROOT);
     localStorage.setItem(key, "basura");
-    expect(() => loadPomodoroStateWeb(ROOT)).toThrow();
+    expect(loadPomodoroStateWeb(ROOT)).toEqual(emptyPomodoroState());
+    // El texto original se conserva hasta que se guarde algo nuevo.
     expect(localStorage.getItem(key)).toBe("basura");
+    const state = running(new Date().toISOString());
+    expect(savePomodoroStateWeb(ROOT, state)).toEqual(state);
+    expect(localStorage.getItem(key)).toBe(serializePomodoroState(state));
+  });
+
+  it("repara un paused sin startedAt antes de escribirlo", () => {
+    const broken: PomodoroState = {
+      ...running(new Date().toISOString()),
+      status: "paused",
+      startedAt: "",
+      remainingSeconds: 99_999,
+    };
+    const saved = savePomodoroStateWeb(ROOT, broken);
+    expect(saved.startedAt).not.toBe("");
+    expect(saved.remainingSeconds).toBe(saved.durationSeconds);
+    const stored = localStorage.getItem(webPomodoroStateKey(ROOT)) ?? "";
+    expect(parsePomodoroState(stored).ok).toBe(true);
   });
 
   it("lee todos los meses y no reescribe el pasado", () => {

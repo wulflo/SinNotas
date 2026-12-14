@@ -67,10 +67,14 @@ screen appears so you can choose it again.
 
 ### Finding and opening notes
 
-- The sidebar search shows pages whose title matches first and, below them,
-  **In page content** with snippets of the notes' text.
-- On wide screens the dropdown opens over the editor so snippets are not cut
-  off; on narrow screens it uses the full available width.
+- The sidebar icon tabs are **Recent**, **Pinned** and **Search**;
+  **Ctrl/Cmd + K** opens the search panel and focuses the field.
+- The sidebar search groups results into **Notes** (title), **Tags** and
+  **In page content**, each with its own counter. Tags show how many pages use
+  them; tapping one writes `#tag` into the search box and the incremental
+  search keeps showing its results.
+- The search panel fills the available height and its results scroll inside,
+  just like the Recent and Pinned lists.
 - Results appear in batches of 10: **Show more pages** and **Show more results**
   append the next batch without clearing the previous ones.
 - If a snippet is longer than four lines, **View full block** expands it inside
@@ -87,11 +91,16 @@ delay so typing is not blocked.
 ├── assets/                     # images and PDF captures
 └── .sinnotas/
     ├── chronos/                # snapshots (version history)
-    ├── progress/review-stats.txt  # anonymous review counters
-    ├── progress/review-ring.txt   # bounded undo/redo (100)
-    ├── progress/focus/            # focus log, one file per month (YYYY-MM.json)
+    ├── progress/
+    │   ├── reviews/YYYY/MM.txt # anonymous review counters per month
+    │   ├── focus/YYYY/MM.txt   # focus minutes per month
+    │   └── pomodoro-state.txt  # shared Pomodoro state
     └── documents/links.json    # linked PDFs
 ```
+
+The review undo/redo history does **not** live in the vault: it is a local
+device cache (like the card index). An old `review-ring.txt` is kept only to be
+migrated once.
 
 The `.sinnotas/` folder is internal: you can back it up, but you never need to
 edit it by hand.
@@ -218,6 +227,21 @@ start or the end of long notes.
 
 - **Version history** saves and restores page snapshots.
 - **Export** downloads the current note as plain `.txt` text.
+
+### References side by side
+
+The arrow in the top bar opens the **References** panel next to the editor (on
+narrow windows it moves above the note, inside the same scroll): the connected
+notes graph plus up to two reference notes.
+
+- Pick each reference with its own search box.
+- Double-click (or press Enter on) a reference block to edit it in place with
+  the general editor's model: Enter splits the bullet, Tab nests it, Backspace
+  merges it, and text is saved to the vault. The panel stays visible.
+- Drag the left edge to resize the panel (or use the arrow keys when the handle
+  is focused); the width is remembered between sessions.
+- The graph's chevron collapses and restores it; the header's × closes the
+  panel.
 
 ## Organizing notes
 
@@ -351,8 +375,8 @@ or to “All pages” when there is none, and subtracts the cards already seen t
 
 **Leeches** are cards that keep failing. When they reach the threshold (8 lapses
 by default, configurable) the page is marked with `leech: true`, a notice appears
-and the card leaves the normal queue. Remove that property from the page to
-reactivate it.
+and the card stays in the queue flagged in the explorer and while reviewing.
+**Reactivate** (or removing the property from the page) clears the mark.
 
 ### Review session
 
@@ -401,16 +425,16 @@ Learning mode (in the mobile view and in the review header) includes cards that
 are not due yet and does not save FSRS progress. It is useful for practice
 without altering the schedule.
 
-### Card explorer
+### Card list
 
-The **Explorer** tab lists every card with search by question, answer or
-note, sorting by next review, last review or creation date, and pagination. Each
-card shows its content in at most two lines (with `…` when truncated), and the
-**↗** button ("Go to the block in the note") opens the note and focuses the
-corresponding bullet. In cloze cards, the revealed part uses the app accent
-color, both here and during review. When a card has a parent bullet, its context
-is shown with the same Markdown rendering (links, bold and code) and the same
-text color as the rest of the card.
+The **List** tab lists every card in a table with one card per row, search,
+filters by state (new, learning, young, mature), suspension, leech and due
+status, and pagination. The header sorts on click and its columns resize by
+dragging the edge (or with the arrow keys when the handle is focused). Clicking
+a card opens its context menu: open the note, show the flashcards in their
+note, edit it (image cards open the occlusion editor), suspend or reactivate
+it, and delete it. **Ctrl/Cmd** or **Shift** selects several cards, and the menu
+then offers suspend, reactivate and delete in bulk.
 
 ### Statistics and progress
 
@@ -458,8 +482,9 @@ by rescanning only the modified notes.
 ## Productivity panel and Pomodoro
 
 On desktop, the productivity panel is an **independent section** with its own
-button in the sidebar (stopwatch icon, above **Settings** and separated from
-**Documents**), with three blocks:
+button in the sidebar (lightning icon, grouped with **Flashcards**,
+**Bibliography** and **Tasks**; **Settings** sits right below it, both at the bottom of the rail),
+with three blocks:
 
 - **Pomodoro:** focus and break timer, with start, reset, short break and long
   break.
@@ -467,7 +492,9 @@ button in the sidebar (stopwatch icon, above **Settings** and separated from
 - **Progress:** points and atom stage.
 
 The panel is not inside Flashcards; open it from its section button. In focus
-mode the panel remains available and scrolls if it does not fit.
+mode the panel remains available and scrolls if it does not fit. The **View
+statistics** button in its header opens **Settings › Focus › Statistics**
+directly.
 
 Pomodoro settings (durations, sessions before the long break, progressive
 counter, sound, top-bar glow and pill visibility) are in **Settings › Focus ›
@@ -493,7 +520,7 @@ streaks, busiest weekdays/months and the peak review hour, derived from
 - **Page width:** a percentage of the available width (50–100%, 100% by
   default). It is not a fixed pixel value: Editor, Journals and All pages grow
   with the window; the control is relative to the interface width.
-- **Interface language:** automatic, Spanish, English or Chinese.
+- **Interface language:** automatic (system), Spanish, English, Chinese, Korean or Hindi.
 - **Theme:** light or dark.
 - **Interface color:** eleven accents.
 - **Typography:** Sans, Serif, Mono, Dyslexic or an installed font.
@@ -596,14 +623,15 @@ Sin Notas does not download or install APKs by itself.
 ## Data, backups and sync
 
 - Your notes are `.md` files. Copy the whole folder to back up the vault.
-- The internal metadata cache (`.sinnotas/incremental/.sinnotas_cache.bin`)
-  speeds up startup and rebuilds itself if missing. Older cache files in the
-  vault root are moved automatically when the vault opens.
+- The internal metadata cache speeds up startup and rebuilds itself if
+  missing; it lives in the app data directory, outside the vault. Older caches
+  from the vault are moved automatically when it opens.
 - To sync between devices, use any file-syncing service. Avoid editing the same
   note on two devices at once.
-- Decks, snapshots, review history and document links live in `.sinnotas/` inside
-  the vault.
-- Review history is stored per month (`reviews/YYYY-MM.json`): up to 50,000 events in memory, 5 MB per shard and 365 days.
+- Decks, snapshots, review statistics and document links live in `.sinnotas/`
+  inside the vault; the undo/redo ring is a local device cache.
+- Review statistics are stored per month in `reviews/YYYY/MM.txt` (plain text;
+  only the current month is rewritten).
 
 ## Privacy and security
 
@@ -647,3 +675,9 @@ reflected, press **Reload app** in Settings.
 
 Back to the [README](../README.md) · Technical guide: [SinNotas.md](SinNotas.md) ·
 Spanish version: [GUIA-DE-USO.md](GUIA-DE-USO.md)
+
+### Global page filter and load simulation
+
+In Settings › Flashcards you can decide which pages enter review regardless of the deck: “All pages”, “Whitelist only” or “All except the blacklist”. Tap a page to cycle unmarked → whitelist → blacklist; the blacklist wins when a page is in both.
+
+Next to retention, **Simulate** estimates reviews for the year, peak due backlog and how many days you would exceed your daily limit.

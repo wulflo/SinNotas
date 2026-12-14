@@ -1592,15 +1592,12 @@ describe("vencimiento con precisión de tiempo (due <= now)", () => {
     try {
       const start = new Date("2026-01-03T09:00:00.000Z");
       vi.setSystemTime(start);
-      const page = makePage("p-simulation", "Simulation", "");
-      page.blocks = ([1, 2, 3, 4] as const).map((index) => ({
-        id: `b-${index}`,
-        type: "text" as const,
-        content: `Pregunta ${index} #card`,
-        children: [],
-      }));
+      // Cuatro notas distintas: las hermanas de una misma nota se entierran.
+      const pages = ([1, 2, 3, 4] as const).map((index) =>
+        makePage(`p-simulation-${index}`, `Simulation ${index}`, `Pregunta ${index} #card`)
+      );
       const manager = new FlashcardsManager();
-      manager.setDetectedCards(manager.scanPages([page]), "new-first");
+      manager.setDetectedCards(manager.scanPages(pages), "new-first");
       const intervals: number[] = [];
 
       for (const rating of [1, 2, 3, 4] as const) {
@@ -1675,15 +1672,12 @@ describe("vencimiento con precisión de tiempo (due <= now)", () => {
   });
 
   it("expone pending/unique sin inflar total y resetReviewQueue sin tocar FSRS", () => {
-    const page = makePage("p-counters", "Counters", "");
-    page.blocks = ([1, 2, 3, 4] as const).map((index) => ({
-      id: `b-${index}`,
-      type: "text" as const,
-      content: `T${index} #card`,
-      children: [],
-    }));
+    // Notas separadas: el entierro de hermanas no debe alterar estos contadores.
+    const pages = ([1, 2, 3, 4] as const).map((index) =>
+      makePage(`p-counters-${index}`, `Counters ${index}`, `T${index} #card`)
+    );
     const manager = new FlashcardsManager();
-    manager.setDetectedCards(manager.scanPages([page]), "new-first");
+    manager.setDetectedCards(manager.scanPages(pages), "new-first");
 
     expect(manager.getPendingCount()).toBe(4);
     expect(manager.getUniqueCardCount()).toBe(4);
@@ -1803,12 +1797,160 @@ describe("límites diarios", () => {
 });
 
 describe("sanguijuelas", () => {
-  it("excluye de la cola las notas marcadas con leech: true", () => {
+  it("marca las tarjetas de una nota con leech: true pero las mantiene en la cola", () => {
     const manager = new FlashcardsManager();
     const leeched = makePage("p3", "Nota C", "Pregunta C #card");
     leeched.frontmatter = ["leech: true"];
     manager.scanVault([...pages, leeched], "new-first");
     expect(manager.getAllCardsCount()).toBe(3);
+    expect(manager.getCardsCount()).toBe(3);
+    expect(manager.getAllCards().filter((card) => card.leeched)).toHaveLength(1);
+  });
+});
+
+describe("suspensión", () => {
+  it("excluye de la cola las tarjetas suspendidas", () => {
+    const manager = new FlashcardsManager();
+    const suspended = makePage("p5", "Nota E", "Pregunta E #card");
+    suspended.frontmatter = ["suspended: true"];
+    manager.scanVault([...pages, suspended], "new-first");
+    expect(manager.getAllCardsCount()).toBe(3);
     expect(manager.getCardsCount()).toBe(2);
   });
+});
+
+describe("prioridad de la cola", () => {
+  it("ordena intradía, interday y después repasos y nuevas", () => {
+    const now = new Date();
+    const dueSoon = new Date(now.getTime() - 5 * 60_000).toISOString();
+    const lastReview = new Date(now.getTime() - 10 * 60_000).toISOString();
+    const yesterday = new Date(now.getTime() - 86_400_000).toISOString();
+    const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000).toISOString();
+
+    const newPage = makePage("p-a", "Nueva", "Nueva #card");
+    const reviewPage = makePage(
+      "p-b",
+      "Repaso",
+      `Repaso #card\ncard-state:: 2\ndue-date:: ${yesterday}\nlast-reviewed:: ${yesterday}\ninterval-days:: 1`
+    );
+    const intradayPage = makePage(
+      "p-c",
+      "Intradía",
+      `Intradía #card\ncard-state:: 1\ndue-date:: ${dueSoon}\nlast-reviewed:: ${lastReview}`
+    );
+    const interdayPage = makePage(
+      "p-d",
+      "Interday",
+      `Interday #card\ncard-state:: 1\ndue-date:: ${yesterday}\nlast-reviewed:: ${twoDaysAgo}`
+    );
+
+    const manager = new FlashcardsManager();
+    manager.scanVault([newPage, reviewPage, interdayPage, intradayPage], "new-first");
+
+    const first = manager.getCurrentCard();
+    const secondId = manager.getNextCardId(first?.id ?? "");
+    const second = manager.getAllCards().find((card) => card.id === secondId);
+    expect(first?.pageTitle).toBe("Intradía");
+    expect(second?.pageTitle).toBe("Interday");
+  });
+});
+
+describe("entierro de hermanas", () => {
+  it("no vuelve a mostrar otra tarjeta de la misma nota si hay más pendientes", () => {
+    const page: PageData = {
+      id: "p-two",
+      title: "Dos tarjetas",
+      path: "notes/Dos.md",
+      blocks: [
+        { id: "b1", type: "text", content: "Uno #card", children: [] },
+        { id: "b2", type: "text", content: "Dos #card", children: [] },
+      ],
+    };
+    const manager = new FlashcardsManager();
+    manager.scanVault([page, makePage("p-other", "Otra", "Tres #card")], "new-first");
+    expect(manager.getPendingCount()).toBe(3);
+
+    manager.reveal();
+    manager.rate(3);
+
+    // La hermana queda enterrada: no se repite la misma nota seguida.
+    expect(manager.getPendingCount()).toBe(1);
+    expect(manager.getCurrentCard()?.pageTitle).toBe("Otra");
+  });
+});
+
+describe("filtro global de notas", () => {
+  it("excluye la lista negra y respeta la blanca", () => {
+    const pages = [
+      makePage("a", "A", "A #card"),
+      makePage("b", "B", "B #card"),
+      makePage("c", "C", "C #card"),
+    ];
+    const manager = new FlashcardsManager();
+    manager.setExcludedPages(["B"]);
+    manager.scanVault(pages, "new-first");
+    expect(manager.getCardsCount()).toBe(2);
+
+    manager.setIncludedPages(["B"]);
+    manager.resetReviewQueue("new-first");
+    // Está en la blanca pero también en la negra: gana la negra.
+    expect(manager.getCardsCount()).toBe(0);
+
+    manager.setExcludedPages(null);
+    manager.resetReviewQueue("new-first");
+    expect(manager.getCardsCount()).toBe(1);
+  });
+});
+
+describe("orden y continuidad de la sesión", () => {
+  it("«mixed» conserva el orden y sus rangos al reconstruir la cola", () => {
+    const many = Array.from({ length: 12 }, (_value, index) =>
+      makePage(`m-${index}`, `Nota ${index}`, `Pregunta ${index} #card`)
+    );
+    const manager = new FlashcardsManager();
+    const random = vi.spyOn(Math, "random");
+    try {
+      const first = manager.scanVault(many, "mixed").map((card) => card.id);
+      const callsAfterFirst = random.mock.calls.length;
+      const second = manager.scanVault(many, "mixed").map((card) => card.id);
+      expect(second).toEqual(first);
+      // Los rangos se asignan una vez por tarjeta, no en cada reconstrucción.
+      expect(random.mock.calls.length).toBe(callsAfterFirst);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it("resetReviewQueue conserva la tarjeta actual y su estado revelado", () => {
+    const manager = new FlashcardsManager();
+    const queue = manager.scanVault(pages, "new-first");
+    const target = queue[1];
+    manager.resetReviewQueue("new-first", { cardId: target.id, revealed: true });
+    expect(manager.getCurrentCard()?.id).toBe(target.id);
+    expect(manager.isRevealed()).toBe(true);
+  });
+});
+
+describe("entierro de hermanas", () => {
+  const multiCardPage = (id: string, title: string, contents: string[]): PageData => ({
+    id,
+    title,
+    path: `notes/${title}.md`,
+    blocks: contents.map((content, index) => ({
+      id: `${id}-b${index}`,
+      type: "text" as const,
+      content,
+      children: [],
+    })),
+  });
+
+  it("no entierra a la hermana si es la única pendiente", () => {
+    const manager = new FlashcardsManager();
+    manager.scanVault([multiCardPage("p1", "Nota", ["Pregunta 1 #card", "Pregunta 2 #card"])], "new-first");
+    expect(manager.getCardsCount()).toBe(2);
+    manager.rate(3, false);
+    expect(manager.getPendingCount()).toBe(1);
+    expect(manager.getCurrentCard()?.pageTitle).toBe("Nota");
+  });
+
 });

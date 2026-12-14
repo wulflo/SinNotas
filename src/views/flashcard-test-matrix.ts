@@ -96,6 +96,33 @@ export function tableCardsForVariant(variant: CardVariant): Flashcard[] {
   return manager.scanVault([page], "new-first");
 }
 
+export const CODE_INLINE_MATH = "$$x$$";
+export const CODE_FENCE_MATH = "$$y$$";
+export const REAL_MATH = "$$z$$";
+
+/** Precedencia de render: el código (inline y cercado) gana al LaTeX doble,
+ *  y un `$$…$$` real fuera de código sigue siendo matemáticas de bloque. */
+export function codePrecedenceCardsForVariant(variant: CardVariant): Flashcard[] {
+  const page = pageForVariant(variant);
+  page.blocks[0].children = [
+    {
+      id: "child-code-precedence",
+      type: "text",
+      content: [
+        `En línea \`${CODE_INLINE_MATH}\` y en bloque:`,
+        "```",
+        CODE_FENCE_MATH,
+        "```",
+        `Y matemáticas de verdad:`,
+        REAL_MATH,
+      ].join("\n"),
+      children: [],
+    },
+  ];
+  const manager = new FlashcardsManager();
+  return manager.scanVault([page], "new-first");
+}
+
 export const OCCLUSION_MODES = ["hide-one", "hide-all"] as const;
 export type OcclusionModeVariant = (typeof OCCLUSION_MODES)[number];
 

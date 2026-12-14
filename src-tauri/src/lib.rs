@@ -542,9 +542,23 @@ impl SafStorage {
         Ok(())
     }
 
+    /// Relee lo escrito desde el storage SAF y lo compara con lo esperado.
+    fn verify_file_contents(
+        &self,
+        path: &tauri_plugin_android_fs::FilePath,
+        contents: &[u8],
+    ) -> Result<(), String> {
+        let written = self
+            .android_fs()
+            .read(path)
+            .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
+        verify_written_contents(&written, contents)
+    }
+
     /// Escribe un archivo SAF reemplazando por completo su contenido.
     /// `android_fs().write()` abre con modo `w`, que en algunos proveedores no
-    /// trunca; si `set_len(0)` falla se recrea el archivo desde cero.
+    /// trunca; si `set_len(0)` falla se recrea el archivo desde cero. Tras
+    /// escribir se relee: el proveedor puede fallar en silencio.
     fn write_file_truncating(
         &self,
         relative_path: &str,
@@ -557,13 +571,16 @@ impl SafStorage {
                 .android_fs()
                 .new_file_with_contents(&self.root, &relative, mime_type, contents)
                 .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
-            return self.remember_file(relative, file_path);
+            self.remember_file(relative, file_path.clone())?;
+            return self.verify_file_contents(&file_path, contents);
         };
 
+        let mut wrote = false;
         if let Ok(mut file) = self.android_fs().create_file(&path) {
-            if write_truncating_file(&mut file, contents).is_ok() {
-                return Ok(());
-            }
+            wrote = write_truncating_file(&mut file, contents).is_ok();
+        }
+        if wrote {
+            return self.verify_file_contents(&path, contents);
         }
 
         // El descriptor no admite truncate: recrear el archivo garantiza que
@@ -576,7 +593,8 @@ impl SafStorage {
             .android_fs()
             .new_file_with_contents(&self.root, &relative, mime_type, contents)
             .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
-        self.remember_file(relative, file_path)
+        self.remember_file(relative, file_path.clone())?;
+        self.verify_file_contents(&file_path, contents)
     }
 }
 
@@ -997,6 +1015,95 @@ fn graph_links_from_runtime(runtime: &Arc<VaultCacheRuntime>) -> Vec<GraphLinksE
         Ok(cache) => graph_links_from_cache(&cache.entries),
         Err(_) => Vec::new(),
     }
+}
+
+/// Etiqueta `#tag` con el número de notas que la usan. El omnibar la pinta en
+/// su propia sección para separar títulos, etiquetas y contenido.
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TagSummary {
+    pub tag: String,
+    pub count: usize,
+}
+
+/// Núcleo de `search_tags`, libre de `AppHandle` para probarlo: agrega las
+/// etiquetas cacheadas por nota (una nota cuenta una vez por etiqueta),
+/// ordena por rango de coincidencia (exacta, prefijo, resto), frecuencia y
+/// nombre, y acota el resultado. `#card` es un marcador del sistema, no una
+/// etiqueta de usuario (mismo criterio que `pageTags` del front).
+fn tags_from_cache(
+    cache: &BTreeMap<String, metadata_cache::CachedNote>,
+    query: &str,
+    limit: usize,
+) -> Vec<TagSummary> {
+    let needle = fold_text(query.trim().trim_start_matches('#'));
+    if needle.is_empty() || limit == 0 {
+        return Vec::new();
+    }
+    let mut counts: HashMap<String, TagSummary> = HashMap::new();
+    for note in cache.values() {
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        for link in note.links.iter().filter(|link| link.is_tag) {
+            let tag = link.target.as_str();
+            let folded = fold_text(tag);
+            if tag.eq_ignore_ascii_case("card") || !seen.insert(folded.clone()) {
+                continue;
+            }
+            if !folded.contains(&needle) {
+                continue;
+            }
+            // Clave plegada: «Rust» y «rust» son la misma etiqueta.
+            let entry = counts.entry(folded).or_insert_with(|| TagSummary {
+                tag: tag.to_string(),
+                count: 0,
+            });
+            entry.count += 1;
+        }
+    }
+    let rank = |tag: &str| -> u8 {
+        let folded = fold_text(tag);
+        if folded == needle {
+            0
+        } else if folded.starts_with(&needle) {
+            1
+        } else {
+            2
+        }
+    };
+    let mut tags: Vec<TagSummary> = counts.into_values().collect();
+    tags.sort_by(|left, right| {
+        rank(&left.tag)
+            .cmp(&rank(&right.tag))
+            .then_with(|| right.count.cmp(&left.count))
+            .then_with(|| left.tag.cmp(&right.tag))
+    });
+    tags.truncate(limit);
+    tags
+}
+
+fn tags_from_runtime(
+    runtime: &Arc<VaultCacheRuntime>,
+    query: &str,
+    limit: usize,
+) -> Vec<TagSummary> {
+    match runtime.cache.lock() {
+        Ok(cache) => tags_from_cache(&cache.entries, query, limit),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// Etiquetas de la bóveda que coinciden con la consulta (solo bóvedas locales
+/// con caché: en SAF/web el front las calcula de su snapshot completo).
+#[tauri::command]
+async fn search_tags(
+    query: String,
+    limit: usize,
+    cache_state: tauri::State<'_, VaultCacheState>,
+) -> Result<Vec<TagSummary>, String> {
+    let Some(runtime) = cache_state.current() else {
+        return Err("search_tags requiere bóveda local con caché activa.".to_string());
+    };
+    Ok(tags_from_runtime(&runtime, &query, limit.min(20)))
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -1994,6 +2101,8 @@ struct VaultCacheState(Mutex<Option<Arc<VaultCacheRuntime>>>);
 
 struct VaultCacheRuntime {
     root: PathBuf,
+    /// Caché de metadatos en datos de la app (fuera de la bóveda).
+    cache_root: PathBuf,
     app: AppHandle,
     cache: Mutex<metadata_cache::VaultMetadataCache>,
     /// Cambios EXTERNOS conocidos por el frontend (solo sube en deltas
@@ -2025,19 +2134,18 @@ struct VaultCacheRuntime {
 /// el resultado no cabe en los topes de lectura (no se escribe un binario que
 /// luego se rechazaría) o si una reconstrucción anterior ya desbordó.
 fn rebuild_repetition_index<'a>(
-    entries: impl Iterator<Item = (&'a str, &'a str, &'a [BlockNode])>,
+    entries: impl Iterator<Item = (&'a str, &'a str, &'a [BlockNode], &'a [String])>,
     vault_fingerprint: u64,
 ) -> Option<repetition_index::CardIndexFile> {
     if REPETITION_INDEX_OVERFLOW.load(Ordering::Relaxed) {
         return None;
     }
-    let mut index = repetition_index::CardIndexFile {
-        vault_fingerprint,
-        ..Default::default()
-    };
-    for (relative, title, blocks) in entries {
-        for (id, entry) in repetition_index::entries_from_blocks(relative, title, blocks) {
-            index.entries.insert(id, entry);
+    let mut index = repetition_index::CardIndexFile::with_fingerprint(vault_fingerprint);
+    for (relative, title, blocks, frontmatter) in entries {
+        let flags = repetition_index::flags_from_frontmatter(frontmatter);
+        for (_id, mut entry) in repetition_index::entries_from_blocks(relative, title, blocks) {
+            entry.flags = flags;
+            index.push_entry(entry);
         }
     }
     if !index.fits_limits() {
@@ -2092,6 +2200,7 @@ impl VaultCacheRuntime {
                     relative.as_str(),
                     note.title.as_str(),
                     note.blocks.as_slice(),
+                    note.frontmatter.as_slice(),
                 )
             }),
             fingerprint,
@@ -2204,13 +2313,15 @@ impl VaultCacheRuntime {
     /// coincide, no hace nada.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn refresh_repetition_index(&self, paths: &[PathBuf]) {
-        use repetition_index::{CardIndexFile, RELATIVE_PATH};
+        use repetition_index::CardIndexFile;
         // Un pánico previo pudo dejar el binario a medias: la carga de abajo
         // lo detecta y lo reconstruye desde la caché, así que se sigue.
         let _guard = REPETITION_INDEX_WRITE_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let index_path = self.root.join(RELATIVE_PATH);
+        let Some(index_path) = repetition_index_path(&self.app, &self.root) else {
+            return;
+        };
         let (mut index, rebuilt) = match CardIndexFile::load(&index_path) {
             Some(index) if index.is_usable() => (index, false),
             // Ilegible o de otro esquema: se reconstruye desde la caché para
@@ -2230,16 +2341,18 @@ impl VaultCacheRuntime {
                 let Some(relative) = metadata_cache::relative_note_path(&self.root, path) else {
                     continue;
                 };
-                let prefix = format!("ci-{relative}::");
-                index.entries.retain(|id, _| !id.starts_with(&prefix));
+                index.remove_page_entries(&relative);
                 match metadata_cache::read_cached_note(&self.root, &relative) {
                     Ok(Some(note)) => {
-                        for (id, entry) in repetition_index::entries_from_blocks(
+                        let page_flags =
+                            repetition_index::flags_from_frontmatter(&note.frontmatter);
+                        for (_id, mut entry) in repetition_index::entries_from_blocks(
                             &relative,
                             &note.title,
                             &note.blocks,
                         ) {
-                            index.entries.insert(id, entry);
+                            entry.flags = page_flags;
+                            index.push_entry(entry);
                         }
                     }
                     Ok(None) => {}
@@ -2267,8 +2380,8 @@ impl VaultCacheRuntime {
         let Ok(_guard) = self.persist_lock.lock() else {
             return;
         };
-        let appended = match metadata_cache::append_cache_delta(
-            &self.root,
+        let appended = match metadata_cache::append_cache_delta_at(
+            &self.cache_root,
             &changed_entries,
             &removed_records,
         ) {
@@ -2289,7 +2402,7 @@ impl VaultCacheRuntime {
                 Ok(cache) => cache.clone(),
                 Err(_) => return,
             };
-            if metadata_cache::compact_cache_file(&self.root, &snapshot).is_ok() {
+            if metadata_cache::compact_cache_file_at(&self.cache_root, &snapshot).is_ok() {
                 self.pending_delta_records.store(0, Ordering::Relaxed);
             }
         }
@@ -2552,9 +2665,16 @@ impl VaultCacheState {
         root: &Path,
         metadata_only: bool,
     ) -> Result<(Vec<PageData>, Vec<SkippedEntry>), String> {
-        let output = metadata_cache::load_or_scan_vault_with_mode(root, metadata_only)?;
+        let canonical_root = fs::canonicalize(root).map_err(|error| error.to_string())?;
+        let cache_root = metadata_cache_root(app, &canonical_root)?;
+        let output = metadata_cache::load_or_scan_vault_with_mode_at(
+            &canonical_root,
+            &cache_root,
+            metadata_only,
+        )?;
         let runtime = Arc::new(VaultCacheRuntime {
-            root: fs::canonicalize(root).map_err(|error| error.to_string())?,
+            root: canonical_root,
+            cache_root,
             app: app.clone(),
             cache: Mutex::new(output.cache),
             revision: AtomicU64::new(0),
@@ -3607,6 +3727,20 @@ fn write_truncating_file(file: &mut fs::File, contents: &[u8]) -> Result<(), Str
     file.flush().map_err(|e| e.to_string())
 }
 
+/// Compara lo releído con lo escrito: un proveedor SAF puede aceptar la
+/// escritura y dejar el documento incompleto sin devolver error.
+fn verify_written_contents(written: &[u8], expected: &[u8]) -> Result<(), String> {
+    if written == expected {
+        Ok(())
+    } else {
+        Err(format!(
+            "La escritura quedó incompleta ({} de {} bytes).",
+            written.len(),
+            expected.len()
+        ))
+    }
+}
+
 /// Escribe `contents` de forma atómica: primero a un archivo temporal en la
 /// MISMA carpeta que el destino y luego lo renombra sobre él, de modo que el
 /// destino nunca queda a medias si el proceso se interrumpe. Si alguna de las
@@ -3678,40 +3812,71 @@ fn write_bytes_atomically(path: &Path, contents: &[u8]) -> Result<(), String> {
 
 /// Refresca solo las entradas de la nota guardada en el índice derivado.
 /// No escribe el binario si ni las entradas ni la huella cambiaron.
+/// Ruta del índice derivado en el directorio de datos de la app.
+///
+/// Vive fuera de la bóveda a propósito: es reconstruible, así que no debe
+/// generar escrituras ni conflictos de sincronización. Se separa por bóveda
+/// con una huella corta de su ruta.
+fn repetition_index_path(app: &tauri::AppHandle, root: &std::path::Path) -> Option<PathBuf> {
+    let base = app.path().app_data_dir().ok()?;
+    let key = repetition_index::fingerprint(&root.to_string_lossy());
+    Some(
+        base.join("repetition")
+            .join(format!("{key:016x}"))
+            .join("cards-index.bin"),
+    )
+}
+
+/// Directorio de la caché de metadatos en datos de la app, separado por bóveda.
+fn metadata_cache_root(app: &tauri::AppHandle, root: &std::path::Path) -> Result<PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|err| err.to_string())?;
+    let key = repetition_index::fingerprint(&root.to_string_lossy());
+    Ok(base.join("metadata").join(format!("{key:016x}")))
+}
+
 fn update_repetition_index_after_save(
     root: &std::path::Path,
     page_path: &str,
     blocks: &[BlockNode],
+    frontmatter: &[String],
     fingerprint: u64,
     runtime: Option<&VaultCacheRuntime>,
 ) {
-    use repetition_index::{CardIndexFile, RELATIVE_PATH};
+    use repetition_index::CardIndexFile;
+    let Some(runtime) = runtime else {
+        return;
+    };
+    let Some(path) = repetition_index_path(&runtime.app, root) else {
+        return;
+    };
     let _guard = REPETITION_INDEX_WRITE_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let path = root.join(RELATIVE_PATH);
     let (mut index, rebuilt) = match CardIndexFile::load(&path) {
         Some(index) if index.is_usable() => (index, false),
         // Sin caché no se puede reconstruir el índice completo: escribir solo
         // esta nota con la huella del vault lo dejaría incompleto para siempre.
-        _ => match runtime.and_then(|runtime| runtime.rebuild_repetition_index_from_cache()) {
+        _ => match runtime.rebuild_repetition_index_from_cache() {
             Some(index) => (index, true),
             None => return,
         },
     };
 
-    let prefix = format!("ci-{page_path}::");
-    let old_entries: Vec<(String, repetition_index::CardIndexEntry)> = index
-        .entries
-        .iter()
-        .filter(|(id, _)| id.starts_with(&prefix))
-        .map(|(id, entry)| (id.clone(), entry.clone()))
-        .collect();
+    let old_entries = index.page_entries(page_path);
     let page_title = std::path::Path::new(page_path)
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or(page_path);
-    let new_entries = repetition_index::entries_from_blocks(page_path, page_title, blocks);
+    let page_flags = repetition_index::flags_from_frontmatter(frontmatter);
+    let mut new_entries: Vec<(String, repetition_index::CardIndexEntry)> =
+        repetition_index::entries_from_blocks(page_path, page_title, blocks)
+            .into_iter()
+            .map(|(id, mut entry)| {
+                entry.flags = page_flags;
+                (id, entry)
+            })
+            .collect();
+    new_entries.sort_by(|left, right| left.0.cmp(&right.0));
 
     if !rebuilt && index.vault_fingerprint == fingerprint && old_entries == new_entries {
         if cfg!(debug_assertions) {
@@ -3721,9 +3886,9 @@ fn update_repetition_index_after_save(
     }
 
     index.vault_fingerprint = fingerprint;
-    index.entries.retain(|id, _| !id.starts_with(&prefix));
-    for (id, entry) in new_entries {
-        index.entries.insert(id, entry);
+    index.remove_page_entries(page_path);
+    for (_id, entry) in new_entries {
+        index.push_entry(entry);
     }
     if let Err(error) = index.save_atomic(&path) {
         eprintln!("No se pudo actualizar cards-index.bin: {error}");
@@ -3747,7 +3912,8 @@ async fn save_page(
     cache_state: tauri::State<'_, VaultCacheState>,
 ) -> Result<(), String> {
     let storage = active_storage(&state)?;
-    let markdown = serialize_page_to_markdown(&frontmatter.unwrap_or_default(), &blocks);
+    let frontmatter_lines = frontmatter.unwrap_or_default();
+    let markdown = serialize_page_to_markdown(&frontmatter_lines, &blocks);
     storage.write_note(&file_path, &markdown).await?;
     let runtime = cache_state.current();
     let note_path = runtime
@@ -3772,6 +3938,7 @@ async fn save_page(
             storage.root_path(),
             &file_path,
             &blocks,
+            &frontmatter_lines,
             fingerprint,
             runtime.as_deref(),
         );
@@ -3854,23 +4021,72 @@ async fn read_review_ring(state: tauri::State<'_, ActiveVault>) -> Result<Option
     storage.read_progress_file(REVIEW_RING_PATH).await
 }
 
-/// Fusiona y escribe el ring de deshacer/rehacer (máximo 10 eventos).
+/// Ruta del ring JSON en el directorio de datos de la app.
+///
+/// Es caché local del dispositivo: no viaja con la bóveda ni genera conflictos
+/// de sincronización. Se separa por bóveda con una huella corta de su raíz.
+fn review_ring_cache_path(
+    app: &tauri::AppHandle,
+    storage: &dyn VaultStorage,
+) -> Result<PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|err| err.to_string())?;
+    let key = repetition_index::fingerprint(&storage.root_path().to_string_lossy());
+    Ok(base
+        .join("review")
+        .join(format!("{key:016x}"))
+        .join("ring.json"))
+}
+
+/// Lee el ring JSON de la caché local (`None` si aún no existe).
 #[tauri::command]
-async fn write_review_ring(
-    contents: String,
+async fn read_review_ring_cache(
+    app: tauri::AppHandle,
     state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+) -> Result<Option<String>, String> {
     let storage = active_storage(&state)?;
-    let existing = storage.read_progress_file(REVIEW_RING_PATH).await?;
-    let merged = review_ring::merge_text(existing.as_deref(), &contents)?;
-    if merged.len() > MAX_REVIEW_RING_BYTES {
+    let path = review_ring_cache_path(&app, storage.as_ref())?;
+    if !path.exists() {
+        return Ok(None);
+    }
+    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_REVIEW_RING_BYTES {
         return Err("El ring de repasos supera el límite permitido.".to_string());
     }
-    storage
-        .write_progress_file(REVIEW_RING_PATH, &merged)
-        .await?;
-    Ok(merged)
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| "El ring de repasos no es UTF-8 válido.".to_string())
+}
+
+/// Valida el ring JSON antes de guardarlo en la caché local.
+fn validate_review_ring_cache_contents(contents: &str) -> Result<(), String> {
+    if contents.len() > MAX_REVIEW_RING_BYTES {
+        return Err("El ring de repasos supera el límite permitido.".to_string());
+    }
+    let value: serde_json::Value = serde_json::from_str(contents)
+        .map_err(|_| "El ring de repasos no es JSON válido.".to_string())?;
+    let version_ok = value.get("version").and_then(serde_json::Value::as_u64) == Some(2);
+    let events_ok = value
+        .get("events")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|events| events.len() <= review_ring::LIMIT);
+    if !version_ok || !events_ok {
+        return Err("El ring de repasos no cumple el contrato v2.".to_string());
+    }
+    Ok(())
+}
+
+/// Escribe el ring JSON validado en la caché local (atómico).
+#[tauri::command]
+async fn write_review_ring_cache(
+    contents: String,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    validate_review_ring_cache_contents(&contents)?;
+    let storage = active_storage(&state)?;
+    let path = review_ring_cache_path(&app, storage.as_ref())?;
+    write_file_atomically(&path, &contents)?;
+    Ok(contents)
 }
 
 /// Borra estadísticas y ring según el ámbito, conservando lo que sobrevive.
@@ -3918,37 +4134,6 @@ async fn clear_review_stats_scope(
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
     delete_monthly_scope_in_storage(storage.as_ref(), "reviews", &scope, year).await
-}
-
-/// Purga del ring los eventos de tarjetas cuyo FSRS se ha reiniciado.
-#[tauri::command]
-async fn purge_review_ring_cards(
-    card_ids: Vec<String>,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<String, String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    purge_review_ring_cards_in_storage(storage.as_ref(), &card_ids).await
-}
-
-/// F6.5: purga solo del ring; no toca stats ni notas FSRS.
-async fn purge_review_ring_cards_in_storage(
-    storage: &dyn VaultStorage,
-    card_ids: &[String],
-) -> Result<String, String> {
-    let ring = review_ring::parse(
-        storage
-            .read_progress_file(REVIEW_RING_PATH)
-            .await?
-            .as_deref()
-            .unwrap_or(""),
-    )?;
-    let ring = review_ring::purge_cards(&ring, card_ids);
-    let serialized = review_ring::serialize(&ring)?;
-    storage
-        .write_progress_file(REVIEW_RING_PATH, &serialized)
-        .await?;
-    Ok(serialized)
 }
 
 /// Fuente única de las estadísticas de enfoque: todos los archivos
@@ -4108,9 +4293,10 @@ async fn write_flashcard_deck_file(
 #[tauri::command]
 async fn query_repetition_cards(
     query: repetition_index::RepetitionQuery,
+    app: tauri::AppHandle,
     state: tauri::State<'_, ActiveVault>,
 ) -> Result<repetition_index::CardIdWindow, String> {
-    use repetition_index::{CardIndexFile, RELATIVE_PATH};
+    use repetition_index::CardIndexFile;
     let storage = active_storage(&state)?;
     if storage.storage_id() == "saf" {
         // El índice .bin no existe en SAF: se fuerza el fallback `scanPages()`.
@@ -4120,7 +4306,14 @@ async fn query_repetition_cards(
             offset: query.offset as u64,
         });
     }
-    let index = CardIndexFile::load(&storage.root_path().join(RELATIVE_PATH))
+    let Some(index_path) = repetition_index_path(&app, storage.root_path()) else {
+        return Ok(repetition_index::CardIdWindow {
+            ids: Vec::new(),
+            total: 0,
+            offset: query.offset as u64,
+        });
+    };
+    let index = CardIndexFile::load(&index_path)
         .filter(|index| index.is_usable())
         .unwrap_or_default();
 
@@ -5582,6 +5775,7 @@ pub fn run() {
             vault_sync_state,
             read_pages_cached,
             search_content,
+            search_tags,
             graph_links,
             bibliography_lookup::bibliography_lookup,
             remote_image::fetch_remote_image,
@@ -5594,17 +5788,16 @@ pub fn run() {
             read_review_stats,
             write_review_stats,
             read_review_ring,
-            write_review_ring,
+            read_review_ring_cache,
+            write_review_ring_cache,
             clear_review_scope,
             clear_review_stats_scope,
-            purge_review_ring_cards,
             read_focus_stats,
             write_focus_stats,
             clear_focus_scope,
             // Mantenimiento: solo reescribe archivos ya regenerados y validados.
             list_progress_files_cmd,
             repair_monthly_stats_file,
-            repair_review_ring_file,
             // Mensual: solo lectura puntual para mantenimiento; la fuente son read/write_*_stats.
             load_focus_stats_monthly,
             load_review_stats_monthly,
@@ -5757,65 +5950,20 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// F6.5: `purge_review_ring_cards` solo toca el ring; no toca stats ni FSRS.
-    #[tokio::test]
-    async fn purge_review_ring_cards_only_touches_ring() {
-        let root = f6_temp_vault();
-        let storage = FsStorage::new(root.clone(), "f6".into(), "f6".into());
-        let note = "Pregunta #card\ncard-s:: 10\n";
-        fs::write(root.join("note.md"), note).unwrap();
 
-        let ring = review_ring::ReviewRing {
-            events: vec![
-                review_ring::RingEvent {
-                    id: "e1".into(),
-                    updated_at: "2026-12-03T09:00:00.000Z".into(),
-                    at: "2026-12-03T09:00:00.000Z".into(),
-                    date: "2026-12-03".into(),
-                    device_id: "dev-a".into(),
-                    page_id: "p-1".into(),
-                    block_id: "b-1".into(),
-                    card_id: "fc-basic-p-1-b-1".into(),
-                    rating: 3,
-                    fingerprint: "".into(),
-                    before: "".into(),
-                    after: "".into(),
-                    state: review_ring::RingState::Applied,
-                },
-                review_ring::RingEvent {
-                    id: "e2".into(),
-                    updated_at: "2026-12-03T10:00:00.000Z".into(),
-                    at: "2026-12-03T10:00:00.000Z".into(),
-                    date: "2026-12-03".into(),
-                    device_id: "dev-a".into(),
-                    page_id: "p-1".into(),
-                    block_id: "b-2".into(),
-                    card_id: "fc-basic-p-1-b-2".into(),
-                    rating: 3,
-                    fingerprint: "".into(),
-                    before: "".into(),
-                    after: "".into(),
-                    state: review_ring::RingState::Applied,
-                },
-            ],
-        };
-        storage
-            .write_progress_file(REVIEW_RING_PATH, &review_ring::serialize(&ring).unwrap())
-            .await
-            .unwrap();
-
-        let serialized =
-            purge_review_ring_cards_in_storage(&storage, &["fc-basic-p-1-b-1".to_string()])
-                .await
-                .unwrap();
-        let after = review_ring::parse(&serialized).unwrap();
-        assert_eq!(after.events.len(), 1);
-        assert_eq!(after.events[0].card_id, "fc-basic-p-1-b-2");
-
-        // FSRS/nota intacta.
-        assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
-
-        let _ = fs::remove_dir_all(&root);
+    #[test]
+    fn review_ring_cache_requires_json_v2_with_bounded_events() {
+        assert!(validate_review_ring_cache_contents(r#"{"version":2,"events":[]}"#).is_ok());
+        assert!(validate_review_ring_cache_contents("basura").is_err());
+        assert!(validate_review_ring_cache_contents(r#"{"version":1,"events":[]}"#).is_err());
+        let eleven = format!(
+            r#"{{"version":2,"events":[{}]}}"#,
+            vec!["{}"; review_ring::LIMIT + 1].join(",")
+        );
+        assert!(validate_review_ring_cache_contents(&eleven).is_err());
+        assert!(
+            validate_review_ring_cache_contents(&"x".repeat(MAX_REVIEW_RING_BYTES + 1)).is_err()
+        );
     }
 
     #[test]
@@ -5873,6 +6021,13 @@ mod tests {
 
         assert_eq!(fs::read(&path).unwrap(), b"{}");
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn verify_written_contents_detects_short_writes() {
+        assert!(verify_written_contents(b"hola", b"hola").is_ok());
+        let error = verify_written_contents(b"hol", b"hola").unwrap_err();
+        assert!(error.contains("3 de 4"), "{error}");
     }
 
     #[test]
@@ -7289,23 +7444,17 @@ mod tests {
         let note_b = vec![block("b-1", "La ==respuesta== es esta")];
         let index = rebuild_repetition_index(
             [
-                ("pages/a.md", "a", note_a.as_slice()),
-                ("pages/b.md", "b", note_b.as_slice()),
+                ("pages/a.md", "a", note_a.as_slice(), &[] as &[String]),
+                ("pages/b.md", "b", note_b.as_slice(), &[] as &[String]),
             ]
             .into_iter(),
             42,
         )
         .expect("índice completo");
-        assert_eq!(index.entries.len(), 2);
+        assert_eq!(index.len(), 2);
         assert_eq!(index.vault_fingerprint, 42);
-        assert!(index
-            .entries
-            .keys()
-            .any(|id| id.starts_with("ci-pages/a.md::")));
-        assert!(index
-            .entries
-            .keys()
-            .any(|id| id.starts_with("ci-pages/b.md::")));
+        assert!(!index.page_entries("pages/a.md").is_empty());
+        assert!(!index.page_entries("pages/b.md").is_empty());
     }
 
     #[test]
@@ -7694,6 +7843,41 @@ mod tests {
 
         fs::remove_dir_all(root).ok();
     }
+
+    #[test]
+    fn search_tags_aggregates_once_per_note_ranks_and_limits() {
+        let tag = |target: &str| metadata_cache::CachedLinkReference {
+            target: target.to_string(),
+            line_number: 1,
+            snippet: String::new(),
+            is_tag: true,
+        };
+        let mut note_a = test_note("a.md", "A", vec![test_block("b1", "text", "x", vec![])]);
+        // Repetida en la misma nota: cuenta una vez. #card se descarta.
+        note_a.links = vec![tag("Rust"), tag("Rust"), tag("card"), tag("Café")];
+        let mut note_b = test_note("b.md", "B", vec![test_block("b2", "text", "y", vec![])]);
+        // «RUST» se funde con «Rust» (misma etiqueta plegada).
+        note_b.links = vec![tag("rust-core"), tag("otra"), tag("RUST")];
+        let cache = BTreeMap::from([("a.md".to_string(), note_a), ("b.md".to_string(), note_b)]);
+
+        // Sin acentos: «cafe» encuentra #Café (mismo plegado que el front).
+        let cafe = tags_from_cache(&cache, "cafe", 8);
+        assert_eq!(cafe, vec![TagSummary { tag: "Café".to_string(), count: 1 }]);
+
+        // Coincidencia exacta primero, luego prefijo; el resto por frecuencia.
+        let rust = tags_from_cache(&cache, "rust", 8);
+        assert_eq!(
+            rust.iter().map(|entry| entry.tag.as_str()).collect::<Vec<_>>(),
+            vec!["Rust", "rust-core"]
+        );
+        assert_eq!(rust[0].count, 2);
+        assert_eq!(rust[1].count, 1);
+
+        // Límite y consultas vacías (o solo «#») no devuelven nada.
+        assert_eq!(tags_from_cache(&cache, "r", 1).len(), 1);
+        assert!(tags_from_cache(&cache, " ", 8).is_empty());
+        assert!(tags_from_cache(&cache, "#", 8).is_empty());
+    }
 }
 
 // ==================== F13: ESTRUCTURA MENSUAL DE STATS ====================
@@ -7845,25 +8029,6 @@ async fn repair_monthly_stats_file(
         return Err("Las estadísticas mensuales superan el límite permitido.".to_string());
     }
     storage.write_progress_file(&path, &contents).await
-}
-
-/// Mantenimiento: reescribe EXACTAMENTE el ring regenerado (≤10 eventos).
-#[tauri::command]
-async fn repair_review_ring_file(
-    contents: String,
-    state: tauri::State<'_, ActiveVault>,
-) -> Result<(), String> {
-    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
-    let storage = active_storage(&state)?;
-    if !review_ring::parse(&contents).is_ok() {
-        return Err("El ring regenerado no es válido.".to_string());
-    }
-    if contents.len() > MAX_REVIEW_RING_BYTES {
-        return Err("El ring de repasos supera el límite permitido.".to_string());
-    }
-    storage
-        .write_progress_file(REVIEW_RING_PATH, &contents)
-        .await
 }
 
 #[tauri::command]

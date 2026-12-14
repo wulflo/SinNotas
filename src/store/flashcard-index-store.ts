@@ -8,10 +8,13 @@
  */
 
 import { splitBlockProperties } from "../editor/flashcard-markers";
+import { occlusionGroupKey, parseImageOcclusions } from "../editor/image-occlusion";
 import { getAllBlocksFlat } from "../editor/tree-engine";
 import type { BlockNode, FlashcardType, PageData } from "../types";
 import {
   CARD_INDEX_STORAGE_KEY,
+  FLAG_BURIED,
+  FLAG_SUSPENDED,
   cardId,
   contentFingerprint,
   emptyCardIdWindow,
@@ -64,6 +67,8 @@ function numberProperty(map: Map<string, string>, name: string): number {
 /** Extrae las entradas de una nota sin renderizar Markdown. */
 export function entriesFromPage(page: PageData): CardIndexEntry[] {
   const entries: CardIndexEntry[] = [];
+  const flagProperty = (map: Map<string, string>, name: string, bit: number): number =>
+    /^(true|yes|1)$/i.test((map.get(name) || "").trim()) ? bit : 0;
   const visit = (block: BlockNode): void => {
     const { text, properties } = splitBlockProperties(block.content);
     const cardType = cardTypeOf(block.content, text);
@@ -77,8 +82,26 @@ export function entriesFromPage(page: PageData): CardIndexEntry[] {
       fingerprint: contentFingerprint(block.content),
       due: dateKeyToMillis(map.get("due-date")),
       stability: numberProperty(map, "card-s"),
+      stability_fast: numberProperty(map, "card-s-fast"),
       difficulty: numberProperty(map, "card-d"),
       reps: numberProperty(map, "card-reps"),
+      lapses: numberProperty(map, "card-lapses"),
+      last_review: dateKeyToMillis(map.get("last-reviewed")),
+      state: Math.max(0, Math.min(3, Math.round(numberProperty(map, "card-state")))),
+      step: (() => {
+        const value = Number(map.get("card-learn-step"));
+        return Number.isFinite(value) ? value : -1;
+      })(),
+      flags:
+        flagProperty(map, "suspended", FLAG_SUSPENDED) |
+        flagProperty(map, "buried", FLAG_BURIED),
+      card_count:
+        cardType === "image-occlusion"
+          ? Math.max(
+              1,
+              new Set(parseImageOcclusions(block.content).map(occlusionGroupKey)).size
+            )
+          : 1,
       search_text: text
         .replace(STATUS_RE, "")
         .replace(/#card/gi, "")

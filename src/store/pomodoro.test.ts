@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   emptyPomodoroState,
+  parsePomodoroState,
   pomodoroProgress,
   pomodoroRemainingSeconds,
   POMODORO_STALE_MS,
@@ -17,6 +18,7 @@ import {
   type FocusSaveMode,
 } from "./pomodoro";
 import { loadReviewStatsWeb, saveReviewStatsWeb } from "./review-stats-web";
+import { webPomodoroStateKey } from "./pomodoro-web";
 import type { ReviewStatsFile } from "../editor/review-stats";
 
 const ROOT = "/vault/demo";
@@ -80,6 +82,15 @@ describe("PomodoroStore en modo web", () => {
     const reset = await store.reset();
     expect(reset.status).toBe("idle");
     expect(reset.remainingSeconds).toBe(reset.durationSeconds);
+  });
+
+  it("pausar en idle no escribe un estado ilegible", async () => {
+    const store = new PomodoroStore(ROOT, "dev-a");
+    await store.load();
+    const paused = await store.pausePomodoro();
+    expect(paused.status).toBe("idle");
+    expect(paused.startedAt).toBe("");
+    expect(parsePomodoroState(localStorage.getItem(webPomodoroStateKey(ROOT))).ok).toBe(true);
   });
 
   it("F8.8: Desktop inicia → Mobile lee la misma fase y progreso", async () => {

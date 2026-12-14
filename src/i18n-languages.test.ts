@@ -1,0 +1,34 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { hindiBySpanish } from "./i18n-hi";
+import { koreanBySpanish } from "./i18n-ko";
+
+/** Claves del diccionario inglés, la fuente de la que se traducen todas. */
+function englishKeys(): Set<string> {
+  const source = readFileSync(
+    fileURLToPath(new URL("./i18n.ts", import.meta.url)),
+    "utf8"
+  );
+  const block = source.slice(
+    source.indexOf("const englishBySpanish"),
+    source.indexOf("const chineseBySpanish")
+  );
+  return new Set(
+    [...block.matchAll(/^  ("(?:[^"\\]|\\.)*"):/gm)].map((match) => JSON.parse(match[1]) as string)
+  );
+}
+
+describe("diccionarios de coreano e hindi", () => {
+  it("cubren todas las claves del inglés y ninguna queda vacía", () => {
+    const expected = englishKeys();
+    expect(Object.keys(koreanBySpanish).sort()).toEqual([...expected].sort());
+    expect(Object.keys(hindiBySpanish).sort()).toEqual([...expected].sort());
+    for (const value of [
+      ...Object.values(koreanBySpanish),
+      ...Object.values(hindiBySpanish),
+    ]) {
+      expect(value.trim().length).toBeGreaterThan(0);
+    }
+  });
+});

@@ -5,6 +5,9 @@
  * Tauri ni localStorage. Detecta sintaxis rota y regenera un archivo limpio
  * conservando SOLO las líneas que el parser acepta. Aviso honesto: repara
  * sintaxis si los números sobreviven, NO recupera contadores perdidos.
+ *
+ * El ring de deshacer/rehacer ya no es un archivo de progreso de la bóveda:
+ * vive en la caché local como JSON y una copia corrupta se ignora al leer.
  */
 
 import {
@@ -17,17 +20,8 @@ import {
   parseReviewStats,
   serializeReviewStats,
 } from "./review-stats";
-import {
-  REVIEW_RING_HEADER,
-  REVIEW_RING_LIMIT,
-  REVIEW_RING_PATH,
-  parseReviewRing,
-  serializeReviewRing,
-} from "./review-ring";
 
-export { REVIEW_RING_PATH };
-
-export type ProgressFileKind = "review" | "focus" | "ring";
+export type ProgressFileKind = "review" | "focus";
 export type ProgressFileStatus = "ok" | "corrupt" | "missing";
 
 export interface ProgressFileSnapshot {
@@ -55,8 +49,7 @@ export interface ProgressRepair {
 export function statusOf(kind: ProgressFileKind, contents: string | null): ProgressFileStatus {
   if (contents === null) return "missing";
   if (kind === "review") return parseReviewStats(contents).ok ? "ok" : "corrupt";
-  if (kind === "focus") return parseFocusStats(contents).ok ? "ok" : "corrupt";
-  return parseReviewRing(contents).ok ? "ok" : "corrupt";
+  return parseFocusStats(contents).ok ? "ok" : "corrupt";
 }
 
 /** Detecta corrupción de sintaxis recorriendo todos los archivos dados. */
@@ -71,9 +64,7 @@ export function detectProgressCorruption(
 }
 
 function headerOf(kind: ProgressFileKind): string {
-  if (kind === "review") return REVIEW_STATS_HEADER;
-  if (kind === "focus") return FOCUS_STATS_HEADER;
-  return REVIEW_RING_HEADER;
+  return kind === "review" ? REVIEW_STATS_HEADER : FOCUS_STATS_HEADER;
 }
 
 function lineIsValid(kind: ProgressFileKind, header: string, line: string): boolean {
@@ -82,17 +73,13 @@ function lineIsValid(kind: ProgressFileKind, header: string, line: string): bool
     const result = parseReviewStats(candidate);
     return result.ok && result.stats.days.length === 1;
   }
-  if (kind === "focus") {
-    const result = parseFocusStats(candidate);
-    return result.ok && result.stats.days.length === 1;
-  }
-  const result = parseReviewRing(candidate);
-  return result.ok && result.ring.events.length === 1;
+  const result = parseFocusStats(candidate);
+  return result.ok && result.stats.days.length === 1;
 }
 
 /**
  * Regenera un archivo corrupto re-serializando cabecera y líneas válidas.
- * Los totales se recalculan desde los bins y el ring se recorta a 10 eventos.
+ * Los totales se recalculan desde los bins.
  */
 export function repairProgressFile(
   kind: ProgressFileKind,
@@ -104,21 +91,14 @@ export function repairProgressFile(
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && line !== header);
   const valid = lines.filter((line) => lineIsValid(kind, header, line));
-  // El ring se recorta a 10 antes de parsear: el parser rechaza más eventos.
-  const kept = kind === "ring" ? valid.slice(-REVIEW_RING_LIMIT) : valid;
-  const clean = `${header}\n${kept.join("\n")}\n`;
+  const clean = `${header}\n${valid.join("\n")}\n`;
 
   if (kind === "review") {
     const result = parseReviewStats(clean);
     if (!result.ok) throw new Error(result.error.message);
     return { text: serializeReviewStats(result.stats), entries: result.stats.days.length };
   }
-  if (kind === "focus") {
-    const result = parseFocusStats(clean);
-    if (!result.ok) throw new Error(result.error.message);
-    return { text: serializeFocusStats(result.stats), entries: result.stats.days.length };
-  }
-  const result = parseReviewRing(clean);
+  const result = parseFocusStats(clean);
   if (!result.ok) throw new Error(result.error.message);
-  return { text: serializeReviewRing(result.ring), entries: result.ring.events.length };
+  return { text: serializeFocusStats(result.stats), entries: result.stats.days.length };
 }

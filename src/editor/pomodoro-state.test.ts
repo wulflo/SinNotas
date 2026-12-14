@@ -5,6 +5,7 @@ import {
   emptyPomodoroState,
   formatPomodoroClock,
   mergePomodoroState,
+  normalizePomodoroStateForSave,
   parsePomodoroState,
   pomodoroProgress,
   serializePomodoroState,
@@ -110,13 +111,15 @@ describe("pomodoro-state", () => {
   });
 
   it("muestra el reloj en HH:MM:SS sin decimales", () => {
-    expect(formatPomodoroClock(1500)).toBe("00:25:00");
-    expect(formatPomodoroClock(298.99599999999998)).toBe("00:04:59");
-    expect(formatPomodoroClock(0.2)).toBe("00:00:01");
+    expect(formatPomodoroClock(1500)).toBe("25:00");
+    expect(formatPomodoroClock(298.99599999999998)).toBe("04:59");
+    expect(formatPomodoroClock(0.2)).toBe("00:01");
     expect(formatPomodoroClock(3661)).toBe("01:01:01");
-    expect(formatPomodoroClock(-5)).toBe("00:00:00");
-    expect(formatPomodoroClock(Number.NaN)).toBe("00:00:00");
-    expect(formatPomodoroClock(298.99599999999998, true)).toBe("00:04:58");
+    // Una fase de una hora conserva las horas aunque reste menos.
+    expect(formatPomodoroClock(3599, false, true)).toBe("00:59:59");
+    expect(formatPomodoroClock(-5)).toBe("00:00");
+    expect(formatPomodoroClock(Number.NaN)).toBe("00:00");
+    expect(formatPomodoroClock(298.99599999999998, true)).toBe("04:58");
   });
 
   it("rechaza cabecera, número de campos y valores inválidos", () => {
@@ -128,5 +131,19 @@ describe("pomodoro-state", () => {
 
     const overRemaining = serializePomodoroState(state({ remainingSeconds: 2000 }));
     expect(parsePomodoroState(overRemaining).ok).toBe(false);
+  });
+
+  it("normaliza antes de guardar un paused sin startedAt y contadores fuera de rango", () => {
+    const fixed = normalizePomodoroStateForSave(
+      state({ status: "paused", startedAt: "", remainingSeconds: 99_999 })
+    );
+    expect(fixed.startedAt).toBe(fixed.updatedAt);
+    expect(fixed.remainingSeconds).toBe(fixed.durationSeconds);
+    expect(parsePomodoroState(serializePomodoroState(fixed)).ok).toBe(true);
+  });
+
+  it("deja intacto un estado válido al normalizarlo", () => {
+    const valid = state();
+    expect(normalizePomodoroStateForSave(valid)).toEqual(valid);
   });
 });

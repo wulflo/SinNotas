@@ -358,14 +358,27 @@ function renderBlockContent(text: string, options: MarkdownRenderOptions): strin
     "(^|\\n)\\$\\$([\\s\\S]{1," + MAX_BLOCK_CONTENT + "}?)\\$\\$(?=\\n|$)",
     "g"
   );
+  // Rangos de código en línea (`...`): su contenido es literal y no debe
+  // convertirse en bloque de matemáticas (el código gana al $$ de bloque).
+  const inlineCodeRanges: Array<[number, number]> = [];
+  for (let cursor = 0; cursor < text.length; cursor += 1) {
+    if (text[cursor] !== "`") continue;
+    const close = text.indexOf("`", cursor + 1);
+    if (close < 0) break;
+    inlineCodeRanges.push([cursor, close + 1]);
+    cursor = close;
+  }
+  const insideInlineCode = (index: number): boolean =>
+    inlineCodeRanges.some(([start, end]) => index >= start && index < end);
   const mathMatches: Array<{index: number; length: number; html: string}> = [];
 
   while ((match = mathPattern.exec(text)) !== null) {
-    const displayMath = match[2];
-    const rendered = `<div class="math-display">${renderMathToHtml(displayMath.trim(), true)}</div>`;
     // match.index apunta al inicio del match completo (incluye \n inicial si existe)
     // El contenido real empieza después del \n inicial
     const contentStart = match.index + (match[0].startsWith("\n") ? 1 : 0);
+    if (insideInlineCode(contentStart)) continue;
+    const displayMath = match[2];
+    const rendered = `<div class="math-display">${renderMathToHtml(displayMath.trim(), true)}</div>`;
     mathMatches.push({ index: contentStart, length: match[0].length - (match[0].startsWith("\n") ? 1 : 0), html: rendered });
   }
 

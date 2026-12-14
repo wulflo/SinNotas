@@ -15,6 +15,13 @@ Los iconos de barras y toolbars (editor de oclusiones, Flashcards, acciones de l
 
 Al convertir un botón de glyph a icono: mantener `id`, `class`, `title`, `aria-label` y `data-i18n`; **no asignar `textContent`/`innerText` desde JS** (caso real: `btn-flashcard-focus`). Si el botón tiene texto cambiante, envolver el texto en un `<span id=...>` y actualizar solo ese span (caso: `#image-occlusion-save-label`).
 
+**Regla dura**: todos los iconos de la app son SVG vectoriales tokenizados
+(`currentColor`). Nunca iconos a color: ni emoji, ni PNG/WebP, ni fuentes de
+iconos multicolor. Un estado que necesita dos formas (p. ej. ojo abierto /
+ojo tachado) se resuelve con dos SVG del mismo trazo y grosor, alternando su
+visibilidad, no con un icono de color. Los emoji existentes se migran al tocar
+su componente.
+
 ## Checklist obligatorio
 
 1. **Selectores desplegables**
@@ -68,3 +75,44 @@ Al convertir un botón de glyph a icono: mantener `id`, `class`, `title`, `aria-
 | Quipu y Pomodoro | Los nudos del quipu son `<rect>` con `rx` pequeño, ancho 15 × alto 9,6 y cordel solo en los huecos. La píldora del Pomodoro ya **no** usa `conic-gradient` ni máscara SVG: las 34 cuentas se generan en `src/views/pomodoro-beads.ts` (reparto por longitud de arco en cápsula 220×58) y se tiñen de forma **escalonada** con `renderPomodoroBeads()`. No mezclar rojo y verde en sRGB: daba marrón y parecía "más rojo". Paletas: enfoque rojo→verde, progresivo azul→verde, descanso verde→rojo. Los seis controles van en dos filas de 3 (acciones: Iniciar/Pausa, Reiniciar, Saltar; fases: Enfoque, D. corto, D. largo) y en una fila con panel ancho; los de fase solo **preparan** el bloque. Los SVG de `.pomodoro-actions .font-option-btn` usan `--ls-icon-size-md`, `currentColor` y acento en reposo (55 % mezclado con `--ls-text-muted`), hover/foco/activo; `Saltar` desactivado en modo progresivo. Los botones de `mobile-pomodoro-row` siguen la misma regla con los tokens puenteados de `mobile.css`, radio 10 px y altura `--ls-control-height-sm`; son **solo icono** con `--ls-icon-size-lg` (24 px) y conservan `aria-label`/`title` en los seis, con play/pausa intercambiándose por `hidden`. |
 | Ejemplo de toolbar agrupado | `desktop.ts` → `createTableToolbar` |
 | Mapa de estilos | skill `estructure` → `references/Estructure.md` §11.3 |
+
+## Protocolo de controles sin borde («new buttons»)
+
+Para botones, menús desplegables y cuadros de búsqueda nuevos la superficie es
+el control: **sin borde ni sombra**, con contraste por fondo.
+
+1. **Reposo limpio**: `border: 0; box-shadow: none; outline: none` en el control.
+2. **Contraste por superficie**, no por contorno:
+   - Campos (buscador, input): superficie hundida `--md-surface-container-low`.
+   - Acciones (botones): relleno de acento
+     `color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-primary))`; hover al
+     32 %; activo con acento pleno y `--ls-accent-foreground`.
+   - Evitar fondos translúcidos que se fundan con la tarjeta.
+3. **Quitar la apariencia nativa** de los inputs (`appearance: none;
+   -webkit-appearance: none`) y sus decoraciones (`::-webkit-search-*`).
+4. **Revisar el contenedor**: el marco visible puede ser un `<label>` o wrapper
+   con borde/fondo de la capa de tema. Comprobar la cadena con
+   `getComputedStyle` y limpiar también el ancestro.
+5. **Foco sin anillo**: feedback con cambio de fondo (p. ej., 14 % de acento) o
+   el caret; si hace falta accesibilidad extra, `outline` solo en
+   `:focus-visible`, nunca un borde permanente.
+6. **Excepciones**: bordes semánticos de peligro, separadores de tabla, muestras
+   de color y controles con contrato visual propio (tarjetas de repaso).
+7. **Mismo contraste en la misma familia**: todos los controles de una barra o
+   grupo usan el mismo nivel de relleno (p. ej., 14 % de acento); no mezclar
+   superficie neutra con relleno de acento entre botones vecinos.
+8. **Opacidad proporcional al fondo del contenedor inmediato**: si el
+   contenedor tiene fondo, el relleno del botón se calcula sobre **esa**
+   superficie, no sobre un color global. En claro se oscurece (mezcla de acento
+   sobre el contenedor); en oscuro se aclara, con un porcentaje mayor cuanto más
+   oscuro sea el contenedor, pero acotado para que el contraste no resulte
+   excesivo. Implementación típica: `--pnb-surface` (fondo del contenedor) y
+   `--pnb-fill` (30 % en claro, 22 % en oscuro; hover +10 %). Si el contraste no
+   se percibe de inmediato, sube el porcentaje: en contenedores muy claros,
+   28–32 % de acento es un punto de partida razonable; en oscuros, no pases del
+   32 % para no deslumbrar.
+9. **Nunca esquinas rectas**: botones, iconos-botón, desplegables y campos de
+   búsqueda llevan radio (mínimo `--ma-radius-sm`, habitual
+   `--ma-radius-md`). Un control cuadrado se considera error de protocolo.
+10. **Verificación**: `borderTopWidth: 0px`, `boxShadow: none`,
+    `appearance: none`, fondo distinto del contenedor, en claro y oscuro.

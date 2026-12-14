@@ -1,0 +1,87 @@
+import { part1 } from "./i18n-ko.part1";
+import { part2 } from "./i18n-ko.part2";
+import { part3 } from "./i18n-ko.part3";
+import { part4 } from "./i18n-ko.part4";
+import { part5 } from "./i18n-ko.part5";
+import { part6 } from "./i18n-ko.part6";
+import { part7 } from "./i18n-ko.part7";
+import { part8 } from "./i18n-ko.part8";
+
+/**
+ * Diccionario coreano (español → coreano). Las claves que falten caen al
+ * inglés. Se mantiene aparte de `i18n.ts` para poder revisarlo por bloques.
+ */
+export const koreanBySpanish: Record<string, string> = {
+  "Buscar": "검색",
+  "Buscar…": "검색…",
+  "Guardar": "저장",
+  "Cancelar": "취소",
+  "Cerrar": "닫기",
+  "Ajustes": "설정",
+  "Apariencia": "모양",
+  "Flashcards": "플래시카드",
+  "Enfoque": "집중",
+  "Guardado": "저장됨",
+  "Atajos": "단축키",
+  "Avanzado": "고급",
+  "Acerca de": "정보",
+  "Editor": "편집기",
+  "Diarios": "일지",
+  "Tareas": "작업",
+  "Bibliografía": "서지",
+  "Documentos": "문서",
+  "Panel de productividad": "생산성 패널",
+  "Propiedades": "속성",
+  "Anterior": "이전",
+  "Siguiente": "다음",
+  "Página anterior": "이전 페이지",
+  "Página siguiente": "다음 페이지",
+  "Repasar": "복습",
+  "Listado": "목록",
+  "Mostrar Respuesta (Espacio)": "답 보기 (스페이스)",
+  "Otra vez": "다시",
+  "Difícil": "어려움",
+  "Bien": "좋음",
+  "Fácil": "쉬움",
+  "Nueva": "새 카드",
+  "En aprendizaje": "학습 중",
+  "Joven": "젊은 카드",
+  "Madura": "성숙한 카드",
+  "Suspendida": "일시 중지됨",
+  "Sanguijuela": "거머리",
+  "Suspender": "일시 중지",
+  "Reactivar": "다시 활성화",
+  "Editar tarjeta": "카드 편집",
+  "Editar oclusión": "가림 편집",
+  "Eliminar tarjeta": "카드 삭제",
+  "Ver nota": "노트 열기",
+  "Ver flashcards en su nota": "노트에서 플래시카드 보기",
+  "Imagen": "이미지",
+  "Sin contenido": "내용 없음",
+  "Básica": "기본",
+  "Cloze": "클로즈",
+  "Tarjeta": "카드",
+  "Nota": "노트",
+  "Tipo": "유형",
+  "Estado": "상태",
+  "Próximo repaso": "다음 복습",
+  "Último repaso": "마지막 복습",
+  "Creada": "생성됨",
+  "Valor": "값",
+  "Filtros": "필터",
+  "Todas las condiciones (and)": "모든 조건 (and)",
+  "Cualquiera de las condiciones (or)": "조건 중 하나 (or)",
+  "Añadir filtro": "필터 추가",
+  "Añadir grupo de filtros": "필터 그룹 추가",
+  "Quitar filtro": "필터 제거",
+  "Quitar grupo": "그룹 제거",
+
+  ...part1,
+  ...part2,
+  ...part3,
+  ...part4,
+  ...part5,
+  ...part6,
+  ...part7,
+  ...part8,
+};

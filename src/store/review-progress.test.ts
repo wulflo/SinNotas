@@ -18,7 +18,7 @@ function emptyStats(): ReviewStatsFile {
 }
 
 function emptyRing(): ReviewRingFile {
-  return { version: 1, events: [] };
+  return { version: 2, events: [] };
 }
 
 function makeRepo(overrides: Partial<ReviewStatsRepository> = {}): ReviewStatsRepository {
@@ -91,7 +91,7 @@ function persistentRepo(): ReviewStatsRepository {
     }),
     purgeCards: vi.fn(async (cardIds: readonly string[]) => {
       ringText = serializeReviewRing({
-        version: 1,
+        version: 2,
         events: readRing().events.filter((event) => !cardIds.includes(event.cardId)),
       });
       return readRing();
@@ -197,7 +197,7 @@ describe("ReviewProgressStore F4", () => {
     try {
       let stats = emptyStats();
       const ring: ReviewRingFile = {
-        version: 1,
+        version: 2,
         events: [makeEvent({ date: "2025-12-20", at: "2025-12-20T09:00:00.000Z" })],
       };
       const repo = makeRepo({
@@ -219,7 +219,7 @@ describe("ReviewProgressStore F4", () => {
 
   it("dos dispositivos no se deshacen cruzados", async () => {
     const ring: ReviewRingFile = {
-      version: 1,
+      version: 2,
       events: [
         makeEvent({ id: "a", deviceId: "dev-a", at: "2026-12-03T09:00:00.000Z" }),
         makeEvent({ id: "b", deviceId: "dev-b", at: "2026-12-03T10:00:00.000Z" }),
@@ -348,7 +348,7 @@ describe("ReviewProgressStore F4", () => {
 
   // F6.3: `#btn-clear-flashcard-stats` borra solo stats; no ring, no FSRS, no Pomodoro.
   it("clearStats borra solo estadísticas de repaso, no toca ring", async () => {
-    const ring: ReviewRingFile = { version: 1, events: [makeEvent({ cardId: "fc-basic-p-1-b-1" })] };
+    const ring: ReviewRingFile = { version: 2, events: [makeEvent({ cardId: "fc-basic-p-1-b-1" })] };
     const repo = makeRepo({
       loadRing: vi.fn(async () => ring),
       clearStats: vi.fn(async () => undefined),
@@ -367,7 +367,7 @@ describe("ReviewProgressStore F4", () => {
 
   it("purgeCards solo quita ring, no toca stats", async () => {
     const stats = { version: 1, days: [{ date: "2026-12-03", deviceId: "dev-a", applied: 1, undone: 0, hours: Array.from({ length: 24 }, () => ({ applied: 0, undone: 0 })) }] } as ReviewStatsFile;
-    const ring: ReviewRingFile = { version: 1, events: [makeEvent({ cardId: "fc-basic-p-1-b-1" })] };
+    const ring: ReviewRingFile = { version: 2, events: [makeEvent({ cardId: "fc-basic-p-1-b-1" })] };
     const repo = makeRepo({
       loadStats: vi.fn(async () => stats),
       loadRing: vi.fn(async () => ring),

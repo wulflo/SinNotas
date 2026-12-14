@@ -107,28 +107,49 @@
           </div>
         </div>
 
-        <!-- Integrated Search & Omnibar in Sidebar -->
-        <div class="sidebar-search-container">
-          <div class="sidebar-search-box">
-            <span class="sidebar-search-icon">🔍</span>
-            <input
-              type="text"
-              id="sidebar-search-input"
-              class="sidebar-search-input"
-              placeholder="Buscar o crear nota..."
-              autocomplete="off"
-            />
-
-            <!-- Floating Omnibar Results Dropdown -->
-            <div class="search-results-dropdown" id="search-results-dropdown">
-              <!-- Dynamically populated -->
-            </div>
-          </div>
+        <div class="sidebar-footer">
+          <button class="vault-switch-button" id="btn-select-vault" type="button" title="Gestionar bóvedas">
+            <svg class="vault-switch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <span id="active-vault-name">Vault local</span>
+          </button>
         </div>
 
         <div class="sidebar-panel-switcher" role="group" aria-label="Contenido de la barra lateral">
-          <button class="sidebar-panel-tab active" id="sidebar-recent-tab" type="button" aria-pressed="true" data-i18n="Recientes">Recientes</button>
-          <button class="sidebar-panel-tab" id="sidebar-pinned-tab" type="button" aria-pressed="false" data-i18n="Fijadas">Fijadas</button>
+          <button class="sidebar-panel-arrow" id="sidebar-panel-prev" type="button" aria-label="Panel anterior" title="Panel anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg></button>
+          <button class="sidebar-panel-tab active" id="sidebar-recent-tab" type="button" aria-pressed="true" aria-label="Recientes" title="Recientes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg>
+          </button>
+          <button class="sidebar-panel-tab" id="sidebar-pinned-tab" type="button" aria-pressed="false" aria-label="Fijadas" title="Fijadas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"></path><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>
+          </button>
+          <button class="sidebar-panel-tab" id="sidebar-search-tab" type="button" aria-pressed="false" aria-label="Buscar" title="Buscar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          </button>
+          <span class="sidebar-panel-label" id="sidebar-panel-label">Recientes</span>
+          <button class="sidebar-panel-arrow" id="sidebar-panel-next" type="button" aria-label="Panel siguiente" title="Panel siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg></button>
+        </div>
+
+        <!-- Integrated Search & Omnibar: su propio panel, con scroll como las listas -->
+        <div class="sidebar-search-panel" id="sidebar-search-panel" hidden>
+          <div class="sidebar-search-container">
+            <div class="sidebar-search-box">
+              <input
+                type="text"
+                id="sidebar-search-input"
+                class="sidebar-search-input"
+                placeholder="Buscar o crear nota..."
+                autocomplete="off"
+              />
+              <div class="sidebar-search-hint" id="sidebar-search-hint">
+                Escribe para buscar en títulos, etiquetas y contenido
+              </div>
+
+              <!-- Omnibar Results (dentro del panel: hace scroll con él) -->
+              <div class="search-results-dropdown" id="search-results-dropdown">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Translated Sidebar Navigation -->
@@ -147,12 +168,6 @@
               <line x1="3" y1="10" x2="21" y2="10"></line>
             </svg>
           </a>
-          <a class="nav-item" id="nav-flashcards" role="button" tabindex="0" aria-label="Flashcards" data-tooltip="Flashcards">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-            </svg>
-          </a>
           <a class="nav-item" id="nav-graph" role="button" tabindex="0" aria-label="Vista gráfica" data-tooltip="Vista gráfica">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="18" cy="5" r="3"></circle>
@@ -160,13 +175,6 @@
               <circle cx="18" cy="19" r="3"></circle>
               <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
               <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-            </svg>
-          </a>
-          <a class="nav-item" id="nav-kanban" role="button" tabindex="0" aria-label="Tareas" data-tooltip="Tareas">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-              <path d="M9 3v18"></path>
-              <path d="M15 3v18"></path>
             </svg>
           </a>
           <a class="nav-item" id="nav-all-pages" role="button" tabindex="0" aria-label="Todas las páginas" data-tooltip="Todas las páginas">
@@ -178,13 +186,6 @@
             </svg>
           </a>
           <span class="sidebar-nav-separator" aria-hidden="true"></span>
-          <a class="nav-item" id="nav-bibliography" role="button" tabindex="0" aria-label="Bibliografía" data-tooltip="Bibliografía">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-              <path d="M9 7h6"></path>
-            </svg>
-          </a>
           <a class="nav-item" id="nav-pdf" role="button" tabindex="0" aria-label="Documentos" data-tooltip="Documentos">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -193,19 +194,33 @@
               <path d="M8 16v3"></path>
             </svg>
           </a>
-          <span class="sidebar-nav-separator" aria-hidden="true"></span>
-          <!-- Productividad: sección independiente; separada de Documentos y sobre Ajustes -->
-          <a class="nav-item" id="nav-productivity" role="button" tabindex="0" aria-label="Panel de productividad" data-tooltip="Panel de productividad" data-i18n="Panel de productividad">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="14" r="7"></circle>
-              <path d="M12 10v4l2.5 1.5"></path>
-              <path d="M9 2h6"></path>
-              <path d="M12 2v3"></path>
-              <path d="M18.5 5.5 17 7"></path>
+          <a class="nav-item" id="nav-flashcards" role="button" tabindex="0" aria-label="Flashcards" data-tooltip="Flashcards">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
             </svg>
           </a>
-          <!-- Settings Menu Trigger (Gear Icon) -->
-          <button class="nav-item" id="btn-settings-toggle" type="button" title="Ajustes y Apariencia" aria-label="Ajustes y Apariencia" data-tooltip="Ajustes y Apariencia">
+          <a class="nav-item" id="nav-bibliography" role="button" tabindex="0" aria-label="Bibliografía" data-tooltip="Bibliografía">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+              <path d="M9 7h6"></path>
+            </svg>
+          </a>
+          <a class="nav-item" id="nav-kanban" role="button" tabindex="0" aria-label="Tareas" data-tooltip="Tareas">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <path d="M9 3v18"></path>
+              <path d="M15 3v18"></path>
+            </svg>
+          </a>
+          <a class="nav-item" id="nav-productivity" role="button" tabindex="0" aria-label="Panel de productividad" data-tooltip="Panel de productividad" data-i18n="Panel de productividad">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>
+            </svg>
+          </a>
+          <!-- Settings Menu Trigger (Gear Icon), anclado a la esquina inferior -->
+          <button class="nav-item" id="btn-settings-toggle" type="button" aria-label="Ajustes y Apariencia" data-tooltip="Ajustes y Apariencia">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"></circle>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -217,13 +232,6 @@
           <!-- Populated with the selected Recent or Pinned pages. -->
         </div>
 
-        <div class="sidebar-footer">
-          <button class="vault-switch-button" id="btn-select-vault" type="button" title="Gestionar bóvedas">
-            <span class="vault-status-dot"></span>
-            <span id="active-vault-name">Vault local</span>
-            <span aria-hidden="true">▾</span>
-          </button>
-        </div>
         <div class="sidebar-resizer" id="sidebar-resizer" role="separator" tabindex="0" aria-label="Cambiar ancho de la barra lateral" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="480" aria-valuenow="360"></div>
       </aside>
 
@@ -290,18 +298,10 @@
                 <path d="M5.5 16.5v-5h13v5"></path>
               </svg>
             </button>
-            <button class="btn-icon note-toolbar-action" id="btn-graph-neighborhood" type="button" title="Ver referencias (grafo y notas vinculadas)" aria-label="Ver referencias">
+            <button class="btn-icon note-toolbar-action" id="btn-split-view" type="button" title="Abrir referencias" aria-label="Abrir referencias" aria-pressed="false">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="6" cy="6" r="2.5"></circle>
-                <circle cx="18" cy="6" r="2.5"></circle>
-                <circle cx="12" cy="18" r="2.5"></circle>
-                <path d="M8.2 7.2 10.8 16M15.8 7.2 13.2 16M8.5 6h7"></path>
-              </svg>
-            </button>
-            <button class="btn-icon note-toolbar-action" id="btn-split-view" type="button" title="Abrir referencias" aria-label="Abrir referencias">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                <path d="M12 4v16"></path>
+                <path d="M5 12h14"></path>
+                <path d="m13 6 6 6-6 6"></path>
               </svg>
             </button>
 
@@ -322,8 +322,9 @@
             <!-- Page Version History Button -->
             <button class="btn-icon" id="btn-page-history" title="Historial de Versiones (Snapshots)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
+                <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path>
+                <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path>
+                <path d="M7 3v4a1 1 0 0 0 1 1h7"></path>
               </svg>
             </button>
 
@@ -365,7 +366,7 @@
               </div>
 
               <section class="settings-tab-panel active" role="tabpanel" data-settings-panel="appearance">
-                <div class="settings-section-title"><svg class="settings-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4 2 2 0 0 1 1.4-3.4H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>Ancho de página</div>
+                <div class="settings-section-title">Ancho de página</div>
                 <label class="page-width-control" for="page-width-slider">
                   <input id="page-width-slider" type="range" min="50" max="100" step="5" value="100" />
                   <output id="page-width-value" for="page-width-slider">100 %</output>
@@ -529,6 +530,11 @@
                     </div>
                   </div>
                   <div class="settings-row">
+                    <label>Simulación de carga</label>
+                    <button class="font-option-btn" id="btn-simulate-load" type="button">Simular</button>
+                  </div>
+                  <div class="settings-help" id="load-simulation-result" role="status" aria-live="polite"></div>
+                  <div class="settings-row">
                     <label for="flashcard-fsrs-maximum-interval">Intervalo máximo (días)</label>
                     <input id="flashcard-fsrs-maximum-interval" type="number" min="1" max="36500" step="1" />
                   </div>
@@ -553,8 +559,38 @@
                     <label for="flashcard-leech-threshold">Umbral de sanguijuela</label>
                     <input id="flashcard-leech-threshold" type="number" min="1" max="99" step="1" placeholder="8" />
                   </div>
+                  <div class="settings-row">
+                    <label for="flashcard-leech-action">Acción de sanguijuela</label>
+                    <select id="flashcard-leech-action">
+                      <option value="notify">Solo avisar</option>
+                      <option value="suspend">Suspender tarjeta</option>
+                    </select>
+                  </div>
+                  <div class="settings-section-title">Filtro global de notas</div>
+                  <p class="settings-help">Elige qué notas entran al repaso además del mazo activo.</p>
+                  <div class="sync-box">
+                    <div class="settings-row">
+                      <label for="flashcard-page-scope">Ámbito de notas</label>
+                      <select id="flashcard-page-scope">
+                        <option value="all">Todas las notas</option>
+                        <option value="whitelist">Solo la lista blanca</option>
+                        <option value="blacklist">Todas menos la lista negra</option>
+                      </select>
+                    </div>
+                    <div class="settings-row">
+                      <label for="flashcard-page-scope-search">Notas del filtro</label>
+                      <input id="flashcard-page-scope-search" class="flashcard-page-scope-search" type="search" placeholder="Buscar nota..." autocomplete="off" />
+                    </div>
+                    <div class="settings-help">Toca una nota: sin marcar → lista blanca → lista negra → sin marcar.</div>
+                    <div id="flashcard-page-scope-list" class="flashcard-page-scope-list"></div>
+                    <div class="table-pagination">
+                      <button class="btn-pagination" id="flashcard-page-scope-prev" type="button" aria-label="Anterior" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+                      <span class="pagination-info" id="flashcard-page-scope-info">1 de 1</span>
+                      <button class="btn-pagination" id="flashcard-page-scope-next" type="button" aria-label="Siguiente" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+                    </div>
+                  </div>
                   <p class="settings-help">0 = sin límite. Se descuentan las tarjetas ya vistas hoy (nuevas y repasos) según su fecha de último repaso.</p>
-                  <p class="settings-help">Al llegar al umbral de sanguijuela la nota se marca con leech: true y sale de la cola hasta que la reactives.</p>
+                  <p class="settings-help">Al llegar al umbral de sanguijuela la nota se marca con leech: true y sigue en la cola con el indicador; reactívala desde el explorador si quieres quitar la marca.</p>
                   <details class="fsrs-advanced-settings">
                     <summary>Parámetros FSRS-7</summary>
                     <p class="settings-help">34 valores numéricos separados por comas. Cambiarlos manualmente sustituye la optimización automática de FSRS; SinNotas no conserva todavía un historial completo para optimizarlos.</p>
@@ -747,9 +783,9 @@
 
                 <div class="settings-subpanel" data-focus-settings-content="statistics" hidden>
                   <div class="stats-toolbar">
-                    <button class="font-option-btn" id="stats-year-prev" type="button" aria-label="Año anterior" title="Año anterior" data-i18n="Año anterior">‹</button>
+                    <button class="font-option-btn" id="stats-year-prev" type="button" aria-label="Año anterior" title="Año anterior" data-i18n="Año anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg></button>
                     <strong id="stats-year-label" aria-live="polite">—</strong>
-                    <button class="font-option-btn" id="stats-year-next" type="button" aria-label="Año siguiente" title="Año siguiente" data-i18n="Año siguiente">›</button>
+                    <button class="font-option-btn" id="stats-year-next" type="button" aria-label="Año siguiente" title="Año siguiente" data-i18n="Año siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg></button>
                   </div>
                   <div class="stats-grid">
                     <section class="stats-card">
@@ -925,7 +961,7 @@
                 <p class="settings-help" id="clear-all-flashcards-status" role="status" aria-live="polite"></p>
                 <div class="settings-section-title">Mantenimiento</div>
                 <p class="settings-help">Estas acciones no eliminan tus notas. La limpieza de adjuntos solo borra imágenes de <code>assets</code> que no estén referenciadas en ninguna nota.</p>
-                <div class="advanced-actions">
+                <div class="advanced-actions maintenance-actions">
                   <button class="font-option-btn" id="btn-clear-bullet-properties" type="button">Borrar propiedades de los bullets</button>
                   <button class="font-option-btn" id="btn-clean-unused-attachments" type="button">Eliminar imágenes no usadas de assets</button>
                   <button class="font-option-btn" id="btn-clear-cache" type="button">Borrar caché</button>
@@ -969,19 +1005,38 @@
               </div>
 
               <div class="note-find-bar" id="note-find-bar" role="search" aria-label="Buscar en esta nota" hidden>
-                <input
-                  class="note-find-input"
-                  id="note-find-input"
-                  type="search"
-                  placeholder="Buscar en esta nota…"
-                  autocomplete="off"
-                  spellcheck="false"
-                  aria-label="Buscar en esta nota"
-                />
-                <span class="note-find-count" id="note-find-count" aria-live="polite">0/0</span>
-                <button class="btn-icon note-find-button" id="btn-note-find-prev" type="button" title="Coincidencia anterior (Mayús+Enter)" aria-label="Coincidencia anterior"><svg class="note-find-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
-                <button class="btn-icon note-find-button" id="btn-note-find-next" type="button" title="Siguiente coincidencia (Enter)" aria-label="Siguiente coincidencia"><svg class="note-find-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-                <button class="btn-icon note-find-button" id="btn-note-find-close" type="button" title="Cerrar búsqueda (Esc)" aria-label="Cerrar búsqueda"><svg class="note-find-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                <div class="note-find-row">
+                  <span class="note-find-leading" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>
+                  <input
+                    class="note-find-input"
+                    id="note-find-input"
+                    type="search"
+                    placeholder="Buscar en esta nota…"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="Buscar en esta nota"
+                  />
+                  <span class="note-find-count" id="note-find-count" aria-live="polite">0/0</span>
+                  <button class="note-find-button" id="btn-note-find-prev" type="button" title="Coincidencia anterior (Mayús+Enter)" aria-label="Coincidencia anterior"><svg class="note-find-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg></button>
+                  <button class="note-find-button" id="btn-note-find-next" type="button" title="Siguiente coincidencia (Enter)" aria-label="Siguiente coincidencia"><svg class="note-find-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                  <button class="note-find-button" id="btn-note-find-close" type="button" title="Cerrar búsqueda (Esc)" aria-label="Cerrar búsqueda"><svg class="note-find-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+                </div>
+                <div class="note-find-row note-find-replace-row">
+                  <span class="note-find-leading" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h13"></path><path d="m14 4 3 3-3 3"></path><path d="M20 17H7"></path><path d="m10 14-3 3 3 3"></path></svg></span>
+                  <input
+                    class="note-find-input"
+                    id="note-find-replace-input"
+                    type="text"
+                    placeholder="Reemplazar…"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="Reemplazar en esta nota"
+                  />
+                  <button class="note-find-action" id="btn-note-find-replace" type="button" title="Reemplazar la coincidencia actual">Reemplazar</button>
+                  <button class="note-find-action" id="btn-note-find-replace-all" type="button" title="Reemplazar todas las coincidencias">Todo</button>
+                  <button class="note-find-option" id="btn-note-find-case" type="button" aria-pressed="false" title="Distinguir mayúsculas" aria-label="Distinguir mayúsculas">Aa</button>
+                  <button class="note-find-option" id="btn-note-find-word" type="button" aria-pressed="false" title="Palabra completa" aria-label="Palabra completa">Palabra</button>
+                </div>
               </div>
 
               <div class="page-properties-container" id="page-properties-container"></div>
@@ -1011,6 +1066,9 @@
                 </div>
               </section>
             </div>
+            <div class="reference-pane-resizer" id="reference-pane-resizer" role="separator" tabindex="0" draggable="false" aria-label="Cambiar ancho del panel de referencias" aria-orientation="vertical" aria-valuemin="280" aria-valuemax="720" aria-valuenow="420" hidden>
+              <span class="reference-pane-resizer-hit" aria-hidden="true"></span>
+            </div>
             <aside class="reference-pane" id="reference-pane" aria-label="Notas de referencia" hidden>
               <header class="reference-pane-header">
                 <div class="reference-pane-title" id="reference-pane-title">Referencias</div>
@@ -1021,9 +1079,14 @@
               <section class="reference-pane-graph" id="reference-pane-graph" hidden>
                 <div class="reference-pane-graph-header">
                   <span>Grafo de notas conectadas</span>
-                  <button class="btn-icon" id="btn-close-reference-graph" type="button" title="Ocultar grafo" aria-label="Ocultar grafo">×</button>
+                  <button class="btn-icon reference-pane-graph-toggle" id="btn-toggle-reference-graph" type="button" title="Ocultar grafo" aria-label="Ocultar grafo" aria-expanded="true">
+                    <svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <svg class="icon-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"></path><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.2 6.2A17 17 0 0 0 2 12s3.5 6 10 6c1.3 0 2.5-.2 3.6-.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                  </button>
                 </div>
-                <canvas id="reference-graph-canvas" aria-label="Grafo de la nota actual"></canvas>
+                <div class="reference-pane-graph-body">
+                  <canvas id="reference-graph-canvas" aria-label="Grafo de la nota actual"></canvas>
+                </div>
               </section>
               <div class="reference-slots" id="reference-slots"></div>
             </aside>
@@ -1059,7 +1122,7 @@
             <div class="flashcard-header">
               <div class="flashcard-tabs" role="tablist" aria-label="Vistas de Flashcards">
                 <button class="flashcard-tab active" id="tab-flashcard-review" role="tab" aria-selected="true">Repasar</button>
-                <button class="flashcard-tab" id="tab-flashcard-explorer" role="tab" aria-selected="false" data-i18n="Explorador">Explorador</button>
+                <button class="flashcard-tab" id="tab-flashcard-explorer" role="tab" aria-selected="false" data-i18n="Listado">Listado</button>
               </div>
               <span class="flashcard-progress" id="card-progress">
                 <svg class="flashcard-progress-ring" viewBox="0 0 24 24" aria-hidden="true">
@@ -1095,6 +1158,8 @@
                 <div class="flashcard-card-header">
                   <span class="flashcard-type-pill" id="card-type-pill">BÁSICA</span>
                   <div class="flashcard-card-header-meta">
+                    <span class="flashcard-leech-pill" id="card-leech-pill" hidden>Sanguijuela</span>
+                    <span class="flashcard-leech-pill flashcard-suspended-pill" id="card-suspended-pill" hidden>Suspendida</span>
                     <div class="flashcard-card-tools">
                     <div class="flashcard-size-controls" role="group" aria-label="Tamaño del texto de la tarjeta">
                       <button class="btn-icon flashcard-size-button" id="btn-card-font-decrease" type="button" aria-label="Reducir texto de la tarjeta" title="Reducir texto de la tarjeta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button>
@@ -1170,7 +1235,7 @@
             <div class="flashcard-explorer" id="flashcard-explorer-pane" role="tabpanel" hidden>
               <div class="flashcard-explorer-header">
                 <div class="flashcard-explorer-title-group">
-                  <h3>Explorador de tarjetas</h3>
+                  <h3>Listado</h3>
                   <span class="flashcard-progress" id="flashcard-explorer-count">0 tarjetas</span>
                 </div>
                 <div class="flashcard-explorer-controls">
@@ -1179,22 +1244,24 @@
                     <input
                       id="flashcard-explorer-search"
                       type="search"
-                      placeholder="Buscar en pregunta, respuesta o nota…"
+                      placeholder="Buscar…"
                       autocomplete="off"
                       spellcheck="false"
                     />
                   </label>
-                  <label class="flashcard-explorer-sort" for="flashcard-explorer-sort">
-                    Ordenar por
-                    <select id="flashcard-explorer-sort">
-                      <option value="due-date">Próximo repaso</option>
-                      <option value="last-reviewed">Último repaso</option>
-                      <option value="created-at">Fecha de creación</option>
-                    </select>
-                  </label>
+                  <button class="font-option-btn flashcard-explorer-filters-toggle" id="flashcard-explorer-filters-toggle" type="button" aria-expanded="false" aria-controls="flashcard-explorer-filters">
+                    Filtros
+                    <span class="flashcard-filter-count" id="flashcard-filter-count" hidden>0</span>
+                  </button>
                 </div>
               </div>
-              <div class="flashcard-explorer-list" id="flashcard-explorer-list"></div>
+              <div class="flashcard-explorer-filters" id="flashcard-explorer-filters" hidden>
+                <div class="all-pages-filter-tree" id="flashcard-filter-tree"></div>
+              </div>
+              <div class="flashcard-explorer-table" id="flashcard-explorer-table">
+                <div class="flashcard-explorer-head" id="flashcard-explorer-head" role="row"></div>
+                <div class="flashcard-explorer-list" id="flashcard-explorer-list"></div>
+              </div>
               <div class="table-pagination flashcard-explorer-pagination" id="flashcard-explorer-pagination" hidden>
                 <button class="btn-pagination" id="flashcard-explorer-prev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span data-i18n="Anterior">Anterior</span></button>
                 <span id="flashcard-explorer-page-info">Página 1 de 1</span>
@@ -1207,7 +1274,10 @@
         <!-- SECCIÓN: PANEL DE PRODUCTIVIDAD (independiente) -->
         <section class="view-panel" id="view-productivity" aria-label="Panel de productividad">
           <div class="productivity-view">
-            <h2 class="productivity-view-title" data-i18n="Panel de productividad">Panel de productividad</h2>
+            <div class="productivity-view-head">
+              <h2 class="productivity-view-title" data-i18n="Panel de productividad">Panel de productividad</h2>
+              <button class="productivity-stats-button" id="btn-productivity-stats" type="button" data-i18n="Ver estadísticas">Ver estadísticas</button>
+            </div>
 <aside class="flashcard-review-tools" id="flashcard-review-tools" aria-label="Estadísticas y temporizador">
                 <section class="focus-panel">
                   <div class="focus-panel-heading">
@@ -1471,7 +1541,7 @@
               <span class="badge-tag" id="kanban-total-count">0 tareas activas</span>
               <label class="kanban-hide-completed-control" for="kanban-hide-completed">
                 <input type="checkbox" id="kanban-hide-completed" />
-                <span>Ocultar completados</span>
+                <span>Ocultar completadas</span>
               </label>
               <div class="kanban-clean-completed-control" role="group" aria-label="Borrar tareas completadas">
                 <span class="kanban-clean-label">Borrar completadas</span>
@@ -1483,7 +1553,7 @@
               <!-- Column 1: To Do -->
               <div class="kanban-column" data-kanban-status="todo">
                 <div class="kanban-column-header todo">
-                  <span data-i18n>Por hacer (TODO / LATER)</span>
+                  <span data-i18n>Por hacer</span>
                   <span class="badge-tag" id="count-todo">0</span>
                 </div>
                 <button type="button" class="kanban-add-task" data-kanban-add="todo" title="Añadir tarea" aria-label="Añadir tarea">
@@ -1500,7 +1570,7 @@
               <!-- Column 2: Doing -->
               <div class="kanban-column" data-kanban-status="doing">
                 <div class="kanban-column-header doing">
-                  <span data-i18n>En progreso (DOING / NOW)</span>
+                  <span data-i18n>En progreso</span>
                   <span class="badge-tag" id="count-doing">0</span>
                 </div>
                 <button type="button" class="kanban-add-task" data-kanban-add="doing" title="Añadir tarea" aria-label="Añadir tarea">
@@ -1517,7 +1587,7 @@
               <!-- Column 3: Done -->
               <div class="kanban-column" data-kanban-status="done">
                 <div class="kanban-column-header done">
-                  <span data-i18n>Completado (DONE)</span>
+                  <span data-i18n>Completadas</span>
                   <span class="badge-tag" id="count-done">0</span>
                 </div>
                 <button type="button" class="kanban-add-task" data-kanban-add="done" title="Añadir tarea" aria-label="Añadir tarea">
@@ -1536,7 +1606,7 @@
 
         <!-- VIEW 6: ALL PAGES (TODAS LAS PÁGINAS) -->
         <section class="view-panel" id="view-all-pages">
-          <div class="table-view-container">
+          <div class="table-view-container" id="all-pages-table-container">
             <div class="table-view-header">
               <div class="table-view-heading">
                 <h2 style="font-size: calc(22px * var(--ls-font-scale, 1)); font-weight: 700; color: var(--ls-text-title);">Todas las páginas</h2>
@@ -1678,9 +1748,9 @@
                   <span class="pdf-current-meta" id="pdf-current-meta"></span>
                 </div>
                 <div class="pdf-reader-actions">
-                  <button class="pdf-tool-button" id="pdf-prev" type="button" title="Página anterior" aria-label="Página anterior" disabled>←</button>
+                  <button class="pdf-tool-button" id="pdf-prev" type="button" title="Página anterior" aria-label="Página anterior" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="m11 6-6 6 6 6"></path></svg></button>
                   <span class="pdf-page-indicator" id="pdf-page-indicator">— / —</span>
-                  <button class="pdf-tool-button" id="pdf-next" type="button" title="Página siguiente" aria-label="Página siguiente" disabled>→</button>
+                  <button class="pdf-tool-button" id="pdf-next" type="button" title="Página siguiente" aria-label="Página siguiente" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></button>
                   <button class="pdf-fit-button" id="pdf-fit" type="button" disabled>Ajustar al ancho</button>
                   <button class="pdf-fit-button" id="pdf-toggle-text" type="button" aria-pressed="false" title="Seleccionar texto de la página" aria-label="Seleccionar texto de la página" disabled>Texto</button>
                   <button class="pdf-fit-button" id="pdf-capture" type="button" title="Capturar una región de la página" aria-label="Capturar una región de la página" disabled>Capturar</button>

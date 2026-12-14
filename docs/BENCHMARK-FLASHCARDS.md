@@ -1,22 +1,25 @@
 # Benchmark en vivo: apertura de flashcards con 10.000 tarjetas
 
-Fecha: 2026-11-29. Entorno: Chromium del navegador integrado, `npm run dev` en
-`http://localhost:1420/`, **modo web** (sin Tauri/IPC). Bóveda sintética inyectada
-en `localStorage["sinnotas-vault-v4"]`, sin tocar una bóveda real; la bóveda
-original del navegador se restauró al terminar.
+Medición: 2026-11-29. Actualizado: 2026-12-13 (flujo de tarjetas y estado del
+índice; las cifras no se repitieron). Entorno: Chromium del navegador integrado,
+`npm run dev` en `http://localhost:1420/`, **modo web** (sin Tauri/IPC). Bóveda
+sintética inyectada en `localStorage["sinnotas-vault-v4"]`, sin tocar una bóveda
+real; la bóveda original del navegador se restauró al terminar.
 
 ## Escenario
 
 - 5.000 notas Markdown, 2 tarjetas por nota = **10.000 flashcards**.
 - Por nota: una tarjeta básica (`Pregunta N :: Respuesta N #card`) y una de cloze
-  (`{{c1::Cloze}} de ejemplo N #card`). 1.580.001 caracteres de JSON.
+  (`{{c1::Cloze}} de ejemplo N #card`). 1.580.001 caracteres de JSON. Ambas
+  sintaxis son las de la medición; hoy `::` ya no genera tarjeta y el cloze se
+  escribe con `==resaltado==` (ver «Flujo actual»).
 - Sin propiedades FSRS: todas las tarjetas son "nuevas". No se midió el filtro de
   vencidas con 10.000 `due-date`.
 - Medición: `click(#nav-flashcards)` → sondeo hasta que `#card-progress-label`
   muestra `1 de 10000` y `#card-question` ya no dice "Cargando/Preparando".
   3 repeticiones frías (recarga entre ellas) + reentrada con caché.
 
-## Resultados
+## Resultados (2026-11-29, históricos)
 
 | Métrica | Valor |
 |---|---|
@@ -45,7 +48,7 @@ bundle caliente.
 | `readProperty` / `renderInline` / `createHTML` | 46 / 46 / 41 ms |
 | `_parseConfig2`, `_resolveSetOption2` | 61 / 33 ms |
 
-## Análisis
+## Análisis de la medición histórica
 
 1. **El coste está en renderizar + sanear cada tarjeta al escanear**, no en FSRS.
    `FlashcardsManager.scanPages()` llama a `renderMarkdownToHtml()` (que internamente
@@ -83,10 +86,12 @@ bundle caliente.
    `Date.parse` en todo el manager; test con 10.000 tarjetas y spy: **0 llamadas**.
 4. ✅ **Explorador virtualizado**: ya paginaba por filas
    (`FLASHCARD_EXPLORER_PAGE_SIZE`); el orden usa las fechas numéricas.
-5. ✅ **Índice derivado**: Markdown sigue siendo la fuente de verdad;
-   `.sinnotas/repetition/cards-index.bin` (bincode, esquema v2) en Tauri y el
-   mismo esquema en `localStorage` para Mobile/web. Consulta paginada
-   `query_repetition_cards` → solo IDs + total.
+5. ✅ **Índice derivado**: Markdown sigue siendo la fuente de verdad. El índice
+   es hoy compacto v3 (`CardIndexFile` con páginas internadas y
+   `StoredCardEntry` de tamaño fijo) y vive en el directorio de datos de la app,
+   **fuera de la bóveda** (en web/Mobile, el espejo equivalente en
+   `localStorage`). Consulta paginada `query_repetition_cards` → solo IDs +
+   total.
 
 ### Medición Fase 7 (Tauri release, bóveda real de 3 tarjetas)
 
@@ -104,7 +109,34 @@ SINNOTAS_PERF_VAULT=/home/alonso/Descargas/apuntess \
 
 Estas cifras son una cota inferior: no incluyen la serialización IPC al front.
 
+## Flujo actual de tarjetas (2026-12-13)
+
+Las cifras de arriba son históricas: desde entonces cambió la sintaxis y la
+ruta de repaso. Estado actual:
+
+- **Tipos**: básica (`#card` con el reverso en los bullets hijos), cloze
+  (`==hueco==` dentro del bullet) y oclusión de imagen. `Pregunta :: Respuesta`
+  ya no genera tarjeta.
+- **Programación**: `scheduler.ts` es el intermediario entre el estado y el
+  motor FSRS-7 (34 pesos; decisión y previews por la misma ruta). Un paso que
+  cruza la medianoche pasa a interday y cuenta contra el límite diario.
+- **Cola**: entierro de hermanas tras calificar, suspensión de sanguijuelas,
+  límites diarios por mazo y filtro global de notas (lista blanca/negra).
+- **Índice**: compacto v3, fuera de la bóveda, con `card_count` por grupos de
+  oclusión y flags de sanguijuela/suspendida/enterrada. En Tauri la ventana la
+  sirve `query_repetition_cards`; en web/Mobile se reconstruye desde Markdown.
+- **Simulador de carga**: `load-simulator.ts` estima repasos, pico de
+  pendientes y días por encima del límite con la curva FSRS.
+- **Pruebas**: `flashcard-test-matrix.ts` cubre los 3 tipos × Desktop/Mobile en
+  `flashcard-image-layout.test.ts`.
+
+No hay una medición nueva del arranque con 10.000 tarjetas: las cifras de este
+documento no deben citarse como rendimiento actual sin repetir el arnés.
+
 ## Limitaciones
+
+- Las cifras son del flujo del 2026-11-29 (sintaxis `::`/`{{c1::…}}`, índice v2):
+  no incluyen los cambios de cola, programación ni el índice compacto actual.
 
 - Modo web únicamente: no se mide `load_vault`, `read_pages_cached` ni el arranque
   metadata-only de Rust.

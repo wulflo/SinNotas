@@ -93,7 +93,7 @@ describe("espejo web de repasos", () => {
 
   it("guarda el ring, lo purga por tarjeta y aplica ámbitos", () => {
     saveReviewRingWeb(ROOT, {
-      version: 1,
+      version: 2,
       events: [event(), event({ id: "r2", cardId: "fc-basic-p-1-b-2" })],
     });
     expect(loadReviewRingWeb(ROOT).events).toHaveLength(2);
@@ -105,7 +105,7 @@ describe("espejo web de repasos", () => {
 
     localStorage.removeItem(webReviewRingKey(ROOT));
     saveReviewRingWeb(ROOT, {
-      version: 1,
+      version: 2,
       events: [
         event({ id: "old", at: "2025-06-01T10:00:00.000Z" }),
         event({ id: "current", at: "2026-12-03T10:00:00.000Z" }),
@@ -116,7 +116,7 @@ describe("espejo web de repasos", () => {
   });
 
   it("el ring se serializa con el mismo contrato", () => {
-    const ring = { version: 1 as const, events: [event()] };
+    const ring = { version: 2 as const, events: [event()] };
     saveReviewRingWeb(ROOT, ring);
     expect(localStorage.getItem(webReviewRingKey(ROOT))).toBe(serializeReviewRing(ring));
   });

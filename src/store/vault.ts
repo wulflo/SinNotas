@@ -19,6 +19,8 @@ import {
   splitDeckTitle,
 } from "../deck-title";
 import { normalizeBlockTypes, normalizeNotePath, normalizePage } from "./normalize-page";
+import { preferredInterfaceLanguage } from "../i18n";
+import { localizedSeedPages } from "./seed-vault-i18n";
 import { isStaleMutation } from "./epoch-guard";
 import { FlashcardIndexStore } from "./flashcard-index-store";
 
@@ -93,6 +95,34 @@ export const initialVaultPages: PageData[] = [
             collapsed: false,
             children: [],
           },
+          {
+            id: "b-w11",
+            type: "text",
+            content: "El panel de productividad resume Pomodoro y actividad anual en un **quipu**; el año se elige en Ajustes → Repaso.",
+            collapsed: false,
+            children: [],
+          },
+          {
+            id: "b-w12",
+            type: "text",
+            content: "El comando de consulta lista notas por título, etiqueta, enlace o `prop:clave=valor`, con autocompletado al escribir.",
+            collapsed: false,
+            children: [],
+          },
+          {
+            id: "b-w13",
+            type: "text",
+            content: "El editor gráfico de ecuaciones se abre desde el menú de texto o con `/` y guarda LaTeX en línea `$…$` o en bloque `$$…$$`.",
+            collapsed: false,
+            children: [],
+          },
+          {
+            id: "b-w14",
+            type: "text",
+            content: "Ajustes → Repaso reúne retención, límites diarios, sanguijuelas, filtro global de notas y simulación de carga.",
+            collapsed: false,
+            children: [],
+          },
         ],
       },
       {
@@ -112,9 +142,17 @@ export const initialVaultPages: PageData[] = [
       {
         id: "b-w10",
         type: "text",
-        content: "¿Cómo guarda SinNotas tus notas? :: En archivos Markdown de la bóveda, sin base de datos intermedia. #card",
+        content: "¿Cómo guarda SinNotas tus notas? #card",
         collapsed: false,
-        children: [],
+        children: [
+          {
+            id: "b-w10-a",
+            type: "text",
+            content: "En archivos Markdown de la bóveda, sin base de datos intermedia.",
+            collapsed: false,
+            children: [],
+          },
+        ],
       },
     ],
   },
@@ -158,14 +196,14 @@ export const initialVaultPages: PageData[] = [
       {
         id: "b-j2",
         type: "text",
-        content: "En Ajustes → Flashcards se configuran la retención objetivo, los pasos de aprendizaje, el intervalo máximo y los 34 pesos de FSRS-7.",
+        content: "En Ajustes → Repaso se configuran la retención objetivo, los pasos de aprendizaje, el intervalo máximo y los 34 pesos de FSRS-7.",
         collapsed: false,
         children: [],
       },
       {
         id: "b-j3",
         type: "text",
-        content: "Cada repaso se guarda en shards mensuales `.sinnotas/progress/reviews/YYYY-MM.json` (con su `index.json`) y se puede deshacer.",
+        content: "Cada repaso se guarda en `.sinnotas/progress/reviews/AAAA/MM.txt` (stats mensuales) y el ring de deshacer en `review-ring.txt`; ambos son texto plano.",
         collapsed: false,
         children: [],
       },
@@ -239,9 +277,17 @@ export const initialVaultPages: PageData[] = [
       {
         id: "b-r6",
         type: "text",
-        content: "¿Quién valida las rutas de imagen? :: El backend Rust, antes de abrir cualquier archivo de la bóveda. #card",
+        content: "¿Quién valida las rutas de imagen? #card",
         collapsed: false,
-        children: [],
+        children: [
+          {
+            id: "b-r6-a",
+            type: "text",
+            content: "El backend Rust, antes de abrir cualquier archivo de la bóveda.",
+            collapsed: false,
+            children: [],
+          },
+        ],
       },
       {
         id: "b-r7",
@@ -276,14 +322,22 @@ export const initialVaultPages: PageData[] = [
           {
             id: "b-f3",
             type: "text",
-            content: "¿Qué cuatro calificaciones ofrece FSRS? :: Again, Hard, Good y Easy. #card",
+            content: "¿Qué cuatro calificaciones ofrece FSRS? #card",
             collapsed: false,
-            children: [],
+            children: [
+              {
+                id: "b-f3-a",
+                type: "text",
+                content: "Otra vez, Difícil, Bien y Fácil.",
+                collapsed: false,
+                children: [],
+              },
+            ],
           },
           {
             id: "b-f4",
             type: "text",
-            content: "Los 34 pesos de FSRS-7 se ajustan con cada repaso; la retención objetivo se elige en Ajustes → Flashcards.",
+            content: "Los 34 pesos de FSRS-7 se ajustan con cada repaso; la retención objetivo se elige en Ajustes → Repaso.",
             collapsed: false,
             children: [],
           },
@@ -546,7 +600,7 @@ export class VaultStore {
 
     if (isTauri()) {
       // En Tauri los .md son la fuente de verdad: no usamos la copia legacy del vault.
-      this.pages = initialVaultPages;
+      this.pages = localizedSeedPages(preferredInterfaceLanguage());
     } else {
       const saved = localStorage.getItem(VAULT_STORAGE_KEY);
       if (saved) {
@@ -555,12 +609,12 @@ export class VaultStore {
           // Un array vacío no es una bóveda válida: `desktop.ts` necesita una
           // nota activa desde el arranque (currentPage.title). Se trata como
           // dato no inicializado, igual que un JSON corrupto.
-          this.pages = Array.isArray(parsed) && parsed.length > 0 ? parsed : initialVaultPages;
+          this.pages = Array.isArray(parsed) && parsed.length > 0 ? parsed : localizedSeedPages(preferredInterfaceLanguage());
         } catch {
-          this.pages = initialVaultPages;
+          this.pages = localizedSeedPages(preferredInterfaceLanguage());
         }
       } else {
-        this.pages = initialVaultPages;
+        this.pages = localizedSeedPages(preferredInterfaceLanguage());
       }
     }
     // Modo web: payload legacy, normalizar tipos, rutas y fijadas en un paso.

@@ -15,7 +15,9 @@ import {
 } from "../editor/pomodoro-stats";
 import { filterDaysByMonth } from "../editor/monthly-stats";
 import {
+  emptyPomodoroState,
   mergePomodoroState,
+  normalizePomodoroStateForSave,
   parsePomodoroState,
   serializePomodoroState,
   type PomodoroState,
@@ -152,9 +154,13 @@ export function clearFocusScopeWeb(
 }
 
 export function loadPomodoroStateWeb(rootPath: string | null | undefined): PomodoroState {
-  const result = parsePomodoroState(readItem(webPomodoroStateKey(rootPath)));
-  if (!result.ok) throw new Error(result.error.message);
-  return result.state;
+  const raw = readItem(webPomodoroStateKey(rootPath));
+  const result = parsePomodoroState(raw);
+  if (result.ok) return result.state;
+  // Estado corrupto o de una versión incompatible: no se bloquea el Pomodoro
+  // (se conserva el texto original por si hace falta inspeccionarlo).
+  console.warn("Estado del Pomodoro ilegible; se ignora:", result.error.message);
+  return emptyPomodoroState();
 }
 
 export function savePomodoroStateWeb(
@@ -162,7 +168,7 @@ export function savePomodoroStateWeb(
   state: PomodoroState
 ): PomodoroState {
   const current = loadPomodoroStateWeb(rootPath);
-  const merged = mergePomodoroState(current, state);
+  const merged = normalizePomodoroStateForSave(mergePomodoroState(current, state));
   writeItem(webPomodoroStateKey(rootPath), serializePomodoroState(merged));
   return merged;
 }

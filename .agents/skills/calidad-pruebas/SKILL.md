@@ -101,3 +101,6 @@ la antigua skill `verificacion-manual`). Lo esencial:
 | CSS por regex | `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts` |
 | Verificación manual y matriz Tauri | `references/VERIFICACION-MANUAL.md` |
 | Fases y decisiones | `docs/SinNotas.md` |
+
+
+Para la verificación funcional exhaustiva usa la skill `protocolo-e2e`.

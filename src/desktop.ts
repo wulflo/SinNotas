@@ -97,17 +97,47 @@ import {
 import { FlashcardDeckRepository } from "./store/flashcard-deck-storage";
 import { deckDailyLimits, normalizeDailyLimits, writeDailyLimits } from "./store/flashcard-limits";
 import {
+  readPageScopeSettings,
+  writePageScopeSettings,
+  type FlashcardPageScope,
+  type FlashcardPageScopeSettings,
+} from "./store/flashcard-page-scope";
+import {
+  deckLeechAction,
   deckLeechThreshold,
   isLeechLapses,
   isLeechPage,
   markLeechFrontmatter,
+  markSuspendedFrontmatter,
+  clearSuspendedFrontmatter,
+  markSuspendedBlock,
+  clearSuspendedBlock,
   normalizeLeechThreshold,
   writeLeechThreshold,
+  writeLeechAction,
+  normalizeLeechAction,
 } from "./editor/leech";
 import { collectOutgoingLinks } from "./store/wikilinks";
 import { connectedPageTitles, referenceGraphPages } from "./views/graph-neighborhood";
 import { renderBacklinkSnippetHtml, wireBacklinkWikilinks } from "./views/backlink-render";
+import {
+  appendToFlashcardFilterGroup,
+  countFlashcardFilterLeaves,
+  createFlashcardFilterId,
+  emptyFlashcardFilterGroup,
+  FLASHCARD_FILTER_FIELDS,
+  FLASHCARD_FILTER_VALUES,
+  flashcardStateBucket,
+  matchesFlashcardFilter,
+  normalizeFlashcardFilterTree,
+  removeFlashcardFilterNode,
+  updateFlashcardFilterNode,
+  type FlashcardFilterField,
+  type FlashcardFilterNode,
+} from "./views/flashcard-filters";
 import { createRenderedSnippet } from "./views/snippet-highlight";
+import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
+import { TAG_RESULTS_LIMIT, TagSearchIndex, type TagMatch } from "./views/tag-search";
 import { createOutgoingLinkIcon, createPageIcon } from "./views/page-icon";
 import {
   configureJournalsView,
@@ -135,7 +165,7 @@ import {
   syncGraphSettingsUi,
   syncGraphSettingsUiIfPanelOpen,
 } from "./views/graph-settings-ui";
-import { closeCardEditor, configureCardEditor } from "./review/card-editor";
+import { closeCardEditor, configureCardEditor, openCardEditorFor } from "./review/card-editor";
 import { showToast } from "./ui/toast";
 import { needsEditorHydration, shouldRenderEditorOnBoot } from "./boot-invariants";
 import {
@@ -148,10 +178,6 @@ import {
   createImageBlobUrl,
   imageUrlLoads as probeImageUrl,
 } from "./views/image-source";
-import {
-  createReferenceExpandButton,
-  toggleReferenceExpanded,
-} from "./views/reference-slot-state";
 import { selectSidebarPages } from "./store/sidebar-selection";
 import {
   ContentSearchIndex,
@@ -173,6 +199,7 @@ import {
 import { GraphView } from "./views/graph-view";
 import {
   FlashcardsManager,
+  parseIsoMs,
   type CardScheduleSnapshot,
   type FlashcardReviewOrder,
   type FlashcardPageStats,
@@ -236,6 +263,7 @@ import {
   parseMaximumInterval,
   saveFSRSParameters,
 } from "./editor/fsrs-settings";
+import { simulateReviewLoad } from "./editor/load-simulator";
 import {
   runFlashcardMaintenance,
   type FlashcardMaintenanceAction,
@@ -665,9 +693,6 @@ let graphEpochs: ReadonlyMap<string, number> | null = null;
 /** Título cuya vecindad se está mostrando; null = grafo completo. */
 let graphNeighborhoodOrigin: string | null = null;
 let graphRenderedNeighborhood: string | null = null;
-const btnGraphNeighborhood = document.getElementById(
-  "btn-graph-neighborhood"
-) as HTMLButtonElement | null;
 const btnGraphShowAll = document.getElementById("btn-graph-show-all") as HTMLButtonElement | null;
 const graphNeighborhoodLabel = document.getElementById(
   "graph-neighborhood-label"
@@ -878,17 +903,25 @@ const sidebarLeft = document.getElementById("sidebar-left") as HTMLElement;
 const sidebarResizer = document.getElementById("sidebar-resizer") as HTMLElement;
 const sidebarPagesList = document.getElementById("sidebar-pages-list") as HTMLDivElement;
 const sidebarSearchInput = document.getElementById("sidebar-search-input") as HTMLInputElement;
+const sidebarSearchPanel = document.getElementById("sidebar-search-panel") as HTMLElement;
+const sidebarSearchHint = document.getElementById("sidebar-search-hint") as HTMLElement;
 const sidebarRecentTab = document.getElementById("sidebar-recent-tab") as HTMLButtonElement;
 const sidebarPinnedTab = document.getElementById("sidebar-pinned-tab") as HTMLButtonElement;
+const sidebarSearchTab = document.getElementById("sidebar-search-tab") as HTMLButtonElement;
 const searchResultsDropdown = document.getElementById("search-results-dropdown") as HTMLDivElement;
 const pageTitleHeading = document.getElementById("page-title-heading") as HTMLHeadingElement;
 const noteFindBar = document.getElementById("note-find-bar") as HTMLDivElement | null;
 const noteFindInput = document.getElementById("note-find-input") as HTMLInputElement | null;
+const noteFindReplaceInput = document.getElementById("note-find-replace-input") as HTMLInputElement | null;
 const noteFindCount = document.getElementById("note-find-count") as HTMLSpanElement | null;
 const btnNoteFindPrev = document.getElementById("btn-note-find-prev") as HTMLButtonElement | null;
 const btnNoteFindNext = document.getElementById("btn-note-find-next") as HTMLButtonElement | null;
 const btnNoteFindClose = document.getElementById("btn-note-find-close") as HTMLButtonElement | null;
 const btnNoteFindOpen = document.getElementById("btn-note-find-open") as HTMLButtonElement | null;
+const btnNoteFindReplace = document.getElementById("btn-note-find-replace") as HTMLButtonElement | null;
+const btnNoteFindReplaceAll = document.getElementById("btn-note-find-replace-all") as HTMLButtonElement | null;
+const btnNoteFindCase = document.getElementById("btn-note-find-case") as HTMLButtonElement | null;
+const btnNoteFindWord = document.getElementById("btn-note-find-word") as HTMLButtonElement | null;
 const noteScrollNavEl = document.getElementById("note-scroll-nav") as HTMLElement | null;
 const btnNoteScrollTop = document.getElementById("btn-note-scroll-top") as HTMLButtonElement | null;
 const btnNoteScrollBottom = document.getElementById(
@@ -904,7 +937,7 @@ const btnCloseReferencePane = document.getElementById(
   "btn-close-reference-pane"
 ) as HTMLButtonElement | null;
 const referenceGraphSection = document.getElementById("reference-pane-graph") as HTMLElement | null;
-const btnCloseReferenceGraph = document.getElementById("btn-close-reference-graph") as HTMLButtonElement | null;
+const btnToggleReferenceGraph = document.getElementById("btn-toggle-reference-graph") as HTMLButtonElement | null;
 const pagePropertiesContainer = document.getElementById("page-properties-container") as HTMLDivElement;
 const headbarBreadcrumb = document.getElementById("headbar-breadcrumb") as HTMLDivElement;
 
@@ -1106,12 +1139,22 @@ const languageSelect = document.getElementById("interface-language") as HTMLSele
 const flashcardReviewOrderSelect = document.getElementById("flashcard-review-order") as HTMLSelectElement;
 const flashcardFSRSRetention = document.getElementById("flashcard-fsrs-retention") as HTMLInputElement;
 const flashcardFSRSRetentionValue = document.getElementById("flashcard-fsrs-retention-value") as HTMLOutputElement;
+const btnSimulateLoad = document.getElementById("btn-simulate-load") as HTMLButtonElement | null;
+const loadSimulationResult = document.getElementById("load-simulation-result") as HTMLElement | null;
 const flashcardFSRSMaximumInterval = document.getElementById("flashcard-fsrs-maximum-interval") as HTMLInputElement;
 const flashcardFSRSLearningSteps = document.getElementById("flashcard-fsrs-learning-steps") as HTMLInputElement;
 const flashcardFSRSRelearningSteps = document.getElementById("flashcard-fsrs-relearning-steps") as HTMLInputElement;
 const flashcardLimitNew = document.getElementById("flashcard-limit-new") as HTMLInputElement;
 const flashcardLimitReviews = document.getElementById("flashcard-limit-reviews") as HTMLInputElement;
-const flashcardLeechThreshold = document.getElementById("flashcard-leech-threshold") as HTMLInputElement;const flashcardFSRSWeights = document.getElementById("flashcard-fsrs-weights") as HTMLTextAreaElement;
+const flashcardLeechThreshold = document.getElementById("flashcard-leech-threshold") as HTMLInputElement;
+const flashcardLeechActionSelect = document.getElementById("flashcard-leech-action") as HTMLSelectElement;
+const flashcardPageScopeSelect = document.getElementById("flashcard-page-scope") as HTMLSelectElement;
+const flashcardPageScopeSearch = document.getElementById("flashcard-page-scope-search") as HTMLInputElement;
+const flashcardPageScopeList = document.getElementById("flashcard-page-scope-list") as HTMLDivElement;
+const flashcardPageScopeInfo = document.getElementById("flashcard-page-scope-info") as HTMLElement;
+const flashcardPageScopePrev = document.getElementById("flashcard-page-scope-prev") as HTMLButtonElement;
+const flashcardPageScopeNext = document.getElementById("flashcard-page-scope-next") as HTMLButtonElement;
+const flashcardFSRSWeights = document.getElementById("flashcard-fsrs-weights") as HTMLTextAreaElement;
 const flashcardFSRSStatus = document.getElementById("flashcard-fsrs-status") as HTMLElement;
 const flashcardFSRSDeckSelect = document.getElementById("flashcard-fsrs-deck-select") as HTMLSelectElement;
 const flashcardFSRSScopeHelp = document.getElementById("flashcard-fsrs-scope-help") as HTMLElement | null;
@@ -1152,6 +1195,7 @@ const cardFontSizeValue = document.getElementById("card-font-size-value") as HTM
 const btnOpenFlashcardSettings = document.getElementById("btn-open-flashcard-settings") as HTMLButtonElement | null;
 const btnOpenReviewSettings = document.getElementById("btn-open-review-settings") as HTMLButtonElement | null;
 const btnOpenPomodoroSettings = document.getElementById("btn-open-pomodoro-settings") as HTMLButtonElement | null;
+const btnProductivityStats = document.getElementById("btn-productivity-stats") as HTMLButtonElement | null;
 const btnOpenFlashcardHeatmapSettings = document.getElementById("btn-open-flashcard-heatmap-settings") as HTMLButtonElement | null;
 // Snapshots (activados por nota, con historial en .sinnotas/chronos/)
 const snapshotStatusText = document.getElementById("snapshot-status-text") as HTMLSpanElement;
@@ -2415,6 +2459,7 @@ cardFontIncreaseButton?.addEventListener("click", () => nudgeFlashcardTextSize(0
 btnOpenFlashcardSettings?.addEventListener("click", () => openFlashcardSettings("general"));
 btnOpenReviewSettings?.addEventListener("click", () => openFlashcardSettings("review"));
 btnOpenPomodoroSettings?.addEventListener("click", () => openFocusSettings("pomodoro"));
+btnProductivityStats?.addEventListener("click", () => openFocusSettings("statistics"));
 btnOpenFlashcardHeatmapSettings?.addEventListener("click", () => {
   openFlashcardSettings("general");
   requestAnimationFrame(() => {
@@ -2864,7 +2909,14 @@ function renderFlashcardDecksUI(): void {
     const newTile = document.createElement("button");
     newTile.type = "button";
     newTile.className = "flashcard-deck-tile-new";
-    newTile.textContent = "+ Nuevo mazo";
+    const newPlus = document.createElement("span");
+    newPlus.className = "flashcard-deck-tile-plus";
+    newPlus.textContent = "+";
+    newPlus.setAttribute("aria-hidden", "true");
+    const newLabel = document.createElement("span");
+    newLabel.textContent = translate("Nuevo mazo");
+    newTile.append(newPlus, newLabel);
+    newTile.setAttribute("aria-label", translate("Nuevo mazo"));
     newTile.addEventListener("click", openNewFlashcardDeckEditor);
     flashcardDecksGrid.appendChild(newTile);
   }
@@ -3338,7 +3390,8 @@ function renderFlashcardPagesFilter(scanVault = true): void {
   // Una sola pasada por las tarjetas: getCardCountForPage filtraba allCards
   // por cada nota (O(notas × tarjetas)) en cada render del selector.
   const cardStats = flashcardsManager.getCardStatsByPage();
-  const tree = buildDeckTree(pages, {
+  // El selector de mazos solo ofrece notas que pasan el filtro global.
+  const tree = buildDeckTree(pages.filter((title) => pageInGlobalScope(title)), {
     cardCount: (title) => cardStats.get(title)?.total ?? 0,
   });
   sortDeckTree(tree, createFlashcardDeckComparator(tree));
@@ -3622,6 +3675,7 @@ function renderFSRSSettings(): void {
   flashcardLimitNew.value = String(limits.newPerDay);
   flashcardLimitReviews.value = String(limits.reviewsPerDay);
   flashcardLeechThreshold.value = String(deckLeechThreshold(selectedDeck));
+  flashcardLeechActionSelect.value = deckLeechAction(selectedDeck);
   flashcardFSRSStatus.textContent = parameters.legacyWeights
     ? translate("Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.")
     : "";
@@ -3679,12 +3733,14 @@ async function saveFSRSSettings(useDefaults = false): Promise<void> {
       reviewsPerDay: flashcardLimitReviews.valueAsNumber,
     });
     const leechThreshold = normalizeLeechThreshold(flashcardLeechThreshold.valueAsNumber);
+    const leechAction = normalizeLeechAction(flashcardLeechActionSelect.value);
     if (selectedDeckId) {
       // Los ajustes de recálculo son propios de cada mazo.
       flashcardDeckFile = updateFlashcardDeck(flashcardDeckFile, selectedDeckId, {
         fsrs: parameters,
         limits,
         leechThreshold,
+        leechAction,
       });
       saved = await persistFlashcardDeckFile();
       if (selectedDeckId === activeFlashcardDeckId) {
@@ -3698,6 +3754,7 @@ async function saveFSRSSettings(useDefaults = false): Promise<void> {
       saveFSRSParameters(localStorage, parameters);
       writeDailyLimits(limits);
       writeLeechThreshold(leechThreshold);
+      writeLeechAction(leechAction);
       flashcardsManager.setFSRSParameters(parameters);
       flashcardsManager.setDailyLimits(limits);
     }
@@ -3715,6 +3772,136 @@ async function saveFSRSSettings(useDefaults = false): Promise<void> {
 flashcardFSRSRetention.addEventListener("input", () => {
   flashcardFSRSRetentionValue.value = `${Math.round(flashcardFSRSRetention.valueAsNumber * 100)}%`;
 });
+btnSimulateLoad?.addEventListener("click", () => {  if (!loadSimulationResult) return;
+  const cards = flashcardsManager.getAllCardsCount();
+  const capacity = flashcardLimitReviews.valueAsNumber;
+  const result = simulateReviewLoad({
+    cards,
+    capacityPerDay: Number.isFinite(capacity) && capacity > 0 ? capacity : cards,
+    desiredRetention: flashcardFSRSRetention.valueAsNumber,
+    horizonDays: 365,
+  });
+  loadSimulationResult.textContent = `${translate("Repasos estimados al año")}: ${result.totalReviews} · ${translate("Pico de pendientes")}: ${result.peakBacklog} · ${translate("Días por encima del límite")}: ${result.daysOverCapacity}`;
+});
+
+/**
+ * Filtro global de notas: lista blanca/negra y ámbito. La lista se pinta
+ * paginada (20 por página) para bóvedas de miles de notas, igual que el
+ * selector de mazos.
+ */
+const PAGE_SCOPE_PER_PAGE = 20;
+let pageScopeIncluded = new Set<string>();
+let pageScopeExcluded = new Set<string>();
+let pageScopeIncludedLower = new Set<string>();
+let pageScopeExcludedLower = new Set<string>();
+let pageScopeCurrentPage = 1;
+
+function refreshPageScopeLower(): void {
+  pageScopeIncludedLower = new Set([...pageScopeIncluded].map((title) => title.toLowerCase()));
+  pageScopeExcludedLower = new Set([...pageScopeExcluded].map((title) => title.toLowerCase()));
+}
+
+/** ¿La nota pasa el filtro global con el ámbito actual? */
+function pageInGlobalScope(title: string): boolean {
+  const key = title.toLowerCase();
+  const scope = flashcardPageScopeSelect.value;
+  if (scope !== "all" && pageScopeExcludedLower.has(key)) return false;
+  if (scope === "whitelist" && !pageScopeIncludedLower.has(key)) return false;
+  return true;
+}
+
+function currentPageScope(): FlashcardPageScopeSettings {
+  return {
+    scope:
+      flashcardPageScopeSelect.value === "whitelist" ||
+      flashcardPageScopeSelect.value === "blacklist"
+        ? (flashcardPageScopeSelect.value as FlashcardPageScope)
+        : "all",
+    included: [...pageScopeIncluded],
+    excluded: [...pageScopeExcluded],
+  };
+}
+
+function applyPageScope(settings: FlashcardPageScopeSettings): void {
+  flashcardsManager.setExcludedPages(settings.scope === "all" ? null : settings.excluded);
+  flashcardsManager.setIncludedPages(settings.scope === "whitelist" ? settings.included : null);
+  if (currentView === "flashcards") startFlashcardsSession();
+}
+
+function persistPageScope(): void {
+  const settings = currentPageScope();
+  writePageScopeSettings(settings);
+  applyPageScope(settings);
+  renderPageScopeList();
+}
+
+function renderPageScopeList(): void {
+  const query = flashcardPageScopeSearch.value.trim().toLowerCase();
+  const titles = vault
+    .getPages()
+    .map((page) => page.title)
+    .sort((left, right) => left.localeCompare(right, "es", { sensitivity: "base" }))
+    .filter((title) => !query || title.toLowerCase().includes(query));
+  const totalPages = Math.max(1, Math.ceil(titles.length / PAGE_SCOPE_PER_PAGE));
+  pageScopeCurrentPage = Math.min(Math.max(1, pageScopeCurrentPage), totalPages);
+  const start = (pageScopeCurrentPage - 1) * PAGE_SCOPE_PER_PAGE;
+
+  flashcardPageScopeList.replaceChildren(
+    ...titles.slice(start, start + PAGE_SCOPE_PER_PAGE).map((title) => {
+      const row = document.createElement("label");
+      row.className = "flashcard-page-scope-row";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      const key = title.toLowerCase();
+      box.checked = pageScopeIncludedLower.has(key);
+      box.indeterminate = !box.checked && pageScopeExcludedLower.has(key);
+      box.addEventListener("change", () => {
+        if (pageScopeIncludedLower.has(key)) {
+          pageScopeIncluded.delete(title);
+          pageScopeExcluded.add(title);
+        } else if (pageScopeExcludedLower.has(key)) {
+          pageScopeExcluded.delete(title);
+        } else {
+          pageScopeIncluded.add(title);
+        }
+        refreshPageScopeLower();
+        persistPageScope();
+      });
+      const name = document.createElement("span");
+      name.textContent = title;
+      row.append(box, name);
+      return row;
+    })
+  );
+  flashcardPageScopeInfo.textContent = `${pageScopeCurrentPage} de ${totalPages}`;
+  flashcardPageScopePrev.disabled = pageScopeCurrentPage <= 1;
+  flashcardPageScopeNext.disabled = pageScopeCurrentPage >= totalPages;
+}
+
+function initGlobalPageScope(): void {
+  const settings = readPageScopeSettings();
+  flashcardPageScopeSelect.value = settings.scope;
+  pageScopeIncluded = new Set(settings.included);
+  pageScopeExcluded = new Set(settings.excluded);
+  refreshPageScopeLower();
+  applyPageScope(settings);
+  renderPageScopeList();
+}
+
+flashcardPageScopeSelect.addEventListener("change", () => persistPageScope());
+flashcardPageScopeSearch.addEventListener("input", () => {
+  pageScopeCurrentPage = 1;
+  renderPageScopeList();
+});
+flashcardPageScopePrev.addEventListener("click", () => {
+  pageScopeCurrentPage -= 1;
+  renderPageScopeList();
+});
+flashcardPageScopeNext.addEventListener("click", () => {
+  pageScopeCurrentPage += 1;
+  renderPageScopeList();
+});
+initGlobalPageScope();
 flashcardFSRSDeckSelect.addEventListener("change", () => {
   renderFSRSSettings();
   syncCustomSelect(flashcardFSRSDeckSelect);
@@ -4971,6 +5158,7 @@ function openSettingsOverlay(): void {
     ?.dataset.settingsTab;
   if (activeTab === "flashcards") {
     renderFlashcardPagesFilter(true);
+    renderPageScopeList();
     settingsSplash.show();
     void refreshFlashcardDecksFromVault(false)
       .catch((error: unknown) => console.error("No se pudieron refrescar los mazos:", error))
@@ -6567,9 +6755,22 @@ function renderMarkdownText(
     // Bloques cercados y matemáticas en bloque: se renderizan como nodos
     // atómicos que conservan su fuente original para serializar sin pérdidas.
     const blockPattern = /(```+|~~~+)([^\n]*)\n([\s\S]*?)\n\1|(?<!\$)\$\$([\s\S]+?)\$\$(?!\$)/g;
+    // El código en línea (`...`) es literal: un $$ dentro no abre bloque.
+    const inlineCodeRanges: Array<[number, number]> = [];
+    for (let cursor = 0; cursor < content.length; cursor += 1) {
+      if (content[cursor] !== "`") continue;
+      const close = content.indexOf("`", cursor + 1);
+      if (close < 0) break;
+      inlineCodeRanges.push([cursor, close + 1]);
+      cursor = close;
+    }
+    const insideInlineCode = (index: number): boolean =>
+      inlineCodeRanges.some(([start, end]) => index >= start && index < end);
     let lastBlockIndex = 0;
     let blockMatch: RegExpExecArray | null;
     while ((blockMatch = blockPattern.exec(content)) !== null) {
+      // Solo se descarta la alternativa de matemáticas, no los bloques cercados.
+      if (blockMatch[4] !== undefined && insideInlineCode(blockMatch.index)) continue;
       if (blockMatch.index > lastBlockIndex) {
         appendInlineMarkdown(fragment, content.slice(lastBlockIndex, blockMatch.index), false);
       }
@@ -9561,6 +9762,13 @@ function renderBlocksTree(forcedScrollTop?: number) {
 }
 
 function beginBoxSelection(event: PointerEvent, root: HTMLElement): void {
+  // Redimensionar un panel no debe iniciar la selección por caja del editor.
+  if (
+    document.body.classList.contains("reference-resizing") ||
+    document.body.classList.contains("sidebar-resizing")
+  ) {
+    return;
+  }
   clearBulletSelection();
   window.getSelection()?.removeAllRanges();
   boxSelectionRoot = root;
@@ -14663,6 +14871,8 @@ const cardProgressRingValue = document.getElementById("card-progress-ring-value"
 const cardTypePill = document.getElementById("card-type-pill") as HTMLSpanElement;
 const cardSourceEl = document.getElementById("card-source") as HTMLSpanElement;
 const cardFsrsBadge = document.getElementById("card-fsrs-badge") as HTMLSpanElement;
+const cardLeechPill = document.getElementById("card-leech-pill") as HTMLSpanElement | null;
+const cardSuspendedPill = document.getElementById("card-suspended-pill") as HTMLSpanElement | null;
 const cardQuestionEl = document.getElementById("card-question") as HTMLDivElement;
 const cardAnswerEl = document.getElementById("card-answer") as HTMLDivElement;
 const cardParentContextEl = document.getElementById("card-parent-context") as HTMLDivElement | null;
@@ -14690,42 +14900,407 @@ const flashcardReviewPane = document.getElementById("flashcard-review-pane") as 
 const flashcardExplorerPane = document.getElementById("flashcard-explorer-pane") as HTMLDivElement;
 const flashcardExplorerList = document.getElementById("flashcard-explorer-list") as HTMLDivElement;
 const flashcardExplorerCount = document.getElementById("flashcard-explorer-count") as HTMLSpanElement;
-const flashcardExplorerSort = document.getElementById("flashcard-explorer-sort") as HTMLSelectElement;
+const flashcardExplorerHead = document.getElementById("flashcard-explorer-head") as HTMLDivElement;
 const flashcardExplorerSearch = document.getElementById("flashcard-explorer-search") as HTMLInputElement;
 const flashcardExplorerPagination = document.getElementById("flashcard-explorer-pagination") as HTMLDivElement;
 const flashcardExplorerPrev = document.getElementById("flashcard-explorer-prev") as HTMLButtonElement;
 const flashcardExplorerNext = document.getElementById("flashcard-explorer-next") as HTMLButtonElement;
 const flashcardExplorerPageInfo = document.getElementById("flashcard-explorer-page-info") as HTMLSpanElement;
 let flashcardExplorerActive = false;
-type FlashcardExplorerSort = "due-date" | "last-reviewed" | "created-at";
 const FLASHCARD_EXPLORER_PAGE_SIZE = 50;
 const FLASHCARD_EXPLORER_SORT_STORAGE_KEY = "sinnotas-flashcard-explorer-sort";
+const FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY = "sinnotas-flashcard-explorer-sort-direction";
+const FLASHCARD_EXPLORER_WIDTHS_STORAGE_KEY = "sinnotas-flashcard-explorer-widths";
 let flashcardExplorerSearchText = "";
 let flashcardExplorerPage = 1;
 let flashcardExplorerSearchTimer: number | null = null;
 let flashcardExplorerProgressRenderTimer: number | null = null;
-// Clave propia: antes compartía clave con el orden de notas de Ajustes y ambos
-// selectores se pisaban entre sí.
-const savedFlashcardSort = localStorage.getItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY);
-let flashcardExplorerSortBy: FlashcardExplorerSort =
-  savedFlashcardSort === "last-reviewed" || savedFlashcardSort === "created-at"
-    ? savedFlashcardSort
-    : "due-date";
-flashcardExplorerSort.value = flashcardExplorerSortBy;
-syncCustomSelect(flashcardExplorerSort);
+
+/* Columnas de la tabla del explorador: una tarjeta por fila, anchos
+   arrastrables y orden por clic en la cabecera (sin selector aparte). */
+type FlashcardExplorerColumnId = "card" | "page" | "type" | "state" | "due" | "last" | "created";
+interface FlashcardExplorerColumn {
+  id: FlashcardExplorerColumnId;
+  label: string;
+  minWidth: number;
+  defaultWidth: number;
+}
+const FLASHCARD_EXPLORER_COLUMNS: FlashcardExplorerColumn[] = [
+  { id: "card", label: "Tarjeta", minWidth: 120, defaultWidth: 260 },
+  { id: "page", label: "Nota", minWidth: 80, defaultWidth: 120 },
+  { id: "type", label: "Tipo", minWidth: 60, defaultWidth: 70 },
+  { id: "state", label: "Estado", minWidth: 80, defaultWidth: 96 },
+  { id: "due", label: "Próximo repaso", minWidth: 90, defaultWidth: 116 },
+  { id: "last", label: "Último repaso", minWidth: 90, defaultWidth: 116 },
+  { id: "created", label: "Creada", minWidth: 90, defaultWidth: 100 },
+];
+
+function readExplorerColumnWidths(): Record<FlashcardExplorerColumnId, number> {
+  const widths = Object.fromEntries(
+    FLASHCARD_EXPLORER_COLUMNS.map((column) => [column.id, column.defaultWidth])
+  ) as Record<FlashcardExplorerColumnId, number>;
+  try {
+    const stored: unknown = JSON.parse(
+      localStorage.getItem(FLASHCARD_EXPLORER_WIDTHS_STORAGE_KEY) || "null"
+    );
+    if (!stored || typeof stored !== "object") return widths;
+    for (const column of FLASHCARD_EXPLORER_COLUMNS) {
+      const value = (stored as Record<string, unknown>)[column.id];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        widths[column.id] = Math.max(column.minWidth, Math.min(600, Math.round(value)));
+      }
+    }
+  } catch {
+    // Sin almacenamiento válido se usan los anchos por defecto.
+  }
+  return widths;
+}
+
+const flashcardExplorerColumnWidths = readExplorerColumnWidths();
+
+function applyFlashcardExplorerColumnWidths(): void {
+  flashcardExplorerPane.style.setProperty(
+    "--flashcard-explorer-columns",
+    FLASHCARD_EXPLORER_COLUMNS.map((column) => `${flashcardExplorerColumnWidths[column.id]}px`).join(" ")
+  );
+}
+
+function setFlashcardExplorerColumnWidth(
+  id: FlashcardExplorerColumnId,
+  width: number,
+  persist = false
+): void {
+  const column = FLASHCARD_EXPLORER_COLUMNS.find((entry) => entry.id === id);
+  if (!column) return;
+  flashcardExplorerColumnWidths[id] = Math.round(
+    Math.max(column.minWidth, Math.min(600, width))
+  );
+  applyFlashcardExplorerColumnWidths();
+  flashcardExplorerScrollbar.update();
+  if (persist) {
+    try {
+      localStorage.setItem(
+        FLASHCARD_EXPLORER_WIDTHS_STORAGE_KEY,
+        JSON.stringify(flashcardExplorerColumnWidths)
+      );
+    } catch {
+      // El ancho sigue aplicado en la sesión.
+    }
+  }
+}
+
+interface FlashcardExplorerSortState {
+  column: FlashcardExplorerColumnId;
+  direction: "asc" | "desc";
+}
+
+function readFlashcardExplorerSort(): FlashcardExplorerSortState {
+  const raw = localStorage.getItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY);
+  // Migra las claves del selector retirado.
+  const migrated = raw === "due-date" ? "due" : raw === "last-reviewed" ? "last" : raw === "created-at" ? "created" : raw;
+  const column = FLASHCARD_EXPLORER_COLUMNS.some((entry) => entry.id === migrated)
+    ? (migrated as FlashcardExplorerColumnId)
+    : "due";
+  const direction = localStorage.getItem(FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY) === "desc"
+    ? "desc"
+    : "asc";
+  return { column, direction };
+}
+
+let flashcardExplorerSort = readFlashcardExplorerSort();
+
+function persistFlashcardExplorerSort(): void {
+  try {
+    localStorage.setItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY, flashcardExplorerSort.column);
+    localStorage.setItem(FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY, flashcardExplorerSort.direction);
+  } catch {
+    // La sesión mantiene el orden.
+  }
+}
 
 /** Renderiza solo las tarjetas visibles: con 15.000 tarjetas, crear un nodo
  * por tarjeta bloqueaba la interfaz ~79 s y disparaba la memoria a 3,3 GB. */
 const flashcardExplorerVirtual = new VirtualList<Flashcard>({
   scroller: flashcardExplorerPane,
   host: flashcardExplorerList,
-  renderItem: (card) => createFlashcardExplorerItem(card),
-  estimateHeight: 210,
-  gap: 10,
+  renderItem: (card) => createFlashcardExplorerRow(card),
+  estimateHeight: 42,
+  gap: 2,
   overscan: 400,
   keyFor: (card) => card.id,
   emptyText: "No se encontraron tarjetas en las notas del vault.",
 });
+
+/** Barras horizontales virtuales: la nativa no se puede acortar ni estilar. */
+const flashcardExplorerScrollbar = installHorizontalScrollbar({
+  scroller: flashcardExplorerPane,
+  host: flashcardExplorerPane.parentElement ?? flashcardExplorerPane,
+});
+const allPagesTableContainer = document.getElementById("all-pages-table-container");
+const allPagesViewPanel = document.getElementById("view-all-pages");
+if (allPagesTableContainer && allPagesViewPanel) {
+  installHorizontalScrollbar({
+    scroller: allPagesTableContainer,
+    host: allPagesViewPanel,
+    placement: "below",
+  });
+}
+
+/* ==================== FILTROS DEL EXPLORADOR ==================== */
+const flashcardFiltersToggle = document.getElementById(
+  "flashcard-explorer-filters-toggle"
+) as HTMLButtonElement;
+const flashcardFiltersPanel = document.getElementById(
+  "flashcard-explorer-filters"
+) as HTMLDivElement;
+const flashcardFilterTreeHost = document.getElementById("flashcard-filter-tree") as HTMLDivElement;
+const flashcardFilterCount = document.getElementById("flashcard-filter-count") as HTMLSpanElement;
+
+const FLASHCARD_FILTER_STORAGE_KEY = "sinnotas-flashcard-filter-tree";
+
+function readFlashcardFilterTree(): FlashcardFilterNode {
+  try {
+    const raw = localStorage.getItem(FLASHCARD_FILTER_STORAGE_KEY);
+    return normalizeFlashcardFilterTree(raw ? JSON.parse(raw) : null);
+  } catch {
+    return emptyFlashcardFilterGroup();
+  }
+}
+
+let flashcardFilterTree = readFlashcardFilterTree();
+
+const FILTER_FIELD_LABELS: Record<FlashcardFilterField, string> = {
+  state: "Estado",
+  suspended: "Suspensión",
+  leeched: "Sanguijuela",
+  due: "Vencimiento",
+};
+const FILTER_VALUE_LABELS: Record<FlashcardFilterField, Record<string, string>> = {
+  state: {
+    new: "Nueva",
+    learning: "En aprendizaje",
+    young: "Joven",
+    mature: "Madura",
+    suspended: "Suspendida",
+  },
+  suspended: { yes: "Suspendida", no: "No suspendida" },
+  leeched: { yes: "Sanguijuela" },
+  due: { due: "Vencida", "not-due": "No vencida" },
+};
+
+function flashcardFilterFieldLabel(field: FlashcardFilterField): string {
+  return translate(FILTER_FIELD_LABELS[field]);
+}
+function flashcardFilterValueLabel(field: FlashcardFilterField, value: string): string {
+  return translate(FILTER_VALUE_LABELS[field][value] ?? value);
+}
+function flashcardFilterActive(): boolean {
+  return countFlashcardFilterLeaves(flashcardFilterTree) > 0;
+}
+
+function updateFlashcardFilterChrome(): void {
+  const active = countFlashcardFilterLeaves(flashcardFilterTree);
+  flashcardFilterCount.hidden = active === 0;
+  flashcardFilterCount.textContent = String(active);
+  flashcardFiltersToggle.classList.toggle("active", active > 0);
+}
+
+function commitFlashcardFilter(tree: FlashcardFilterNode): void {
+  flashcardFilterTree = tree;
+  try {
+    localStorage.setItem(FLASHCARD_FILTER_STORAGE_KEY, JSON.stringify(tree));
+  } catch {
+    // Sin almacenamiento el filtro sigue activo en la sesión.
+  }
+  renderFlashcardFilterEditor();
+  updateFlashcardFilterChrome();
+  flashcardExplorerPage = 1;
+  renderFlashcardExplorer();
+}
+
+function makeFilterField(
+  id: string,
+  labelText: string,
+  options: Array<{ value: string; label: string }>,
+  value: string,
+  onChange: (value: string) => void
+): HTMLElement {
+  const wrapper = document.createElement("div");
+  wrapper.className = "all-pages-modal-field";
+  const select = document.createElement("select");
+  select.id = id;
+  if (labelText) {
+    const label = document.createElement("label");
+    label.htmlFor = id;
+    label.textContent = labelText;
+    wrapper.appendChild(label);
+  }
+  for (const option of options) {
+    const element = document.createElement("option");
+    element.value = option.value;
+    element.textContent = option.label;
+    select.appendChild(element);
+  }
+  select.value = value;
+  select.addEventListener("change", () => onChange(select.value));
+  wrapper.append(select);
+  return wrapper;
+}
+
+function renderFlashcardFilterRow(
+  container: HTMLElement,
+  leaf: FlashcardFilterNode & { kind: "filter" }
+): void {
+  const row = document.createElement("div");
+  row.className = "all-pages-filter-row";
+
+  const field = makeFilterField(
+    `flashcard-filter-field-${leaf.id}`,
+    translate("Tipo"),
+    FLASHCARD_FILTER_FIELDS.map((value) => ({
+      value,
+      label: flashcardFilterFieldLabel(value),
+    })),
+    leaf.field,
+    (value) => {
+      const nextField = value as FlashcardFilterField;
+      commitFlashcardFilter(
+        updateFlashcardFilterNode(flashcardFilterTree, leaf.id, (node) =>
+          node.kind === "filter"
+            ? { ...node, field: nextField, value: FLASHCARD_FILTER_VALUES[nextField][0] }
+            : node
+        )
+      );
+    }
+  );
+
+  const value = makeFilterField(
+    `flashcard-filter-value-${leaf.id}`,
+    translate("Valor"),
+    FLASHCARD_FILTER_VALUES[leaf.field].map((option) => ({
+      value: option,
+      label: flashcardFilterValueLabel(leaf.field, option),
+    })),
+    leaf.value,
+    (next) =>
+      commitFlashcardFilter(
+        updateFlashcardFilterNode(flashcardFilterTree, leaf.id, (node) =>
+          node.kind === "filter" ? { ...node, value: next } : node
+        )
+      )
+  );
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "font-option-btn";
+  remove.textContent = "×";
+  remove.title = translate("Quitar filtro");
+  remove.addEventListener("click", () =>
+    commitFlashcardFilter(removeFlashcardFilterNode(flashcardFilterTree, leaf.id))
+  );
+
+  row.append(field, value, remove);
+  container.appendChild(row);
+}
+
+function renderFlashcardFilterGroup(
+  container: HTMLElement,
+  group: FlashcardFilterNode & { kind: "group" },
+  depth: number
+): void {
+  const groupEl = document.createElement("div");
+  groupEl.className = `all-pages-filter-group${depth > 0 ? " is-nested" : ""}`;
+
+  const header = document.createElement("div");
+  header.className = "all-pages-filter-group-header";
+  const logicField = makeFilterField(
+    depth === 0 ? "flashcard-filter-logic" : `flashcard-filter-logic-${group.id}`,
+    "",
+    [
+      { value: "and", label: translate("Todas las condiciones (and)") },
+      { value: "or", label: translate("Cualquiera de las condiciones (or)") },
+    ],
+    group.logic,
+    (value) =>
+      commitFlashcardFilter(
+        updateFlashcardFilterNode(flashcardFilterTree, group.id, (node) =>
+          node.kind === "group" ? { ...node, logic: value === "or" ? "or" : "and" } : node
+        )
+      )
+  );
+  // Sin etiqueta visible: el nombre accesible va en el select.
+  logicField
+    .querySelector("select")
+    ?.setAttribute("aria-label", translate("Coincidir condiciones"));
+  header.appendChild(logicField);
+  if (depth > 0) {
+    const removeGroup = document.createElement("button");
+    removeGroup.type = "button";
+    removeGroup.className = "font-option-btn";
+    removeGroup.textContent = "×";
+    removeGroup.title = translate("Quitar grupo");
+    removeGroup.addEventListener("click", () =>
+      commitFlashcardFilter(removeFlashcardFilterNode(flashcardFilterTree, group.id))
+    );
+    header.appendChild(removeGroup);
+  }
+  groupEl.appendChild(header);
+
+  for (const child of group.children) {
+    if (child.kind === "filter") renderFlashcardFilterRow(groupEl, child);
+    else renderFlashcardFilterGroup(groupEl, child, depth + 1);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "all-pages-filter-group-actions";
+  const addFilter = document.createElement("button");
+  addFilter.type = "button";
+  addFilter.className = "font-option-btn";
+  addFilter.textContent = `+ ${translate("Añadir filtro")}`;
+  addFilter.addEventListener("click", () =>
+    commitFlashcardFilter(
+      appendToFlashcardFilterGroup(flashcardFilterTree, group.id, {
+        kind: "filter",
+        id: createFlashcardFilterId(),
+        field: "state",
+        value: "new",
+      })
+    )
+  );
+  const addGroup = document.createElement("button");
+  addGroup.type = "button";
+  addGroup.className = "font-option-btn";
+  addGroup.textContent = `+ ${translate("Añadir grupo de filtros")}`;
+  addGroup.addEventListener("click", () =>
+    commitFlashcardFilter(
+      appendToFlashcardFilterGroup(flashcardFilterTree, group.id, emptyFlashcardFilterGroup("or"))
+    )
+  );
+  actions.append(addFilter, addGroup);
+  groupEl.appendChild(actions);
+  container.appendChild(groupEl);
+}
+
+function renderFlashcardFilterEditor(): void {
+  flashcardFilterTreeHost.replaceChildren();
+  if (flashcardFilterTree.kind !== "group") return;
+  renderFlashcardFilterGroup(flashcardFilterTreeHost, flashcardFilterTree, 0);
+  flashcardFilterTreeHost
+    .querySelectorAll<HTMLSelectElement>("select")
+    .forEach((select) => migrateSelect(select));
+}
+
+flashcardFiltersToggle.addEventListener("click", () => {
+  const open = flashcardFiltersPanel.hidden;
+  flashcardFiltersPanel.hidden = !open;
+  flashcardFiltersToggle.setAttribute("aria-expanded", String(open));
+});
+onLanguageChange(() => {
+  renderFlashcardFilterEditor();
+  updateFlashcardFilterChrome();
+});
+updateFlashcardFilterChrome();
+renderFlashcardFilterEditor();
 
 const intAgain = document.getElementById("int-again") as HTMLElement;
 const intHard = document.getElementById("int-hard") as HTMLElement;
@@ -15027,7 +15602,7 @@ function renderPomodoro(): void {
   const elapsedSeconds = Math.max(0, Math.min(totalSeconds, totalSeconds - remaining));
   const progress = elapsedSeconds / totalSeconds;
   const displayedSeconds = pomodoroCountUp ? elapsedSeconds : remaining;
-  const timeString = formatPomodoroClock(displayedSeconds, pomodoroCountUp);
+  const timeString = formatPomodoroClock(displayedSeconds, pomodoroCountUp, totalSeconds >= 3600);
   pomodoroClockValue.textContent = timeString;
   pomodoroClock.style.setProperty("--pomodoro-progress", String(progress * 100));
   renderPomodoroBeads(pomodoroBeads, progress);
@@ -15046,7 +15621,7 @@ function renderPomodoro(): void {
     : `Tiempo restante de ${Math.round(totalSeconds / 60)} min`;
   pomodoroModeLabel.textContent = inFocus
     ? translate("Enfoque")
-    : translate(isLongBreak ? "D. largo" : "D. corto");
+    : translate(isLongBreak ? "Descanso largo" : "Descanso corto");
 
   const isRunning = state.status === "running";
   const isPaused = state.status === "paused";
@@ -15581,9 +16156,14 @@ function renderFlashcardSessionResult(): void {
 
 async function startFlashcardsSession(preserve?: { cardId: string; revealed: boolean }): Promise<void> {
   clearFlashcardDueRecheck();
-  // Sync reset: cola limpia sin tocar FSRS en disco. `preserve` queda solo
-  // para cargas que pidan explícitamente conservar `cardId`; sync reset no.
-  flashcardsManager.resetReviewQueue(flashcardReviewOrder);
+  // Sync reset: cola limpia sin tocar FSRS en disco, conservando la tarjeta
+  // actual si sigue en la cola. Cambiar de sección y volver no debe saltar a
+  // otra tarjeta ni rebarajar el orden «mixed».
+  const activeCard = flashcardsManager.getCurrentCard();
+  const keep = preserve ?? (activeCard
+    ? { cardId: activeCard.id, revealed: flashcardsManager.isRevealed() }
+    : undefined);
+  flashcardsManager.resetReviewQueue(flashcardReviewOrder, keep);
   loadFlashcardProgressStats();
   renderPomodoro();
   const pages = flashcardScanPages(vault.getPages());
@@ -15608,7 +16188,7 @@ async function startFlashcardsSession(preserve?: { cardId: string; revealed: boo
     await ensureFlashcardScan({
       order: flashcardReviewOrder,
       allowedTitles: flashcardPageFilter ?? undefined,
-      preserve,
+      preserve: keep,
       onDone: () => {
         renderFlashcardPagesFilter(false);
         // El explorador solo se pinta cuando su pestaña está visible. Entrar en
@@ -15653,15 +16233,6 @@ function showFlashcardPanel(showExplorer: boolean) {
 
 flashcardReviewTab.addEventListener("click", () => showFlashcardPanel(false));
 flashcardExplorerTab.addEventListener("click", () => showFlashcardPanel(true));
-flashcardExplorerSort.addEventListener("change", () => {
-  const value = flashcardExplorerSort.value;
-  if (value !== "due-date" && value !== "last-reviewed" && value !== "created-at") return;
-  flashcardExplorerSortBy = value;
-  localStorage.setItem(FLASHCARD_EXPLORER_SORT_STORAGE_KEY, value);
-  flashcardExplorerPage = 1;
-  flashcardExplorerVirtual.scrollToTop();
-  renderFlashcardExplorer();
-});
 
 flashcardExplorerSearch.addEventListener("input", () => {
   flashcardExplorerSearchText = flashcardExplorerSearch.value.trim();
@@ -15872,56 +16443,45 @@ function createImageOcclusionPreview(card: Flashcard, revealed: boolean): HTMLDi
   return viewport;
 }
 
-function flashcardExplorerSortTime(card: Flashcard): number {
-  if (flashcardExplorerSortBy === "due-date") {
-    return card.dueMs ?? (card.dueDate ? Date.parse(card.dueDate) : Number.POSITIVE_INFINITY);
+/** Valor comparable de una tarjeta para la columna indicada. */
+function flashcardExplorerSortValue(
+  card: Flashcard,
+  column: FlashcardExplorerColumnId
+): number | string {
+  switch (column) {
+    case "card":
+      return plainFlashcardPreview(card).toLocaleLowerCase();
+    case "page":
+      return card.pageTitle.toLocaleLowerCase();
+    case "type":
+      return card.cardType;
+    case "state":
+      return ["learning", "new", "young", "mature", "suspended"].indexOf(flashcardStateBucket(card));
+    case "due":
+      return card.dueMs ?? (card.dueDate ? parseIsoMs(card.dueDate) : Number.POSITIVE_INFINITY);
+    case "last":
+      return card.lastReviewedMs
+        ?? (card.fsrs.lastReviewDate ? parseIsoMs(card.fsrs.lastReviewDate) : Number.POSITIVE_INFINITY);
+    case "created": {
+      const time = card.createdAt ? parseIsoMs(card.createdAt) : Number.NaN;
+      return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
+    }
   }
-  if (flashcardExplorerSortBy === "last-reviewed") {
-    return card.lastReviewedMs
-      ?? (card.fsrs.lastReviewDate ? Date.parse(card.fsrs.lastReviewDate) : Number.POSITIVE_INFINITY);
-  }
-  const value = card.createdAt;
-  const time = value ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
 }
 
-/** Elimina una tarjeta desde el explorador quitando sus marcadores, sin borrar el texto. */
-async function deleteFlashcardFromExplorer(card: Flashcard): Promise<void> {
-  const page = vault.getPages().find((candidate) => candidate.title === card.pageTitle);
-  if (!page) {
-    showToast(translate("No se encontró la nota de la tarjeta."));
-    return;
-  }
-  const location = findNodeLocation(page.blocks, card.blockId);
-  if (!location) {
-    showToast(translate("No se encontró el bullet de la tarjeta."));
-    return;
-  }
-  const node = location.parentList[location.index];
-  const next = card.cardType === "image-occlusion" && card.imageOcclusion
-    ? removeImageOcclusionMarker(node.content, card.imageOcclusion)
-    : isFlashcardBlockContent(node.content)
-      ? removeFlashcardMarkers(node.content)
-      : node.content;
-  if (next === node.content) {
-    showToast("No se pudieron quitar los marcadores de la tarjeta.");
-    return;
-  }
-  node.content = next;
-  try {
-    await vault.savePage(page, true);
-    flashcardLoader.invalidate();
-    invalidateChasquiIndex();
-    runFlashcardScan({
-      onDone: () => {
-        if (currentView === "flashcards") renderFlashcardExplorer();
-      },
-    });
-    showToast(translate("Tarjeta eliminada; el contenido se conservó."));
-  } catch (error) {
-    console.error("No se pudo eliminar la tarjeta:", error);
-    showToast("No se pudo guardar el cambio en el vault.");
-  }
+/** Orden actual del explorador, estable ante empates por nota e id. */
+function compareFlashcardExplorerCards(left: Flashcard, right: Flashcard): number {
+  const leftValue = flashcardExplorerSortValue(left, flashcardExplorerSort.column);
+  const rightValue = flashcardExplorerSortValue(right, flashcardExplorerSort.column);
+  const compare =
+    typeof leftValue === "number" && typeof rightValue === "number"
+      ? leftValue - rightValue
+      : String(leftValue).localeCompare(String(rightValue));
+  const tie =
+    compare ||
+    left.pageTitle.localeCompare(right.pageTitle) ||
+    left.id.localeCompare(right.id);
+  return flashcardExplorerSort.direction === "desc" ? -tie : tie;
 }
 
 /** Abre la nota de una tarjeta del explorador y enfoca su bullet. */
@@ -15947,96 +16507,453 @@ async function openFlashcardBlock(card: Flashcard): Promise<void> {
   editor?.scrollIntoView({ block: "center" });
 }
 
-function createFlashcardExplorerItem(card: Flashcard): HTMLElement {
-  flashcardsManager.materializeCard(card);
-  const item = document.createElement("article");
-  item.className = "flashcard-explorer-item";
+/* ==================== TABLA DEL EXPLORADOR ==================== */
+const EXPLORER_MENU_ICONS = {
+  note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>',
+  focus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>',
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>',
+  suspend: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg>',
+  reactivate: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"></path></svg>',
+  delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path><path d="M10 11v5M14 11v5"></path></svg>',
+} as const;
 
-  const header = document.createElement("header");
-  const kind = document.createElement("strong");
-  kind.innerText = card.cardType === "image-occlusion"
-    ? "IMAGEN"
-    : card.cardType === "cloze"
-      ? "CLOZE"
-      : "BÁSICA";
-  const source = document.createElement("button");
-  source.className = "flashcard-source-link";
-  source.type = "button";
-  source.innerText = card.pageTitle;
-  source.title = `Abrir la nota ${card.pageTitle}`;
-  source.addEventListener("click", () => loadPage(card.pageTitle));
+/** Tarjetas marcadas en el explorador (Ctrl/Cmd y Shift). */
+const explorerSelectedCardIds = new Set<string>();
+let explorerSelectionAnchorId: string | null = null;
+/** Orden visible de la página actual, para rangos con Shift. */
+let explorerVisibleCardIds: string[] = [];
+/** Tarjetas del último render, por id (menú contextual y acciones). */
+let explorerCardsById = new Map<string, Flashcard>();
+let explorerContextMenu: HTMLDivElement | null = null;
 
-  const locateLabel = translate("Ir al bloque en la nota");
-  const locate = document.createElement("button");
-  locate.className = "flashcard-explorer-locate";
-  locate.type = "button";
-  locate.title = locateLabel;
-  locate.setAttribute("aria-label", locateLabel);
-  locate.textContent = "↗";
-  locate.addEventListener("click", (event) => {
-    event.stopPropagation();
-    void openFlashcardBlock(card);
-  });
-
-  const remove = document.createElement("button");
-  remove.className = "flashcard-explorer-remove";
-  remove.type = "button";
-  remove.title = "Eliminar la flashcard conservando el contenido";
-  remove.setAttribute("aria-label", "Eliminar flashcard");
-  remove.textContent = "✕";
-  remove.addEventListener("click", (event) => {
-    event.stopPropagation();
-    void deleteFlashcardFromExplorer(card);
-  });
-
-  header.append(kind, source, locate, remove);
-
-  const question = document.createElement("div");
-  question.className = "flashcard-explorer-question markdown-rendered";
-  if (card.cardType === "image-occlusion") {
-    question.classList.add("has-image");
-    question.appendChild(createImageOcclusionPreview(card, false));
-  } else {
-    question.innerHTML = sanitizeHtml(card.question);
-    hydrateCardImages(question);
-  }
-
-  const answer = document.createElement("div");
-  answer.className = "flashcard-explorer-answer markdown-rendered";
-  if (card.cardType === "image-occlusion") {
-    answer.classList.add("has-image");
-    answer.appendChild(createImageOcclusionPreview(card, true));
-  } else {
-    answer.innerHTML = sanitizeHtml(card.answer);
-    hydrateCardImages(answer);
-  }
-
-  const dates = document.createElement("dl");
-  dates.className = "flashcard-explorer-dates";
-  [
-    ["Próximo repaso", formatFlashcardDate(card.dueDate)],
-    ["Último repaso", formatFlashcardDate(card.fsrs.lastReviewDate)],
-    ["Creada", formatFlashcardDate(card.createdAt)],
-  ].forEach(([label, value]) => {
-    const entry = document.createElement("div");
-    const term = document.createElement("dt");
-    term.textContent = label;
-    const date = document.createElement("dd");
-    date.textContent = value;
-    entry.append(term, date);
-    dates.appendChild(entry);
-  });
-
-  // En el explorador se muestra solo la parte útil para identificar la tarjeta:
-  // las básicas enseñan solo el campo base (pregunta) y las cloze/oclusión
-  // solo la parte revelada (respuesta), para no ocupar espacio.
-  if (card.cardType === "basic") {
-    item.append(header, dates, question);
-  } else {
-    item.append(header, dates, answer);
-  }
-  return item;
+/** Texto plano de la tarjeta para la fila (una línea, sin HTML). */
+function plainFlashcardPreview(card: Flashcard): string {
+  if (card.cardType === "image-occlusion") return translate("Imagen");
+  const holder = document.createElement("div");
+  holder.innerHTML = sanitizeHtml(card.question);
+  return (holder.textContent || "").replace(/\s+/g, " ").trim() || translate("Sin contenido");
 }
+
+function flashcardTypeLabel(card: Flashcard): string {
+  return card.cardType === "image-occlusion"
+    ? translate("Imagen")
+    : card.cardType === "cloze"
+      ? translate("Cloze")
+      : translate("Básica");
+}
+
+/** Marca compacta de sanguijuela: icono con nombre accesible, no una píldora. */
+function createLeechBadge(): HTMLElement {
+  const badge = document.createElement("span");
+  badge.className = "flashcard-explorer-leech";
+  badge.title = translate("Sanguijuela");
+  badge.setAttribute("aria-label", translate("Sanguijuela"));
+  badge.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2l1.5 2M16 2l-1.5 2M9 7h6a4 4 0 0 1 4 4v2a7 7 0 0 1-14 0v-2a4 4 0 0 1 4-4z"></path><path d="M3 11h3M18 11h3M4 16h3M17 16h3M12 8v11"></path></svg>';
+  return badge;
+}
+
+function createFlashcardStateChip(card: Flashcard): HTMLElement {
+  const bucket = flashcardStateBucket(card);
+  const labels: Record<string, string> = {
+    new: "Nueva",
+    learning: "En aprendizaje",
+    young: "Joven",
+    mature: "Madura",
+    suspended: "Suspendida",
+  };
+  const chip = document.createElement("span");
+  chip.className = `flashcard-state-chip is-${bucket}`;
+  chip.textContent = translate(labels[bucket] ?? bucket);
+  return chip;
+}
+
+/** Una fila de la tabla: una tarjeta por línea. */
+function createFlashcardExplorerRow(card: Flashcard): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "flashcard-explorer-row";
+  row.dataset.cardId = card.id;
+  row.tabIndex = 0;
+  row.setAttribute("role", "row");
+  row.classList.toggle("is-selected", explorerSelectedCardIds.has(card.id));
+  row.classList.toggle("is-suspended", Boolean(card.suspended));
+  row.classList.toggle("is-leeched", Boolean(card.leeched));
+
+  const appendCell = (
+    column: FlashcardExplorerColumnId,
+    content?: Node | string
+  ): HTMLElement => {
+    const cell = document.createElement("div");
+    cell.className = `flashcard-explorer-cell cell-${column}`;
+    cell.dataset.col = column;
+    cell.setAttribute("role", "cell");
+    if (typeof content === "string") cell.textContent = content;
+    else if (content) cell.appendChild(content);
+    row.appendChild(cell);
+    return cell;
+  };
+
+  const cardCell = appendCell("card");
+  const preview = document.createElement("span");
+  preview.className = "flashcard-explorer-card-text";
+  preview.textContent = plainFlashcardPreview(card);
+  cardCell.appendChild(preview);
+  if (card.leeched) cardCell.appendChild(createLeechBadge());
+
+  appendCell("page", card.pageTitle);
+  appendCell("type", flashcardTypeLabel(card));
+  appendCell("state").appendChild(createFlashcardStateChip(card));
+  appendCell("due", formatFlashcardDate(card.dueDate));
+  appendCell("last", formatFlashcardDate(card.fsrs.lastReviewDate));
+  appendCell("created", formatFlashcardDate(card.createdAt));
+
+  row.addEventListener("click", (event) => {
+    // El clic izquierdo solo selecciona; el menú es del clic derecho.
+    selectExplorerCard(card, event);
+  });
+  row.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    if (!explorerSelectedCardIds.has(card.id)) {
+      explorerSelectedCardIds.clear();
+      explorerSelectedCardIds.add(card.id);
+      explorerSelectionAnchorId = card.id;
+      refreshExplorerSelection();
+    }
+    openExplorerMenuAt(event.clientX, event.clientY);
+  });
+  row.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    selectExplorerCard(card, { ctrlKey: false, metaKey: false, shiftKey: false });
+    const box = row.getBoundingClientRect();
+    openExplorerMenuAt(box.left + 24, box.top + box.height / 2);
+  });
+  return row;
+}
+
+function refreshExplorerSelection(): void {
+  flashcardExplorerList.querySelectorAll<HTMLElement>(".flashcard-explorer-row").forEach((row) => {
+    row.classList.toggle("is-selected", explorerSelectedCardIds.has(row.dataset.cardId || ""));
+  });
+}
+
+function selectExplorerCard(
+  card: Flashcard,
+  event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">
+): void {
+  if (event.shiftKey && explorerSelectionAnchorId) {
+    const from = explorerVisibleCardIds.indexOf(explorerSelectionAnchorId);
+    const to = explorerVisibleCardIds.indexOf(card.id);
+    if (from >= 0 && to >= 0) {
+      explorerSelectedCardIds.clear();
+      explorerVisibleCardIds
+        .slice(Math.min(from, to), Math.max(from, to) + 1)
+        .forEach((id) => explorerSelectedCardIds.add(id));
+    }
+  } else if (event.ctrlKey || event.metaKey) {
+    if (explorerSelectedCardIds.has(card.id)) explorerSelectedCardIds.delete(card.id);
+    else explorerSelectedCardIds.add(card.id);
+    explorerSelectionAnchorId = card.id;
+  } else {
+    explorerSelectedCardIds.clear();
+    explorerSelectedCardIds.add(card.id);
+    explorerSelectionAnchorId = card.id;
+  }
+  refreshExplorerSelection();
+}
+
+function selectedExplorerCards(): Flashcard[] {
+  return [...explorerSelectedCardIds]
+    .map((id) => explorerCardsById.get(id))
+    .filter((card): card is Flashcard => Boolean(card));
+}
+
+function hideExplorerContextMenu(): void {
+  explorerContextMenu?.remove();
+  explorerContextMenu = null;
+}
+
+interface ExplorerMenuItem {
+  label: string;
+  icon: keyof typeof EXPLORER_MENU_ICONS;
+  danger?: boolean;
+  disabled?: boolean;
+  action: () => void;
+}
+
+/** Menú contextual tokenizado: acciones simples o de lote si hay selección. */
+function openExplorerMenuAt(x: number, y: number): void {
+  const cards = selectedExplorerCards();
+  if (cards.length === 0) return;
+  hideExplorerContextMenu();
+  const menu = document.createElement("div");
+  menu.className = "custom-context-menu flashcard-explorer-menu";
+  menu.setAttribute("role", "menu");
+  menu.style.display = "flex";
+
+  for (const entry of explorerMenuItems(cards)) {
+    const item = document.createElement("div");
+    item.className = `menu-item${entry.danger ? " is-danger" : ""}${entry.disabled ? " is-disabled" : ""}`;
+    item.setAttribute("role", "menuitem");
+    item.setAttribute("aria-disabled", String(Boolean(entry.disabled)));
+    item.tabIndex = 0;
+    const icon = document.createElement("span");
+    icon.className = "flashcard-explorer-menu-icon";
+    icon.innerHTML = EXPLORER_MENU_ICONS[entry.icon];
+    const label = document.createElement("span");
+    label.textContent = entry.label;
+    item.append(icon, label);
+    const run = (): void => {
+      if (entry.disabled) return;
+      hideExplorerContextMenu();
+      entry.action();
+    };
+    item.addEventListener("click", run);
+    item.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      run();
+    });
+    menu.appendChild(item);
+  }
+
+  document.body.appendChild(menu);
+  const box = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - box.width - 10))}px`;
+  menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - box.height - 10))}px`;
+  explorerContextMenu = menu;
+  menu.querySelector<HTMLElement>(".menu-item")?.focus();
+}
+
+function explorerMenuItems(cards: Flashcard[]): ExplorerMenuItem[] {
+  if (cards.length > 1) {
+    const suspended = cards.filter((card) => card.suspended);
+    const active = cards.filter((card) => !card.suspended);
+    const items: ExplorerMenuItem[] = [
+      {
+        label: translate("Suspender"),
+        icon: "suspend",
+        disabled: active.length === 0,
+        action: () => void setExplorerCardsSuspended(active, true),
+      },
+      {
+        label: translate("Reactivar"),
+        icon: "reactivate",
+        disabled: suspended.length === 0,
+        action: () => void setExplorerCardsSuspended(suspended, false),
+      },
+    ];
+    items.push({
+      label: `${translate("Eliminar tarjeta")} (${cards.length})`,
+      icon: "delete",
+      danger: true,
+      action: () => void deleteFlashcardsFromExplorer(cards),
+    });
+    return items;
+  }
+
+  const card = cards[0];
+  const items: ExplorerMenuItem[] = [
+    { label: translate("Ver nota"), icon: "note", action: () => void loadPage(card.pageTitle) },
+    { label: translate("Ver flashcards en su nota"), icon: "focus", action: () => void openFlashcardBlock(card) },
+    {
+      label: card.cardType === "image-occlusion" ? translate("Editar oclusión") : translate("Editar tarjeta"),
+      icon: "edit",
+      action: () => openCardEditorFor(card),
+    },
+  ];
+  if (card.suspended) {
+    items.push({ label: translate("Reactivar"), icon: "reactivate", action: () => void setExplorerCardsSuspended([card], false) });
+  } else {
+    items.push({ label: translate("Suspender"), icon: "suspend", action: () => void setExplorerCardsSuspended([card], true) });
+  }
+  items.push({ label: translate("Eliminar tarjeta"), icon: "delete", danger: true, action: () => void deleteFlashcardsFromExplorer([card]) });
+  return items;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (explorerContextMenu && !explorerContextMenu.contains(event.target as Node)) {
+    hideExplorerContextMenu();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && explorerContextMenu) hideExplorerContextMenu();
+});
+
+/** Suspende o reactiva varias tarjetas agrupando el guardado por nota. */
+async function setExplorerCardsSuspended(cards: Flashcard[], suspended: boolean): Promise<void> {
+  const touched = new Map<string, PageData>();
+  const previousContent = new Map<BlockNode, string>();
+  const previousFrontmatter = new Map<string, string[] | undefined>();
+  for (const card of cards) {
+    const page = vault.getPages().find((candidate) => candidate.title === card.pageTitle);
+    if (!page) continue;
+    const location = findNodeLocation(page.blocks, card.blockId);
+    if (!location) continue;
+    const node = location.parentList[location.index];
+    if (!previousContent.has(node)) previousContent.set(node, node.content);
+    node.content = suspended ? markSuspendedBlock(node.content) : clearSuspendedBlock(node.content);
+    if (!suspended) {
+      if (!previousFrontmatter.has(page.id)) previousFrontmatter.set(page.id, page.frontmatter);
+      page.frontmatter = clearSuspendedFrontmatter(page.frontmatter);
+    }
+    touched.set(page.id, page);
+  }
+  if (touched.size === 0) return;
+  try {
+    for (const page of touched.values()) await vault.savePage(page, true);
+    flashcardLoader.invalidate();
+    invalidateChasquiIndex();
+    renderFlashcardExplorer();
+    void startFlashcardsSession();
+    showToast(
+      suspended
+        ? translate(cards.length > 1 ? "Tarjetas suspendidas." : "Tarjeta suspendida.")
+        : translate(cards.length > 1 ? "Tarjetas reactivadas." : "Tarjeta reactivada.")
+    );
+  } catch (error) {
+    previousContent.forEach((content, node) => {
+      node.content = content;
+    });
+    for (const page of touched.values()) {
+      if (previousFrontmatter.has(page.id)) {
+        page.frontmatter = previousFrontmatter.get(page.id);
+      }
+    }
+    console.error("No se pudo cambiar la suspensión de la tarjeta:", error);
+    showToast(translate("No se pudo cambiar la suspensión de la tarjeta."));
+    renderFlashcardExplorer();
+  }
+}
+
+/** Elimina una o varias tarjetas quitando sus marcadores, sin borrar el texto. */
+async function deleteFlashcardsFromExplorer(cards: Flashcard[]): Promise<void> {
+  const touched = new Map<string, PageData>();
+  for (const card of cards) {
+    const page = vault.getPages().find((candidate) => candidate.title === card.pageTitle);
+    if (!page) continue;
+    const location = findNodeLocation(page.blocks, card.blockId);
+    if (!location) continue;
+    const node = location.parentList[location.index];
+    const next = card.cardType === "image-occlusion" && card.imageOcclusion
+      ? removeImageOcclusionMarker(node.content, card.imageOcclusion)
+      : isFlashcardBlockContent(node.content)
+        ? removeFlashcardMarkers(node.content)
+        : node.content;
+    if (next === node.content) continue;
+    node.content = next;
+    touched.set(page.id, page);
+  }
+  if (touched.size === 0) {
+    showToast(translate("No se pudieron quitar los marcadores de la tarjeta."));
+    return;
+  }
+  try {
+    for (const page of touched.values()) await vault.savePage(page, true);
+    flashcardLoader.invalidate();
+    invalidateChasquiIndex();
+    runFlashcardScan({
+      onDone: () => {
+        if (currentView === "flashcards") renderFlashcardExplorer();
+      },
+    });
+    showToast(
+      translate(
+        cards.length > 1
+          ? "Tarjetas eliminadas; el contenido se conservó."
+          : "Tarjeta eliminada; el contenido se conservó."
+      )
+    );
+  } catch (error) {
+    console.error("No se pudo eliminar la tarjeta:", error);
+    showToast(translate("No se pudo guardar el cambio en el vault."));
+  }
+}
+
+/** Cabecera de la tabla: orden por clic y asas de ancho por columna. */
+function renderFlashcardExplorerHead(): void {
+  flashcardExplorerHead.replaceChildren();
+  for (const column of FLASHCARD_EXPLORER_COLUMNS) {
+    const cell = document.createElement("div");
+    cell.className = "flashcard-explorer-head-cell";
+    cell.dataset.col = column.id;
+    cell.setAttribute("role", "columnheader");
+    const active = flashcardExplorerSort.column === column.id;
+    cell.setAttribute(
+      "aria-sort",
+      active ? (flashcardExplorerSort.direction === "asc" ? "ascending" : "descending") : "none"
+    );
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "flashcard-explorer-sort-button";
+    button.dataset.direction = active ? flashcardExplorerSort.direction : "none";
+    button.textContent = translate(column.label);
+    button.addEventListener("click", () => {
+      flashcardExplorerSort = {
+        column: column.id,
+        direction:
+          flashcardExplorerSort.column === column.id && flashcardExplorerSort.direction === "asc"
+            ? "desc"
+            : "asc",
+      };
+      persistFlashcardExplorerSort();
+      renderFlashcardExplorerHead();
+      flashcardExplorerPage = 1;
+      flashcardExplorerVirtual.scrollToTop();
+      renderFlashcardExplorer();
+    });
+
+    const resizer = document.createElement("span");
+    resizer.className = "flashcard-explorer-col-resizer";
+    resizer.dataset.col = column.id;
+    resizer.setAttribute("role", "separator");
+    resizer.setAttribute("aria-orientation", "vertical");
+    resizer.tabIndex = 0;
+    resizer.setAttribute("aria-label", `${translate("Redimensionar columna")}: ${translate(column.label)}`);
+    resizer.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const delta = event.key === "ArrowRight" ? 10 : -10;
+      setFlashcardExplorerColumnWidth(column.id, flashcardExplorerColumnWidths[column.id] + delta, true);
+    });
+
+    cell.append(button, resizer);
+    flashcardExplorerHead.appendChild(cell);
+  }
+}
+
+flashcardExplorerHead.addEventListener("pointerdown", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.classList.contains("flashcard-explorer-col-resizer")) {
+    return;
+  }
+  const id = target.dataset.col as FlashcardExplorerColumnId | undefined;
+  if (!id) return;
+  event.preventDefault();
+  const startX = event.clientX;
+  const startWidth = flashcardExplorerColumnWidths[id];
+  target.setPointerCapture(event.pointerId);
+  target.classList.add("is-resizing");
+  document.body.classList.add("explorer-column-resizing");
+  const onMove = (moveEvent: PointerEvent): void => {
+    setFlashcardExplorerColumnWidth(id, startWidth + moveEvent.clientX - startX);
+  };
+  const finish = (): void => {
+    target.classList.remove("is-resizing");
+    document.body.classList.remove("explorer-column-resizing");
+    target.removeEventListener("pointermove", onMove);
+    target.removeEventListener("pointerup", finish);
+    target.removeEventListener("pointercancel", finish);
+    setFlashcardExplorerColumnWidth(id, flashcardExplorerColumnWidths[id], true);
+  };
+  target.addEventListener("pointermove", onMove);
+  target.addEventListener("pointerup", finish);
+  target.addEventListener("pointercancel", finish);
+});
+
+applyFlashcardExplorerColumnWidths();
+renderFlashcardExplorerHead();
 
 function flashcardSearchHaystack(card: Flashcard): string {
   if (card.searchText) return card.searchText;
@@ -16062,37 +16979,39 @@ function renderFlashcardExplorer(): void {
     ? flashcardsManager.getAllCards()
     : cached ?? (loading ? flashcardLoader.getCardsForDisplay() : []);
   const searchToken = normalizeDeckSearchText(flashcardExplorerSearchText);
-  const filtered = searchToken
+  const searched = searchToken
     ? sourceCards.filter((card) => flashcardSearchHaystack(card).includes(searchToken))
     : sourceCards;
+  const hasFilter = flashcardFilterActive();
+  const now = Date.now();
+  const filtered = hasFilter
+    ? searched.filter((card) => matchesFlashcardFilter(card, flashcardFilterTree, now))
+    : searched;
 
-  // Calcular la clave de orden una sola vez evita ~200.000 Date.parse por
-  // cada cambio de orden con 15.000 tarjetas.
-  const decorated = filtered.map((card) => ({
-    card,
-    time: flashcardExplorerSortTime(card),
-  }));
-  decorated.sort((left, right) => {
-    const byTime = left.time === right.time ? 0 : left.time < right.time ? -1 : 1;
-    return byTime || left.card.pageTitle.localeCompare(right.card.pageTitle);
-  });
+  // Un solo comparador por render: evita ~200.000 Date.parse por cambio de
+  // orden con 15.000 tarjetas.
+  const ordered = [...filtered].sort(compareFlashcardExplorerCards);
 
-  const total = decorated.length;
+  const total = ordered.length;
   const totalPages = Math.max(1, Math.ceil(total / FLASHCARD_EXPLORER_PAGE_SIZE));
   if (flashcardExplorerPage > totalPages) flashcardExplorerPage = totalPages;
   if (flashcardExplorerPage < 1) flashcardExplorerPage = 1;
   const start = (flashcardExplorerPage - 1) * FLASHCARD_EXPLORER_PAGE_SIZE;
-  const pageCards = decorated
-    .slice(start, start + FLASHCARD_EXPLORER_PAGE_SIZE)
-    .map((entry) => entry.card);
+  const pageCards = ordered.slice(start, start + FLASHCARD_EXPLORER_PAGE_SIZE);
+  explorerCardsById = new Map(ordered.map((card) => [card.id, card]));
+  explorerVisibleCardIds = pageCards.map((card) => card.id);
+  const availableIds = new Set(explorerCardsById.keys());
+  [...explorerSelectedCardIds].forEach((id) => {
+    if (!availableIds.has(id)) explorerSelectedCardIds.delete(id);
+  });
 
   const progress = loading ? flashcardLoader.getProgress() : null;
   const progressLabel = progress
     ? ` · ${Math.round((progress.scannedPages / Math.max(1, progress.totalPages)) * 100)}%`
     : "";
-  if (total === 0 && (loading || willStartScan) && !searchToken) {
+  if (total === 0 && (loading || willStartScan) && !searchToken && !hasFilter) {
     flashcardExplorerCount.innerText = "Preparando tarjetas…";
-  } else if (searchToken) {
+  } else if (searchToken || hasFilter) {
     flashcardExplorerCount.innerText =
       `${total} de ${sourceCards.length} ${sourceCards.length === 1 ? "tarjeta" : "tarjetas"}${progressLabel}`;
   } else {
@@ -16102,11 +17021,14 @@ function renderFlashcardExplorer(): void {
 
   const emptyText = (loading || willStartScan) && total === 0
     ? "Preparando tarjetas…"
-    : searchToken
-      ? "No hay tarjetas que coincidan con la búsqueda."
-      : "No se encontraron tarjetas en las notas del vault.";
+    : hasFilter
+      ? "No hay tarjetas que coincidan con los filtros."
+      : searchToken
+        ? "No hay tarjetas que coincidan con la búsqueda."
+        : "No se encontraron tarjetas en las notas del vault.";
   flashcardExplorerVirtual.setEmptyText(emptyText);
   flashcardExplorerVirtual.setItems(pageCards);
+  flashcardExplorerScrollbar.update();
 
   if (totalPages > 1) {
     flashcardExplorerPagination.hidden = false;
@@ -16259,6 +17181,16 @@ function updateFlashcardUI() {
       : "BÁSICA";
   cardSourceEl.textContent = card.pageTitle;
   cardFsrsBadge.innerText = `S: ${card.fsrs.stability}d • D: ${card.fsrs.difficulty} • Reps: ${card.fsrs.reps}`;
+  if (cardLeechPill) {
+    cardLeechPill.hidden = !card.leeched;
+    cardLeechPill.textContent = translate("Sanguijuela");
+    cardLeechPill.title = translate("Tarjeta marcada como sanguijuela; reactívala para quitar la marca");
+  }
+  if (cardSuspendedPill) {
+    cardSuspendedPill.hidden = !card.suspended;
+    cardSuspendedPill.textContent = translate("Suspendida");
+    cardSuspendedPill.title = translate("Tarjeta suspendida: no entra en la cola hasta reactivarla");
+  }
   if (btnEditFlashcard) {
     const label = card.cardType === "image-occlusion" ? "Editar oclusión" : "Editar tarjeta";
     btnEditFlashcard.hidden = false;
@@ -16530,12 +17462,15 @@ function applyFSRSRating(
             !isLeechPage(page)
           ) {
             page.frontmatter = markLeechFrontmatter(page.frontmatter);
+            if (deckLeechAction(activeFlashcardDeck()) === "suspend") {
+              page.frontmatter = markSuspendedFrontmatter(page.frontmatter);
+            }
             try {
               await vault.savePage(page, true);
               flashcardLoader.invalidate();
               showToast(
                 translate(
-                  "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true y sale de la cola; quita esa propiedad para reactivarla."
+                  "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true; puedes reactivarla desde el explorador."
                 )
               );
             } catch (leechError: unknown) {
@@ -16990,14 +17925,6 @@ async function applyGraphPages(): Promise<void> {
   }
 }
 
-/**
- * Abre el grafo de la nota actual apilado sobre las referencias en la sidebar
- * derecha, sin abandonar la vista de edición.
- */
-function openGraphNeighborhood(): void {
-  showReferenceGraph();
-}
-
 function clearGraphNeighborhood(): void {
   graphNeighborhoodOrigin = null;
   if (currentView === "graph") {
@@ -17033,7 +17960,6 @@ function renderGraphView() {
   syncGraphSettingsUiIfPanelOpen();
 }
 
-btnGraphNeighborhood?.addEventListener("click", openGraphNeighborhood);
 btnGraphShowAll?.addEventListener("click", clearGraphNeighborhood);
 
 
@@ -17050,12 +17976,14 @@ const SIDEBAR_PAGE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 /** Máximo de notas en Recientes: las 20 aperturas más recientes. */
 const RECENT_PAGES_LIMIT = 20;
 const SIDEBAR_PANEL_STORAGE_KEY = "sinnotas-sidebar-panel";
-type SidebarPanel = "recent" | "pinned";
+type SidebarPanel = "recent" | "pinned" | "search";
 const storedSidebarPanel = localStorage.getItem(SIDEBAR_PANEL_STORAGE_KEY);
 let sidebarPanel: SidebarPanel =
   storedSidebarPanel === "pinned" || storedSidebarPanel === "index"
     ? "pinned"
-    : "recent";
+    : storedSidebarPanel === "search"
+      ? "search"
+      : "recent";
 
 /**
  * Rutas de las últimas notas abiertas (la más reciente primero). Se guardar
@@ -17154,12 +18082,28 @@ function buildSidebarItem(page: PageData): HTMLElement {
 
 function renderSidebar() {
   const scrollTop = sidebarPagesList.scrollTop;
-  sidebarPagesList.innerHTML = "";
   activeVaultName.innerText = vault.getActiveVaultName();
-  sidebarRecentTab.classList.toggle("active", sidebarPanel === "recent");
-  sidebarRecentTab.setAttribute("aria-pressed", String(sidebarPanel === "recent"));
-  sidebarPinnedTab.classList.toggle("active", sidebarPanel === "pinned");
-  sidebarPinnedTab.setAttribute("aria-pressed", String(sidebarPanel === "pinned"));
+  const tabs: Array<[HTMLButtonElement, SidebarPanel]> = [
+    [sidebarRecentTab, "recent"],
+    [sidebarPinnedTab, "pinned"],
+    [sidebarSearchTab, "search"],
+  ];
+  for (const [tab, panel] of tabs) {
+    tab.classList.toggle("active", sidebarPanel === panel);
+    tab.setAttribute("aria-pressed", String(sidebarPanel === panel));
+  }
+  const isSearch = sidebarPanel === "search";
+  const panelLabel = document.getElementById("sidebar-panel-label");
+  if (panelLabel) {
+    panelLabel.textContent = translate(
+      sidebarPanel === "search" ? "Buscar" : sidebarPanel === "pinned" ? "Fijadas" : "Recientes"
+    );
+  }
+  sidebarSearchPanel.hidden = !isSearch;
+  sidebarPagesList.hidden = isSearch;
+  if (isSearch) return;
+
+  sidebarPagesList.innerHTML = "";
   const { pinned, recent } = selectSidebarPages(vault.getPages(), recentPagePaths);
   const visiblePages = sidebarPanel === "pinned" ? pinned : recent;
 
@@ -17187,8 +18131,37 @@ function setSidebarPanel(panel: SidebarPanel): void {
   renderSidebar();
 }
 
+/** Cambia al panel de búsqueda y deja el foco (y los resultados) listos. */
+function focusSidebarSearch(): void {
+  sidebarSearchInput.focus();
+  sidebarSearchInput.select();
+  updateOmnibarDropdown();
+}
+
 sidebarRecentTab.addEventListener("click", () => setSidebarPanel("recent"));
 sidebarPinnedTab.addEventListener("click", () => setSidebarPanel("pinned"));
+sidebarSearchTab.addEventListener("click", (event) => {
+  // Sin esto, el click llegaría al listener global con el desplegable recién
+  // abierto y lo cerraría (el botón queda fuera del input y del desplegable).
+  event.stopPropagation();
+  setSidebarPanel("search");
+  focusSidebarSearch();
+});
+
+/* Carrusel compacto de paneles: flechas que recorren Recientes → Fijadas →
+   Buscar. Las pestañas conservan sus ids y estado activo. */
+const SIDEBAR_PANEL_ORDER: SidebarPanel[] = ["recent", "pinned", "search"];
+function cycleSidebarPanel(delta: number): void {
+  const index = SIDEBAR_PANEL_ORDER.indexOf(sidebarPanel);
+  const next =
+    SIDEBAR_PANEL_ORDER[
+      (index + delta + SIDEBAR_PANEL_ORDER.length) % SIDEBAR_PANEL_ORDER.length
+    ];
+  setSidebarPanel(next);
+  if (next === "search") focusSidebarSearch();
+}
+document.getElementById("sidebar-panel-prev")?.addEventListener("click", () => cycleSidebarPanel(-1));
+document.getElementById("sidebar-panel-next")?.addEventListener("click", () => cycleSidebarPanel(1));
 
 /* ==================== VAULT MANAGER ==================== */
 function vaultPathKey(rootPath: string): string {
@@ -17466,6 +18439,69 @@ let searchResultsPendingClear = false;
 const TITLE_RESULTS_CHUNK = 10;
 let titleMatches: PageData[] = [];
 let titleMatchesShown = 0;
+/** Índice incremental de etiquetas: red de seguridad en web y bóvedas SAF;
+ *  en las bóvedas locales de Tauri las sirve Rust desde la caché de metadatos. */
+const tagSearchIndex = new TagSearchIndex();
+
+/** Iconos del omnibar, con el mismo trazo que el resto de la interfaz. */
+const OMNIBAR_ICONS = {
+  note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h8"></path></svg>',
+  journal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 9h18"></path><path d="M8 13h3M8 17h6"></path></svg>',
+  content: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>',
+  create: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>',
+} as const;
+
+type OmnibarSectionKind = "titles" | "tags" | "content";
+const OMNIBAR_SECTIONS: OmnibarSectionKind[] = ["titles", "tags", "content"];
+
+/**
+ * Devuelve (creándola si hace falta) la sección del desplegable y mantiene el
+ * orden canónico títulos → etiquetas → contenido, aunque las últimas lleguen
+ * después por el debounce. La cabecera es pegajosa al hacer scroll.
+ */
+function ensureOmnibarSection(
+  kind: OmnibarSectionKind,
+  label: string,
+  count: number
+): HTMLElement {
+  let section = searchResultsDropdown.querySelector<HTMLElement>(
+    `[data-omnibar-section="${kind}"]`
+  );
+  if (!section) {
+    section = document.createElement("section");
+    section.className = "search-dropdown-section";
+    section.dataset.omnibarSection = kind;
+    const nextKind = OMNIBAR_SECTIONS.slice(OMNIBAR_SECTIONS.indexOf(kind) + 1).find(
+      (candidate) =>
+        searchResultsDropdown.querySelector(`[data-omnibar-section="${candidate}"]`) !== null
+    );
+    const next = nextKind
+      ? searchResultsDropdown.querySelector(`[data-omnibar-section="${nextKind}"]`)
+      : null;
+    if (next) searchResultsDropdown.insertBefore(section, next);
+    else searchResultsDropdown.appendChild(section);
+    const header = document.createElement("div");
+    header.className = "search-dropdown-section-title";
+    section.appendChild(header);
+  }
+  const header = section.querySelector<HTMLElement>(".search-dropdown-section-title")!;
+  header.replaceChildren();
+  const name = document.createElement("span");
+  name.textContent = label;
+  const badge = document.createElement("span");
+  badge.className = "search-dropdown-section-count";
+  badge.textContent = String(count);
+  header.append(name, badge);
+  return section;
+}
+
+/** Icono de fila con el mismo tamaño que el árbol de páginas. */
+function omnibarIcon(name: keyof typeof OMNIBAR_ICONS): HTMLElement {
+  const icon = document.createElement("span");
+  icon.className = "search-dropdown-item-icon";
+  icon.innerHTML = OMNIBAR_ICONS[name];
+  return icon;
+}
 
 function openSearchResults(): void {
   if (searchResultsCloseTimer !== null) {
@@ -17513,8 +18549,15 @@ function closeSearchResults(clear = false): void {
   searchResultsCloseTimer = window.setTimeout(finish, delay);
 }
 
+/** Limpia el buscador y devuelve la pista del panel de búsqueda. */
+function clearSidebarSearchInput(): void {
+  sidebarSearchInput.value = "";
+  sidebarSearchHint.hidden = false;
+}
+
 function updateOmnibarDropdown() {
   const query = sidebarSearchInput.value.trim();
+  sidebarSearchHint.hidden = query.length > 0;
 
   if (!query) {
     closeSearchResults(true);
@@ -17537,17 +18580,15 @@ function updateOmnibarDropdown() {
     const createItem = document.createElement("div");
     createItem.className = "search-dropdown-item create-new";
     const createLabel = document.createElement("span");
-    createLabel.append(document.createTextNode("✨ Crear nota "));
+    createLabel.className = "search-dropdown-create-label";
+    createLabel.append(document.createTextNode(`${translate("Crear nota")} `));
     const createTitle = document.createElement("strong");
     createTitle.textContent = `"${query}"`;
     createLabel.appendChild(createTitle);
-    const createBadge = document.createElement("span");
-    createBadge.className = "badge-tag";
-    createBadge.textContent = "Nueva";
-    createItem.append(createLabel, createBadge);
+    createItem.append(omnibarIcon("create"), createLabel);
     createItem.addEventListener("click", () => {
       const newPage = vault.createPage(query);
-      sidebarSearchInput.value = "";
+      clearSidebarSearchInput();
       closeSearchResults(true);
       showToast(`Nota "${query}" creada`);
       loadPage(newPage.title);
@@ -17574,39 +18615,45 @@ function appendTitleMatchChunk(reset: PageData[] | null = null): void {
     titleMatches = reset;
     titleMatchesShown = 0;
   }
-  const contentHeader = searchResultsDropdown.querySelector(".search-dropdown-content-title");
+  if (titleMatches.length === 0) {
+    searchResultsDropdown.querySelector('[data-omnibar-section="titles"]')?.remove();
+    return;
+  }
+  const section = ensureOmnibarSection("titles", translate("Notas"), titleMatches.length);
+  section.querySelector(".search-dropdown-more-titles")?.remove();
   const end = Math.min(titleMatchesShown + TITLE_RESULTS_CHUNK, titleMatches.length);
 
   for (let i = titleMatchesShown; i < end; i++) {
     const m = titleMatches[i];
     const item = document.createElement("div");
-    item.className = "search-dropdown-item";
+    item.className = "search-dropdown-item search-dropdown-note";
     const pageLabel = pageDisplayTitle(m);
-    const pageIcon = m.isJournal
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 9h18"></path><path d="M8 13h3M8 17h6"></path></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h8"></path></svg>';
     const result = document.createElement("span");
     result.className = "search-dropdown-page";
-    const icon = document.createElement("span");
-    icon.className = "vault-tree-page-icon";
-    icon.innerHTML = pageIcon;
     const label = document.createElement("span");
     label.className = "vault-tree-page-label";
     label.title = pageLabel;
     label.textContent = pageLabel;
-    result.append(icon, label);
+    result.append(omnibarIcon(m.isJournal ? "journal" : "note"), label);
     item.appendChild(result);
+    // Espacio horizontal útil: la carpeta desambigua notas con el mismo título.
+    const directory = m.path.split("/").slice(0, -1).join("/");
+    if (directory) {
+      const meta = document.createElement("span");
+      meta.className = "search-dropdown-item-meta";
+      meta.title = directory;
+      meta.textContent = directory;
+      item.appendChild(meta);
+    }
     item.addEventListener("click", () => {
-      sidebarSearchInput.value = "";
+      clearSidebarSearchInput();
       closeSearchResults(true);
       loadPage(m.title);
     });
-    if (contentHeader) searchResultsDropdown.insertBefore(item, contentHeader);
-    else searchResultsDropdown.appendChild(item);
+    section.appendChild(item);
   }
   titleMatchesShown = end;
 
-  searchResultsDropdown.querySelector(".search-dropdown-more-titles")?.remove();
   if (titleMatchesShown < titleMatches.length) {
     const more = document.createElement("button");
     more.type = "button";
@@ -17618,8 +18665,7 @@ function appendTitleMatchChunk(reset: PageData[] | null = null): void {
       sidebarSearchInput.focus();
       highlightDropdownItem(selectedDropdownIndex);
     });
-    if (contentHeader) searchResultsDropdown.insertBefore(more, contentHeader);
-    else searchResultsDropdown.appendChild(more);
+    section.appendChild(more);
   }
 }
 
@@ -17661,17 +18707,21 @@ function scheduleContentSearch(query: string): void {
  * plegado con mantenimiento O(delta)); el hit trae la página en variante
  * metadata, pero el bloque ganador va COMPLETO, suficiente para pintar el
  * fragmento sin rehidratar nada. Con backend sin caché activa (p. ej. bóveda
- * SAF) o en web, escala al índice del front (criterios idénticos).
+ * SAF) o en web, escala al índice del front (criterios idénticos). Las
+ * etiquetas siguen la misma regla: `search_tags` en Rust o el índice del front.
  */
 async function runContentSearch(query: string): Promise<void> {
   const run = ++contentSearchRun;
   let hits: ContentHit[] | null = null;
+  let tags: TagMatch[] | null = null;
   if (isTauri()) {
-    try {
-      hits = await invoke<ContentHit[]>("search_content", { query, limit: 25 });
-    } catch (error) {
-      console.debug("search_content no disponible; índice del front:", error);
-    }
+    const [hitsResult, tagsResult] = await Promise.allSettled([
+      invoke<ContentHit[]>("search_content", { query, limit: 25 }),
+      invoke<TagMatch[]>("search_tags", { query, limit: TAG_RESULTS_LIMIT }),
+    ]);
+    if (hitsResult.status === "fulfilled") hits = hitsResult.value;
+    else console.debug("search_content no disponible; índice del front:", hitsResult.reason);
+    if (tagsResult.status === "fulfilled") tags = tagsResult.value;
   }
   if (!hits) {
     // Antes de cada búsqueda se refresca el índice con las versiones por nota
@@ -17679,10 +18729,49 @@ async function runContentSearch(query: string): Promise<void> {
     contentSearchIndex.update(vault.getPages(), vault.getVersionView());
     hits = contentSearchIndex.search(query);
   }
+  if (!tags) {
+    tagSearchIndex.update(vault.getPages(), vault.getVersionView());
+    tags = tagSearchIndex.search(query, TAG_RESULTS_LIMIT);
+  }
   // El backend puede responder tarde (siempre async ahora): si mientras
   // tanto se lanzó otra búsqueda, esta respuesta ya está obsoleta.
   if (run !== contentSearchRun) return;
+  renderTagMatches(query, tags);
   renderContentResults(query, hits);
+}
+
+/**
+ * Añade la sección "Etiquetas (N)": una fila por etiqueta con el número de
+ * notas que la usan. Al tocarla se escribe `#etiqueta` en el buscador y la
+ * búsqueda incremental sigue como siempre (sin filtros ocultos).
+ */
+function renderTagMatches(query: string, tags: TagMatch[]): void {
+  if (tags.length === 0) return;
+  if (sidebarSearchInput.value.trim() !== query) return;
+  if (searchResultsCloseTimer !== null) return;
+  if (!searchResultsDropdown.classList.contains("visible")) return;
+
+  const section = ensureOmnibarSection("tags", translate("Etiquetas"), tags.length);
+  for (const match of tags) {
+    const item = document.createElement("div");
+    item.className = "search-dropdown-item search-dropdown-tag";
+    const chip = document.createElement("span");
+    chip.className = "search-dropdown-tag-chip";
+    chip.textContent = `#${match.tag}`;
+    const meta = document.createElement("span");
+    meta.className = "search-dropdown-item-meta";
+    meta.textContent = `${match.count} ${translate(match.count === 1 ? "nota" : "notas")}`;
+    item.append(chip, meta);
+    item.addEventListener("click", (event) => {
+      // La fila se reemplaza al re-buscar: sin esto el click llegaría al
+      // listener global con un nodo ya desmontado y cerraría el desplegable.
+      event.stopPropagation();
+      sidebarSearchInput.value = `#${match.tag} `;
+      sidebarSearchInput.focus();
+      sidebarSearchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    section.appendChild(item);
+  }
 }
 
 /**
@@ -17702,10 +18791,7 @@ function renderContentResults(query: string, hits: ContentHit[]): void {
   contentHitsShown = 0;
   contentHitsQuery = query;
 
-  const header = document.createElement("div");
-  header.className = "sidebar-section-title search-dropdown-content-title";
-  header.textContent = `${translate("En el contenido")} (${hits.length})`;
-  searchResultsDropdown.appendChild(header);
+  ensureOmnibarSection("content", translate("En el contenido"), hits.length);
 
   appendContentHitChunk();
 
@@ -17720,7 +18806,11 @@ function renderContentResults(query: string, hits: ContentHit[]): void {
  * montan más de `CONTENT_RESULTS_CHUNK` nuevos nodos por interacción.
  */
 function appendContentHitChunk(): void {
-  searchResultsDropdown.querySelector(".search-dropdown-more-results")?.remove();
+  const section = searchResultsDropdown.querySelector<HTMLElement>(
+    '[data-omnibar-section="content"]'
+  );
+  if (!section) return;
+  section.querySelector(".search-dropdown-more-results")?.remove();
 
   const end = Math.min(contentHitsShown + CONTENT_RESULTS_CHUNK, contentHits.length);
   for (let i = contentHitsShown; i < end; i++) {
@@ -17728,8 +18818,18 @@ function appendContentHitChunk(): void {
     const item = document.createElement("div");
     item.className = "search-dropdown-item search-dropdown-content";
 
+    const head = document.createElement("div");
+    head.className = "search-dropdown-content-head";
     const title = document.createElement("strong");
     title.textContent = hit.page.title.replace(/^(?:diario|journal)\s+/i, "");
+    head.append(omnibarIcon("content"), title);
+    if (hit.count > 1) {
+      const count = document.createElement("span");
+      count.className = "search-dropdown-content-count";
+      count.textContent = String(hit.count);
+      count.title = `${hit.count} ${translate("coincidencias")}`;
+      head.appendChild(count);
+    }
 
     // Se renderiza el bloque COMPLETO y se recorta ya en el DOM: recortar el
     // Markdown antes de renderizar dejaba `**` sin cerrar y negritas cruzadas.
@@ -17748,9 +18848,9 @@ function appendContentHitChunk(): void {
       toggleFullContentBlock(item, hit, expand);
     });
 
-    item.append(title, excerpt, expand);
+    item.append(head, excerpt, expand);
     item.addEventListener("click", () => openContentHit(hit, contentHitsQuery));
-    searchResultsDropdown.appendChild(item);
+    section.appendChild(item);
   }
   contentHitsShown = end;
 
@@ -17766,7 +18866,7 @@ function appendContentHitChunk(): void {
       sidebarSearchInput.focus();
       highlightDropdownItem(selectedDropdownIndex);
     });
-    searchResultsDropdown.appendChild(more);
+    section.appendChild(more);
   }
 
   // El botón «Ver bloque completo» solo aparece si el fragmento se recortó.
@@ -17811,7 +18911,7 @@ function refineContentSnippets(): void {
  * ya esté pintado cuando se busque el `.block-item`.
  */
 function openContentHit(hit: ContentHit, query = ""): void {
-  sidebarSearchInput.value = "";
+  clearSidebarSearchInput();
   closeSearchResults(true);
   // FASE 4-B: el hit del backend trae la página en variante metadata y con
   // ruta ABSOLUTA de Rust (`to_page_data_metadata`); `PageData.path` del
@@ -17927,11 +19027,15 @@ let noteFindQuery = "";
 let noteFindDebounce: number | null = null;
 let noteFindPreviousFocus: HTMLElement | null = null;
 let noteFindUsedNativeSelection = false;
+const noteFindOptions = { caseSensitive: false, wholeWord: false };
 
 function updateNoteFindCount(): void {
   if (!noteFindCount) return;
   noteFindCount.textContent =
     noteFindMatches.length === 0 ? "0/0" : `${noteFindIndex + 1}/${noteFindMatches.length}`;
+  const hasMatches = noteFindMatches.length > 0;
+  if (btnNoteFindReplace) btnNoteFindReplace.disabled = !hasMatches;
+  if (btnNoteFindReplaceAll) btnNoteFindReplaceAll.disabled = !hasMatches;
 }
 
 /** Borra el resaltado nativo o de la Highlight API sin tocar el contenido. */
@@ -17973,7 +19077,7 @@ function runNoteFind(resetIndex = true): void {
   if (!noteFindBar || noteFindBar.hidden || !noteFindInput) return;
   noteFindQuery = noteFindInput.value;
   noteFindMatches = noteFindQuery
-    ? findMatchesInBlocks(currentPage.blocks, noteFindQuery)
+    ? findMatchesInBlocks(currentPage.blocks, noteFindQuery, noteFindOptions)
     : [];
   clearNoteFindHighlight();
 
@@ -18039,6 +19143,59 @@ function moveNoteFind(delta: number): void {
   const next =
     (noteFindIndex + delta + noteFindMatches.length) % noteFindMatches.length;
   showNoteFindMatch(next);
+}
+
+/**
+ * Reemplaza la coincidencia actual (o todas) dentro del texto visible de los
+ * bloques. Las propiedades `clave::` se conservan tal cual.
+ */
+function replaceNoteFind(all: boolean): void {
+  if (!noteFindBar || noteFindBar.hidden || !noteFindReplaceInput) return;
+  if (noteFindMatches.length === 0) return;
+  const replacement = noteFindReplaceInput.value;
+  const targets = all
+    ? [...noteFindMatches]
+    : noteFindMatches[noteFindIndex]
+      ? [noteFindMatches[noteFindIndex]]
+      : [];
+  if (targets.length === 0) return;
+
+  const byBlock = new Map<string, NoteMatch[]>();
+  for (const match of targets) {
+    const list = byBlock.get(match.blockId) ?? [];
+    list.push(match);
+    byBlock.set(match.blockId, list);
+  }
+
+  let replaced = 0;
+  for (const [blockId, list] of byBlock) {
+    const location = findNodeLocation(currentPage.blocks, blockId);
+    if (!location) continue;
+    const node = location.parentList[location.index];
+    const { text, properties } = splitBlockProperties(node.content);
+    let next = text;
+    // De atrás hacia delante: los offsets anteriores no se desplazan.
+    for (const match of [...list].sort((left, right) => right.start - left.start)) {
+      if (match.end > next.length) continue;
+      next = `${next.slice(0, match.start)}${replacement}${next.slice(match.end)}`;
+      replaced += 1;
+    }
+    node.content = properties.length > 0 ? `${next}\n${properties.join("\n")}` : next;
+  }
+  if (replaced === 0) return;
+
+  void vault
+    .savePage(currentPage)
+    .then(() => {
+      renderBlocksTree();
+      // En «reemplazar uno» el índice se conserva y salta a la siguiente.
+      runNoteFind(all);
+      showToast(`${translate("Reemplazos aplicados:")} ${replaced}`);
+    })
+    .catch((error: unknown) => {
+      console.error("No se pudieron reemplazar las coincidencias:", error);
+      showToast(translate("No se pudieron reemplazar las coincidencias."));
+    });
 }
 
 /** La búsqueda interna solo tiene sentido si el panel del editor está visible. */
@@ -18142,8 +19299,36 @@ btnNoteFindNext?.addEventListener("click", () => moveNoteFind(1));
 btnNoteFindClose?.addEventListener("click", () => closeNoteFind());
 btnNoteFindOpen?.addEventListener("click", () => openNoteFind());
 
+const toggleNoteFindOption = (
+  button: HTMLButtonElement | null,
+  key: "caseSensitive" | "wholeWord"
+): void => {
+  if (!button) return;
+  const pressed = button.getAttribute("aria-pressed") === "true";
+  button.setAttribute("aria-pressed", String(!pressed));
+  noteFindOptions[key] = !pressed;
+  runNoteFind(true);
+};
+btnNoteFindReplace?.addEventListener("click", () => replaceNoteFind(false));
+btnNoteFindReplaceAll?.addEventListener("click", () => replaceNoteFind(true));
+btnNoteFindCase?.addEventListener("click", () => toggleNoteFindOption(btnNoteFindCase, "caseSensitive"));
+btnNoteFindWord?.addEventListener("click", () => toggleNoteFindOption(btnNoteFindWord, "wholeWord"));
+noteFindReplaceInput?.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    event.stopPropagation();
+    replaceNoteFind(false);
+  } else if (matchesShortcut(event, "escape")) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeNoteFind();
+  }
+});
+
 
 /* ==================== VISTA DIVIDIDA: PANEL DE REFERENCIA (T7, fase 1) ==================== */
+/** Punto de corte del panel apilado; debe coincidir con el CSS. */
+const REFERENCE_STACK_BREAKPOINT = 960;
 const SPLIT_VIEW_FLAG_KEY = "sinnotas-split-view";
 const SPLIT_REFERENCE_KEY = "sinnotas-split-reference-page";
 const SPLIT_REFERENCE_LIST_KEY = "sinnotas-split-reference-pages";
@@ -18190,8 +19375,102 @@ function readReferenceNoteTitles(): string[] {
 }
 
 let referenceNoteTitles: string[] = readReferenceNoteTitles();
-/** Ranuras 1/2 que el usuario ha pedido ver sin truncar. */
-let expandedReferenceSlots = new Set<number>();
+
+/* Ancho ajustable del panel de referencias, igual que la sidebar izquierda. */
+const referencePaneResizer = document.getElementById(
+  "reference-pane-resizer"
+) as HTMLElement | null;
+const REFERENCE_PANE_MIN_WIDTH = 280;
+const REFERENCE_PANE_MAX_WIDTH = 720;
+let referenceResizeActive = false;
+let referenceResizeStartX = 0;
+let referenceResizeStartWidth = 0;
+let referencePaneWidth = 0;
+
+/** Cancela la selección o el arrastre nativo mientras se redimensiona. */
+function blockNativeSelection(event: Event): void {
+  event.preventDefault();
+}
+
+function setReferencePaneWidth(width: number, persist = false): void {
+  if (!referencePane || !referencePaneResizer) return;
+  const maximum = Math.min(
+    REFERENCE_PANE_MAX_WIDTH,
+    Math.max(REFERENCE_PANE_MIN_WIDTH, window.innerWidth * 0.6)
+  );
+  const bounded = Math.round(Math.min(maximum, Math.max(REFERENCE_PANE_MIN_WIDTH, width)));
+  referencePaneWidth = bounded;
+  // Variable CSS (no flex-basis inline): en modo apilado el ancho no aplica y
+  // la regla de la media query puede ignorarlo sin pelearse con un inline.
+  // Va en la raíz para que la navegación flotante de la nota también la lea.
+  document.documentElement.style.setProperty("--reference-pane-width", `${bounded}px`);
+  referencePaneResizer.setAttribute("aria-valuenow", String(bounded));
+  referencePaneResizer.setAttribute("aria-valuemax", String(maximum));
+  if (persist) {
+    localStorage.setItem("sinnotas-reference-pane-width", String(bounded));
+  }
+}
+
+const storedReferencePaneWidth = Number(
+  localStorage.getItem("sinnotas-reference-pane-width")
+);
+if (Number.isFinite(storedReferencePaneWidth) && storedReferencePaneWidth > 0) {
+  setReferencePaneWidth(storedReferencePaneWidth);
+}
+
+referencePaneResizer?.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !referencePane) return;
+  if (window.matchMedia(`(max-width: ${REFERENCE_STACK_BREAKPOINT}px)`).matches) return;
+  event.preventDefault();
+  referenceResizeActive = true;
+  referenceResizeStartX = event.clientX;
+  referenceResizeStartWidth = referencePane.getBoundingClientRect().width;
+  document.body.classList.add("reference-resizing");
+  // El editor vecino es contenteditable y `user-select:none` no siempre basta:
+  // bloquear selectstart/dragstart evita el cuadro de selección al arrastrar.
+  document.addEventListener("selectstart", blockNativeSelection, true);
+  document.addEventListener("dragstart", blockNativeSelection, true);
+  window.getSelection()?.removeAllRanges();
+  referencePaneResizer.setPointerCapture(event.pointerId);
+});
+
+referencePaneResizer?.addEventListener("pointermove", (event) => {
+  if (!referenceResizeActive) return;
+  // El panel está a la derecha: arrastrar hacia la izquierda lo ensancha.
+  setReferencePaneWidth(
+    referenceResizeStartWidth - (event.clientX - referenceResizeStartX)
+  );
+});
+
+function finishReferenceResize(event: PointerEvent): void {
+  if (!referenceResizeActive) return;
+  referenceResizeActive = false;
+  document.body.classList.remove("reference-resizing");
+  document.removeEventListener("selectstart", blockNativeSelection, true);
+  document.removeEventListener("dragstart", blockNativeSelection, true);
+  if (referencePaneWidth > 0) setReferencePaneWidth(referencePaneWidth, true);
+  if (referencePaneResizer?.hasPointerCapture(event.pointerId)) {
+    referencePaneResizer.releasePointerCapture(event.pointerId);
+  }
+}
+
+referencePaneResizer?.addEventListener("pointerup", finishReferenceResize);
+referencePaneResizer?.addEventListener("pointercancel", finishReferenceResize);
+referencePaneResizer?.addEventListener("keydown", (event) => {
+  if (!referencePane) return;
+  const current = referencePane.getBoundingClientRect().width;
+  const step = event.shiftKey ? 40 : 10;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    setReferencePaneWidth(current + (event.key === "ArrowLeft" ? step : -step), true);
+  } else if (event.key === "Home" || event.key === "End") {
+    event.preventDefault();
+    setReferencePaneWidth(
+      event.key === "Home" ? REFERENCE_PANE_MIN_WIDTH : REFERENCE_PANE_MAX_WIDTH,
+      true
+    );
+  }
+});
 
 function persistReferenceNoteTitles(): void {
   const titles = referenceNoteTitles
@@ -18206,8 +19485,13 @@ function persistReferenceNoteTitles(): void {
   }
 }
 
-/** Pinta una nota como texto enriquecido de solo lectura, sin contenteditable. */
-function renderReferenceBlocks(nodes: BlockNode[], container: HTMLElement, depth = 0): void {
+/** Pinta una nota como texto enriquecido; doble clic (o Enter) edita el bloque. */
+function renderReferenceBlocks(
+  nodes: BlockNode[],
+  container: HTMLElement,
+  page: PageData,
+  depth = 0
+): void {
   nodes.forEach((node) => {
     const wrapper = document.createElement("div");
     wrapper.className = "reference-block";
@@ -18219,24 +19503,167 @@ function renderReferenceBlocks(nodes: BlockNode[], container: HTMLElement, depth
       image.textContent = `🖼 ${node.imageAlt?.trim() || "Imagen"}`;
       wrapper.appendChild(image);
     } else {
-      const text = stripSystemProperties(node.content).trim();
-      if (text) {
-        const content = document.createElement("div");
-        content.className = "reference-block-content markdown-rendered";
-        content.innerHTML = sanitizeHtml(renderMarkdownToHtml(text));
-        wrapper.appendChild(content);
-      }
+      const content = document.createElement("div");
+      content.className = "reference-block-content markdown-rendered";
+      content.dataset.blockId = node.id;
+      content.dataset.placeholder = translate("Escribe algo...");
+      paintReferenceBlock(content, node);
+      content.tabIndex = 0;
+      content.setAttribute("role", "button");
+      content.setAttribute("aria-label", translate("Editar bloque de referencia"));
+      content.title = translate("Doble clic para editar");
+      content.addEventListener("click", () => mountReferenceBlockEditor(content, node, page));
+      content.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== "F2") return;
+        if (content.dataset.editing === "true") return;
+        event.preventDefault();
+        mountReferenceBlockEditor(content, node, page);
+      });
+      wrapper.appendChild(content);
     }
 
     if (node.children.length > 0) {
       const children = document.createElement("div");
       children.className = "reference-children";
-      renderReferenceBlocks(node.children, children, depth + 1);
+      renderReferenceBlocks(node.children, children, page, depth + 1);
       if (children.childElementCount > 0) wrapper.appendChild(children);
     }
 
     if (wrapper.childElementCount > 0) container.appendChild(wrapper);
   });
+}
+
+/** Cursor pendiente tras una operación estructural en una referencia. */
+let referenceCursor: { pageId: string; blockId: string; offset: number } | null = null;
+
+/** Elemento editable de un bloque de referencia (por id estable). */
+function referenceBlockElement(blockId: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    `.reference-block-content[data-block-id="${CSS.escape(blockId)}"]`
+  );
+}
+
+/** Vista formateada y saneada del bloque (fuera de edición). */
+function paintReferenceBlock(content: HTMLElement, node: BlockNode): void {
+  content.innerHTML = sanitizeHtml(
+    renderMarkdownToHtml(splitBlockProperties(node.content).text)
+  );
+}
+
+/**
+ * Convierte un bloque de referencia en editor de texto con el mismo modelo que
+ * la nota en foco: Markdown crudo mientras se edita, guardado por la ruta del
+ * vault y operaciones de árbol compartidas (Enter, Tab, Backspace).
+ */
+function mountReferenceBlockEditor(
+  content: HTMLElement,
+  node: BlockNode,
+  page: PageData,
+  offset?: number
+): void {
+  if (content.dataset.editing === "true") return;
+  content.dataset.editing = "true";
+  content.contentEditable = "true";
+  content.spellcheck = false;
+  content.setAttribute("role", "textbox");
+  content.setAttribute("aria-multiline", "true");
+  content.textContent = splitBlockProperties(node.content).text;
+  content.focus();
+  setCaretOffset(content, offset ?? content.textContent.length);
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  content.addEventListener(
+    "input",
+    () => {
+      setVisibleBlockContent(node, serializeEditorContent(content));
+      vault.scheduleSavePage(page);
+    },
+    { signal }
+  );
+  content.addEventListener(
+    "paste",
+    (event) => {
+      event.preventDefault();
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      document.execCommand("insertText", false, text);
+    },
+    { signal }
+  );
+  content.addEventListener(
+    "keydown",
+    (event) => handleReferenceBlockKeyDown(event, page, node, content),
+    { signal }
+  );
+  content.addEventListener(
+    "blur",
+    () => {
+      controller.abort();
+      content.dataset.editing = "false";
+      content.contentEditable = "false";
+      content.setAttribute("role", "button");
+      void vault.flushPendingSaves();
+      paintReferenceBlock(content, node);
+    },
+    { signal }
+  );
+}
+
+/** Restaura foco y cursor tras reconstruir las ranuras. */
+function focusReferenceBlock(page: PageData, blockId: string, offset: number): void {
+  referenceCursor = { pageId: page.id, blockId, offset };
+  requestAnimationFrame(() => {
+    const cursor = referenceCursor;
+    if (!cursor || cursor.blockId !== blockId) return;
+    referenceCursor = null;
+    const element = referenceBlockElement(blockId);
+    const location = findNodeLocation(page.blocks, blockId);
+    if (!element || !location) return;
+    mountReferenceBlockEditor(element, location.parentList[location.index], page, offset);
+  });
+}
+
+/** Enter/Tab/Backspace con las mismas operaciones de árbol del editor. */
+function handleReferenceBlockKeyDown(
+  event: KeyboardEvent,
+  page: PageData,
+  node: BlockNode,
+  editor: HTMLElement
+): void {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    const result = splitBlock(page.blocks, node.id, getCaretOffset(editor));
+    if (!result) return;
+    page.blocks = result.newTree;
+    void vault.savePage(page);
+    renderReferenceSlots();
+    focusReferenceBlock(page, result.newBlockId, 0);
+    return;
+  }
+  if (event.key === "Tab") {
+    event.preventDefault();
+    const offset = getCaretOffset(editor);
+    const tree = event.shiftKey
+      ? outdentBlock(page.blocks, node.id)
+      : indentBlock(page.blocks, node.id);
+    if (!tree) return;
+    page.blocks = tree;
+    void vault.savePage(page);
+    renderReferenceSlots();
+    focusReferenceBlock(page, node.id, offset);
+    return;
+  }
+  if (event.key === "Backspace" && getCaretOffset(editor) === 0) {
+    event.preventDefault();
+    const result = deleteOrMergeBlock(page.blocks, node.id);
+    if (!result) return;
+    page.blocks = result.newTree;
+    void vault.savePage(page);
+    renderReferenceSlots();
+    if (result.targetFocusId) {
+      focusReferenceBlock(page, result.targetFocusId, result.cursorOffset);
+    }
+  }
 }
 
 function referencePageChoices(): PageData[] {
@@ -18283,7 +19710,8 @@ function selectReferenceNote(index: number, title: string): void {
 /** Crea el buscador de una ranura de referencia con resultados filtrados. */
 function createReferenceNotePicker(
   index: number,
-  selectedTitle: string
+  selectedTitle: string,
+  actions: HTMLElement[] = []
 ): HTMLElement {
   const picker = document.createElement("div");
   picker.className = "reference-note-picker";
@@ -18433,15 +19861,14 @@ function createReferenceNotePicker(
     window.setTimeout(hideResults, 120);
   });
 
-  search.append(icon, input);
+  search.append(icon, input, ...actions);
   picker.append(search, results);
   return picker;
 }
 
 function createReferenceSlot(index: number, selectedTitle: string): HTMLElement {
   const slot = document.createElement("section");
-  const expanded = expandedReferenceSlots.has(index);
-  slot.className = expanded ? "reference-slot is-expanded" : "reference-slot";
+  slot.className = "reference-slot";
   slot.dataset.referenceIndex = String(index);
   slot.setAttribute("aria-label", `${translate("Nota de referencia")} ${index + 1}`);
 
@@ -18460,27 +19887,15 @@ function createReferenceSlot(index: number, selectedTitle: string): HTMLElement 
   remove.textContent = "×";
   remove.addEventListener("click", () => {
     referenceNoteTitles.splice(index, 1);
-    expandedReferenceSlots.delete(index);
     if (referenceNoteTitles.length === 0) referenceNoteTitles = [""];
     persistReferenceNoteTitles();
     renderReferenceSlots();
   });
 
-  const expand = createReferenceExpandButton(
-    expanded,
-    {
-      expand: translate("Ver nota sin truncar"),
-      collapse: translate("Ver nota truncada"),
-    },
-    () => {
-      expandedReferenceSlots = toggleReferenceExpanded(expandedReferenceSlots, index);
-      renderReferenceSlots();
-    }
-  );
+  header.append(label);
 
-  header.append(label, expand, remove);
-
-  const picker = createReferenceNotePicker(index, selectedTitle);
+  // La × vive en la misma línea que el buscador, no en la cabecera.
+  const picker = createReferenceNotePicker(index, selectedTitle, [remove]);
 
   const body = document.createElement("div");
   body.className = "reference-slot-body";
@@ -18499,7 +19914,7 @@ function createReferenceSlot(index: number, selectedTitle: string): HTMLElement 
   } else {
     const pageBody = document.createElement("div");
     pageBody.className = "reference-page";
-    renderReferenceBlocks(page.blocks, pageBody);
+    renderReferenceBlocks(page.blocks, pageBody, page);
     if (pageBody.childElementCount === 0) {
       const empty = document.createElement("div");
       empty.className = "reference-pane-empty";
@@ -18566,10 +19981,16 @@ function openReferencePane(title?: string): void {
   if (document.body.classList.contains("pdf-editor-split-active")) return;
   document.body.classList.add("editor-split-active");
   referencePane.hidden = false;
+  if (referencePaneResizer) referencePaneResizer.hidden = false;
   btnSplitView?.classList.add("active");
   btnSplitView?.setAttribute("aria-pressed", "true");
   localStorage.setItem(SPLIT_OPEN_KEY, "true");
   renderReferencePane(title);
+  // En modo apilado (ventana estrecha) el panel va arriba del editor: si el
+  // usuario estaba desplazado en la nota, hay que traerlo a la vista.
+  if (window.matchMedia(`(max-width: ${REFERENCE_STACK_BREAKPOINT}px)`).matches) {
+    requestAnimationFrame(() => referencePane.scrollIntoView({ block: "nearest" }));
+  }
   noteScrollNav?.refresh();
 }
 
@@ -18577,6 +19998,7 @@ function closeReferencePane(): void {
   if (!referencePane) return;
   document.body.classList.remove("editor-split-active");
   referencePane.hidden = true;
+  if (referencePaneResizer) referencePaneResizer.hidden = true;
   btnSplitView?.classList.remove("active");
   btnSplitView?.setAttribute("aria-pressed", "false");
   localStorage.setItem(SPLIT_OPEN_KEY, "false");
@@ -18592,6 +20014,7 @@ let referenceGraphOrigin: string | null = null;
 /** Dibuja en la sidebar derecha la vecindad de 1 salto de la nota abierta. */
 async function renderReferenceGraph(): Promise<void> {
   if (!referenceGraphSection || referenceGraphSection.hidden) return;
+  if (referenceGraphSection.classList.contains("is-collapsed")) return;
   if (!referenceGraphView) {
     referenceGraphView = new GraphView("reference-graph-canvas", (title) => {
       loadPage(title);
@@ -18621,6 +20044,7 @@ async function renderReferenceGraph(): Promise<void> {
  */
 function refreshReferenceGraphForCurrentPage(): void {
   if (!referenceGraphSection || referenceGraphSection.hidden) return;
+  if (referenceGraphSection.classList.contains("is-collapsed")) return;
   if ((currentPage?.title ?? null) === referenceGraphOrigin) return;
   void renderReferenceGraph();
 }
@@ -18639,7 +20063,16 @@ function hideReferenceGraph(): void {
   referenceGraphRun += 1;
 }
 
-btnCloseReferenceGraph?.addEventListener("click", hideReferenceGraph);
+btnToggleReferenceGraph?.addEventListener("click", () => {
+  if (!referenceGraphSection) return;
+  const collapsed = referenceGraphSection.classList.toggle("is-collapsed");
+  const label = translate(collapsed ? "Mostrar grafo" : "Ocultar grafo");
+  btnToggleReferenceGraph.title = label;
+  btnToggleReferenceGraph.setAttribute("aria-label", label);
+  btnToggleReferenceGraph.setAttribute("aria-expanded", String(!collapsed));
+  if (!collapsed) void renderReferenceGraph();
+  noteScrollNav?.refresh();
+});
 
 /** Restaura el panel tras recargar; solo si el flag sigue activo. */
 function restoreEditorSplitView(): void {
@@ -18652,7 +20085,7 @@ function restoreEditorSplitView(): void {
     return;
   }
   if (localStorage.getItem(SPLIT_OPEN_KEY) !== "true") return;
-  requestAnimationFrame(() => openReferencePane());
+  requestAnimationFrame(() => showReferenceGraph());
 }
 
 btnSplitView?.addEventListener("click", () => {
@@ -18710,7 +20143,7 @@ sidebarSearchInput.addEventListener("keydown", (e: KeyboardEvent) => {
       const title = sidebarSearchInput.value.trim();
       if (title) {
         const newPage = vault.createPage(title);
-        sidebarSearchInput.value = "";
+        clearSidebarSearchInput();
         closeSearchResults(true);
         loadPage(newPage.title);
       }
@@ -18774,9 +20207,8 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
     if (sidebarLeft.classList.contains("is-collapsed")) {
       toggleSidebar();
     }
-    sidebarSearchInput.focus();
-    sidebarSearchInput.select();
-    updateOmnibarDropdown();
+    setSidebarPanel("search");
+    focusSidebarSearch();
     return;
   }
 
@@ -19222,13 +20654,13 @@ function migrateDesktopSelects(): void {
   migrateSelect(languageSelect);
   migrateSelect(systemFontSelect);
   migrateSelect(flashcardReviewOrderSelect);
+  migrateSelect(flashcardLeechActionSelect);
   migrateSelect(flashcardRecalcActionSelect);
   migrateSelect(flashcardRecalcAnchorSelect);
   migrateSelect(flashcardFSRSDeckSelect);
   migrateSelect(flashcardPagesSort);
   migrateSelect(flashcardActiveDeckSelect);
   migrateSelect(flashcardDeckSwitcher);
-  migrateSelect(flashcardExplorerSort);
   migrateSelect(flashcardHeatmapYearSelect);
   migrateSelect(fsrsClearTargetSelect);
   migrateSelect(flashcardClearTargetSelect);

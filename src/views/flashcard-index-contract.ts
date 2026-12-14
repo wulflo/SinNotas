@@ -1,6 +1,6 @@
 /**
  * Contrato del índice derivado de flashcards, compartido por Desktop (Tauri,
- * caché binario en `.sinnotas/repetition/cards-index.bin`) y Mobile/web (la
+ * caché binario en el directorio de datos de la app) y Mobile/web (la
  * misma estructura en `localStorage`).
  *
  * REGLA: Markdown es la fuente de verdad. Este índice es derivado, se puede
@@ -12,8 +12,9 @@
  * `src-tauri/src/repetition_index.rs`.
  */
 
-export const CARD_INDEX_SCHEMA_VERSION = 2;
+export const CARD_INDEX_SCHEMA_VERSION = 3;
 export const CARD_INDEX_STORAGE_KEY = "sinnotas-repetition-index-v1";
+/** Ruta antigua dentro de la bóveda; el índice actual vive en datos de la app. */
 export const CARD_INDEX_RELATIVE_PATH = ".sinnotas/repetition/cards-index.bin";
 
 export type FlashcardIndexCardType = "basic" | "cloze" | "image-occlusion";
@@ -28,11 +29,30 @@ export interface CardIndexEntry {
   fingerprint: number;
   /** Milisegundos epoch; 0 si la tarjeta no tiene vencimiento. */
   due: number;
+  /** Traza lenta de estabilidad (FSRS-7). */
   stability: number;
+  /** Traza rápida de estabilidad (FSRS-7); 0 si la tarjeta es anterior. */
+  stability_fast: number;
   difficulty: number;
   reps: number;
+  lapses: number;
+  /** Milisegundos epoch del último repaso; 0 si nunca. */
+  last_review: number;
+  /** 0 nueva, 1 aprendizaje, 2 repaso, 3 reaprendizaje. */
+  state: number;
+  /** Paso de aprendizaje actual (-1 si no aplica). */
+  step: number;
+  /** Bits de estado: ver FLAG_*. */
+  flags: number;
+  /** Tarjetas que produce el bloque (grupos de oclusión; 1 en el resto). */
+  card_count: number;
   search_text: string;
 }
+
+/** Bits de `CardIndexEntry.flags` (espejo de Rust). */
+export const FLAG_LEECH = 1;
+export const FLAG_SUSPENDED = 2;
+export const FLAG_BURIED = 4;
 
 export interface CardIndexFile {
   schema_version: number;
@@ -95,8 +115,15 @@ function isCardIndexEntry(value: unknown): value is CardIndexEntry {
     typeof value.fingerprint === "number" &&
     typeof value.due === "number" &&
     typeof value.stability === "number" &&
+    typeof value.stability_fast === "number" &&
     typeof value.difficulty === "number" &&
     typeof value.reps === "number" &&
+    typeof value.lapses === "number" &&
+    typeof value.last_review === "number" &&
+    typeof value.state === "number" &&
+    typeof value.step === "number" &&
+    typeof value.flags === "number" &&
+    typeof value.card_count === "number" &&
     typeof value.search_text === "string"
   );
 }

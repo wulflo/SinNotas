@@ -6,13 +6,13 @@ description: Asegurar que las opciones de interfaz y configuración de SinNotas 
 # Traducciones UI — ES → EN / ZH
 
 Propósito: que **ningún** texto visible de la interfaz o de los ajustes quede solo en español.
-Los idiomas soportados son `es`, `en` y `zh` (además de `auto`), gestionados en `src/i18n.ts`.
+Los idiomas soportados son `es`, `en`, `zh`, `ko` y `hi` (además de `auto`), gestionados en `src/i18n.ts`.
 
 ## Checklist obligatorio
 
 1. **Texto estático en `index.html`**
    - Todo texto visible lleva `data-i18n="Español exacto"` (el español del HTML es la clave).
-   - Añadir la misma clave a los diccionarios `en` y `zh` de `src/i18n.ts`.
+   - Añadir la misma clave a los diccionarios `en` y `zh` de `src/i18n.ts` y, cuando exista traducción, a `src/i18n-ko.ts` / `src/i18n-hi.ts`.
    - Revisar también las secciones nuevas `data-settings-panel="focus"` (Pomodoro/Estadísticas) y `data-settings-panel="about"` (versión, creador, licencia), además de `advanced`.
    - Revisar especialmente `data-settings-panel="advanced"` (Ajustes > Avanzado): cada fila,
      etiqueta, botón, `placeholder`, `title` y `aria-label` debe tener su entrada.
@@ -54,9 +54,10 @@ Los idiomas soportados son `es`, `en` y `zh` (además de `auto`), gestionados en
 
 | Qué | Dónde |
 | :--- | :--- |
-| Diccionarios y `translate()` | `src/i18n.ts` |
+| Diccionarios y `translate()` | `src/i18n.ts`; `src/i18n-ko.ts` e `src/i18n-hi.ts` para coreano e hindi |
 | Test de cobertura | `src/i18n-coverage.test.ts` |
 | Deuda de literales | `src/i18n-coverage.test.ts` (lista de avisos dinámicos a ampliar); la evidencia externa antigua en `~/Descargas/evidencia-refactor-contratos/` ya no existe |
 | Estructura de Ajustes | `index.html` → `data-settings-panel="advanced"` |
-| Preferencia guardada | `localStorage["sinnotas-language"]` (`auto|es|en|zh`) |
+| Gramática coreano/hindi | `references/GRAMATICA-KO-HI.md` |
+| Preferencia guardada | `localStorage["sinnotas-language"]` (`auto|es|en|zh|ko|hi`) |
 | Guías de usuario | `docs/GUIA-DE-USO.md`, `docs/USER-GUIDE.md` |

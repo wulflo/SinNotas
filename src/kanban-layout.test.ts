@@ -29,6 +29,25 @@ describe("Seguimiento de tareas en Desktop", () => {
     expect(css).not.toMatch(/\.kanban-column-header > span:first-of-type::before/);
   });
 
+  it("los títulos de columna usan el color del botón, mayúsculas y más peso", () => {
+    expect(css).toMatch(/\.kanban-column-header\s*\{[^}]*color:\s*var\(--kanban-accent\)/m);
+    expect(css).toMatch(/\.kanban-column-header\s*\{[^}]*text-transform:\s*uppercase/m);
+    expect(css).toMatch(/\.kanban-column-header\s*\{[^}]*font-weight:\s*700/m);
+  });
+
+  it("las tarjetas llevan el tinte de su subsección", () => {
+    expect(css).toMatch(
+      /:root:is\(\[data-theme\], :not\(\[data-theme\]\)\) \.kanban-card\s*\{[^}]*background:\s*color-mix\([^}]*var\(--kanban-accent/m
+    );
+    expect(css).toMatch(
+      /\.kanban-card\s*\{[^}]*border-radius:\s*var\(--ma-radius-xl\)[^}]*border:\s*1px solid\s+color-mix\(in srgb, var\(--kanban-accent/m
+    );
+    // En claro el tinte se suaviza.
+    expect(css).toMatch(
+      /:root\[data-theme="light"\] \.kanban-card\s*\{[^}]*background:\s*color-mix\([^}]*var\(--kanban-accent[^}]*var\(--md-surface-bright\)/m
+    );
+  });
+
   it("los controles del encabezado usan el borde de acento atenuado", () => {
     const border = /color-mix\(in srgb, var\(--ls-accent\) 48%, var\(--ls-border-color\)\)/;
     expect(css).toMatch(new RegExp(String.raw`#kanban-total-count\s*\{[^}]*border:\s*1px solid ${border.source}`, "m"));

@@ -58,7 +58,8 @@ import {
   replaceMobileNoteBlockText,
 } from "./note-block-render";
 import { isReviewActionBlockedByBusy } from "./review-actions";
-import { initialVaultPages, isSafVaultRoot, VaultStore } from "../store/vault";
+import { isSafVaultRoot, VaultStore } from "../store/vault";
+import { localizedSeedPages } from "../store/seed-vault-i18n";
 import {
   persistReviewSnapshotTransition,
   ReviewProgressStore,
@@ -86,11 +87,14 @@ import {
   type FlashcardDeckFile,
 } from "../store/flashcard-decks";
 import { deckDailyLimits } from "../store/flashcard-limits";
+import { readPageScopeSettings } from "../store/flashcard-page-scope";
 import {
+  deckLeechAction,
   deckLeechThreshold,
   isLeechLapses,
   isLeechPage,
   markLeechFrontmatter,
+  markSuspendedFrontmatter,
 } from "../editor/leech";
 import { FlashcardDeckRepository } from "../store/flashcard-deck-storage";
 import {
@@ -543,6 +547,8 @@ class MobileReviewApp {
     type: HTMLElement;
     source: HTMLElement;
     fsrs: HTMLElement;
+    leech: HTMLElement;
+    suspended: HTMLElement;
     parent: HTMLElement;
     cardFontDecrease: HTMLButtonElement;
     cardFontIncrease: HTMLButtonElement;
@@ -641,11 +647,15 @@ class MobileReviewApp {
       <div class="mobile-shell">
         <aside class="mobile-sidebar" id="mobile-sidebar" data-sidebar aria-label="${translate("Secciones")}">
           <div class="mobile-sidebar-layout" data-sidebar-layout>
+            <div class="mobile-sidebar-brand">
+              <span class="mobile-sidebar-logo" aria-hidden="true">Sn</span>
+              <strong>Sin Notas</strong>
+            </div>
             <nav class="mobile-sidebar-sections" aria-label="${translate("Secciones")}">
               <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="review">
                 <span aria-hidden="true">${MOBILE_ICONS.cards}</span><strong>${translate("Repaso")}</strong>
               </button>
-              <button type="button" class="mobile-sidebar-action mobile-sidebar-section mobile-sidebar-action--accent" data-section="settings">
+              <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="settings">
                 <span aria-hidden="true">${MOBILE_ICONS.settings}</span><strong>${translate("Ajustes")}</strong>
               </button>
               <button type="button" class="mobile-sidebar-action mobile-sidebar-section" data-section="pomodoro">
@@ -716,6 +726,7 @@ class MobileReviewApp {
 
       <div class="mobile-ribbons" data-ribbons aria-hidden="true">
         <div class="mobile-ribbon-row" data-ribbon-row></div>
+        <span class="mobile-counter" data-counter>0 / 0</span>
       </div>
 
       <div class="mobile-progress" role="progressbar" aria-label="Progreso del repaso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -729,6 +740,8 @@ class MobileReviewApp {
         <section class="mobile-card" data-card aria-live="polite">
           <div class="mobile-card-meta">
             <span class="mobile-pill" data-card-type>FSRS</span>
+            <span class="mobile-card-leech" data-card-leech hidden></span>
+            <span class="mobile-card-leech mobile-card-suspended" data-card-suspended hidden></span>
             <span class="mobile-card-source" data-card-source></span>
             <span class="mobile-card-fsrs" data-card-fsrs></span>
             <div class="mobile-size-controls" role="group" aria-label="Tamaño del texto de la tarjeta">
@@ -752,7 +765,6 @@ class MobileReviewApp {
 
       <footer class="mobile-actions">
         <div class="mobile-card-tools">
-          <span class="mobile-counter" data-counter>0 / 0</span>
           <div class="mobile-card-tool-actions">
             <button class="mobile-edit-button" type="button" data-action="edit" hidden>Editar tarjeta</button>
             <button class="mobile-settings-button" type="button" data-action="settings" aria-label="Abrir ajustes" title="Ajustes">
@@ -817,29 +829,43 @@ class MobileReviewApp {
 
           </header>
 
-          <h3 class="mobile-appearance-title">Tema</h3>
-          <div class="mobile-theme-options" data-theme-options role="group" aria-label="Tema">
-            <button class="mobile-theme-option" type="button" data-action="set-theme" data-theme-option="light" aria-pressed="false">
-              <span aria-hidden="true">${MOBILE_ICONS.sun}</span>
-              <small>Claro</small>
-            </button>
-            <button class="mobile-theme-option" type="button" data-action="set-theme" data-theme-option="dark" aria-pressed="false">
-              <span aria-hidden="true">${MOBILE_ICONS.moon}</span>
-              <small>Oscuro</small>
-            </button>
-          </div>
-          <p class="mobile-editor-hint mobile-theme-hint">Elige el tema de la app. Se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
+          <div class="mobile-appearance-pair">
+            <div class="mobile-appearance-block">
+              <h3 class="mobile-appearance-title">Tema</h3>
+              <div class="mobile-carousel" role="group" aria-label="Tema">
+                <button class="mobile-carousel-arrow" type="button" data-action="theme-prev" aria-label="Tema anterior">${MOBILE_ICONS.arrowLeft}</button>
+                <div class="mobile-theme-options" data-theme-options role="group" aria-label="Tema">
+                  <button class="mobile-theme-option" type="button" data-action="set-theme" data-theme-option="light" aria-pressed="false">
+                    <span aria-hidden="true">${MOBILE_ICONS.sun}</span>
+                    <small>Claro</small>
+                  </button>
+                  <button class="mobile-theme-option" type="button" data-action="set-theme" data-theme-option="dark" aria-pressed="false">
+                    <span aria-hidden="true">${MOBILE_ICONS.moon}</span>
+                    <small>Oscuro</small>
+                  </button>
+                </div>
+                <button class="mobile-carousel-arrow" type="button" data-action="theme-next" aria-label="Tema siguiente">${MOBILE_ICONS.arrowRight}</button>
+              </div>
+              <p class="mobile-editor-hint mobile-theme-hint">Elige el tema de la app. Se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
+            </div>
 
-          <h3 class="mobile-appearance-title">Color de acento</h3>
-          <div class="mobile-accent-grid" data-accent-grid role="group" aria-label="Colores de acento">
-            ${ACCENT_COLORS.map(({ id, label }) => `
-              <button class="mobile-accent-option" type="button" data-action="set-accent" data-accent-option="${id}" aria-label="${label}" title="${label}" aria-pressed="false">
-                <span class="mobile-accent-swatch" data-accent-swatch="${id}" aria-hidden="true"></span>
-                <small>${label}</small>
-              </button>
-            `).join("")}
+            <div class="mobile-appearance-block">
+              <h3 class="mobile-appearance-title">Color de acento</h3>
+              <div class="mobile-carousel" role="group" aria-label="Colores de acento">
+                <button class="mobile-carousel-arrow" type="button" data-action="accent-prev" aria-label="Color anterior">${MOBILE_ICONS.arrowLeft}</button>
+                <div class="mobile-accent-grid" data-accent-grid role="group" aria-label="Colores de acento">
+                  ${ACCENT_COLORS.map(({ id, label }) => `
+                    <button class="mobile-accent-option" type="button" data-action="set-accent" data-accent-option="${id}" aria-label="${label}" title="${label}" aria-pressed="false">
+                      <span class="mobile-accent-swatch" data-accent-swatch="${id}" aria-hidden="true"></span>
+                      <small>${label}</small>
+                    </button>
+                  `).join("")}
+                </div>
+                <button class="mobile-carousel-arrow" type="button" data-action="accent-next" aria-label="Color siguiente">${MOBILE_ICONS.arrowRight}</button>
+              </div>
+              <p class="mobile-editor-hint">El color se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
+            </div>
           </div>
-          <p class="mobile-editor-hint">El color se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
 
           <h3 class="mobile-appearance-title">Tamaño de texto global</h3>
           <label class="mobile-font-size-control" for="mobile-font-size">
@@ -854,6 +880,8 @@ class MobileReviewApp {
             <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="es">Español</button>
             <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="en">English</button>
             <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="zh">中文</button>
+            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="ko">한국어</button>
+            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="hi">हिन्दी</button>
           </div>
           <p class="mobile-editor-hint">El idioma se guarda en este dispositivo.</p>
 
@@ -1044,6 +1072,8 @@ class MobileReviewApp {
       type: requireElement(this.root, "[data-card-type]"),
       source: requireElement(this.root, "[data-card-source]"),
       fsrs: requireElement(this.root, "[data-card-fsrs]"),
+      leech: requireElement(this.root, "[data-card-leech]"),
+      suspended: requireElement(this.root, "[data-card-suspended]"),
       parent: requireElement(this.root, "[data-parent]"),
       cardFontDecrease: requireElement(this.root, "[data-action='card-font-decrease']"),
       cardFontIncrease: requireElement(this.root, "[data-action='card-font-increase']"),
@@ -1317,6 +1347,8 @@ class MobileReviewApp {
           this.applyTheme(option);
           this.showToast(option === "light" ? "Tema claro activado" : "Tema oscuro activado");
         }
+      } else if (action === "theme-prev" || action === "theme-next") {
+        this.cycleOption("[data-theme-option]", action === "theme-next" ? 1 : -1);
       } else if (action === "close-editor") {
         this.closeEditor();
       } else if (action === "save-editor") {
@@ -1334,10 +1366,12 @@ class MobileReviewApp {
         void installAvailableUpdate();
       } else if (action === "set-lang") {
         const lang = target.dataset.lang;
-        if (lang === "auto" || lang === "es" || lang === "en" || lang === "zh") {
+        if (lang === "auto" || lang === "es" || lang === "en" || lang === "zh" || lang === "ko" || lang === "hi") {
           setLanguagePreference(lang as LanguagePreference);
           this.updateLanguageButtons();
         }
+      } else if (action === "accent-prev" || action === "accent-next") {
+        this.cycleOption("[data-accent-option]", action === "accent-next" ? 1 : -1);
       } else if (action === "set-accent") {
         const accent = target.dataset.accentOption;
         if (isAccentColor(accent)) {
@@ -1355,6 +1389,8 @@ class MobileReviewApp {
     this.root.querySelectorAll<HTMLElement>("[data-section]").forEach((button) => {
       button.addEventListener("click", () => this.openSidebarSection(button.dataset.section || "review"));
     });
+    // Estado inicial del resaltado en la sidebar.
+    this.syncSidebarActive(this.currentSection);
     this.refs.sectionChipCycle.addEventListener("click", () => this.cycleTaskStatus());
     this.root.querySelectorAll<HTMLButtonElement>("[data-clean-completed]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -1363,6 +1399,9 @@ class MobileReviewApp {
     });
     this.refs.editor.addEventListener("click", (event) => {
       if (event.target === this.refs.editor) this.closeEditor();
+    });
+    [this.refs.questionInput, this.refs.textInput].forEach((field) => {
+      field.addEventListener("input", () => this.autoGrowEditorFields());
     });
     this.refs.pageSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.pageSheet) this.closePageEditor();
@@ -1637,7 +1676,7 @@ class MobileReviewApp {
     // notas de ejemplo para que el repaso tenga tarjetas y el usuario pueda
     // probar FSRS, cloze y oclusiones sin depender del escritorio.
     if (snapshot.pages.length === 0 && !requested) {
-      const seeded = clonePages(initialVaultPages);
+      const seeded = clonePages(localizedSeedPages(currentLanguage()));
       const root = snapshot.rootPath.replace(/[\\/]+$/, "");
       seeded.forEach((page) => {
         if (!page.path.startsWith(snapshot.rootPath)) {
@@ -1853,6 +1892,12 @@ class MobileReviewApp {
       deck ? deckFSRSSettings(deck) : this.globalFSRSSettings
     );
     this.manager.setDailyLimits(deckDailyLimits(deck));
+    // Filtro global de notas (lista blanca/negra) configurado en Ajustes.
+    const pageScope = readPageScopeSettings();
+    this.manager.setExcludedPages(pageScope.scope === "all" ? null : pageScope.excluded);
+    this.manager.setIncludedPages(
+      pageScope.scope === "whitelist" ? pageScope.included : null
+    );
     this.manager.scanVault(this.pages, "new-first");
     this.writeStoredPageFilter(filter);
     this.reconcilePageFilter();
@@ -2073,8 +2118,14 @@ class MobileReviewApp {
   private closeNotes(): void {
     // Invalida los lotes de render pendientes si se cierra a mitad de página.
     this.notesRenderToken++;
+    // Si el cierre viene del editor de mazos, volver a la sección de Mazos
+    // (antes caía en Repaso porque la sección se había desmontado).
+    const wasDeckEditor = this.deckEditorIsNew || this.deckEditorId !== null;
+    this.deckEditorId = null;
+    this.deckEditorIsNew = false;
     this.refs.notesSheet.hidden = true;
     this.syncOverlayState();
+    if (wasDeckEditor) this.openDecks();
   }
 
   private async saveDeckFromEditor(): Promise<void> {
@@ -2466,11 +2517,14 @@ class MobileReviewApp {
         !isLeechPage(page)
       ) {
         page.frontmatter = markLeechFrontmatter(page.frontmatter);
+        if (deckLeechAction(this.activeDeck()) === "suspend") {
+          page.frontmatter = markSuspendedFrontmatter(page.frontmatter);
+        }
         try {
           await this.vault.savePage(page, true);
           this.showToast(
             translate(
-              "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true y sale de la cola; quita esa propiedad para reactivarla."
+              "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true; puedes reactivarla desde el explorador."
             )
           );
         } catch (leechError) {
@@ -2595,11 +2649,22 @@ class MobileReviewApp {
     };
     this.refs.editor.hidden = false;
     this.root.classList.add("has-editor");
+    this.autoGrowEditorFields();
     const firstInput = this.refs.questionInput;
     window.setTimeout(() => {
       firstInput.focus();
       try { firstInput.setSelectionRange(firstInput.value.length, firstInput.value.length); } catch {}
+      this.autoGrowEditorFields();
     }, 30);
+  }
+
+  /** Crece con el contenido: el editor de tarjeta no debe truncar el texto. */
+  private autoGrowEditorFields(): void {
+    for (const field of [this.refs.questionInput, this.refs.textInput]) {
+      if (field.offsetParent === null) continue;
+      field.style.height = "auto";
+      field.style.height = `${field.scrollHeight}px`;
+    }
   }
 
   private closeEditor(): void {
@@ -2621,7 +2686,8 @@ class MobileReviewApp {
     if (!host) return;
 
     const rebuild = (): void => {
-      const width = this.refs.ribbons.clientWidth;
+      // Ancho real de la fila (la cápsula incluye el contador a la izquierda).
+      const width = host.clientWidth;
       // Parejas grande+pequeña: ~24 px por par, redondeado a huecos de 11 px.
       const slots = Math.max(4, Math.floor((width - 32) / 16));
       host.replaceChildren();
@@ -2639,8 +2705,10 @@ class MobileReviewApp {
     };
 
     rebuild();
+    // Primera pasada tras el layout (al construir, la fila aún mide 0).
+    requestAnimationFrame(rebuild);
     if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(rebuild).observe(this.refs.ribbons);
+      new ResizeObserver(rebuild).observe(host);
     }
   }
 
@@ -2754,7 +2822,16 @@ class MobileReviewApp {
   }
 
   private async renderFocusSection(panel: HTMLElement): Promise<void> {
-    await Promise.all([this.reviewProgress.load(), this.pomodoroStore.load()]);
+    // Una tienda corrupta (p. ej. una línea inválida en el estado del
+    // Pomodoro) no debe dejar la sección en blanco.
+    await Promise.all([
+      this.reviewProgress.load().catch((error: unknown) => {
+        console.error("No se pudieron cargar las estadísticas de repaso:", error);
+      }),
+      this.pomodoroStore.load().catch((error: unknown) => {
+        console.error("No se pudo cargar el estado del Pomodoro:", error);
+      }),
+    ]);
     // Las cargas son asíncronas: si mientras tanto se abrió otra sección, no
     // pintar «Enfoque y repasos» encima de su contenido.
     if (
@@ -3504,7 +3581,19 @@ class MobileReviewApp {
     const target = this.locateReviewBlock(event, event.after);
     if (target) {
       const currentCardId = reviewCardIdForBlock(event.cardId, event.blockId, target.block.id);
+      const previousCard = this.manager.getCurrentCard();
+      const previousIndex = this.manager.getCurrentIndex();
       this.manager.updateCardInSession(currentCardId, target.block.content, currentCardId, false);
+      // Deshacer no debe rebobinar la sesión varios puestos (p. ej. un repaso
+      // de otra sesión): restaura la posición y solo deja el paso natural.
+      if (this.manager.getCurrentIndex() !== previousIndex - 1 && previousCard) {
+        this.manager.updateCardInSession(
+          currentCardId,
+          target.block.content,
+          previousCard.id,
+          false
+        );
+      }
     }
     this.clearDueRecheck();
     this.render();
@@ -3539,7 +3628,19 @@ class MobileReviewApp {
     const target = this.locateReviewBlock(event, event.before);
     if (target) {
       const currentCardId = reviewCardIdForBlock(event.cardId, event.blockId, target.block.id);
-      this.manager.updateCardInSession(currentCardId, target.block.content, currentCardId, false);
+      const previousCard = this.manager.getCurrentCard();
+      const previousIndex = this.manager.getCurrentIndex();
+      const nextId = this.manager.getNextCardId(currentCardId);
+      this.manager.updateCardInSession(currentCardId, target.block.content, nextId ?? currentCardId, false);
+      // Rehacer tampoco salta varios puestos: conserva la posición actual.
+      if (this.manager.getCurrentIndex() !== previousIndex + 1 && previousCard) {
+        this.manager.updateCardInSession(
+          currentCardId,
+          target.block.content,
+          previousCard.id,
+          false
+        );
+      }
     }
     this.clearDueRecheck();
     this.render();
@@ -3632,6 +3733,15 @@ class MobileReviewApp {
         button.setAttribute("aria-pressed", String(selected));
         button.classList.toggle("is-active", selected);
       });
+  }
+
+  /** Avanza la opción activa de un grupo (carruseles de tema/acento). */
+  private cycleOption(selector: string, delta: 1 | -1): void {
+    const options = [...this.root.querySelectorAll<HTMLButtonElement>(selector)];
+    if (options.length === 0) return;
+    const activeIndex = options.findIndex((option) => option.classList.contains("is-active"));
+    const next = ((activeIndex < 0 ? 0 : activeIndex) + delta + options.length) % options.length;
+    options[next].click();
   }
 
   private readStoredAccent(): AccentColor {
@@ -3785,7 +3895,7 @@ class MobileReviewApp {
     const progress = pomodoroProgress(state);
     const elapsed = Math.max(0, Math.min(total, total - remaining));
     const displayed = this.pomodoroCountUp ? elapsed : remaining;
-    const time = formatPomodoroClock(displayed, this.pomodoroCountUp);
+    const time = formatPomodoroClock(displayed, this.pomodoroCountUp, total >= 3600);
 
     const clock = this.root.querySelector<HTMLElement>("[data-pomodoro-clock]");
     if (clock) {
@@ -4184,12 +4294,11 @@ class MobileReviewApp {
       localStorage.setItem("sinnotas-pomodoro-sound", String(value));
     });
 
-    const title = document.createElement("h3");
-    title.textContent = translate("Pomodoro");
     const status = document.createElement("p");
     status.className = "mobile-section-empty";
     status.dataset.pomodoroStatus = "";
-    panel.append(title, clock, controls, settings, checks, status);
+    // Sin título propio: la píldora de la topbar ya dice «Pomodoro».
+    panel.append(clock, controls, settings, checks, status);
     void this.pomodoroStore.loadPomodoro().then(() => this.updatePomodoroUI(translate("Listo para empezar.")));
     this.updatePomodoroUI(translate("Listo para empezar."));
   }
@@ -4595,7 +4704,13 @@ class MobileReviewApp {
       this.showToast(translate("No hay tareas completadas hace más de ese tiempo"));
       return;
     }
-    if (!window.confirm(`¿Borrar ${candidates.length} tareas completadas hace más de ${days} días?`)) return;
+    const cleanConfirmed = await this.confirmAction({
+      title: translate("Borrar completadas"),
+      message: `¿Borrar ${candidates.length} tareas completadas hace más de ${days} días?`,
+      acceptLabel: translate("Eliminar"),
+      danger: true,
+    });
+    if (!cleanConfirmed) return;
 
     this.taskCleanInFlight = true;
     try {
@@ -4640,11 +4755,24 @@ class MobileReviewApp {
     }
   }
 
+  /** Marca en la sidebar la sección activa (antes Ajustes quedaba fija). */
+  private syncSidebarActive(name: string): void {
+    this.root
+      .querySelectorAll<HTMLElement>(".mobile-sidebar-section[data-section]")
+      .forEach((button) => {
+        button.classList.toggle(
+          "mobile-sidebar-action--accent",
+          button.dataset.section === name
+        );
+      });
+  }
+
   private openSidebarSection(name: string): void {
     // Si había una hoja montada como sección, devolver su markup al scrim
     // antes de limpiar el cuerpo (si no, se destruye y la sección se pierde).
     this.parkMountedSheets();
     this.currentSection = name;
+    this.syncSidebarActive(name);
     this.updateTaskChip();
     // «Repaso» no abre un panel: cierra el menú y deja la vista de tarjetas.
     if (name === "review") {
@@ -4697,6 +4825,8 @@ class MobileReviewApp {
     // La nueva sección arranca arriba; el scroll era el de la anterior.
     const main = this.root.querySelector<HTMLElement>(".mobile-main");
     if (main) main.scrollTop = 0;
+    const scroller = this.root.querySelector<HTMLElement>(".mobile-content");
+    if (scroller) scroller.scrollTop = 0;
     const view = this.root.querySelector<HTMLElement>("[data-section-view]");
     if (view) {
       view.hidden = true;
@@ -4709,6 +4839,7 @@ class MobileReviewApp {
     this.refs.sidebarCleanup.hidden = true;
     this.refs.reviewControls.hidden = false;
     this.currentSection = "review";
+    this.syncSidebarActive("review");
     this.updateTaskChip();
   }
 
@@ -4721,11 +4852,14 @@ class MobileReviewApp {
     const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
     if (!view || !body || !editor) return;
     this.currentSection = name;
+    this.syncSidebarActive(name);
     this.updateTaskChip();
     this.closeSidebar();
     body.replaceChildren(editor);
     const main = this.root.querySelector<HTMLElement>(".mobile-main");
     if (main) main.scrollTop = 0;
+    const scroller = this.root.querySelector<HTMLElement>(".mobile-content");
+    if (scroller) scroller.scrollTop = 0;
     view.hidden = false;
     this.root.classList.add("has-section");
     this.root.querySelector<HTMLElement>(".mobile-main")?.classList.add("has-section");
@@ -4746,12 +4880,22 @@ class MobileReviewApp {
   /** Confirmación de borrado de nota con diálogo propio estilo app (no diálogo del SO). */
   /** F6.2: confirmación destructiva simple para borrado de historial. */
   private async confirmDestructive(message: string): Promise<boolean> {
-    return window.confirm(message);
+    return this.confirmAction({
+      title: translate("Confirmar"),
+      message,
+      acceptLabel: translate("Continuar"),
+      danger: true,
+    });
   }
 
-  private confirmDeleteNote(title: string): Promise<boolean> {
+  /** Confirmación destructiva con el diálogo propio de la app (no el del SO). */
+  private confirmAction(options: {
+    title: string;
+    message: string;
+    acceptLabel: string;
+    danger?: boolean;
+  }): Promise<boolean> {
     return new Promise((resolve) => {
-      const message = `${translate("¿Eliminar la nota?")} ${title}\n${translate("Esta acción no se puede deshacer.")}`;
       const scrim = document.createElement("div");
       scrim.className = "mobile-editor-scrim mobile-confirm-scrim";
       const dialog = document.createElement("section");
@@ -4765,13 +4909,13 @@ class MobileReviewApp {
       header.className = "mobile-editor-header";
       const heading = document.createElement("h2");
       heading.id = "mobile-confirm-title";
-      heading.textContent = translate("Eliminar nota");
+      heading.textContent = options.title;
       header.appendChild(heading);
 
       const body = document.createElement("p");
       body.id = "mobile-confirm-message";
       body.className = "mobile-confirm-message";
-      body.textContent = message;
+      body.textContent = options.message;
 
       const actions = document.createElement("footer");
       actions.className = "mobile-editor-actions";
@@ -4781,8 +4925,8 @@ class MobileReviewApp {
       cancel.textContent = translate("Cancelar");
       const accept = document.createElement("button");
       accept.type = "button";
-      accept.className = "mobile-primary mobile-danger";
-      accept.textContent = translate("Eliminar nota");
+      accept.className = options.danger ? "mobile-primary mobile-danger" : "mobile-primary";
+      accept.textContent = options.acceptLabel;
 
       const close = (confirmed: boolean): void => {
         document.removeEventListener("keydown", onKeydown, true);
@@ -4803,6 +4947,15 @@ class MobileReviewApp {
       scrim.appendChild(dialog);
       document.body.appendChild(scrim);
       cancel.focus();
+    });
+  }
+
+  private confirmDeleteNote(title: string): Promise<boolean> {
+    return this.confirmAction({
+      title: translate("Eliminar nota"),
+      message: `${translate("¿Eliminar la nota?")} ${title}\n${translate("Esta acción no se puede deshacer.")}`,
+      acceptLabel: translate("Eliminar nota"),
+      danger: true,
     });
   }
 
@@ -4894,7 +5047,21 @@ class MobileReviewApp {
           remove.className = "mobile-page-delete";
           remove.setAttribute("aria-label", `${translate("Eliminar nota")}: ${page.title}`);
           remove.title = translate("Eliminar nota");
-          remove.textContent = "x";
+          // Icono de borrar tokenizado (SVG en currentColor), no una «x».
+          const removeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          removeIcon.setAttribute("viewBox", "0 0 24 24");
+          removeIcon.setAttribute("fill", "none");
+          removeIcon.setAttribute("stroke", "currentColor");
+          removeIcon.setAttribute("stroke-width", "1.9");
+          removeIcon.setAttribute("stroke-linecap", "round");
+          removeIcon.setAttribute("stroke-linejoin", "round");
+          removeIcon.setAttribute("aria-hidden", "true");
+          for (const d of ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"]) {
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", d);
+            removeIcon.appendChild(path);
+          }
+          remove.appendChild(removeIcon);
           remove.addEventListener("click", (event) => {
             event.stopPropagation();
             event.preventDefault();
@@ -5181,26 +5348,25 @@ class MobileReviewApp {
     if (this.busy) return;
     const action = this.refs.fsrsRecalcAction.value as FlashcardMaintenanceAction;
 
-    if (action === "reset") {
-      const confirmed = window.confirm(
-        translate(
+    if (action === "reset" || action === "convert" || action === "reschedule") {
+      const messages: Record<string, string> = {
+        reset: translate(
           "Se eliminará la programación FSRS de todas las tarjetas y volverán a contar como nuevas. El historial de repasos y las estadísticas se conservan. ¿Continuar?"
-        )
-      );
-      if (!confirmed) return;
-    } else if (action === "convert") {
-      const confirmed = window.confirm(
-        translate(
+        ),
+        convert: translate(
           "Se convertirán las tarjetas con datos de FSRS-4.5 al formato FSRS-7. Se conservan estabilidad, dificultad, repasos, lapsos y pasos de aprendizaje; el rastro rápido se aproxima como 0.8 × estabilidad. Las tarjetas que ya son FSRS-7 no se modifican. ¿Continuar?"
-        )
-      );
-      if (!confirmed) return;
-    } else if (action === "reschedule") {
-      const confirmed = window.confirm(
-        translate(
+        ),
+        reschedule: translate(
           "Se recalcularán intervalos y vencimientos de las tarjetas en repaso según la retención FSRS actual. ¿Continuar?"
-        )
-      );
+        ),
+      };
+      // Diálogo propio de la app en vez del confirm nativo del WebView.
+      const confirmed = await this.confirmAction({
+        title: translate("Recalcular propiedades"),
+        message: messages[action],
+        acceptLabel: translate("Continuar"),
+        danger: action === "reset",
+      });
       if (!confirmed) return;
     }
 
@@ -5460,6 +5626,7 @@ class MobileReviewApp {
     // La nota se muestra junto al bloque parental, como en Desktop.
     this.refs.source.hidden = true;
     this.refs.fsrs.hidden = true;
+    this.refs.leech.hidden = true;
     this.refs.parent.hidden = true;
     this.refs.parent.textContent = "";
     const historyPage = this.currentHistoryPage();
@@ -5526,6 +5693,12 @@ class MobileReviewApp {
     this.refs.fsrs.textContent = this.learningMode
       ? translate("Aprendizaje · sin guardar")
       : `S ${card.fsrs.stability}d · D ${card.fsrs.difficulty} · ${card.fsrs.reps} reps`;
+    this.refs.leech.hidden = !card.leeched;
+    this.refs.leech.textContent = translate("Sanguijuela");
+    this.refs.leech.title = translate("Tarjeta marcada como sanguijuela; reactívala para quitar la marca");
+    this.refs.suspended.hidden = !card.suspended;
+    this.refs.suspended.textContent = translate("Suspendida");
+    this.refs.suspended.title = translate("Tarjeta suspendida: no entra en la cola hasta reactivarla");
     const parentContent = card.parentContent?.trim() || "";
     this.refs.parent.replaceChildren();
     const context = document.createElement("span");
@@ -5586,6 +5759,7 @@ class MobileReviewApp {
     this.refs.type.hidden = true;
     this.refs.source.hidden = true;
     this.refs.fsrs.hidden = true;
+    this.refs.leech.hidden = true;
     this.refs.parent.hidden = true;
     this.refs.parent.textContent = "";
     this.refs.reveal.hidden = true;
@@ -5853,6 +6027,7 @@ class MobileReviewApp {
   private setBusy(busy: boolean): void {
     this.busy = busy;
     this.root.classList.toggle("is-busy", busy);
+    this.root.setAttribute("aria-busy", String(busy));
     this.refs.vaultButton.disabled = busy;
     this.refs.refreshButton.disabled = busy;
     this.root
@@ -5860,6 +6035,11 @@ class MobileReviewApp {
       .forEach((button) => {
         button.disabled = busy;
       });
+    // `rate()` descarta el tap mientras persiste: el control debe reflejarlo
+    // en vez de aceptar un clic que no hace nada (en SAF el guardado tarda).
+    this.root.querySelectorAll<HTMLButtonElement>("[data-action='rate']").forEach((button) => {
+      button.disabled = busy;
+    });
     this.updateHistoryButtons();
   }
 

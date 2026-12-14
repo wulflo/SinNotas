@@ -101,6 +101,21 @@ export function computeDueDate(reviewedAt: number | string, intervalDays: number
   return due.toISOString();
 }
 
+/**
+ * Un paso intradía que cruza la medianoche pasa a días: se programa al inicio
+ * del día siguiente (interday learning) y cuenta contra el límite de repasos.
+ * Mantiene el paso, pero el vencimiento ya es de granularidad diaria.
+ */
+function learningStepInterval(intervalDays: number, reviewedAt: string): number {
+  if (!Number.isFinite(intervalDays) || intervalDays <= 0 || intervalDays >= 1) {
+    return intervalDays;
+  }
+  const now = new Date(reviewedAt);
+  if (Number.isNaN(now.getTime())) return intervalDays;
+  const due = new Date(now.getTime() + intervalDays * DAY_MS);
+  return due.toDateString() === now.toDateString() ? intervalDays : 1;
+}
+
 interface LearningTransition {
   state: CardState;
   learningStep?: number;
@@ -312,14 +327,15 @@ export class FSRSEngine {
    */
   public previewRatings(
     item: FSRSItem,
-    elapsedDays = 0
+    elapsedDays = 0,
+    now: Date = new Date()
   ): Record<FSRSRating, { item: FSRSItem; intervalDays: number; intervalText: string }> {
     const result = {} as Record<
       FSRSRating,
       { item: FSRSItem; intervalDays: number; intervalText: string }
     >;
     const ratings: FSRSRating[] = [1, 2, 3, 4];
-    const reviewedAt = new Date().toISOString();
+    const reviewedAt = now.toISOString();
     const state = this.memoryState(item);
     const retrievability = this.algorithm.curve(elapsedDays, state).retrievability;
 
@@ -336,7 +352,7 @@ export class FSRSEngine {
         const transition = this.learningTransition(0, 0, rating);
         nextCardState = transition.state;
         nextLearningStep = transition.learningStep;
-        intervalDays = transition.graduated ? this.nextInterval(nextState) : transition.intervalDays;
+        intervalDays = transition.graduated ? this.nextInterval(nextState) : learningStepInterval(transition.intervalDays, reviewedAt);
       } else if (item.state === 1) {
         // Learning: the fixed steps rule the schedule; FSRS still carries the
         // memory state so graduation starts from a sensible interval.
@@ -345,7 +361,7 @@ export class FSRSEngine {
         const transition = this.learningTransition(1, currentStep, rating);
         nextCardState = transition.state;
         nextLearningStep = transition.learningStep;
-        intervalDays = transition.graduated ? this.nextInterval(nextState) : transition.intervalDays;
+        intervalDays = transition.graduated ? this.nextInterval(nextState) : learningStepInterval(transition.intervalDays, reviewedAt);
       } else if (item.state === 3) {
         // Relearning uses the same fixed-step mechanism as learning.
         const currentStep = item.learningStep ?? 0;
@@ -353,7 +369,7 @@ export class FSRSEngine {
         const transition = this.learningTransition(3, currentStep, rating);
         nextCardState = transition.state;
         nextLearningStep = transition.learningStep;
-        intervalDays = transition.graduated ? this.nextInterval(nextState) : transition.intervalDays;
+        intervalDays = transition.graduated ? this.nextInterval(nextState) : learningStepInterval(transition.intervalDays, reviewedAt);
       } else {
         // Review: apply the full FSRS-7 memory formulas.
         nextState = this.algorithm.next_state(state, elapsedDays, rating, retrievability);

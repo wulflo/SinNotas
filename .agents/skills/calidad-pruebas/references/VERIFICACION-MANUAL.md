@@ -41,7 +41,7 @@ return { errors: errors.messages, page: page.content };
 - Logs en modo DEV: **prefijo `[chasqui]`** en la terminal de `npm run tauri dev` (`cfg!(debug_assertions)`) y en DevTools Console (`import.meta.env.DEV`). El prefijo antiguo `[fase7]` está obsoleto; **no** hay un log `índice actualizado: … entradas=N fingerprint=M`.
 - Orden de comprobación:
   1. Tras guardar, la terminal/DevTools muestran trazas con prefijo `[chasqui]`.
-  2. Debe existir `<vault>/.sinnotas/repetition/cards-index.bin`.
+  2. Debe existir el índice en el directorio de datos de la app (`repetition/<huella>/cards-index.bin`); la ruta antigua en la bóveda ya no se escribe.
   3. Al abrir Flashcards, DevTools/terminal muestran consultas `[chasqui]` con `CardIdWindow`, `notasEscaneadas`, `due`/`nuevas`, etc. Si aparece «índice vacío, fallback a scanPages», el índice no se construyó o la consulta devolvió 0 IDs: revisar el archivo y el log del paso 1 antes de seguir.
 - Criterio: `notasEscaneadas` debe ser igual al número de IDs de la ventana, no el total de la bóveda.
 

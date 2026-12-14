@@ -4,9 +4,10 @@
 //! the block tree, frontmatter, extracted wikilinks/tags and a lightweight
 //! flashcard summary. On startup the backend only reads `std::fs::metadata`
 //! for each note; a note is re-parsed only when it is new or its modification
-//! time/size changed. The cache lives in
-//! `<vault>/.sinnotas/incremental/.sinnotas_cache.bin` and is encoded with
-//! `bincode`.
+//! time/size changed. The cache lives in the app data directory
+//! (`app_data_dir()/metadata/<vault-fingerprint>/`), outside the vault, and is
+//! encoded with `bincode`. Old caches under `<vault>/.sinnotas/incremental/`
+//! are migrated on first load.
 //!
 //! Security notes:
 //! - Relative paths are validated with the same whitelist used by the rest of
@@ -238,7 +239,13 @@ fn cache_options() -> impl Options {
 /// Reads and deserializes a cache file. Any corruption is treated as a cache
 /// miss: the caller falls back to a cold scan instead of failing the vault.
 pub fn load_cache_file(root: &Path) -> Option<VaultMetadataCache> {
-    let path = cache_directory(root).ok()?.join(CACHE_FILE_NAME);
+    load_cache_file_at(root, &root.join(CACHE_DIRECTORY))
+}
+
+/// Igual que `load_cache_file`, pero con la caché en otro directorio: el
+/// runtime usa el directorio de datos de la app, fuera de la bóveda.
+pub fn load_cache_file_at(root: &Path, cache_root: &Path) -> Option<VaultMetadataCache> {
+    let path = prepare_cache_directory(root, cache_root).ok()?.join(CACHE_FILE_NAME);
     let metadata = fs::symlink_metadata(&path).ok()?;
     if metadata.file_type().is_symlink() || !metadata.file_type().is_file() {
         return None;
@@ -260,7 +267,7 @@ pub fn load_cache_file(root: &Path) -> Option<VaultMetadataCache> {
     // reglas de apply_cache_delta son convergentes, así que rejugar registros
     // ya plegados en el archivo maestro es inofensivo). Se aplica ANTES de
     // sanitizar para validar también las entradas que trajo el diario.
-    if let Some(records) = load_cache_delta(root) {
+    if let Some(records) = load_cache_delta_at(cache_root) {
         let _applied = apply_cache_delta(&mut cache, &records);
     }
     sanitize_cache(root, &mut cache);
@@ -269,7 +276,12 @@ pub fn load_cache_file(root: &Path) -> Option<VaultMetadataCache> {
 
 /// Serializes the cache to disk atomically (temp file + rename).
 pub fn write_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
-    let cache_dir = cache_directory(root)?;
+    write_cache_file_at(&root.join(CACHE_DIRECTORY), cache)
+}
+
+/// Serializa la caché en `cache_root` (datos de la app) de forma atómica.
+pub fn write_cache_file_at(cache_root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
+    let cache_dir = cache_directory(cache_root)?;
     let path = cache_dir.join(CACHE_FILE_NAME);
     let payload = bincode::DefaultOptions::new()
         .with_fixint_encoding()
@@ -378,10 +390,18 @@ pub fn append_cache_delta(
     changed: &[(String, CachedNote)],
     removed: &[(String, i64)],
 ) -> Result<usize, String> {
+    append_cache_delta_at(&root.join(CACHE_DIRECTORY), changed, removed)
+}
+
+pub fn append_cache_delta_at(
+    cache_root: &Path,
+    changed: &[(String, CachedNote)],
+    removed: &[(String, i64)],
+) -> Result<usize, String> {
     if changed.is_empty() && removed.is_empty() {
         return Ok(0);
     }
-    let path = cache_directory(root)?.join(CACHE_DELTA_FILE_NAME);
+    let path = cache_directory(cache_root)?.join(CACHE_DELTA_FILE_NAME);
     reject_symlink_cache_file(&path)?;
     let mut file = fs::OpenOptions::new()
         .create(true)
@@ -434,7 +454,11 @@ pub fn append_cache_delta(
 /// (the cache file plus the valid prefix is still consistent); returning
 /// `None` means "no journal / unusable header" and replay is skipped.
 pub fn load_cache_delta(root: &Path) -> Option<Vec<CacheDeltaRecord>> {
-    let path = cache_directory(root).ok()?.join(CACHE_DELTA_FILE_NAME);
+    load_cache_delta_at(&root.join(CACHE_DIRECTORY))
+}
+
+pub fn load_cache_delta_at(cache_root: &Path) -> Option<Vec<CacheDeltaRecord>> {
+    let path = cache_directory(cache_root).ok()?.join(CACHE_DELTA_FILE_NAME);
     let metadata = fs::symlink_metadata(&path).ok()?;
     if metadata.file_type().is_symlink()
         || !metadata.file_type().is_file()
@@ -523,7 +547,11 @@ pub fn apply_cache_delta(cache: &mut VaultMetadataCache, records: &[CacheDeltaRe
 /// cold scan rewrites the main cache — the scan already saw the current
 /// disk state, so pending records are stale — and (b) after compaction.
 pub fn truncate_cache_delta(root: &Path) -> Result<(), String> {
-    let path = cache_directory(root)?.join(CACHE_DELTA_FILE_NAME);
+    truncate_cache_delta_at(&root.join(CACHE_DIRECTORY))
+}
+
+pub fn truncate_cache_delta_at(cache_root: &Path) -> Result<(), String> {
+    let path = cache_directory(cache_root)?.join(CACHE_DELTA_FILE_NAME);
     reject_symlink_cache_file(&path)?;
     let mut file = fs::OpenOptions::new()
         .create(true)
@@ -539,22 +567,33 @@ pub fn truncate_cache_delta(root: &Path) -> Result<(), String> {
 /// records are now folded into it. Caller must serialize this against
 /// concurrent `append_cache_delta` calls (the runtime persist lock).
 pub fn compact_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
-    write_cache_file(root, cache)?;
-    truncate_cache_delta(root)
+    compact_cache_file_at(&root.join(CACHE_DIRECTORY), cache)
 }
 
-fn cache_directory(root: &Path) -> Result<PathBuf, String> {
-    ensure_cache_directory(root)?;
-    let directory = root.join(CACHE_DIRECTORY);
-    migrate_legacy_cache_file(root, &directory, LEGACY_CACHE_FILE_NAME)?;
-    migrate_legacy_cache_file(root, &directory, LEGACY_CACHE_DELTA_FILE_NAME)?;
+pub fn compact_cache_file_at(cache_root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
+    write_cache_file_at(cache_root, cache)?;
+    truncate_cache_delta_at(cache_root)
+}
+
+fn cache_directory(cache_root: &Path) -> Result<PathBuf, String> {
+    ensure_cache_directory(cache_root)?;
+    Ok(cache_root.to_path_buf())
+}
+
+/// Directorio de caché listo y, si hay archivos antiguos en la bóveda, migrados
+/// al destino (app data) sin sobrescribir los existentes.
+fn prepare_cache_directory(vault_root: &Path, cache_root: &Path) -> Result<PathBuf, String> {
+    let directory = cache_directory(cache_root)?;
+    migrate_legacy_cache_file(vault_root, &directory, LEGACY_CACHE_FILE_NAME)?;
+    migrate_legacy_cache_file(vault_root, &directory, LEGACY_CACHE_DELTA_FILE_NAME)?;
     Ok(directory)
 }
 
-fn ensure_cache_directory(root: &Path) -> Result<(), String> {
-    ensure_real_directory(root)?;
-    ensure_real_directory(&root.join(".sinnotas"))?;
-    ensure_real_directory(&root.join(CACHE_DIRECTORY))
+fn ensure_cache_directory(cache_root: &Path) -> Result<(), String> {
+    if let Some(parent) = cache_root.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    ensure_real_directory(cache_root)
 }
 
 fn ensure_real_directory(path: &Path) -> Result<(), String> {
@@ -604,14 +643,12 @@ fn migrate_legacy_cache_file(root: &Path, directory: &Path, name: &str) -> Resul
         Err(error) => return Err(error.to_string()),
     }
     if legacy_metadata.file_type().is_file() {
-        if let Err(error) = fs::rename(&legacy_path, &destination) {
-            let source_gone = fs::symlink_metadata(&legacy_path)
-                .is_err_and(|source_error| source_error.kind() == std::io::ErrorKind::NotFound);
-            let destination_ready = fs::symlink_metadata(&destination)
-                .is_ok_and(|metadata| metadata.file_type().is_file());
-            if !(source_gone && destination_ready) {
-                return Err(error.to_string());
-            }
+        if fs::rename(&legacy_path, &destination).is_err() {
+            // Bóveda y datos de la app pueden estar en sistemas distintos
+            // (Android): si el rename falla, se copia y solo entonces se borra.
+            let bytes = fs::read(&legacy_path).map_err(|error| error.to_string())?;
+            fs::write(&destination, &bytes).map_err(|error| error.to_string())?;
+            let _ = fs::remove_file(&legacy_path);
         }
     }
     Ok(())
@@ -1067,10 +1104,20 @@ pub fn load_or_scan_vault_with_mode(
     root: &Path,
     metadata_only: bool,
 ) -> Result<CacheScanOutput, String> {
+    load_or_scan_vault_with_mode_at(root, &root.join(CACHE_DIRECTORY), metadata_only)
+}
+
+/// Igual que `load_or_scan_vault_with_mode`, con la caché en `cache_root`
+/// (directorio de datos de la app): la bóveda no se ensucia con derivados.
+pub fn load_or_scan_vault_with_mode_at(
+    root: &Path,
+    cache_root: &Path,
+    metadata_only: bool,
+) -> Result<CacheScanOutput, String> {
     let started = std::time::Instant::now();
     let canonical_root =
         fs::canonicalize(root).map_err(|_| "El vault activo no está disponible.".to_string())?;
-    let mut previous = load_cache_file(&canonical_root);
+    let mut previous = load_cache_file_at(&canonical_root, cache_root);
     let mut stats = CacheScanStats {
         cache_loaded: previous.is_some(),
         ..CacheScanStats::default()
@@ -1216,12 +1263,12 @@ pub fn load_or_scan_vault_with_mode(
         || original_entry_count != cache.entries.len();
     if dirty {
         let write_started = std::time::Instant::now();
-        if write_cache_file(&canonical_root, &cache).is_ok() {
+        if write_cache_file_at(cache_root, &cache).is_ok() {
             stats.cache_written = true;
             // El escaneo ya vio el estado actual del disco: cualquier registro
             // pendiente del diario es viejo. Se trunca para que la próxima
             // carga no re-pliegue registros obsoletos sobre el maestro fresco.
-            let _ = truncate_cache_delta(&canonical_root);
+            let _ = truncate_cache_delta_at(cache_root);
         }
         stats.write_ms = write_started.elapsed().as_millis();
     }

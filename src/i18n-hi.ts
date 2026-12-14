@@ -1,0 +1,87 @@
+import { part1 } from "./i18n-hi.part1";
+import { part2 } from "./i18n-hi.part2";
+import { part3 } from "./i18n-hi.part3";
+import { part4 } from "./i18n-hi.part4";
+import { part5 } from "./i18n-hi.part5";
+import { part6 } from "./i18n-hi.part6";
+import { part7 } from "./i18n-hi.part7";
+import { part8 } from "./i18n-hi.part8";
+
+/**
+ * Diccionario hindi (español → hindi). Las claves que falten caen al inglés.
+ * Se mantiene aparte de `i18n.ts` para poder revisarlo por bloques.
+ */
+export const hindiBySpanish: Record<string, string> = {
+  "Buscar": "खोजें",
+  "Buscar…": "खोजें…",
+  "Guardar": "सहेजें",
+  "Cancelar": "रद्द करें",
+  "Cerrar": "बंद करें",
+  "Ajustes": "सेटिंग्स",
+  "Apariencia": "रूप",
+  "Flashcards": "फ़्लैशकार्ड",
+  "Enfoque": "फ़ोकस",
+  "Guardado": "सहेजा गया",
+  "Atajos": "शॉर्टकट",
+  "Avanzado": "उन्नत",
+  "Acerca de": "के बारे में",
+  "Editor": "संपादक",
+  "Diarios": "डायरी",
+  "Tareas": "कार्य",
+  "Bibliografía": "ग्रंथ-सूची",
+  "Documentos": "दस्तावेज़",
+  "Panel de productividad": "उत्पादकता पैनल",
+  "Propiedades": "गुण",
+  "Anterior": "पिछला",
+  "Siguiente": "अगला",
+  "Página anterior": "पिछला पृष्ठ",
+  "Página siguiente": "अगला पृष्ठ",
+  "Repasar": "दोहराएँ",
+  "Listado": "सूची",
+  "Mostrar Respuesta (Espacio)": "उत्तर दिखाएँ (स्पेस)",
+  "Otra vez": "फिर से",
+  "Difícil": "कठिन",
+  "Bien": "अच्छा",
+  "Fácil": "आसान",
+  "Nueva": "नया",
+  "En aprendizaje": "सीखने में",
+  "Joven": "युवा",
+  "Madura": "परिपक्व",
+  "Suspendida": "निलंबित",
+  "Sanguijuela": "जोंक",
+  "Suspender": "निलंबित करें",
+  "Reactivar": "फिर सक्रिय करें",
+  "Editar tarjeta": "कार्ड संपादित करें",
+  "Editar oclusión": "ऑक्लूज़न संपादित करें",
+  "Eliminar tarjeta": "कार्ड हटाएँ",
+  "Ver nota": "नोट खोलें",
+  "Ver flashcards en su nota": "नोट में फ़्लैशकार्ड देखें",
+  "Imagen": "छवि",
+  "Sin contenido": "कोई सामग्री नहीं",
+  "Básica": "सामान्य",
+  "Cloze": "क्लोज़",
+  "Tarjeta": "कार्ड",
+  "Nota": "नोट",
+  "Tipo": "प्रकार",
+  "Estado": "स्थिति",
+  "Próximo repaso": "अगली समीक्षा",
+  "Último repaso": "पिछली समीक्षा",
+  "Creada": "बनाया गया",
+  "Valor": "मान",
+  "Filtros": "फ़िल्टर",
+  "Todas las condiciones (and)": "सभी शर्तें (and)",
+  "Cualquiera de las condiciones (or)": "कोई भी शर्त (or)",
+  "Añadir filtro": "फ़िल्टर जोड़ें",
+  "Añadir grupo de filtros": "फ़िल्टर समूह जोड़ें",
+  "Quitar filtro": "फ़िल्टर हटाएँ",
+  "Quitar grupo": "समूह हटाएँ",
+
+  ...part1,
+  ...part2,
+  ...part3,
+  ...part4,
+  ...part5,
+  ...part6,
+  ...part7,
+  ...part8,
+};

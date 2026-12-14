@@ -69,10 +69,14 @@ se mueve, aparecerá una pantalla para volver a elegirla.
 
 ### Buscar y abrir notas
 
-- El buscador de la barra lateral muestra primero las notas cuyo título coincide
-  y, debajo, **En el contenido**, con fragmentos del texto de las notas.
-- En pantallas anchas el desplegable se abre sobre el editor para que el
-  fragmento no se corte; en pantallas estrechas ocupa todo el ancho disponible.
+- Las pestañas de iconos de la barra lateral son **Recientes**, **Fijadas** y
+  **Buscar**; **Ctrl/Cmd + K** abre el panel de búsqueda y enfoca el campo.
+- El buscador de la barra lateral agrupa los resultados en **Notas** (título),
+  **Etiquetas** y **En el contenido**, cada grupo con su contador. Las etiquetas
+  muestran cuántas notas las usan; al tocar una se escribe `#etiqueta` en el
+  buscador y la búsqueda incremental sigue mostrando sus resultados.
+- El panel de búsqueda ocupa el alto disponible y los resultados hacen scroll
+  dentro, igual que las listas de Recientes y Fijadas.
 - Los resultados aparecen en tandas de 10: **Mostrar más notas** y
   **Mostrar más resultados** añaden los siguientes sin borrar los anteriores.
 - Si un fragmento supera cuatro líneas, **Ver bloque completo** lo despliega
@@ -90,11 +94,16 @@ en disco con una pequeña demora para no bloquear la escritura.
 ├── assets/                     # imágenes y capturas de PDF
 └── .sinnotas/
     ├── chronos/                # snapshots (historial de versiones)
-    ├── progress/review-stats.txt  # contadores anónimos de repaso
-    ├── progress/review-ring.txt   # deshacer/rehacer acotado (100)
-    ├── progress/focus/            # registro de enfoques por mes (YYYY-MM.json)
+    ├── progress/
+    │   ├── reviews/AAAA/MM.txt  # contadores anónimos de repaso por mes
+    │   ├── focus/AAAA/MM.txt    # minutos de enfoque por mes
+    │   └── pomodoro-state.txt   # estado compartido del Pomodoro
     └── documents/links.json    # PDFs enlazados
 ```
+
+El historial de deshacer/rehacer de repasos **no vive en la bóveda**: es caché
+local del dispositivo (como el índice de tarjetas). Un `review-ring.txt` antiguo
+solo se conserva para migrarlo una vez.
 
 La carpeta `.sinnotas/` es interna: puedes hacer copia de seguridad de ella,
 pero no necesitas editarla a mano.
@@ -208,6 +217,21 @@ Los botones flotantes llevan al inicio o al final de notas largas.
 
 - **Historial de versiones** guarda y restaura snapshots de la página.
 - **Exportar** descarga la nota actual como texto plano `.txt`.
+
+### Referencias lado a lado
+
+La flecha de la barra superior abre el panel de **Referencias** junto al editor
+(en ventanas estrechas pasa arriba de la nota, dentro del mismo scroll): el
+grafo de notas conectadas y hasta dos notas de referencia.
+
+- Cada referencia se elige con su buscador.
+- Un doble clic (o Enter) sobre un bloque de la referencia lo edita ahí mismo
+  con el modelo del editor general: Enter divide el bullet, Tab anida,
+  Backspace une y el texto se guarda en la bóveda. El panel sigue visible.
+- El ancho del panel se ajusta arrastrando su borde izquierdo (o con las flechas
+  cuando el asa tiene el foco) y se recuerda entre sesiones.
+- La flecha del grafo lo pliega y lo vuelve a mostrar; la × de la cabecera
+  cierra el panel.
 
 ## Organizar notas
 
@@ -343,8 +367,8 @@ día** en Ajustes › Flashcards (0 = sin límite). Se aplica al mazo activo, o 
 
 Las **sanguijuelas** son tarjetas que fallan una y otra vez. Al llegar al umbral
 (8 lapsos por defecto, configurable) la nota se marca con `leech: true`, se avisa
-y la tarjeta sale de la cola normal. Quita esa propiedad de la nota para
-reactivarla.
+y la tarjeta sigue en la cola con un indicador visible en el explorador y al
+repasar. **Reactivar** (o quitar la propiedad de la nota) elimina la marca.
 
 ### Sesión de repaso
 
@@ -396,16 +420,17 @@ El modo Aprendizaje (en la vista móvil y en la cabecera de repaso) incluye
 tarjetas que todavía no vencen y no guarda el progreso FSRS. Es útil para
 practicar sin alterar la programación.
 
-### Explorador de tarjetas
+### Listado de tarjetas
 
-La pestaña **Explorador** lista todas las tarjetas con búsqueda por
-pregunta, respuesta o nota, orden por próximo repaso, último repaso o fecha de
-creación, y paginación. Cada tarjeta muestra el contenido en un máximo de dos
-líneas (con `…` si hay más) y el botón **↗** («Ir al bloque en la nota») abre la
-nota y enfoca el bullet correspondiente. En las cloze, la parte revelada usa el
-color de acento de la app, tanto aquí como durante el repaso. Si la tarjeta tiene
-un bullet padre, su contexto se muestra con el mismo formato Markdown (enlaces,
-negritas y código) y el mismo color que el resto del texto.
+La pestaña **Listado** lista todas las tarjetas en una tabla de una fila por
+tarjeta, con búsqueda, filtros por estado (nueva, en aprendizaje, joven,
+madura), suspensión, sanguijuela y vencimiento, y paginación. La cabecera ordena
+al hacer clic y sus columnas se redimensionan arrastrando el borde (o con las
+flechas cuando el asa tiene el foco). Al hacer clic en una tarjeta se abre su
+menú contextual: abrir la nota, ver las flashcards en su nota, editarla (en las
+de imagen abre el editor de oclusiones), suspenderla o reactivarla, y
+eliminarla. Con **Ctrl/Cmd** o **Shift** se seleccionan varias y el menú ofrece
+suspender, reactivar y eliminar en lote.
 
 ### Estadísticas y progreso
 
@@ -454,8 +479,8 @@ actualiza su caché reescaneando únicamente las notas modificadas.
 ## Panel de productividad y Pomodoro
 
 En escritorio, el Panel de productividad es una **sección independiente** con un
-botón propio en la barra lateral (icono de cronómetro, encima de **Ajustes** y
-separado de **Documentos**), con tres bloques:
+botón propio en la barra lateral (icono de rayo, agrupado con **Flashcards**,
+**Bibliografía** y **Tareas**; **Ajustes** va justo debajo, ambos al fondo del riel), con tres bloques:
 
 - **Pomodoro:** temporizador de enfoque y descansos, con inicio, reinicio,
   descanso corto y descanso largo.
@@ -463,7 +488,9 @@ separado de **Documentos**), con tres bloques:
 - **Progreso:** puntos y etapa del átomo.
 
 El panel no está dentro de Flashcards; se abre desde su botón de sección. En modo
-focus el panel sigue disponible y se desplaza si no cabe.
+focus el panel sigue disponible y se desplaza si no cabe. El botón **Ver
+estadísticas** de su cabecera abre directamente **Ajustes › Enfoque ›
+Estadísticas**.
 
 Los ajustes de Pomodoro (duraciones, sesiones antes del descanso largo,
 contador progresivo, sonido, iluminación de la barra superior y visibilidad de
@@ -490,7 +517,7 @@ activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de e
 - **Ancho de página:** porcentaje del ancho disponible (50–100 %, por defecto
   100 %). No es un valor fijo en píxeles: Editor, Diarios y Todas las páginas
   crecen con la ventana; el selector es proporcional al ancho de la interfaz.
-- **Idioma de la interfaz:** automático, español, inglés o chino.
+- **Idioma de la interfaz:** automático (según el sistema), español, inglés, chino, coreano o hindi.
 - **Tema:** claro u oscuro.
 - **Color de interfaz:** once acentos.
 - **Tipografía:** Sans, Serif, Mono, Dyslexic o una fuente instalada.
@@ -615,14 +642,16 @@ sistema siempre pide confirmación.
 
 - Tus notas son archivos `.md`. Copia la carpeta completa para respaldar la
   bóveda.
-- La caché interna de metadatos (`.sinnotas/incremental/.sinnotas_cache.bin`)
-  acelera el arranque y se reconstruye si falta. Las cachés antiguas ubicadas en
-  la raíz se trasladan automáticamente al abrir la bóveda.
+- La caché interna de metadatos acelera el arranque y se reconstruye si falta;
+  vive en el directorio de datos de la app, fuera de la bóveda. Las cachés
+  antiguas de la bóveda se trasladan automáticamente al abrirla.
 - Para sincronizar entre dispositivos, usa cualquier servicio que sincronice
   archivos. Evita editar la misma nota en dos dispositivos a la vez.
-- Los mazos, snapshots, historial de repasos y enlaces de documentos viven en
-  `.sinnotas/` dentro de la bóveda.
-- El historial de repasos se guarda por meses (`reviews/YYYY-MM.json`): hasta 50.000 eventos en memoria, 5 MB por shard y 365 días.
+- Los mazos, snapshots, estadísticas de repaso y enlaces de documentos viven
+  en `.sinnotas/` dentro de la bóveda; el ring de deshacer/rehacer es caché
+  local del dispositivo.
+- Las estadísticas de repaso se guardan por meses en `reviews/AAAA/MM.txt`
+  (texto plano; solo se reescribe el mes presente).
 
 ## Privacidad y seguridad
 
@@ -651,8 +680,9 @@ Es intencional: el actualizador está oculto en Android. Descarga el APK de la
 última release e instálalo manualmente.
 
 **No veo el panel de productividad.**
-En escritorio, pulsa el botón **Panel de productividad** (icono de cronómetro)
-encima de **Ajustes**. En el editor completo de Android está oculto por diseño.
+En escritorio, pulsa el botón **Panel de productividad** (icono de rayo)
+justo encima de Ajustes, al fondo del riel. En el editor completo de Android
+está oculto por diseño.
 
 **La bóveda de Android no abre.**
 Vuelve a elegir la carpeta desde la pantalla de inicio o desde **Ajustes ›
@@ -666,3 +696,9 @@ se refleja, pulsa **Recargar aplicación** en Ajustes.
 
 Volver al [README](../README.md) · Guía técnica: [SinNotas.md](SinNotas.md) ·
 Versión en inglés: [USER-GUIDE.md](USER-GUIDE.md)
+
+### Filtro global de notas y simulación
+
+En Ajustes › Repaso puedes decidir qué notas entran al repaso con independencia del mazo: «Todas las notas», «Solo la lista blanca» o «Todas menos la lista negra». La lista se marca tocando cada nota (sin marcar → blanca → negra); la lista negra gana si una nota está en las dos.
+
+Junto a la retención, el botón «Simular» estima los repasos del año, el pico de pendientes y cuántos días superarías tu límite diario.

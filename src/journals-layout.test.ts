@@ -21,9 +21,11 @@ describe("lista de diarios", () => {
     expect(css).toMatch(/#view-journals \.journals-list-item \{[^}]*padding:\s*11px\s+0;/m);
   });
 
-  it("la paginación no tiene borde ni fondo", () => {
+  it("los paginadores son carruseles con botones centrados de 24 px", () => {
     expect(css).toMatch(
-      /:root:is\(\[data-theme\], :not\(\[data-theme\]\)\) #view-journals \.btn-pagination \{[^}]*border:\s*0[^}]*background:\s*transparent/m
+      /\.journals-carousel-arrow\s*\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center[^}]*justify-content:\s*center/m
     );
+    expect(css).toMatch(/\.journals-carousel-arrow\s*\{[^}]*width:\s*24px[^}]*height:\s*24px/m);
+    expect(css).toMatch(/\.journals-carousel-value\s*\{[^}]*height:\s*24px/m);
   });
 });

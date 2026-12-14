@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  REVIEW_RING_JSON_VERSION,
   REVIEW_RING_HEADER,
   REVIEW_RING_LIMIT,
   appendReviewRing,
   filterReviewRingScope,
   mergeReviewRing,
   parseReviewRing,
+  parseReviewRingJson,
   purgeReviewRingCards,
   serializeReviewRing,
+  serializeReviewRingJson,
   type ReviewRingEvent,
   type ReviewRingFile,
 } from "./review-ring";
@@ -36,7 +39,7 @@ function event(overrides: Partial<ReviewRingEvent> = {}): ReviewRingEvent {
 }
 
 function ring(events: ReviewRingEvent[] = []): ReviewRingFile {
-  return { version: 1, events };
+  return { version: 2, events };
 }
 
 function atOffset(minutes: number): string {
@@ -164,5 +167,70 @@ describe("review-ring", () => {
     expect(
       filterReviewRingScope(current, "previous", 2026).events.map((entry) => entry.id)
     ).toEqual(["r3"]);
+  });
+});
+
+describe("review-ring JSON v2 (caché local)", () => {
+  it("serializa y vuelve a parsear con snapshots como objetos", () => {
+    const original = ring([
+      event({
+        cardFingerprint: "a|b;c",
+        before: { stability: 0.8, reps: 1 },
+        after: {
+          stability: 1.2,
+          reps: 2,
+          learningStep: 1,
+          dueDate: "2026-12-04T00:00:00.000Z",
+          state: 2,
+        },
+      }),
+    ]);
+    const raw = serializeReviewRingJson(original);
+    expect(JSON.parse(raw).version).toBe(REVIEW_RING_JSON_VERSION);
+    const parsed = parseReviewRingJson(raw);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.ring.events[0]).toMatchObject({
+      id: "r1",
+      cardFingerprint: "a|b;c",
+      before: { stability: 0.8, reps: 1 },
+      after: { learningStep: 1, state: 2 },
+    });
+    expect(parsed.ring).toEqual(original);
+  });
+
+  it("acepta vacío y rechaza versión, JSON roto y eventos inválidos", () => {
+    expect(parseReviewRingJson("")).toEqual({ ok: true, ring: ring() });
+    expect(parseReviewRingJson(JSON.stringify({ version: 1, events: [] })).ok).toBe(false);
+    expect(parseReviewRingJson("basura").ok).toBe(false);
+    expect(
+      parseReviewRingJson(JSON.stringify({ version: 2, events: [{ ...event(), extra: 1 }] })).ok
+    ).toBe(false);
+    expect(
+      parseReviewRingJson(
+        JSON.stringify({ version: 2, events: [{ ...event(), before: { stability: "x" } }] })
+      ).ok
+    ).toBe(false);
+    expect(
+      parseReviewRingJson(JSON.stringify({ version: 2, events: [{ ...event(), state: "otro" }] }))
+        .ok
+    ).toBe(false);
+    expect(
+      parseReviewRingJson(JSON.stringify({ version: 2, events: [{ ...event(), rating: 5 }] })).ok
+    ).toBe(false);
+  });
+
+  it("acota a 10 eventos también en JSON", () => {
+    const events = Array.from({ length: REVIEW_RING_LIMIT + 1 }, (_value, index) =>
+      event({ id: `r-${index}`, updatedAt: atOffset(index), at: atOffset(index) })
+    );
+    expect(
+      parseReviewRingJson(JSON.stringify({ version: 2, events })).ok
+    ).toBe(false);
+    const parsed = parseReviewRingJson(serializeReviewRingJson(ring(events)));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.ring.events).toHaveLength(REVIEW_RING_LIMIT);
+    expect(parsed.ring.events.some((entry) => entry.id === "r-0")).toBe(false);
   });
 });

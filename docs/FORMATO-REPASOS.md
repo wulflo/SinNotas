@@ -88,9 +88,32 @@ Reglas:
   originales; no se normaliza ni se reescribe automáticamente. El mantenimiento
   (§F) puede regenerarlo bajo petición explícita.
 
-## B. `review-ring.txt`
+## B. Ring de deshacer/rehacer (JSON local) y `review-ring.txt` legacy
 
-Cabecera `SINNOTAS-REVIEW-RING:v1`. Una línea por repaso, prefijo `R3`, 14 campos:
+### Ring actual (`ReviewRingFile` v2)
+
+Vive en la **caché local del dispositivo**, nunca en la bóveda:
+
+- Tauri: `app_data_dir()/review/<huella>/ring.json`, con `read_review_ring_cache` /
+  `write_review_ring_cache` (escritura atómica, máx. 1 MB).
+- Web / Mobile web: `localStorage["sinnotas-review-ring-v2:<bóveda>"]`.
+
+```json
+{ "version": 2, "events": [ { "id": "…", "updatedAt": "…", "at": "…", "date": "YYYY-MM-DD",
+  "deviceId": "…", "pageId": "…", "blockId": "…", "cardId": "fc-…", "rating": 3,
+  "cardFingerprint": "…", "before": { "card-s": 1.2 }, "after": { "card-s": 2.4 },
+  "state": "applied" } ] }
+```
+
+Máximo 10 eventos. Dedupe por `id`/`updatedAt`, empate `at`, luego `undone`.
+Un archivo corrupto se ignora con aviso (no bloquea el repaso) y no se reescribe
+al leer.
+
+### `review-ring.txt` (legacy, solo lectura)
+
+Se importa una sola vez a la caché si esta no existe; después no se vuelve a
+escribir. Cabecera `SINNOTAS-REVIEW-RING:v1`. Una línea por repaso, prefijo `R3`,
+14 campos:
 
 ```text
 R3|id|updatedAt|at|date|deviceId|pageId|blockId|cardId|rating|fingerprint|before|after|state

@@ -195,11 +195,6 @@ export function setReviewStatsMonthlyWeb(
   writeItem(webReviewStatsMonthlyKey(rootPath, year, month), text);
 }
 
-/** Mantenimiento: escribe EXACTAMENTE el ring ya regenerado. */
-export function setReviewRingWeb(rootPath: string | null | undefined, text: string): void {
-  writeItem(webReviewRingKey(rootPath), text);
-}
-
 export function purgeReviewRingCardsWeb(
   rootPath: string | null | undefined,
   cardIds: readonly string[]

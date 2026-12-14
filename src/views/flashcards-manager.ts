@@ -7,6 +7,7 @@ import {
   FSRSParameters,
   FSRSRating,
 } from "../editor/fsrs";
+import { decideAllSchedules, decideSchedule } from "../editor/scheduler";
 import {
   isSystemPropertyLine,
   renderMarkdownToHtml,
@@ -15,7 +16,8 @@ import {
   stripTaskStatus,
 } from "../editor/markdown";
 import { occlusionGroupKey, parseImageOcclusions, parseOcclusionMode } from "../editor/image-occlusion";
-import { isLeechPage } from "../editor/leech";
+import { isLeechPage, isSuspendedBlock, isSuspendedPage } from "../editor/leech";
+import { getAllBlocksFlat } from "../editor/tree-engine";
 
 import { escapeHtml } from "../editor/html";
 
@@ -277,6 +279,8 @@ export class FlashcardsManager {
   /** Subconjunto de `allCards` limitado a las notas permitidas por el filtro. */
   private cards: Flashcard[] = [];
   private reviewCards: Flashcard[] = [];
+  /** Rango aleatorio estable de la sesión para el orden «mixed». */
+  private mixedRanks = new Map<string, number>();
   private currentIndex = 0;
   private isAnswerRevealed = false;
   private sessionRevision = 0;
@@ -284,6 +288,22 @@ export class FlashcardsManager {
   private allowedPages: Set<string> | null = null;
   /** Límites diarios del mazo activo; `null` = sin límite. */
   private dailyLimits: FlashcardDailyLimits | null = null;
+  /** Hermanas enterradas en esta sesión (se limpian al reiniciar). */
+  private buriedCards = new Set<string>();
+  /** Lista negra global de notas (siempre excluidas). */
+  private excludedPages: Set<string> | null = null;
+  /** Lista blanca global de notas (si el ámbito es «solo lista blanca»). */
+  private includedPages: Set<string> | null = null;
+
+  /** Lista negra global: se excluye siempre, con o sin mazo activo. */
+  public setExcludedPages(titles: readonly string[] | null): void {
+    this.excludedPages = titles && titles.length > 0 ? new Set(titles) : null;
+  }
+
+  /** Lista blanca global; `null` desactiva el ámbito restringido. */
+  public setIncludedPages(titles: readonly string[] | null): void {
+    this.includedPages = titles && titles.length > 0 ? new Set(titles) : null;
+  }
   /** Conteo barato por nota, incluso para las notas que no se escanean. */
   private cardCountsByPage = new Map<string, FlashcardPageStats>();
   /**
@@ -795,29 +815,53 @@ export class FlashcardsManager {
   }
 
   private orderReviewCards(cards: Flashcard[], order: FlashcardReviewOrder): Flashcard[] {
+    // Prioridad de recolección: pasos intradía → interday → resto (repasos y
+    // nuevas en el orden configurado).
+    const today = new Date().toDateString();
+    const dueDay = (card: Flashcard): string => {
+      const ms = this.dueTimeMs(card);
+      return Number.isFinite(ms) ? new Date(ms).toDateString() : today;
+    };
+    const intraday: Flashcard[] = [];
+    const interday: Flashcard[] = [];
+    const rest: Flashcard[] = [];
+    for (const card of cards) {
+      const learning = card.fsrs.state === 1 || card.fsrs.state === 3;
+      if (!learning) rest.push(card);
+      else if (dueDay(card) === today) intraday.push(card);
+      else interday.push(card);
+    }
+    const byDue = (left: Flashcard, right: Flashcard) =>
+      this.dueTimeMs(left) - this.dueTimeMs(right);
+    intraday.sort(byDue);
+    interday.sort(byDue);
+
     if (order === "mixed") {
-      const shuffled = [...cards];
-      for (let index = shuffled.length - 1; index > 0; index -= 1) {
-        const swapIndex = Math.floor(Math.random() * (index + 1));
-        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-      }
-      return shuffled;
+      // Rango aleatorio estable por tarjeta: reentrar en la vista (o reescanear)
+      // no rebaraja la cola ni cambia la tarjeta actual.
+      const shuffled = [...rest].sort(
+        (left, right) => this.mixedRank(left) - this.mixedRank(right)
+      );
+      return [...intraday, ...interday, ...shuffled];
     }
 
     const isNew = (card: Flashcard) => !card.fsrs.lastReviewDate || card.fsrs.reps === 0;
-    const byDueDate = (left: Flashcard, right: Flashcard) => {
-      const leftTime = left.dueMs ?? (left.dueDate ? parseIsoMs(left.dueDate) : Number.POSITIVE_INFINITY);
-      const rightTime = right.dueMs ?? (right.dueDate ? parseIsoMs(right.dueDate) : Number.POSITIVE_INFINITY);
-      const safeLeft = Number.isFinite(leftTime) ? leftTime : Number.POSITIVE_INFINITY;
-      const safeRight = Number.isFinite(rightTime) ? rightTime : Number.POSITIVE_INFINITY;
-      return safeLeft - safeRight || left.pageTitle.localeCompare(right.pageTitle);
-    };
-
-    const newCards = cards.filter(isNew);
-    const reviewedCards = cards.filter((card) => !isNew(card)).sort(byDueDate);
-    return order === "new-first"
+    const newCards = rest.filter(isNew);
+    const reviewedCards = rest.filter((card) => !isNew(card)).sort(byDue);
+    const orderedRest = order === "new-first"
       ? [...newCards, ...reviewedCards]
       : [...reviewedCards, ...newCards];
+    return [...intraday, ...interday, ...orderedRest];
+  }
+
+  /** Rango estable de la sesión para «mixed» (se asigna una vez por tarjeta). */
+  private mixedRank(card: Flashcard): number {
+    let rank = this.mixedRanks.get(card.id);
+    if (rank === undefined) {
+      rank = Math.random();
+      this.mixedRanks.set(card.id, rank);
+    }
+    return rank;
   }
 
   /**
@@ -1384,8 +1428,23 @@ export class FlashcardsManager {
       });
       const pageCards = detected.slice(startIndex);
       if (isLeechPage(page)) {
-        // Una sanguijuela queda fuera de la cola normal hasta reactivarla.
+        // La marca de sanguijuela es informativa: sigue en la cola.
         for (const card of pageCards) card.leeched = true;
+      }
+      if (isSuspendedPage(page)) {
+        // Suspendida: fuera de la cola hasta reactivarla.
+        for (const card of pageCards) card.suspended = true;
+      }
+      // Suspensión por bullet (`card-suspended:: true`): solo esa tarjeta.
+      const suspendedBlockIds = new Set(
+        getAllBlocksFlat(page.blocks)
+          .filter((block) => isSuspendedBlock(block.content))
+          .map((block) => block.id)
+      );
+      if (suspendedBlockIds.size > 0) {
+        for (const card of pageCards) {
+          if (suspendedBlockIds.has(card.blockId)) card.suspended = true;
+        }
       }
       this.cardCountsByPage.set(page.title, {
         total: pageCards.length,
@@ -1423,14 +1482,7 @@ export class FlashcardsManager {
     preserve?: { cardId: string; revealed: boolean }
   ): void {
     this.allCards = detected;
-    this.applyPageFilter(order);
-    if (preserve) {
-      const index = this.reviewCards.findIndex((card) => card.id === preserve.cardId);
-      if (index >= 0) {
-        this.currentIndex = index;
-        this.isAnswerRevealed = preserve.revealed;
-      }
-    }
+    this.applyPageFilter(order, preserve);
   }
 
   /**
@@ -1549,25 +1601,43 @@ export class FlashcardsManager {
   }
 
   /** Aplica el filtro de notas sobre `allCards` y reconstruye la cola de repaso. */
-  private applyPageFilter(order: FlashcardReviewOrder): void {
-    this.cards = this.allowedPages
-      ? this.allCards.filter((card) => this.allowedPages!.has(card.pageTitle))
-      : this.allCards;
+  private applyPageFilter(
+    order: FlashcardReviewOrder,
+    preserve?: { cardId: string; revealed: boolean }
+  ): void {
+    this.cards = (
+      this.allowedPages
+        ? this.allCards.filter((card) => this.allowedPages!.has(card.pageTitle))
+        : this.allCards
+    )
+      .filter((card) => !this.excludedPages?.has(card.pageTitle))
+      .filter((card) => !this.includedPages || this.includedPages.has(card.pageTitle));
     const now = new Date();
-    const dueCards = this.includeAllCards
+    // Las sanguijuelas siguen en la cola (marcadas en la tarjeta): el usuario
+    // ve el indicador al repasar y decide si reactivarlas o corregir la nota.
+    const sessionCards = (this.includeAllCards
       ? this.cards
-      : this.cards.filter((card) => this.isDue(card, now));
-    // Una sanguijuela sale de la cola normal hasta que se reactive la nota.
-    const sessionCards = dueCards.filter((card) => !card.leeched);
-    // Límites diarios por mazo: se descuentan las tarjetas ya vistas hoy.
-    const limited = applyDailyLimits(
-      sessionCards,
+      : this.cards.filter((card) => this.isDue(card, now))
+    ).filter((card) => !card.suspended && !this.buriedCards.has(card.id));
+    // Orden de recolección (intradía → interday → repaso/nuevas) y DESPUÉS
+    // los límites diarios, como el sistema de referencia.
+    const ordered = this.orderReviewCards(sessionCards, order);
+    this.reviewCards = applyDailyLimits(
+      ordered,
       this.dailyLimits,
       dailyLimitUsage(this.cards, now)
     );
-    this.reviewCards = this.orderReviewCards(limited, order);
     this.currentIndex = 0;
     this.isAnswerRevealed = false;
+    // Reentrar en la vista no debe saltar a otra tarjeta: si la actual sigue
+    // en la cola, se conserva su posición y si estaba revelada.
+    if (preserve) {
+      const index = this.reviewCards.findIndex((card) => card.id === preserve.cardId);
+      if (index >= 0) {
+        this.currentIndex = index;
+        this.isAnswerRevealed = preserve.revealed;
+      }
+    }
     this.sessionRevision += 1;
   }
 
@@ -1635,8 +1705,11 @@ export class FlashcardsManager {
    * Reconstruye cola limpia sin tocar FSRS en disco. Sync atómico:
    * `clearDue...` y no `appendDueCards` durante rescan deben ir fuera.
    */
-  public resetReviewQueue(order: FlashcardReviewOrder = "new-first"): number {
-    this.applyPageFilter(order);
+  public resetReviewQueue(
+    order: FlashcardReviewOrder = "new-first",
+    preserve?: { cardId: string; revealed: boolean }
+  ): number {
+    this.applyPageFilter(order, preserve);
     return this.reviewCards.length;
   }
 
@@ -1701,12 +1774,15 @@ export class FlashcardsManager {
     const card = this.getCurrentCard();
     if (!card) return null;
 
-    const previews = this.fsrs.previewRatings(card.fsrs, this.elapsedDays(card));
+    // Misma interpretación que `rate()`: una sola ruta de decisión.
+    const decisions = decideAllSchedules(this.fsrs, card.fsrs, {
+      elapsedDays: this.elapsedDays(card),
+    });
     return {
-      1: { intervalDays: previews[1].intervalDays, intervalText: previews[1].intervalText },
-      2: { intervalDays: previews[2].intervalDays, intervalText: previews[2].intervalText },
-      3: { intervalDays: previews[3].intervalDays, intervalText: previews[3].intervalText },
-      4: { intervalDays: previews[4].intervalDays, intervalText: previews[4].intervalText },
+      1: { intervalDays: decisions[1].intervalDays, intervalText: decisions[1].intervalText },
+      2: { intervalDays: decisions[2].intervalDays, intervalText: decisions[2].intervalText },
+      3: { intervalDays: decisions[3].intervalDays, intervalText: decisions[3].intervalText },
+      4: { intervalDays: decisions[4].intervalDays, intervalText: decisions[4].intervalText },
     };
   }
 
@@ -1730,8 +1806,11 @@ export class FlashcardsManager {
     const card = this.getCurrentCard();
     if (!card) return null;
 
-    const previews = this.fsrs.previewRatings(card.fsrs, this.elapsedDays(card));
-    const chosen = previews[rating];
+    const chosen = decideSchedule(this.fsrs, card.fsrs, rating, {
+      elapsedDays: this.elapsedDays(card),
+    });
+    // Las hermanas de la misma nota no vuelven a salir en esta sesión.
+    this.burySiblings(card);
 
     if (persist) {
       card.fsrs = chosen.item;
@@ -1770,6 +1849,41 @@ export class FlashcardsManager {
     };
   }
 
+  /**
+   * Entierra las tarjetas hermanas (misma nota) tras responder una, para no
+   * verlas seguidas. El entierro dura la sesión y se limpia al reiniciar.
+   */
+  private burySiblings(card: Flashcard): void {
+    const siblings = new Set(
+      this.allCards
+        .filter(
+          (candidate) =>
+            candidate.id !== card.id && candidate.pageTitle === card.pageTitle
+        )
+        .map((candidate) => candidate.id)
+    );
+    if (siblings.size === 0) return;
+    // Nunca enterrar la última pendiente: la sesión no debe terminar solo
+    // porque la siguiente tarjeta comparte nota con la recién calificada.
+    const pendingAfter = this.reviewCards
+      .slice(this.currentIndex + 1)
+      .filter(
+        (candidate) =>
+          !siblings.has(candidate.id) && !this.buriedCards.has(candidate.id)
+      );
+    if (pendingAfter.length === 0) return;
+    siblings.forEach((id) => this.buriedCards.add(id));
+    // Al quitar pendientes anteriores a la posición actual hay que ajustar el
+    // índice para no saltarse la siguiente tarjeta.
+    const removedBefore = this.reviewCards
+      .slice(0, this.currentIndex)
+      .filter((candidate) => siblings.has(candidate.id)).length;
+    this.reviewCards = this.reviewCards.filter(
+      (candidate) => candidate.id === card.id || !siblings.has(candidate.id)
+    );
+    this.currentIndex = Math.max(0, this.currentIndex - removedBefore);
+  }
+
   private elapsedDays(card: Flashcard): number {
     if (!card.fsrs.lastReviewDate) return 0;
     const reviewedAt = parseIsoMs(card.fsrs.lastReviewDate);
@@ -1780,5 +1894,6 @@ export class FlashcardsManager {
   public restart(): void {
     this.currentIndex = 0;
     this.isAnswerRevealed = false;
+    this.buriedCards.clear();
   }
 }

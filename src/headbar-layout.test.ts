@@ -70,7 +70,7 @@ describe("topbar de Desktop", () => {
       /#app \.sidebar-nav \.nav-item\.active\s*\{[^}]*background:\s*var\(--visual-sidebar-bg\)/m
     );
     expect(css).toMatch(
-      /#app \.sidebar-panel-tab\.active\s*\{[^}]*background:\s*var\(--visual-sidebar-bg\)/m
+      /#app \.sidebar-panel-tab\.active\s*\{[^}]*background:\s*var\(--ls-accent\)/m
     );
     expect(css).toMatch(
       /#app \.vault-tree-page\.active\s*\{[^}]*background:\s*var\(--ls-bg-hover\)/m
@@ -111,5 +111,50 @@ describe("topbar de Desktop", () => {
     expect(css).toMatch(/\.headbar-actions \.note-toolbar-action \{[^}]*display:\s*none/m);
     expect(css).toMatch(/body\.editor-view-active \.headbar-actions \.note-toolbar-action:not\(\[hidden\]\) \{[^}]*display:\s*inline-flex/m);
     expect(html).toContain('<body class="editor-view-active">');
+  });
+});
+
+describe("riel de navegación", () => {
+  it("agrupa Flashcards, Bibliografía, Tareas y Productividad, con Ajustes al fondo", () => {
+    const order = ["nav-flashcards", "nav-bibliography", "nav-kanban", "nav-productivity"];
+    const positions = order.map((id) => html.indexOf(`id="${id}"`));
+    expect(positions.every((position) => position > -1)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(html.indexOf('id="btn-settings-toggle"')).toBeGreaterThan(
+      html.indexOf('id="nav-productivity"')
+    );
+    expect(css).toMatch(/#app \.sidebar-nav #nav-productivity\s*\{[^}]*margin-top:\s*auto/m);
+  });
+
+  it("los helpers del riel no quedan recortados y Productividad usa un rayo", () => {
+    expect(css).toMatch(/#app \.sidebar-nav\s*\{[^}]*overflow:\s*visible/m);
+    expect(css).toMatch(/\.sidebar-nav \.nav-item:focus-visible::after\s*\{[^}]*opacity:\s*1/m);
+    expect(html).toMatch(/id="nav-productivity"[\s\S]{0,420}<path d="M13 2 4 14h6l-1 8 9-12h-6z"><\/path>/);
+  });
+});
+
+describe("paneles de la barra lateral", () => {
+  it("Recientes, Fijadas y Buscar son pestañas de icono con etiqueta accesible", () => {
+    for (const id of ["sidebar-recent-tab", "sidebar-pinned-tab", "sidebar-search-tab"]) {
+      expect(html).toMatch(new RegExp(`id="${id}"[^>]*aria-label="[^"]+"`));
+    }
+    expect(html).toMatch(/id="sidebar-search-tab"[\s\S]{0,240}<svg/);
+    expect(html).not.toMatch(/id="sidebar-recent-tab"[^>]*>Recientes</);
+    expect(css).toMatch(
+      /#app \.sidebar-panel-switcher\s*\{[^}]*grid-template-columns:\s*repeat\(3,/m
+    );
+    expect(css).toMatch(/#app \.sidebar-panel-tab svg\s*\{[^}]*stroke:\s*currentColor/m);
+  });
+
+  it("la búsqueda vive en su panel y hace scroll como la lista", () => {
+    expect(html).toMatch(/id="sidebar-search-panel"[^>]*hidden/);
+    expect(html.indexOf('id="sidebar-search-panel"')).toBeGreaterThan(
+      html.indexOf('id="sidebar-search-tab"')
+    );
+    expect(css).toMatch(
+      /#app \.sidebar-search-panel \.search-results-dropdown\s*\{[^}]*position:\s*static[^}]*min-height:\s*0/m
+    );
+    expect(css).toMatch(/#app \.sidebar-search-panel\[hidden\]\s*\{\s*display:\s*none/m);
+    expect(css).toMatch(/#app \.sidebar-pages-list\[hidden\]\s*\{\s*display:\s*none/m);
   });
 });

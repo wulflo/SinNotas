@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { isReviewActionBlockedByBusy } from "./review-actions";
 
 const app = readFileSync(fileURLToPath(new URL("./review-app.ts", import.meta.url)), "utf8");
+const css = readFileSync(fileURLToPath(new URL("./mobile.css", import.meta.url)), "utf8");
 const bindEvents = app.match(/private bindEvents\(\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
 const reveal = app.match(/private reveal\(\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
 const setBusy = app.match(/private setBusy\(busy: boolean\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
@@ -46,5 +47,15 @@ describe("Mobile: cableado del botón «Mostrar respuesta»", () => {
     expect(app).toContain('<button class="mobile-reveal" type="button" data-action="reveal">');
     expect(setBusy).not.toContain("reveal");
     expect(setBusy).not.toContain("mobile-reveal");
+  });
+
+  it("setBusy deshabilita las calificaciones que rate() descarta", () => {
+    expect(setBusy).toContain("[data-action='rate']");
+    expect(setBusy).toContain("button.disabled = busy");
+    expect(setBusy).toContain('setAttribute("aria-busy"');
+    // También por CSS, porque `render()` puede recrear los botones.
+    expect(css).toMatch(
+      /\.mobile-review\.is-busy \[data-action="rate"\]\s*\{[^}]*pointer-events:\s*none/m
+    );
   });
 });

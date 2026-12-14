@@ -11,7 +11,7 @@
   --mobile-bg: #0c111b;
   --mobile-bg-elevated: #151d2b;
   --mobile-bg-soft: #1c2637;
-  --mobile-border: rgba(148, 163, 184, 0.2);
+  --mobile-border: rgba(148, 163, 184, 0.34);
   --mobile-text: #e8eef8;
   --mobile-title: #f8fbff;
   --mobile-muted: #93a3ba;
@@ -162,7 +162,7 @@
   --mobile-bg: #f3f6fb;
   --mobile-bg-elevated: #ffffff;
   --mobile-bg-soft: #eef2f9;
-  --mobile-border: rgba(15, 23, 42, 0.12);
+  --mobile-border: rgba(15, 23, 42, 0.2);
   --mobile-text: #1f2a3d;
   --mobile-title: #0b1424;
   --mobile-muted: #5c6d85;
@@ -250,7 +250,6 @@ html {
   background-clip: padding-box;
 }
 
-::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
   background-color: var(--mobile-accent-strong);
 }
@@ -293,6 +292,12 @@ body.mobile-review-body {
 
 .mobile-review.is-busy {
   cursor: progress;
+}
+
+/* Mientras persiste, `rate()` descarta el tap: que el control no lo acepte. */
+.mobile-review.is-busy [data-action="rate"] {
+  pointer-events: none;
+  opacity: 0.55;
 }
 
 .mobile-header {
@@ -1658,13 +1663,6 @@ body.mobile-review-body {
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
-.mobile-brand:hover {
-  border-color: var(--mobile-accent);
-  background: color-mix(in srgb, var(--mobile-accent) 8%, var(--mobile-bg-elevated));
-}
-
-.mobile-brand:hover .mobile-brand-text strong,
-.mobile-brand:hover .mobile-brand-text small,
 .mobile-brand:focus-visible .mobile-brand-text strong,
 .mobile-brand:focus-visible .mobile-brand-text small,
 .mobile-brand:active .mobile-brand-text strong,
@@ -1979,8 +1977,7 @@ body.mobile-review-body {
   border-color: var(--md-outline-variant, var(--mobile-border));
   border-radius: 10px;
   background: var(--mobile-bg-elevated);
-}.mobile-pomodoro-row .mobile-secondary:hover:not(:disabled),
-.mobile-pomodoro-row .mobile-secondary:focus-visible,
+}.mobile-pomodoro-row .mobile-secondary:focus-visible,
 .mobile-pomodoro-row [aria-pressed="true"]{
   color: var(--mobile-accent);
   border-color: var(--mobile-accent);
@@ -2467,7 +2464,6 @@ body.mobile-review-body {
   text-align: left;
 }
 
-.mobile-task-menu-item:hover,
 .mobile-task-menu-item:focus-visible {
   background: var(--ls-accent-subtle);
   color: var(--ls-accent);
@@ -2597,11 +2593,7 @@ body.mobile-review-body {
   text-align: left;
   cursor: pointer;
 }/* State layer M3: se superpone sobre el color de contenido del componente
- * (hover .08 / focus .10 / pressed .10) sin cambiar su color de superficie. */
-.mobile-sidebar-action:hover:not(:disabled),
-.mobile-task-menu-item:hover{
-  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent);
-}.mobile-sidebar-action:focus-visible,
+ * (hover .08 / focus .10 / pressed .10) sin cambiar su color de superficie. */.mobile-sidebar-action:focus-visible,
 .mobile-task-menu-item:focus-visible{
   outline: 2px solid var(--md-primary, var(--ls-accent));
   outline-offset: -2px;
@@ -2893,7 +2885,6 @@ body.mobile-review-body {
   line-height: 1;
   cursor: pointer;
 }
-.mobile-page-delete:hover,
 .mobile-page-delete:focus-visible { color: var(--ls-accent); }
 .mobile-page-delete:focus-visible { outline: 2px solid var(--ls-accent); outline-offset: 1px; }
 /* M2 — boxes de las notas con `border-color` del color de acento. */
@@ -4094,10 +4085,6 @@ body.mobile-review-body {
   user-select: none;
 }
 
-.custom-select:hover:not(:disabled) {
-  border-color: var(--mobile-accent);
-}
-
 .custom-select:focus-visible {
   outline: 2px solid var(--mobile-accent);
 }
@@ -4146,7 +4133,6 @@ body.mobile-review-body {
   outline: none;
 }
 
-.custom-select-menu .custom-select-item:hover,
 .custom-select-menu .custom-select-item.is-active {
   background-color: var(--mobile-bg-soft);
 }
@@ -4500,7 +4486,6 @@ body.mobile-review-body {
   padding-bottom: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mobile-text-primary);
   font: inherit; font-size: calc(11.5px * var(--mobile-font-scale, 1)); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease;
 }
-.journal-calendar-day:hover:not(:disabled) { background: color-mix(in srgb, var(--ls-accent) 12%, transparent); }
 .journal-calendar-day:disabled { color: var(--mobile-muted); opacity: 0.45; cursor: default; }
 .journal-calendar-day.outside-month { opacity: 0.45; }
 .journal-calendar-day.is-today { outline: 1px solid var(--ls-accent); outline-offset: -2px; }
@@ -4524,7 +4509,6 @@ body.mobile-review-body {
   font-size: calc(19px * var(--mobile-font-scale,1));
   font-weight: 700;
 }
-.mobile-page-title-input:hover,
 .mobile-page-title-input:focus-visible { background: var(--mobile-bg-soft); }
 .mobile-page-title-input:focus-visible { border-color: var(--ls-accent); }
 .mobile-page-block-render[hidden] { display: none; }
@@ -4674,4 +4658,2949 @@ body.mobile-review-body {
     animation: none;
     transition: none;
   }
+}
+
+/* ==================== ESTILO UNIFICADO DE SECCIONES ==================== */
+/* La superficie de sección (borde de acento mezclado + fondo elevado) es la
+ * identidad de la app. Dentro de ella los controles siguen una jerarquía
+ * única: borde neutro en reposo y acento solo al estar activos o enfocados.
+ * Solo cambia color/fondo/grosor; no se añaden ni quitan elementos. */
+
+/* Barra lateral: el borde derecho visible en acento (antes casi invisible). */
+.mobile-sidebar {
+  border-right-color: var(--mobile-accent);
+}
+
+/* Controles y tarjetas internas: borde neutro en reposo. */
+.mobile-shell .mobile-about-row,
+.mobile-shell .mobile-page-item,
+.mobile-shell .mobile-theme-option,
+.mobile-shell .mobile-accent-option,
+.mobile-shell .mobile-task-add,
+.mobile-shell .mobile-section-chip-cycle,
+.mobile-shell .mobile-page-button,
+.mobile-shell .mobile-stats-metric,
+.mobile-shell .mobile-stats-chart,
+.mobile-shell .mobile-deck-card,
+.mobile-shell .mobile-secondary,
+.mobile-shell .mobile-task-card,
+.mobile-shell .mobile-deck-card-action {
+  border-color: var(--mobile-border);
+}
+
+/* Estado activo/seleccionado: acento pleno. */
+.mobile-shell .mobile-theme-option.is-active,
+.mobile-shell .mobile-accent-option.is-active,
+.mobile-shell .mobile-page-button.is-active,
+.mobile-shell .mobile-deck-card.is-active,
+.mobile-shell .mobile-pages-toggle.active,
+.mobile-shell .mobile-calendar-toggle.active,
+.mobile-shell .mobile-secondary.is-active,
+.mobile-shell .mobile-section-chip-cycle.is-active {
+  border-color: var(--mobile-accent);
+}
+
+/* El buscador se acentúa al enfocar, no en reposo. */
+.mobile-shell .mobile-section-search {
+  border-color: var(--mobile-border);
+}
+.mobile-shell .mobile-section-search:focus,
+.mobile-shell .mobile-section-search:focus-within {
+  border-color: var(--mobile-accent);
+}
+
+/* Fondos por rol, iguales en todas las secciones: contenedores elevados y
+ * controles sobre la superficie suave. */
+.mobile-shell .mobile-deck-card,
+.mobile-shell .mobile-task-card,
+.mobile-shell .mobile-stats-metric,
+.mobile-shell .mobile-stats-chart,
+.mobile-shell .mobile-about-row,
+.mobile-shell .mobile-page-item {
+  background: var(--mobile-bg-elevated);
+}
+.mobile-shell .mobile-deck-card-action,
+.mobile-shell .mobile-secondary,
+.mobile-shell .mobile-theme-option,
+.mobile-shell .mobile-accent-option,
+.mobile-shell .mobile-section-search,
+.mobile-shell .mobile-page-button {
+  background: var(--mobile-bg-soft);
+}
+.mobile-shell .mobile-theme-option.is-active,
+.mobile-shell .mobile-accent-option.is-active,
+.mobile-shell .mobile-deck-card.is-active,
+.mobile-shell .mobile-pages-toggle.active,
+.mobile-shell .mobile-calendar-toggle.active {
+  background: color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-bg-elevated));
+}
+
+/* Ajustes: mismas reglas para tema, acento, idioma y acciones. El borde
+ * acentuado se reserva al elemento activo. */
+.mobile-section-view-body .mobile-settings-actions button,
+.mobile-section-view-body .mobile-theme-option,
+.mobile-section-view-body .mobile-accent-option,
+.mobile-section-view-body .mobile-lang-option {
+  border-color: var(--mobile-border);
+  background: var(--mobile-bg-soft);
+}
+.mobile-section-view-body .mobile-settings-actions button.is-active,
+.mobile-section-view-body .mobile-theme-option.is-active,
+.mobile-section-view-body .mobile-accent-option.is-active,
+.mobile-section-view-body .mobile-lang-option.is-active {
+  border-color: var(--mobile-accent);
+  background: color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-bg-elevated));
+}
+
+/* ==================== PULIDO DE REPASO, GRÁFICAS Y SELECTORES ==================== */
+
+/* Botones de calificación: fondo tintado por nota (tokens) para que se vean,
+ * sin cambiar su estructura. */
+.mobile-rating {
+  border-width: 1.5px;
+}
+.mobile-rating.again {
+  border-color: color-mix(in srgb, var(--mobile-danger) 70%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-danger) 12%, var(--mobile-bg-elevated));
+}
+.mobile-rating.again span {
+  color: var(--mobile-danger);
+}
+.mobile-rating.hard {
+  border-color: color-mix(in srgb, var(--mobile-warning) 75%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-warning) 14%, var(--mobile-bg-elevated));
+}
+.mobile-rating.hard span {
+  color: var(--mobile-warning);
+}
+.mobile-rating.good {
+  border-color: color-mix(in srgb, var(--mobile-success) 70%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-success) 12%, var(--mobile-bg-elevated));
+}
+.mobile-rating.good span {
+  color: var(--mobile-success);
+}
+.mobile-rating.easy {
+  border-color: color-mix(in srgb, var(--mobile-accent) 70%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-accent) 12%, var(--mobile-bg-elevated));
+}
+.mobile-rating.easy span {
+  color: var(--mobile-accent);
+}
+.mobile-rating small {
+  color: var(--mobile-text);
+  opacity: 0.75;
+}
+
+/* Gráficas: pista teñida y relleno con degradado de acento, más visible. */
+.stats-bar-track {
+  height: 9px;
+  background: color-mix(in srgb, var(--mobile-accent) 12%, var(--mobile-bg-soft));
+}
+.stats-bar-fill {
+  min-width: 6px;
+  background: linear-gradient(90deg, var(--mobile-accent-strong), var(--mobile-accent));
+}
+
+/* Controles del Pomodoro: borde neutro en reposo; acento al interactuar. */
+.mobile-pomodoro-row .mobile-secondary {
+  border-color: var(--mobile-border);
+}
+.mobile-pomodoro-row .mobile-secondary:focus-visible,
+.mobile-pomodoro-row .mobile-secondary.active {
+  border-color: var(--mobile-accent);
+}
+
+/* Selectores desplegables: botón y opciones con el mismo tamaño de texto que
+ * el resto de la interfaz (antes el menú iba a 16px y el botón a 13px). */
+.custom-select,
+.custom-select-menu .custom-select-item {
+  font-size: calc(14px * var(--mobile-font-scale, 1));
+}
+
+/* Sidebar: sin línea; separación por elevación suave (sombra), no por borde. */
+.mobile-sidebar {
+  border-right: 0;
+  box-shadow: 10px 0 30px color-mix(in srgb, #000 22%, transparent);
+}
+
+/* Misma escala que el menú (gana a las reglas por editor con igual especificidad). */
+.mobile-shell .custom-select {
+  font-size: calc(14px * var(--mobile-font-scale, 1));
+}
+
+/* Menús desplegables al mismo tamaño que las etiquetas de la interfaz (13px). */
+.mobile-shell .custom-select,
+.custom-select-menu.custom-select-menu .custom-select-item {
+  font-size: var(--ls-font-size-control);
+}
+
+/* ==================== PROFUNDIDAD Y COLOR EN LAS SECCIONES ==================== */
+/* Una capa común de elevación y tinte para que las secciones no sean
+ * blanco-sobre-blanco. No toca la cinta de esferas superior. */
+:root {
+  --mobile-elev-1:
+    0 1px 2px color-mix(in srgb, #000 35%, transparent),
+    0 6px 16px -8px color-mix(in srgb, #000 55%, transparent);
+  --mobile-elev-2:
+    0 2px 6px color-mix(in srgb, #000 40%, transparent),
+    0 16px 36px -16px color-mix(in srgb, #000 70%, transparent);
+  --mobile-card-border: color-mix(in srgb, var(--mobile-accent) 18%, var(--mobile-border));
+  --mobile-tint: color-mix(in srgb, var(--mobile-accent) 10%, transparent);
+}
+:root[data-theme="light"] {
+  --mobile-elev-1:
+    0 1px 2px rgba(15, 23, 42, 0.08),
+    0 8px 18px -10px rgba(15, 23, 42, 0.22);
+  --mobile-elev-2:
+    0 2px 6px rgba(15, 23, 42, 0.1),
+    0 18px 40px -18px rgba(15, 23, 42, 0.3);
+}
+
+/* Hojas y superficies: sin profundidad propia; el relieve vive en los
+ * elementos internos (ver el bloque de profundidad global). */
+
+/* Tarjetas y filas de cada sección con borde teñido y elevación. */
+.mobile-shell .mobile-deck-card,
+.mobile-shell .mobile-page-item,
+.mobile-shell .mobile-task-card,
+.mobile-shell .mobile-stats-metric,
+.mobile-shell .mobile-stats-chart,
+.mobile-shell .mobile-about-row {
+  border-color: var(--mobile-card-border);
+  box-shadow: var(--mobile-elev-1);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+/* Botones primarios con cuerpo y brillo; secundarios con tinte de acento. */
+.mobile-primary {
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--mobile-accent) 70%, transparent);
+}
+.mobile-secondary,
+.mobile-settings-actions button,
+.mobile-theme-option,
+.mobile-accent-option,
+.mobile-lang-option {
+  border-color: var(--mobile-card-border);
+  background: color-mix(in srgb, var(--mobile-accent) 6%, var(--mobile-bg-soft));
+  color: var(--mobile-text);
+}
+
+/* Campos: relieve interior y anillo de acento al enfocar. */
+.mobile-shell input[type="text"],
+.mobile-shell input[type="number"],
+.mobile-shell input[type="search"],
+.mobile-shell textarea,
+.mobile-shell select {
+  border-color: var(--mobile-card-border);
+  background: color-mix(in srgb, var(--mobile-bg) 55%, var(--mobile-bg-soft));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, #000 10%, transparent);
+}
+.mobile-shell input[type="text"]:focus,
+.mobile-shell input[type="number"]:focus,
+.mobile-shell input[type="search"]:focus,
+.mobile-shell textarea:focus,
+.mobile-shell select:focus,
+.mobile-shell .custom-select:focus-visible {
+  border-color: var(--mobile-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-accent) 28%, transparent);
+}
+
+/* Métricas y columnas de tareas con un toque de color. */
+.mobile-shell .mobile-stats-metric strong,
+.mobile-shell .mobile-stats-metric b {
+  color: var(--mobile-accent);
+}
+.mobile-shell .mobile-task-column {
+  background: color-mix(in srgb, var(--mobile-accent) 4%, var(--mobile-bg-elevated));
+}
+.mobile-shell .mobile-deck-card-badge,
+.mobile-shell .mobile-task-badge {
+  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--mobile-accent) 60%, transparent);
+}
+
+/* Menú lateral: el elemento activo gana un degradado de acento. */
+.mobile-sidebar-action.is-active,
+.mobile-sidebar-action[aria-current="true"] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--mobile-accent) 22%, transparent),
+    transparent
+  );
+  border-color: var(--mobile-accent);
+}
+
+/* Profundidad visible en TODAS las secciones: la superficie se separa de los
+ * bordes de la pantalla (antes iba a sangre y la sombra no se veía) y gana un
+ * brillo superior sutil. */
+/* La sección mantiene el ancho completo: sin sombra exterior que mostrar. */
+.mobile-section-view {
+  padding: 12px 0;
+}
+
+/* ==================== PROFUNDIDAD GLOBAL (BEVEL + ELEVACIÓN) ==================== */
+/* Sistema de relieve reutilizable: brillo interior superior, sombra interior
+ * inferior y elevación exterior. Se aplica a todos los elementos salvo las
+ * esferas del Pomodoro y la cinta de progreso. */
+:root {
+  --mobile-bevel:
+    inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #000 28%, transparent);
+  --mobile-bevel-soft:
+    inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #000 18%, transparent);
+  --mobile-elev-3:
+    0 3px 8px color-mix(in srgb, #000 45%, transparent),
+    0 24px 54px -20px color-mix(in srgb, #000 75%, transparent);
+}
+:root[data-theme="light"] {
+  --mobile-bevel:
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(15, 23, 42, 0.08);
+  --mobile-bevel-soft:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+  --mobile-elev-3:
+    0 3px 8px rgba(15, 23, 42, 0.12),
+    0 24px 54px -20px rgba(15, 23, 42, 0.35);
+}
+
+/* 1 · Los contenedores generales conservan su borde y degradado originales:
+ * la profundidad va dentro de los elementos, no en la superficie completa. */
+
+/* 2 · Tarjetas, filas y controles: relieve interior marcado (bisel) + una
+ * elevación mínima para despegarlos del fondo. Más opacidad, menos expansión:
+ * sombras cortas y densas en vez de difusas. */
+:root {
+  --mobile-depth-light: color-mix(in srgb, #fff 20%, transparent);
+  --mobile-depth-dark: color-mix(in srgb, #000 48%, transparent);
+  --mobile-depth-outer: color-mix(in srgb, #000 55%, transparent);
+}
+:root[data-theme="light"] {
+  --mobile-depth-light: #ffffff;
+  --mobile-depth-dark: rgba(15, 23, 42, 0.24);
+  --mobile-depth-outer: rgba(15, 23, 42, 0.2);
+}
+.mobile-shell :is(
+  .mobile-deck-card,
+  .mobile-page-item,
+  .mobile-task-card,
+  .mobile-task-column,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-about-row,
+  .mobile-settings-group,
+  .mobile-pages-actions,
+  .mobile-deck-card-action,
+  .mobile-theme-option,
+  .mobile-accent-option,
+  .mobile-lang-option,
+  .mobile-secondary,
+  .mobile-primary,
+  .mobile-rating,
+  .mobile-reveal,
+  .mobile-size-button,
+  .mobile-pill,
+  .mobile-section-chip,
+  .mobile-section-chip-cycle,
+  .mobile-icon-button,
+  .mobile-settings-button,
+  .mobile-sidebar-action,
+  .mobile-sidebar-footer,
+  .mobile-journal-calendar,
+  .custom-select
+) {
+  box-shadow:
+    inset 0 1px 2px var(--mobile-depth-light),
+    inset 0 -2px 3px var(--mobile-depth-dark),
+    0 1px 1px var(--mobile-depth-outer),
+    0 3px 8px -4px var(--mobile-depth-outer);
+}
+
+/* 3 · Controles pequeños y etiquetas: solo bisel (no necesitan elevar). */
+.mobile-shell :is(
+  .mobile-deck-card-badge,
+  .mobile-task-badge,
+  .mobile-page-delete,
+  .mobile-deck-tile-badge,
+  .mobile-counter,
+  .mobile-fsrs-badge,
+  .mobile-card-fsrs,
+  .mobile-card-leech,
+  .mobile-flashcard-chip,
+  .mobile-filter-badge,
+  .mobile-switch,
+  .mobile-switch-thumb,
+  .mobile-ribbon-counter
+) {
+  box-shadow: var(--mobile-bevel-soft);
+}
+
+/* 4 · Campos: relieve interior más profundo. */
+.mobile-shell :is(
+  input[type="text"],
+  input[type="number"],
+  input[type="search"],
+  textarea,
+  select
+) {
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, #000 38%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #fff 10%, transparent);
+}
+.mobile-shell .custom-select-menu,
+.mobile-shell .mobile-editor-scrim > .mobile-editor {
+  box-shadow:
+    var(--mobile-bevel),
+    var(--mobile-elev-3);
+}
+
+/* 5 · Interacción: el relieve se hunde al pulsar. */
+.mobile-shell :is(.mobile-secondary, .mobile-primary, .mobile-rating, .mobile-sizing, .mobile-icon-button, .mobile-deck-card, .mobile-page-item):active {
+  box-shadow:
+    inset 0 2px 5px color-mix(in srgb, #000 28%, transparent);
+  transform: translateY(1px);
+}
+
+/* ==================== CORRECCIONES DE LA AUDITORÍA ESTÉTICA ==================== */
+/* 1 · Contraste: el rojo de peligro sobre superficie clara no llega a 4.5:1.
+ * Se mezcla con el título en tema claro y se mantiene el token en oscuro. */
+.mobile-shell .mobile-deck-card-action.is-danger,
+.mobile-shell .mobile-danger-text {
+  color: var(--mobile-danger);
+}
+:root[data-theme="light"] .mobile-shell .mobile-deck-card-action.is-danger,
+:root[data-theme="light"] .mobile-shell .mobile-danger-text {
+  color: color-mix(in srgb, var(--mobile-danger) 62%, var(--mobile-title));
+}
+
+/* 2 · Tipografía mínima: ningún texto visible por debajo de 12 px. */
+.mobile-shell .mobile-deck-card-badge,
+.mobile-shell .mobile-rating small,
+.mobile-shell :is(.mobile-accent-option, .mobile-theme-option, .mobile-lang-option) :is(span, small, strong) {
+  font-size: max(12px, 1em);
+}
+.mobile-shell .mobile-accent-option,
+.mobile-shell .mobile-theme-option,
+.mobile-shell .mobile-lang-option {
+  font-size: 13px;
+}
+
+/* 3 · Objetivos táctiles: mínimo 36 px para iconos y 40 px para controles
+ * (WCAG pide 24; las guías móviles recomiendan 44/48). */
+.mobile-shell :is(
+  .mobile-icon-button,
+  .mobile-size-button,
+  .mobile-page-delete,
+  .mobile-task-add,
+  .mobile-task-cycle,
+  .mobile-section-chip-cycle,
+  .mobile-pages-nav button,
+  .mobile-journal-calendar-navigation .btn-icon,
+  .mobile-pagination button
+) {
+  min-width: 36px;
+  min-height: 36px;
+}
+.mobile-shell :is(
+  .mobile-secondary,
+  .mobile-primary,
+  .custom-select,
+  .mobile-section-search,
+  .mobile-shell input[type="text"],
+  .mobile-shell input[type="number"],
+  .mobile-shell input[type="search"]
+) {
+  min-height: 40px;
+}
+
+/* Últimos objetivos pequeños: iconos genéricos y pistas de rango.
+ * El riel del slider mide 16 px, pero su caja táctil pasa a 32 px. */
+.mobile-shell .btn-icon {
+  min-width: 36px;
+  min-height: 36px;
+}
+.mobile-shell input[type="range"] {
+  min-height: 32px;
+}
+
+.mobile-shell .mobile-page-button {
+  min-width: 36px;
+  min-height: 36px;
+}
+.mobile-shell input[type="range"] {
+  min-height: 36px;
+}
+
+/* ==================== SIDEBAR: PROFUNDIDAD Y JERARQUÍA ==================== */
+/* Iconos con cuerpo: tinte y borde más definidos y una sombra corta. */
+.mobile-sidebar-action > span:first-child {
+  background: color-mix(in srgb, var(--sidebar-tone) 22%, var(--mobile-bg-elevated));
+  border: 1px solid color-mix(in srgb, var(--sidebar-tone) 50%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent),
+    0 2px 6px -2px color-mix(in srgb, var(--sidebar-tone) 55%, transparent);
+}
+/* El ítem activo deja de ser un bloque pesado: barra de acento + tinte suave. */
+.mobile-sidebar-action--accent {
+  border-color: color-mix(in srgb, var(--mobile-accent) 32%, transparent);
+  background: color-mix(in srgb, var(--mobile-accent) 12%, transparent);
+  box-shadow:
+    inset 3px 0 0 var(--mobile-accent),
+    0 4px 12px -6px color-mix(in srgb, var(--mobile-accent) 40%, transparent);
+}
+/* Interruptor: píldora y acento al activarse (antes rojo de peligro). */
+.mobile-learning-toggle .mobile-switch {
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+}
+.mobile-learning-toggle .mobile-switch::after {
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+}
+.mobile-learning-toggle.is-active .mobile-switch,
+.mobile-learning-toggle[aria-checked="true"] .mobile-switch {
+  border-color: var(--mobile-accent);
+  background: var(--mobile-accent);
+}
+.mobile-learning-toggle.is-active .mobile-switch::after,
+.mobile-learning-toggle[aria-checked="true"] .mobile-switch::after {
+  transform: translateX(20px);
+}
+/* Panel más neutro para que los iconos destaquen, y filas algo más juntas. */
+.mobile-sidebar {
+  background: linear-gradient(
+    180deg,
+    var(--mobile-bg-elevated),
+    color-mix(in srgb, var(--mobile-bg) 92%, var(--mobile-accent))
+  );
+}
+.mobile-sidebar-sections {
+  gap: 4px;
+}
+.mobile-sidebar-action {
+  min-height: 46px;
+}
+
+/* ==================== SIDEBAR: REDISEÑO LIMPIO ==================== */
+/* Filas uniformes: icono monocromo + etiqueta; el acento se reserva al ítem
+ * activo. Sin cuadrados de color repetidos ni biseles en cada fila. */
+.mobile-sidebar-sections {
+  gap: 2px;
+}
+.mobile-sidebar-action {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.mobile-sidebar-action > span:first-child {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mobile-muted);
+  font-size: 17px;
+}
+.mobile-sidebar-action strong {
+  color: var(--mobile-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.mobile-sidebar-action--accent {
+  border: 0;
+  background: color-mix(in srgb, var(--mobile-accent) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--mobile-accent);
+}
+.mobile-sidebar-action--accent strong,
+.mobile-sidebar-action--accent > span:first-child {
+  color: var(--mobile-accent);
+}
+.mobile-sidebar-action--accent strong {
+  font-weight: 600;
+}
+/* Bloque de limpieza del pie: tarjeta discreta, no un formulario suelto. */
+.mobile-sidebar-cleanup {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mobile-bg) 40%, transparent);
+}
+.mobile-sidebar-cleanup-actions {
+  gap: 6px;
+}
+.mobile-sidebar-cleanup-actions .mobile-secondary {
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* ==================== SIDEBAR: TERCERA PASADA ==================== */
+/* Fondo con carácter: halo de acento arriba + degradado; sin sombra exterior. */
+.mobile-sidebar {
+  box-shadow: none;
+  background:
+    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--mobile-accent) 16%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--mobile-bg-elevated), color-mix(in srgb, var(--mobile-bg) 90%, var(--mobile-accent)));
+}
+/* Filas planas, uniformes y sin sombra: contraste por color, no por elevación. */
+.mobile-sidebar-action {
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 46px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+}
+/* El interruptor necesita su tercera columna (la desalineación anterior). */
+.mobile-learning-toggle {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+/* Iconos con su tono propio, sin biseles ni sombras. */
+.mobile-sidebar-action > span:first-child {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--sidebar-tone) 18%, transparent);
+  box-shadow: none;
+  color: var(--sidebar-tone);
+}
+.mobile-sidebar-action strong {
+  color: var(--mobile-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.mobile-sidebar-action--accent {
+  border: 0;
+  background: color-mix(in srgb, var(--mobile-accent) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--mobile-accent);
+}
+.mobile-sidebar-action--accent strong {
+  color: var(--mobile-accent);
+  font-weight: 600;
+}
+.mobile-sidebar-action--accent > span:first-child {
+  background: color-mix(in srgb, var(--mobile-accent) 20%, transparent);
+  color: var(--mobile-accent);
+}
+
+/* ==================== SIDEBAR: VERSIÓN DEFINITIVA ==================== */
+/* Selectores con tres clases para ganar a la capa de profundidad global
+ * (que sigue aplicando al resto de elementos). Solo estilos. */
+.mobile-shell .mobile-sidebar {
+  background:
+    radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--mobile-accent) 16%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--mobile-bg-elevated), color-mix(in srgb, var(--mobile-bg) 90%, var(--mobile-accent)));
+  box-shadow: none;
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-action {
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 48px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+}
+.mobile-shell .mobile-sidebar .mobile-learning-toggle {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-action > span:first-child {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sidebar-tone) 20%, transparent);
+  box-shadow: none;
+  color: var(--sidebar-tone);
+  font-size: 18px;
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-action strong {
+  color: var(--mobile-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-action--accent {
+  background: color-mix(in srgb, var(--mobile-accent) 13%, transparent);
+  box-shadow: inset 2px 0 0 var(--mobile-accent);
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-action--accent strong {
+  color: var(--mobile-accent);
+  font-weight: 650;
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-action--accent > span:first-child {
+  background: color-mix(in srgb, var(--mobile-accent) 22%, transparent);
+  color: var(--mobile-accent);
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-cleanup {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mobile-bg) 35%, transparent);
+  box-shadow: none;
+}
+
+/* ==================== LENGUAJE UNIFICADO (ESTILO SIDEBAR) ==================== */
+/* Tarjetas, filas y controles de todas las secciones: superficies planas con
+ * tinte de acento suave. Sin sombras de tarjeta (los campos mantienen su
+ * relieve interior). El acento se reserva a activo/hover. */
+.mobile-shell :is(
+  .mobile-deck-card,
+  .mobile-page-item,
+  .mobile-task-card,
+  .mobile-task-column,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-about-row,
+  .mobile-settings-group,
+  .mobile-pages-actions,
+  .mobile-deck-card-action,
+  .mobile-theme-option,
+  .mobile-accent-option,
+  .mobile-lang-option,
+  .mobile-secondary,
+  .mobile-pill,
+  .mobile-section-chip,
+  .mobile-section-chip-cycle,
+  .mobile-icon-button,
+  .mobile-settings-button,
+  .mobile-journal-calendar,
+  .custom-select
+) {
+  border-color: var(--mobile-border);
+  background: color-mix(in srgb, var(--mobile-accent) 4%, var(--mobile-bg-elevated));
+  box-shadow: none;
+}
+/* Activos: mismo patrón que la sidebar (tinte + barra de acento). */
+.mobile-shell :is(
+  .mobile-deck-card.is-active,
+  .mobile-theme-option.is-active,
+  .mobile-accent-option.is-active,
+  .mobile-lang-option.is-active,
+  .mobile-pages-toggle.active,
+  .mobile-calendar-toggle.active
+) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--mobile-accent) 13%, transparent);
+  box-shadow: inset 2px 0 0 var(--mobile-accent);
+}
+/* Calificaciones: conservan su color por nota, sin bisel.
+ * El botón primario mantiene solo un brillo muy leve. */
+.mobile-shell .mobile-rating {
+  box-shadow: none;
+}
+.mobile-shell .mobile-primary {
+  box-shadow: 0 2px 6px -4px color-mix(in srgb, var(--mobile-accent) 60%, transparent);
+}
+.mobile-shell .mobile-card,
+.mobile-shell .mobile-header {
+  box-shadow: none;
+}
+
+/* Resto de elementos cuadrados/pequeños: fuera sombras de bisel.
+ * La cinta de progreso superior recupera su estado original (sin sombra). */
+.mobile-shell :is(
+  .mobile-reveal,
+  .mobile-size-button,
+  .mobile-sidebar-footer,
+  .mobile-deck-card-badge,
+  .mobile-task-badge,
+  .mobile-page-delete,
+  .mobile-counter,
+  .mobile-fsrs-badge,
+  .mobile-card-fsrs,
+  .mobile-card-leech,
+  .mobile-switch,
+  .mobile-switch-thumb,
+  .mobile-flashcard-chip,
+  .mobile-filter-badge
+) {
+  box-shadow: none;
+}
+.mobile-shell .mobile-ribbon-counter {
+  box-shadow: none;
+}
+
+/* ==================== SIN HOVER EN TÁCTIL ==================== */
+/* En pantalla táctil el hover queda "pegado" tras el toque. Se anula el
+ * estado hover de los componentes interactivos (el foco sigue visible). */
+
+/* ==================== IDENTIDAD VISUAL DE SECCIONES ==================== */
+/* Títulos en acento y más grandes. */
+.mobile-section-view-body h3,
+.mobile-editor-header h2 {
+  color: var(--mobile-accent);
+  font-size: calc(17px * var(--mobile-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+/* Tarjetas con franja de acento a la izquierda (por degradado, respeta el
+ * radio) y tinte algo mayor. */
+.mobile-shell :is(
+  .mobile-deck-card,
+  .mobile-page-item,
+  .mobile-task-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-about-row
+) {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--mobile-accent) 60%, transparent) 0 3px,
+      transparent 3px
+    ),
+    color-mix(in srgb, var(--mobile-accent) 6%, var(--mobile-bg-elevated));
+}
+/* Campos con borde y fondo tintados del acento. */
+.mobile-shell :is(
+  input[type="text"],
+  input[type="number"],
+  input[type="search"],
+  textarea
+) {
+  border-color: color-mix(in srgb, var(--mobile-accent) 35%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-accent) 5%, var(--mobile-bg-soft));
+}
+/* Cifras de las métricas más grandes y en acento. */
+.mobile-shell .mobile-stats-metric strong,
+.mobile-shell .mobile-stats-metric b {
+  color: var(--mobile-accent);
+  font-size: calc(24px * var(--mobile-font-scale, 1));
+}
+
+/* Sin franjas laterales en las filas de sección: el acento va en el fondo y
+ * en los estados, no como borde izquierdo. */
+.mobile-shell :is(
+  .mobile-deck-card,
+  .mobile-page-item,
+  .mobile-task-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-about-row
+) {
+  background: color-mix(in srgb, var(--mobile-accent) 6%, var(--mobile-bg-elevated));
+}
+.mobile-shell :is(
+  .mobile-deck-card.is-active,
+  .mobile-theme-option.is-active,
+  .mobile-accent-option.is-active,
+  .mobile-lang-option.is-active,
+  .mobile-pages-toggle.active,
+  .mobile-calendar-toggle.active
+) {
+  box-shadow: none;
+}
+
+/* ==================== TRAMA SUTIL EN LAS SUPERFICIES ==================== */
+/* Fondo de la superficie: degradado de acento con hue (sin trama; la trama
+ * va al fondo exterior). */
+.mobile-shell :is(.mobile-section-view-body, .mobile-card, .mobile-editor) {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--ls-accent-hue-1) 12%, var(--mobile-bg))
+  );
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* Trama de puntos en el fondo exterior (detrás de las superficies). */
+.mobile-shell :is(.mobile-main, .mobile-review, .mobile-content) {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mobile-accent) 14%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 20px 20px;
+  background-repeat: repeat;
+}
+
+/* Las columnas del tablero recuperan su color propio por estado. */
+.mobile-shell .mobile-task-column[data-kanban-status="todo"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-danger) 18%, transparent),
+    color-mix(in srgb, var(--mobile-danger) 8%, transparent)
+  );
+}
+.mobile-shell .mobile-task-column[data-kanban-status="doing"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-warning) 18%, transparent),
+    color-mix(in srgb, var(--mobile-warning) 8%, transparent)
+  );
+}
+.mobile-shell .mobile-task-column[data-kanban-status="done"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-success) 18%, transparent),
+    color-mix(in srgb, var(--mobile-success) 8%, transparent)
+  );
+}
+
+/* Tipo y sanguijuela de la tarjeta: contenedores legibles.
+ * El tipo usa el acento; la sanguijuela, rojo de peligro. */
+.mobile-shell .mobile-card .mobile-pill {
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-accent) 22%, transparent);
+  color: var(--mobile-accent);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.mobile-shell .mobile-card-leech {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, var(--mobile-danger) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-danger) 16%, transparent);
+  color: var(--mobile-danger);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.mobile-shell .mobile-card-leech[hidden] {
+  display: none;
+}
+
+/* Píldoras de tipo y sanguijuela: mismas métricas y ambos con borde. */
+.mobile-shell .mobile-card .mobile-pill,
+.mobile-shell .mobile-card-leech {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 9px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 999px;
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.mobile-shell .mobile-card-leech {
+  border-color: color-mix(in srgb, var(--mobile-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--mobile-danger) 16%, transparent);
+  color: var(--mobile-danger);
+}
+
+/* Controles de tamaño: compactos y centrados. */
+.mobile-shell .mobile-size-controls {
+  align-items: center;
+}
+.mobile-shell .mobile-size-button {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 7px;
+  font-size: calc(16px * var(--mobile-font-scale, 1));
+}
+
+/* Acciones de la tarjeta: mismo alto, radio y borde neutro. */
+.mobile-shell .mobile-edit-button,
+.mobile-shell .mobile-settings-button {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mobile-accent) 5%, var(--mobile-bg-soft));
+  color: var(--mobile-text);
+  font-size: calc(12px * var(--mobile-font-scale, 1));
+}
+
+/* Control de tamaño: 28 px (gana por especificidad al mínimo táctil de 36). */
+.mobile-shell .mobile-size-controls .mobile-size-button {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 7px;
+  font-size: calc(16px * var(--mobile-font-scale, 1));
+}
+
+/* ==================== SEPARACIÓN DE PLANOS ==================== */
+/* Fondo más profundo y superficies más claras: los contenedores se despegan
+ * del lienzo en claro y en oscuro. */
+:root {
+  --mobile-canvas: color-mix(in srgb, var(--mobile-bg) 78%, #000);
+  --mobile-surface: color-mix(in srgb, var(--mobile-bg-elevated) 84%, #fff);
+}
+:root[data-theme="light"] {
+  --mobile-canvas: color-mix(in srgb, var(--mobile-bg) 88%, #64748b);
+  --mobile-surface: #ffffff;
+}
+.mobile-shell,
+.mobile-shell .mobile-content,
+.mobile-shell .mobile-main {
+  background-color: var(--mobile-canvas);
+}
+.mobile-shell :is(.mobile-section-view-body, .mobile-card, .mobile-editor) {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-surface)),
+    color-mix(in srgb, var(--ls-accent-hue-1) 12%, var(--mobile-surface))
+  );
+}
+
+/* Segundo ajuste de contraste: lienzo más oscuro, superficies más claras y
+ * trama más marcada. */
+:root {
+  --mobile-canvas: color-mix(in srgb, var(--mobile-bg) 62%, #000);
+  --mobile-surface: color-mix(in srgb, var(--mobile-bg-elevated) 76%, #fff);
+}
+:root[data-theme="light"] {
+  --mobile-canvas: color-mix(in srgb, var(--mobile-bg) 80%, #64748b);
+  --mobile-surface: #ffffff;
+}
+.mobile-shell :is(.mobile-main, .mobile-review, .mobile-content) {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mobile-accent) 22%, transparent) 1.2px,
+    transparent 1.5px
+  );
+  background-size: 18px 18px;
+  background-repeat: repeat;
+}
+
+/* Sidebar: trama propia (solo en el panel, no en el velo exterior) y sin
+ * barra lateral en el ítem activo. */
+.mobile-shell .mobile-sidebar {
+  background-image:
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--mobile-accent) 18%, transparent) 1.2px,
+      transparent 1.5px
+    ),
+    radial-gradient(
+      120% 55% at 0% 0%,
+      color-mix(in srgb, var(--mobile-accent) 16%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      180deg,
+      var(--mobile-bg-elevated),
+      color-mix(in srgb, var(--mobile-bg) 90%, var(--mobile-accent))
+    );
+  background-size: 18px 18px, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+.mobile-shell .mobile-sidebar .mobile-sidebar-action--accent {
+  box-shadow: none;
+}
+
+/* Una sola capa de trama: se pinta en el fondo más externo y los
+ * contenedores intermedios quedan transparentes para no repetir el patrón
+ * con fases distintas (eso producía el «borde sin pintar»). */
+.mobile-shell {
+  background-color: transparent;
+  background-image: none;
+}
+.mobile-shell :is(.mobile-main, .mobile-content, .mobile-review) {
+  background-color: transparent;
+  background-image: none;
+}
+.mobile-review-body {
+  background-color: var(--mobile-canvas);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mobile-accent) 22%, transparent) 1.2px,
+    transparent 1.5px
+  );
+  background-size: 18px 18px;
+  background-repeat: repeat;
+}
+
+/* La regla real es `body.mobile-review-body`: misma especificidad y después,
+ * con la trama como primera capa y el lienzo oscuro al final. */
+body.mobile-review-body {
+  background:
+    radial-gradient(
+        circle,
+        color-mix(in srgb, var(--mobile-accent) 22%, transparent) 1.2px,
+        transparent 1.5px
+      )
+      0 0 / 18px 18px repeat,
+    radial-gradient(
+      1200px 700px at 50% -10%,
+      color-mix(in srgb, var(--mobile-accent) 18%, transparent),
+      transparent 60%
+    ),
+    var(--mobile-canvas);
+}
+
+/* Cápsula de progreso: esferas y contador juntos en un contenedor redondeado,
+ * con el contador centrado. */
+.mobile-ribbons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: min(60%, 320px);
+  height: auto;
+  padding: 6px 14px 5px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-accent) 5%, transparent);
+}
+.mobile-ribbon-row {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 14px;
+}
+.mobile-ribbons .mobile-counter {
+  position: static;
+  margin: 0;
+  color: var(--mobile-muted);
+  font-size: calc(10px * var(--mobile-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+
+/* Cápsula de progreso en una sola línea: contador en su círculo al inicio y
+ * después la secuencia de esferas. Con más contraste de borde y fondo. */
+.mobile-ribbons {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(62%, 340px);
+  height: 30px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 38%, var(--mobile-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg-elevated));
+}
+.mobile-ribbon-row {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  width: auto;
+  height: 14px;
+}
+.mobile-ribbons .mobile-counter {
+  order: -1;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-accent) 18%, transparent);
+  color: var(--mobile-accent);
+  font-size: calc(10px * var(--mobile-font-scale, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Cápsula: radio moderado (no píldora completa) y sin desbordar el contenedor. */
+.mobile-ribbons {
+  border-radius: 10px;
+  padding: 3px 10px;
+  overflow: hidden;
+}
+.mobile-ribbon-row {
+  min-width: 0;
+  overflow: hidden;
+}
+.mobile-ribbons .mobile-counter {
+  border-radius: 8px;
+}
+
+/* Barra superior con superficie propia y separación sutil. */
+.mobile-shell .mobile-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-bg-elevated) 55%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Acciones secundarias inferiores con contraste (el primario sigue en acento). */
+.mobile-shell .mobile-edit-button,
+.mobile-shell .mobile-settings-button {
+  border-color: color-mix(in srgb, var(--mobile-accent) 30%, var(--mobile-border));
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-text);
+}
+
+/* La fila de esferas crece para no recortar las grandes (16 px). */
+.mobile-ribbon-row {
+  height: 18px;
+}
+
+/* Cápsula de esferas con más contraste sobre el lienzo punteado. */
+.mobile-ribbons {
+  border-color: color-mix(in srgb, var(--mobile-accent) 58%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-accent) 14%, var(--mobile-bg-elevated));
+}
+.mobile-ribbons .mobile-counter {
+  border-color: color-mix(in srgb, var(--mobile-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--mobile-accent) 22%, transparent);
+}
+.ribbon-bead {
+  background: color-mix(in srgb, var(--mobile-muted) 45%, transparent);
+}
+
+/* Topbar sin fondo propio (solo la línea inferior). */
+.mobile-shell .mobile-header {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Lienzo exterior aún más oscuro para que la trama respire. */
+:root {
+  --mobile-canvas: color-mix(in srgb, var(--mobile-bg) 45%, #000);
+}
+:root[data-theme="light"] {
+  --mobile-canvas: color-mix(in srgb, var(--mobile-bg) 68%, #64748b);
+}
+body.mobile-review-body {
+  background-color: var(--mobile-canvas);
+}
+
+/* Sin línea divisoria bajo la topbar y menos hueco antes de la cápsula. */
+.mobile-shell .mobile-header {
+  border-bottom: 0;
+}
+.mobile-ribbons {
+  margin-top: 2px;
+}
+
+/* Velo de la sidebar con desenfoque profundo: el contenido de detrás pierde
+ * detalle y la sidebar gana contraste. */
+.mobile-sidebar-scrim {
+  background: color-mix(in srgb, var(--mobile-bg) 55%, transparent);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+}
+
+/* Velo más oscuro (aditivo al desenfoque) para separar la sidebar. */
+.mobile-sidebar-scrim {
+  background: color-mix(in srgb, #000 35%, transparent);
+}
+
+/* Un solo scroll para toda la vista: la topbar baja con el contenido en vez
+ * de quedarse fija y truncarlo. */
+.mobile-content {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.mobile-content::-webkit-scrollbar {
+  display: none;
+}
+.mobile-main {
+  overflow-y: visible;
+}
+
+/* Botón de borrar de las notas: icono tokenizado, mismo tamaño táctil. */
+.mobile-page-delete svg {
+  width: var(--ls-icon-size-sm, 16px);
+  height: var(--ls-icon-size-sm, 16px);
+  display: block;
+}
+
+/* Páginas y diarios: la fila de acciones no lleva fondo propio. */
+.mobile-shell .mobile-pages-actions {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Botones de acción con relleno de acento y degradado (claro y oscuro).
+ * Los secundarios tipo «Cancelar» conservan su superficie. */
+.mobile-shell .mobile-primary,
+.mobile-shell .mobile-reveal,
+.mobile-shell .mobile-edit-button,
+.mobile-shell .mobile-settings-button {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: #ffffff;
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--mobile-accent) 65%, transparent);
+}
+.mobile-shell .mobile-settings-button > span:first-child {
+  color: currentColor;
+}
+
+/* Subsecciones de todas las secciones con un degradado de acento (más
+ * contraste que el tinte plano). Se excluyen la tarjeta de repaso y el
+ * tablero de tareas. */
+.mobile-shell
+  :is(
+    .mobile-settings-group,
+    .mobile-deck-card,
+    .mobile-page-item,
+    .mobile-stats-metric,
+    .mobile-stats-chart,
+    .mobile-about-row,
+    .mobile-editor-field,
+    .mobile-editor .sync-box,
+    .mobile-fsrs-editor,
+    .mobile-deck-tile,
+    .mobile-pages-actions,
+    .mobile-section-search,
+    .mobile-theme-option,
+    .mobile-accent-option,
+    .mobile-lang-option
+  ):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  border-color: color-mix(in srgb, var(--mobile-accent) 22%, var(--mobile-border));
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--mobile-accent) 12%, var(--mobile-bg-elevated)),
+      color-mix(in srgb, var(--ls-accent-hue-1) 8%, var(--mobile-bg-elevated))
+    );
+}
+
+/* Campos, desplegables, botones secundarios, listados y gráficas con el mismo
+ * tratamiento de acento. Se siguen excluyendo la tarjeta y las tareas. */
+.mobile-shell
+  :is(
+    input[type="text"],
+    input[type="number"],
+    input[type="search"],
+    textarea,
+    select,
+    .custom-select,
+    .custom-select-menu
+  ):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  border-color: color-mix(in srgb, var(--mobile-accent) 30%, var(--mobile-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg-soft)),
+    color-mix(in srgb, var(--ls-accent-hue-1) 6%, var(--mobile-bg-soft))
+  );
+}
+.mobile-shell
+  :is(
+    .mobile-secondary,
+    .mobile-icon-button,
+    .mobile-size-button,
+    .mobile-pill,
+    .mobile-section-chip,
+    .mobile-section-chip-cycle,
+    .mobile-deck-card-action
+  ):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  border-color: color-mix(in srgb, var(--mobile-accent) 32%, var(--mobile-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 14%, var(--mobile-bg-soft)),
+    color-mix(in srgb, var(--ls-accent-hue-1) 9%, var(--mobile-bg-soft))
+  );
+  color: var(--mobile-accent);
+}
+/* Listados y opciones seleccionables */
+.mobile-shell
+  :is(.mobile-settings-row, .mobile-theme-option, .mobile-accent-option, .mobile-lang-option):not(.mobile-task-card) {
+  color: var(--mobile-title);
+}
+/* Gráficas: pista y relleno del acento */
+.mobile-shell .stats-bar-track {
+  background: color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-bg-soft));
+}
+.mobile-shell .stats-bar-fill {
+  background: linear-gradient(90deg, var(--mobile-accent-strong), var(--mobile-accent));
+}
+
+/* Recuadros, campos y desplegables marcados: más acento, textos legibles. */
+.mobile-shell
+  :is(
+    .mobile-page-item,
+    .mobile-deck-card,
+    .mobile-stats-metric,
+    .mobile-stats-chart,
+    .mobile-pomodoro-field .custom-select,
+    .mobile-fsrs-editor .custom-select,
+    .mobile-fsrs-editor input,
+    .mobile-pomodoro-field input
+  ) {
+  border-color: color-mix(in srgb, var(--mobile-accent) 48%, var(--mobile-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 18%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--ls-accent-hue-1) 12%, var(--mobile-bg-elevated))
+  );
+}
+/* Textos de esos recuadros: título fuerte y secundarios con contraste. */
+.mobile-shell :is(.mobile-page-item, .mobile-deck-card) strong {
+  color: var(--mobile-title);
+}
+.mobile-shell :is(.mobile-page-item, .mobile-deck-card) small {
+  color: color-mix(in srgb, var(--mobile-muted) 60%, var(--mobile-title));
+}
+.mobile-shell .mobile-stats-metric strong {
+  color: var(--mobile-accent-strong);
+}
+.mobile-shell :is(.mobile-fsrs-editor, .mobile-pomodoro-field) label {
+  color: color-mix(in srgb, var(--mobile-muted) 55%, var(--mobile-title));
+}
+
+/* Relleno sólido de acento en los recuadros/campos marcados. El texto usa
+ * --md-on-primary (contraste calculado por tema: claro sobre acento oscuro en
+ * claro, oscuro sobre acento pastel en oscuro). */
+.mobile-shell
+  :is(
+    .mobile-page-item,
+    .mobile-deck-card,
+    .mobile-stats-metric,
+    .mobile-stats-chart,
+    .mobile-pomodoro-field input,
+    .mobile-pomodoro-field .custom-select,
+    .mobile-fsrs-editor input,
+    .mobile-fsrs-editor .custom-select
+  ) {
+  border-color: var(--mobile-accent-strong);
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+}
+.mobile-shell
+  :is(
+    .mobile-page-item,
+    .mobile-deck-card,
+    .mobile-stats-metric,
+    .mobile-stats-chart
+  )
+  :is(strong, small, span, b, h3, div) {
+  color: var(--md-on-primary);
+}
+.mobile-shell :is(.mobile-page-item, .mobile-deck-card) small {
+  color: color-mix(in srgb, var(--md-on-primary) 78%, transparent);
+}
+.mobile-shell :is(.mobile-pomodoro-field, .mobile-fsrs-editor) :is(input, .custom-select)::placeholder {
+  color: color-mix(in srgb, var(--md-on-primary) 65%, transparent);
+}
+.mobile-shell :is(.mobile-fsrs-editor, .mobile-pomodoro-field) .custom-select::after {
+  background-color: color-mix(in srgb, var(--md-on-primary) 80%, transparent);
+}
+/* Acciones dentro de las tarjetas llenas */
+.mobile-shell .mobile-deck-card .mobile-deck-card-action {
+  border-color: color-mix(in srgb, var(--md-on-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--md-on-primary) 14%, transparent);
+  color: var(--md-on-primary);
+}
+/* Gráficas sobre tarjeta de acento */
+.mobile-shell .mobile-stats-chart .stats-bar-track {
+  background: color-mix(in srgb, var(--md-on-primary) 42%, transparent);
+}
+.mobile-shell .mobile-stats-chart .stats-bar-fill {
+  background: var(--md-on-primary);
+}
+
+/* Misma cadena :not que la regla de subsecciones para ganar por especificidad
+ * y orden: relleno sólido de acento. */
+.mobile-shell
+  :is(
+    .mobile-page-item,
+    .mobile-deck-card,
+    .mobile-stats-metric,
+    .mobile-stats-chart
+  ):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  border-color: var(--mobile-accent-strong);
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+}
+
+/* Refuerzo de especificidad (html body suma dos elementos) para que el relleno
+ * sólido gane a las capas anteriores sin usar !important. */
+html body .mobile-shell
+  :is(
+    .mobile-page-item,
+    .mobile-deck-card,
+    .mobile-stats-metric,
+    .mobile-stats-chart
+  ) {
+  border-color: var(--mobile-accent-strong);
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+}
+
+
+/* ==================== MODO OSCURO: SUPERFICIES MÁS OSCURAS ==================== */
+/* En oscuro el acento es pastel: un relleno sólido deja bloques muy claros.
+ * Se mezcla con el fondo (superficie oscura teñida) y el texto pasa a claro. */
+:root:not([data-theme="light"]) {
+  --mobile-accent-surface: color-mix(in srgb, var(--mobile-accent) 38%, var(--mobile-bg));
+  --mobile-accent-surface-strong: color-mix(in srgb, var(--mobile-accent-strong) 42%, var(--mobile-bg));
+  --mobile-on-accent-surface: var(--mobile-title);
+  /* La superficie de sección no se aclara tanto en oscuro. */
+  --mobile-surface: color-mix(in srgb, var(--mobile-bg-elevated) 92%, #fff);
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select,
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select
+) {
+  background: linear-gradient(
+    180deg,
+    var(--mobile-accent-surface),
+    var(--mobile-accent-surface-strong)
+  );
+  color: var(--mobile-on-accent-surface);
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart
+) :is(strong, small, span, b, h3, div) {
+  color: var(--mobile-on-accent-surface);
+}
+:root:not([data-theme="light"]) .mobile-shell :is(.mobile-page-item, .mobile-deck-card) small {
+  color: color-mix(in srgb, var(--mobile-on-accent-surface) 78%, transparent);
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-primary,
+  .mobile-reveal,
+  .mobile-edit-button,
+  .mobile-settings-button
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 55%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 60%, var(--mobile-bg))
+  );
+  color: var(--mobile-title);
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-deck-card .mobile-deck-card-action {
+  border-color: color-mix(in srgb, var(--mobile-title) 40%, transparent);
+  background: color-mix(in srgb, var(--mobile-title) 14%, transparent);
+  color: var(--mobile-title);
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-deck-card-badge {
+  background: color-mix(in srgb, var(--mobile-title) 18%, transparent);
+  color: var(--mobile-title);
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-stats-chart .stats-bar-track {
+  background: color-mix(in srgb, var(--mobile-title) 24%, transparent);
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-stats-chart .stats-bar-fill {
+  background: var(--mobile-accent);
+}
+
+/* Oscuro, segundo ajuste: menos luminosidad aún en superficies, campos y
+ * botones, para que el texto claro contraste. */
+:root:not([data-theme="light"]) {
+  --mobile-surface: color-mix(in srgb, var(--mobile-bg-elevated) 82%, var(--mobile-bg));
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select,
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 24%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 28%, var(--mobile-bg))
+  );
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-primary,
+  .mobile-reveal,
+  .mobile-edit-button,
+  .mobile-settings-button
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 38%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 42%, var(--mobile-bg))
+  );
+}
+
+/* Oscuro, tercer ajuste: aún menos luminosidad. */
+:root:not([data-theme="light"]) {
+  --mobile-surface: color-mix(in srgb, var(--mobile-bg-elevated) 68%, var(--mobile-bg));
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select,
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 20%, var(--mobile-bg))
+  );
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-primary,
+  .mobile-reveal,
+  .mobile-edit-button,
+  .mobile-settings-button
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 28%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 32%, var(--mobile-bg))
+  );
+}
+
+/* Oscuro: el contenedor de sección recupera su brillo; los elementos
+ * interiores (tarjetas, campos, botones) se oscurecen para contrastar. */
+:root:not([data-theme="light"]) {
+  --mobile-surface: color-mix(in srgb, var(--mobile-bg-elevated) 92%, #fff);
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select,
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 8%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 10%, var(--mobile-bg))
+  );
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-primary,
+  .mobile-reveal,
+  .mobile-edit-button,
+  .mobile-settings-button
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 20%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 24%, var(--mobile-bg))
+  );
+}
+
+/* Iconos cuadrados: sin fondo ni borde propios (solo el área táctil). */
+.mobile-shell :is(
+  .mobile-icon-button,
+  .mobile-size-button,
+  .mobile-page-delete,
+  .mobile-history-button
+) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Oscuro: interiores mucho más oscuros (casi el fondo) con un matiz de acento. */
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select,
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 3%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 5%, var(--mobile-bg))
+  );
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-primary,
+  .mobile-reveal,
+  .mobile-edit-button,
+  .mobile-settings-button
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 14%, var(--mobile-bg))
+  );
+}
+
+/* Refuerzo por especificidad: limpia la imagen de fondo que gana en algunos
+ * elementos y fija el color interior en oscuro/claro según el tema. */
+:root:root .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart
+) {
+  background-image: none;
+  background-color: color-mix(in srgb, var(--mobile-accent) 5%, var(--mobile-bg-elevated));
+}
+:root:not([data-theme="light"]):root .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart
+) {
+  background-color: color-mix(in srgb, var(--mobile-accent) 4%, var(--mobile-bg));
+}
+:root:root .mobile-shell :is(.mobile-size-button, .mobile-icon-button) {
+  background-image: none;
+  background-color: transparent;
+}
+
+/* Cierre de la cascada: los interiores en oscuro son oscuros y el texto claro.
+ * Acotado a estos grupos; no afecta a la superficie de sección ni a la cinta. */
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select,
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 3%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 5%, var(--mobile-bg))
+  ) !important;
+  color: var(--mobile-title) !important;
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-page-item,
+  .mobile-deck-card,
+  .mobile-stats-metric,
+  .mobile-stats-chart
+) :is(strong, small, span, b, h3, div) {
+  color: var(--mobile-title) !important;
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-primary,
+  .mobile-reveal,
+  .mobile-edit-button,
+  .mobile-settings-button
+) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 14%, var(--mobile-bg))
+  ) !important;
+  color: var(--mobile-title) !important;
+}
+.mobile-shell :is(.mobile-icon-button, .mobile-size-button, .mobile-page-delete, .mobile-history-button) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Contenedores de sección más oscuros en tema oscuro. */
+:root:not([data-theme="light"]) {
+  --mobile-surface: color-mix(in srgb, var(--mobile-bg-elevated) 55%, var(--mobile-bg));
+}
+
+/* Filas de «Acerca de»: sin fondo propio ni sombra (solo el separador). */
+:root:root .mobile-shell .mobile-about-row {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* Botones inferiores sin sombra: solo color y borde. */
+:root:root .mobile-shell :is(
+  .mobile-edit-button,
+  .mobile-settings-button,
+  .mobile-primary,
+  .mobile-reveal
+) {
+  box-shadow: none;
+}
+
+:root:root .mobile-shell .mobile-about-row {
+  background: none;
+}
+
+/* Gana a la capa de subsecciones (misma especificidad, posterior). */
+:root:root .mobile-shell .mobile-about-row.mobile-about-row {
+  background: none;
+  box-shadow: none;
+}
+
+/* Refuerzo final: las filas de «Acerca de» no llevan fondo propio. */
+:root:root .mobile-shell.mobile-shell .mobile-about-row.mobile-about-row {
+  background: none;
+  box-shadow: none;
+}
+
+/* La barra de acciones de Páginas queda totalmente plana: sin fondo, borde
+ * ni sombra (la capa de subsecciones le reponía un degradado). */
+:root:root .mobile-shell .mobile-pages-actions.mobile-pages-actions {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Un escalón más de especificidad: la barra de Páginas queda plana. */
+:root:root .mobile-shell.mobile-shell .mobile-pages-actions.mobile-pages-actions {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Relleno de acento + texto legible juntos, con especificidad suficiente para
+ * no separarse nunca (era la causa de letras blancas sobre fondo claro). */
+:root:root .mobile-shell.mobile-shell
+  :is(
+    .mobile-page-item.mobile-page-item,
+    .mobile-deck-card.mobile-deck-card,
+    .mobile-stats-metric.mobile-stats-metric,
+    .mobile-stats-chart.mobile-stats-chart
+  ) {
+  border-color: var(--mobile-accent-strong);
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+}
+:root:root .mobile-shell.mobile-shell
+  :is(
+    .mobile-page-item.mobile-page-item,
+    .mobile-deck-card.mobile-deck-card,
+    .mobile-stats-metric.mobile-stats-metric,
+    .mobile-stats-chart.mobile-stats-chart
+  )
+  :is(strong, small, span, b, h3, div) {
+  color: var(--md-on-primary);
+}
+:root:root .mobile-shell.mobile-shell
+  :is(
+    .mobile-page-item.mobile-page-item,
+    .mobile-deck-card.mobile-deck-card,
+    .mobile-stats-metric.mobile-stats-metric,
+    .mobile-stats-chart.mobile-stats-chart
+  )
+  small {
+  color: color-mix(in srgb, var(--md-on-primary) 80%, transparent);
+}
+/* Variante oscura, un escalón por encima para ganar en tema oscuro. */
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(
+    .mobile-page-item.mobile-page-item,
+    .mobile-deck-card.mobile-deck-card,
+    .mobile-stats-metric.mobile-stats-metric,
+    .mobile-stats-chart.mobile-stats-chart
+  ) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 14%, var(--mobile-bg))
+  );
+  color: var(--mobile-title);
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(
+    .mobile-page-item.mobile-page-item,
+    .mobile-deck-card.mobile-deck-card,
+    .mobile-stats-metric.mobile-stats-metric,
+    .mobile-stats-chart.mobile-stats-chart
+  )
+  :is(strong, small, span, b, h3, div) {
+  color: var(--mobile-title);
+}
+
+/* Ritmo vertical uniforme (8 px) entre topbar, cápsula, tarjeta y acciones. */
+.mobile-ribbons {
+  margin-top: 8px;
+}
+.mobile-main {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.mobile-actions {
+  gap: 8px;
+  padding-top: 0;
+}
+.mobile-card-tools {
+  margin: 0;
+}
+.mobile-actions .mobile-reveal {
+  margin-top: 0;
+}
+
+/* Los campos no se rellenan de acento: fondo suave y texto legible del tema.
+ * (Antes heredaban el color «sobre acento» y quedaban letras claras sobre
+ * fondo claro.) */
+.mobile-shell :is(
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select
+) {
+  border-color: color-mix(in srgb, var(--mobile-accent) 32%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-accent) 8%, var(--mobile-bg-soft));
+  color: var(--mobile-text);
+}
+.mobile-shell :is(.mobile-fsrs-editor, .mobile-pomodoro-field) :is(input, .custom-select)::placeholder {
+  color: var(--mobile-muted);
+}
+.mobile-shell :is(.mobile-fsrs-editor, .mobile-pomodoro-field) .custom-select::after {
+  background-color: var(--mobile-muted);
+}
+:root:not([data-theme="light"]) .mobile-shell :is(
+  .mobile-fsrs-editor input,
+  .mobile-fsrs-editor .custom-select,
+  .mobile-pomodoro-field input,
+  .mobile-pomodoro-field .custom-select
+) {
+  background: color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg));
+  color: var(--mobile-title);
+}
+
+/* Sidebar · iconos más luminosos en oscuro y activo con fondo opaco
+ * (por encima de la trama de puntos). */
+.mobile-shell .mobile-sidebar .mobile-sidebar-action--accent {
+  background: color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-bg-elevated));
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-sidebar .mobile-sidebar-action > span:first-child {
+  background: color-mix(in srgb, var(--sidebar-tone) 30%, transparent);
+  color: color-mix(in srgb, var(--sidebar-tone) 55%, #ffffff);
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-sidebar .mobile-sidebar-action--accent {
+  background: color-mix(in srgb, var(--mobile-accent) 18%, var(--mobile-bg));
+  box-shadow: inset 2px 0 0 var(--mobile-accent);
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-sidebar .mobile-sidebar-action--accent > span:first-child {
+  background: color-mix(in srgb, var(--mobile-accent) 34%, transparent);
+  color: color-mix(in srgb, var(--mobile-accent) 45%, #ffffff);
+}
+
+/* Ítem activo de la sidebar: sin barra lateral (solo fondo tintado opaco). */
+.mobile-shell .mobile-sidebar .mobile-sidebar-action--accent,
+.mobile-shell .mobile-sidebar .mobile-sidebar-action--accent:hover,
+:root:not([data-theme="light"]) .mobile-shell .mobile-sidebar .mobile-sidebar-action--accent {
+  box-shadow: none;
+}
+
+/* Recuadros de páginas al 50 % de acento (texto del tema legible) y sin el
+ * tono verdoso del icono de borrar. */
+:root:root .mobile-shell.mobile-shell .mobile-page-item.mobile-page-item {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 50%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--mobile-accent-strong) 50%, var(--mobile-bg-elevated))
+  );
+  color: var(--mobile-text);
+}
+:root:root .mobile-shell.mobile-shell .mobile-page-item.mobile-page-item :is(strong, small, span) {
+  color: var(--mobile-text);
+}
+:root:root .mobile-shell.mobile-shell .mobile-page-item.mobile-page-item small {
+  color: color-mix(in srgb, var(--mobile-text) 75%, transparent);
+}
+:root:root .mobile-shell .mobile-page-delete {
+  color: color-mix(in srgb, var(--mobile-text) 70%, transparent);
+}
+
+/* En oscuro, los recuadros de páginas sin borde (solo el relleno). */
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell .mobile-page-item.mobile-page-item {
+  border-color: transparent;
+}
+
+/* Recuadros de páginas sin borde también en claro (solo el relleno). */
+:root:root .mobile-shell.mobile-shell .mobile-page-item.mobile-page-item {
+  border-color: transparent;
+}
+
+/* En claro, la mitad de opacidad del relleno de acento (25 % en vez de 50 %). */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-page-item.mobile-page-item {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 25%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--mobile-accent-strong) 25%, var(--mobile-bg-elevated))
+  );
+}
+
+/* Títulos de subsección de Ajustes tal como se escriben (sin mayúsculas). */
+.mobile-appearance-title {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 700;
+}
+
+/* Deslizadores con un único estilo propio (tamaño de texto y retención).
+ * Riel redondeado con tinte de acento y pulgar circular en acento. */
+:root:root .mobile-shell input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--mobile-accent);
+  cursor: pointer;
+}
+:root:root .mobile-shell input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 1px solid color-mix(in srgb, var(--mobile-accent) 35%, var(--mobile-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-accent) 18%, var(--mobile-bg-soft));
+}
+:root:root .mobile-shell input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border: 2px solid var(--mobile-bg-elevated);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--mobile-accent) 60%, transparent);
+}
+:root:root .mobile-shell input[type="range"]:focus-visible {
+  outline: 2px solid var(--mobile-accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* Ajustes: los botones de tema, acento, idioma y mantenimiento usan el mismo
+ * fondo que las páginas (acento al 25 % en claro; teñido oscuro en oscuro),
+ * con el estado activo más marcado. */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell
+  :is(
+    .mobile-theme-option,
+    .mobile-accent-option,
+    .mobile-lang-option,
+    .mobile-settings-actions button,
+    .mobile-secondary
+  ) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 25%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--mobile-accent-strong) 25%, var(--mobile-bg-elevated))
+  );
+  color: var(--mobile-text);
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(
+    .mobile-theme-option,
+    .mobile-accent-option,
+    .mobile-lang-option,
+    .mobile-settings-actions button,
+    .mobile-secondary
+  ) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 14%, var(--mobile-bg))
+  );
+  color: var(--mobile-title);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell
+  :is(.mobile-theme-option.is-active, .mobile-accent-option.is-active, .mobile-lang-option.is-active) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 40%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--mobile-accent-strong) 40%, var(--mobile-bg-elevated))
+  );
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-theme-option.is-active, .mobile-accent-option.is-active, .mobile-lang-option.is-active) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 18%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 22%, var(--mobile-bg))
+  );
+}
+
+/* Pomodoro en oscuro: fondos casi negros para que los iconos claros contrasten;
+ * el botón principal conserva el borde de acento como jerarquía. */
+:root:not([data-theme="light"]) .mobile-shell .mobile-pomodoro-row
+  :is(.mobile-primary, .mobile-secondary) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-bg) 86%, #000),
+    color-mix(in srgb, var(--mobile-bg) 96%, #000)
+  );
+  border-color: color-mix(in srgb, var(--mobile-accent) 40%, var(--mobile-border));
+  color: var(--mobile-title);
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-pomodoro-row .mobile-pomodoro-toggle {
+  border-color: var(--mobile-accent);
+}
+
+/* Refuerzo (la capa de Ajustes fija el fondo de .mobile-secondary con más
+ * especificidad): Pomodoro en oscuro con fondo casi negro. */
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  .mobile-pomodoro-row.mobile-pomodoro-row
+  :is(.mobile-primary.mobile-primary, .mobile-secondary.mobile-secondary) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-bg) 86%, #000),
+    color-mix(in srgb, var(--mobile-bg) 96%, #000)
+  );
+  color: var(--mobile-title);
+}
+
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  .mobile-pomodoro-row .mobile-pomodoro-toggle.mobile-pomodoro-toggle.mobile-primary.mobile-primary {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-bg) 80%, #000),
+    color-mix(in srgb, var(--mobile-bg) 92%, #000)
+  );
+  color: var(--mobile-title);
+}
+
+/* Enfoque y repasos: métricas y gráficas con la misma opacidad que las
+ * páginas (25 % en claro, 3-5 % en oscuro) y texto legible del tema. */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 25%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--mobile-accent-strong) 25%, var(--mobile-bg-elevated))
+  );
+  color: var(--mobile-text);
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 3%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 5%, var(--mobile-bg))
+  );
+  color: var(--mobile-title);
+}
+.mobile-shell
+  :is(.mobile-stats-metric, .mobile-stats-chart)
+  :is(strong, span, b, h3, div, p) {
+  color: inherit;
+}
+.mobile-shell .mobile-stats-chart .stats-bar-track {
+  background: color-mix(in srgb, var(--mobile-accent) 25%, transparent);
+}
+.mobile-shell .mobile-stats-chart .stats-bar-fill {
+  background: var(--mobile-accent);
+}
+
+/* Texto interior de métricas/gráficas con el color del tema (gana a la capa
+ * de «texto sobre acento»). */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart)
+  :is(strong, span, b, h3, div, p) {
+  color: var(--mobile-text);
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart)
+  :is(strong, span, b, h3, div, p) {
+  color: var(--mobile-title);
+}
+
+/* Paginación y navegación: relleno de acento con icono de contraste.
+ * (Historial conserva la anulación de fondo con !important, así que se
+ * reescribe aquí con el mismo peso y después). */
+:root:root .mobile-shell :is(.mobile-page-button, .mobile-pagination button) {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+}
+.mobile-shell .mobile-history-button {
+  border-color: transparent !important;
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong)) !important;
+  color: var(--md-on-primary) !important;
+}
+.mobile-shell :is(.mobile-page-button, .mobile-history-button, .mobile-pagination button):disabled {
+  opacity: 0.45;
+}
+.mobile-shell :is(.mobile-page-button, .mobile-history-button, .mobile-pagination button) svg {
+  stroke: currentColor;
+  fill: none;
+}
+
+/* Color del icono/texto pedido: negro en claro y blanco en oscuro. */
+:root:root .mobile-shell :is(.mobile-page-button, .mobile-pagination button) {
+  color: #000000;
+}
+.mobile-shell .mobile-history-button {
+  color: #000000 !important;
+}
+:root:not([data-theme="light"]):root .mobile-shell :is(.mobile-page-button, .mobile-pagination button) {
+  color: #ffffff;
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-history-button {
+  color: #ffffff !important;
+}
+
+/* Paginación/historial deshabilitados: sin opacidad global; fondo de acento
+ * atenuado y texto semitransparente para que se lean igual.
+ * (La opacidad reducida hacía que los iconos parecieran rotos.) */
+.mobile-shell :is(.mobile-page-button, .mobile-pagination button):disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--mobile-accent) 28%, var(--mobile-bg-elevated));
+  color: color-mix(in srgb, var(--md-on-primary) 55%, transparent);
+}
+.mobile-shell .mobile-history-button:disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--mobile-accent) 28%, var(--mobile-bg-elevated)) !important;
+  color: color-mix(in srgb, var(--md-on-primary) 55%, transparent) !important;
+}
+
+/* El estado deshabilitado de la paginación no atenúa el botón completo. */
+.mobile-shell :is(.mobile-history-button, .mobile-page-button, .mobile-pagination button):disabled {
+  opacity: 1 !important;
+}
+
+/* Deshabilitados: el color del icono pedido por tema (negro en claro, blanco
+ * en oscuro) y fondo de acento, sin mezclar el texto con transparencia. */
+.mobile-shell :is(.mobile-page-button, .mobile-pagination button):disabled {
+  background: color-mix(in srgb, var(--mobile-accent) 45%, var(--mobile-bg-elevated));
+  color: #000000;
+}
+.mobile-shell .mobile-history-button:disabled {
+  background: color-mix(in srgb, var(--mobile-accent) 45%, var(--mobile-bg-elevated)) !important;
+  color: #000000 !important;
+}
+:root:not([data-theme="light"]) .mobile-shell :is(.mobile-page-button, .mobile-pagination button):disabled {
+  background: color-mix(in srgb, var(--mobile-accent) 28%, var(--mobile-bg-elevated));
+  color: #ffffff;
+}
+:root:not([data-theme="light"]) .mobile-shell .mobile-history-button:disabled {
+  background: color-mix(in srgb, var(--mobile-accent) 28%, var(--mobile-bg-elevated)) !important;
+  color: #ffffff !important;
+}
+
+/* Color final: blanco para iconos/texto de paginación e historial en ambos
+ * temas (la opacidad ya está corregida). */
+.mobile-shell :is(.mobile-page-button, .mobile-pagination button, .mobile-page-button:disabled, .mobile-pagination button:disabled) {
+  color: #ffffff;
+}
+.mobile-shell .mobile-history-button,
+.mobile-shell .mobile-history-button:disabled {
+  color: #ffffff !important;
+}
+
+/* Cierre definitivo (máxima especificidad y peso): paginación e historial con
+ * relleno de acento y texto blanco; deshabilitados con el acento atenuado. */
+.mobile-shell .mobile-history-button {
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong)) !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+.mobile-shell .mobile-history-button:disabled {
+  background: color-mix(in srgb, var(--mobile-accent) 28%, var(--mobile-bg-elevated)) !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+.mobile-shell :is(.mobile-page-button, .mobile-pagination button) {
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong)) !important;
+  color: #ffffff !important;
+}
+.mobile-shell :is(.mobile-page-button, .mobile-pagination button):disabled {
+  background: color-mix(in srgb, var(--mobile-accent) 28%, var(--mobile-bg-elevated)) !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+
+/* Carruseles de tema y acento: flechas laterales y énfasis en la opción
+ * seleccionada, con radios suaves. */
+.mobile-carousel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--mobile-accent) 6%, transparent);
+}
+.mobile-carousel > .mobile-theme-options,
+.mobile-carousel > .mobile-accent-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mobile-theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.mobile-carousel-arrow {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mobile-accent) 16%, transparent);
+  color: var(--mobile-accent);
+  cursor: pointer;
+}
+.mobile-carousel-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+.mobile-theme-option,
+.mobile-accent-option {
+  border-radius: 12px;
+  transition: transform 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
+}
+.mobile-accent-swatch {
+  border-radius: 999px;
+}
+/* Énfasis en la seleccionada; el resto se atenúa. */
+.mobile-theme-options .is-active,
+.mobile-accent-grid .is-active {
+  border-color: var(--mobile-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-accent) 32%, transparent);
+  opacity: 1;
+  transform: scale(1.03);
+}
+.mobile-theme-options > :not(.is-active),
+.mobile-accent-grid > :not(.is-active) {
+  opacity: 0.62;
+}
+
+/* Un solo elemento visible por carrusel: las flechas recorren el resto,
+ * que sigue en el DOM para la lógica de selección. */
+.mobile-theme-options > :not(.is-active),
+.mobile-accent-grid > :not(.is-active) {
+  display: none;
+}
+.mobile-theme-options,
+.mobile-accent-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mobile-theme-options .is-active,
+.mobile-accent-grid .is-active {
+  width: 100%;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Pie de acciones apilado por encima del contenido desplazable: cualquier
+ * punto del botón (no solo la franja inferior) recibe el toque. */
+.mobile-editor-actions {
+  position: relative;
+  z-index: 3;
+}
+.mobile-editor-actions > button {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.mobile-editor-scroll,
+.mobile-decks-list,
+.mobile-notes-list {
+  position: relative;
+  z-index: 0;
+}
+.mobile-editor-toast,
+.mobile-toast,
+[data-toast] {
+  pointer-events: none;
+}
+
+/* Pie de acciones siempre visible y completo dentro de la hoja con scroll:
+ * antes se desplazaba con el contenido y su zona táctil podía quedar a medias. */
+.mobile-decks-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 8px 0 max(8px, var(--mobile-safe-area-bottom));
+  background:
+    linear-gradient(
+      180deg,
+      transparent,
+      color-mix(in srgb, var(--mobile-bg-elevated) 92%, transparent) 30%
+    );
+}
+.mobile-decks-actions > button {
+  flex: 1 1 auto;
+}
+
+/* Pie fijo sin banda de fondo: se mantiene pegado y clicable, pero sin la
+ * sección oscura que introducía el degradado. */
+.mobile-decks-actions {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Carruseles sin banda exterior: las flechas y la opción van directas sobre
+ * la superficie de la sección. */
+.mobile-carousel {
+  background: none;
+  padding: 0;
+}
+
+/* Barra de esferas rellena con el acento en ambos modos. Contador y esferas
+ * pasan a --md-on-primary (el color legible sobre el acento de cada tema). */
+.mobile-ribbons {
+  border-color: var(--mobile-accent-strong);
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+}
+.mobile-ribbons .mobile-counter {
+  border-color: color-mix(in srgb, var(--md-on-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--md-on-primary) 18%, transparent);
+  color: var(--md-on-primary);
+}
+.mobile-ribbons .ribbon-bead {
+  background: color-mix(in srgb, var(--md-on-primary) 30%, transparent);
+}
+.mobile-ribbons .ribbon-bead.is-filled {
+  background: var(--md-on-primary);
+}
+
+/* Esferas de acento del carrusel con borde del color del texto que las
+ * acompaña (currentColor hereda del botón/etiqueta), en claro y oscuro. */
+.mobile-accent-option .mobile-accent-swatch {
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+}
+
+/* Texto y borde de la esfera de acento derivados del acento: más oscuros en
+ * claro (filtro de oscuridad) y más luminosos en oscuro (filtro de luz). */
+.mobile-accent-option small,
+.mobile-accent-option .mobile-accent-swatch {
+  color: color-mix(in srgb, var(--mobile-accent) 68%, #000000);
+}
+:root:not([data-theme="light"]) .mobile-accent-option small,
+:root:not([data-theme="light"]) .mobile-accent-option .mobile-accent-swatch {
+  color: color-mix(in srgb, var(--mobile-accent) 58%, #ffffff);
+}
+
+/* La esfera de acento va sin borde y con su color real de muestra
+ * (el color derivado se queda solo en la etiqueta). */
+.mobile-accent-option .mobile-accent-swatch {
+  border: 0;
+  color: inherit;
+}
+:root:not([data-theme="light"]) .mobile-accent-option .mobile-accent-swatch {
+  color: inherit;
+}
+
+/* El anillo que se veía era un box-shadow interior de 1 px, no un borde. */
+.mobile-accent-option .mobile-accent-swatch {
+  box-shadow: none;
+}
+
+/* Cabecera de marca de la sidebar: logo cuadrado en acento + nombre.
+ * Cambia con el acento y el tema mediante tokens. */
+.mobile-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 12px;
+}
+.mobile-sidebar-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.mobile-sidebar-brand strong {
+  color: var(--mobile-title);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+/* Distribución más aireada del menú. */
+.mobile-shell .mobile-sidebar-sections {
+  gap: 6px;
+}
+
+/* Marca de la sidebar centrada y con el nombre más grande. */
+.mobile-sidebar-brand {
+  justify-content: center;
+  padding: 2px 8px 14px;
+}
+.mobile-sidebar-brand strong {
+  font-size: calc(18px * var(--mobile-font-scale, 1));
+}
+
+/* Métricas y gráficas de «Enfoque y repasos»: sin borde y con el relleno de
+ * las páginas, alternando el hue del acento entre tarjetas. */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart) {
+  border: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 25%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--ls-accent-hue-1) 18%, var(--mobile-bg-elevated))
+  );
+  color: var(--mobile-text);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart):nth-child(even) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ls-accent-hue-1) 25%, var(--mobile-bg-elevated)),
+    color-mix(in srgb, var(--mobile-accent) 18%, var(--mobile-bg-elevated))
+  );
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart) {
+  border: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 5%, var(--mobile-bg)),
+    color-mix(in srgb, var(--ls-accent-hue-1) 8%, var(--mobile-bg))
+  );
+  color: var(--mobile-title);
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-stats-metric.mobile-stats-metric, .mobile-stats-chart.mobile-stats-chart):nth-child(even) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ls-accent-hue-1) 5%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent) 8%, var(--mobile-bg))
+  );
+}
+
+/* En oscuro los botones de las hojas se distinguen del fondo: primario con
+ * relleno de acento y secundario con tinte y borde de acento. */
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-fsrs-editor, .mobile-editor-actions)
+  .mobile-primary.mobile-primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+}
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-fsrs-editor, .mobile-editor-actions)
+  .mobile-secondary.mobile-secondary {
+  border-color: color-mix(in srgb, var(--mobile-accent) 55%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-accent) 20%, var(--mobile-bg-elevated));
+  color: var(--mobile-accent);
+}
+
+/* En oscuro, los primarios de las hojas (Aplicar recálculo, Guardar
+ * configuración) más oscuros para contrastar con la superficie. */
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-fsrs-editor, .mobile-editor-actions)
+  .mobile-primary.mobile-primary.mobile-primary {
+  border-color: color-mix(in srgb, var(--mobile-accent) 35%, var(--mobile-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-bg) 82%, #000),
+    color-mix(in srgb, var(--mobile-bg) 94%, #000)
+  );
+  color: var(--mobile-title);
+}
+
+/* Más oscuros que la regla !important del cierre anterior (misma naturaleza
+ * y mayor especificidad), solo para los primarios de las hojas. */
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-fsrs-editor, .mobile-editor-actions)
+  .mobile-primary.mobile-primary {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-bg) 80%, #000),
+    color-mix(in srgb, var(--mobile-bg) 92%, #000)
+  ) !important;
+  color: var(--mobile-title) !important;
+}
+
+/* Retención: el contenedor del editor y la caja del deslizador no llevan
+ * fondo propio (el acento va en los controles, no en sus envoltorios). */
+:root:root .mobile-shell .mobile-fsrs-editor.mobile-fsrs-editor,
+:root:root .mobile-shell .mobile-fsrs-editor input[type="range"] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Refuerzo para ganar a las capas de relleno de campos en oscuro. */
+:root:root .mobile-shell.mobile-shell
+  .mobile-fsrs-editor.mobile-fsrs-editor
+  input[type="range"] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root:root .mobile-shell.mobile-shell .mobile-fsrs-editor.mobile-fsrs-editor {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* El lienzo del slider no pinta nada: el acento va en el riel y el pulgar. */
+:root:root .mobile-shell input[type="range"] {
+  background: none !important;
+}
+
+/* Slider: se vuelve al aspecto nativo con accent-color, que no pinta una caja
+ * cuadrada alrededor (el estilo personalizado dejaba una capa residual). */
+:root:root .mobile-shell input[type="range"] {
+  -webkit-appearance: auto;
+  appearance: auto;
+  height: 32px;
+  background: none;
+  accent-color: var(--mobile-accent);
+}
+
+/* Primarios de las hojas en un punto medio: más acento que el resto pero sin
+ * llegar a casi negro. */
+:root:not([data-theme="light"]):root .mobile-shell.mobile-shell
+  :is(.mobile-fsrs-editor, .mobile-editor-actions)
+  .mobile-primary.mobile-primary {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mobile-accent) 22%, var(--mobile-bg)),
+    color-mix(in srgb, var(--mobile-accent-strong) 26%, var(--mobile-bg))
+  ) !important;
+  color: var(--mobile-title) !important;
+}
+
+/* ==================== CALENDARIO DE PÁGINAS Y DIARIOS ==================== */
+/* Mismo relleno de acento que los botones nuevos (claro y oscuro) y textos en
+ * el color legible sobre acento. La navegación de mes pierde el borde. */
+.mobile-shell .journal-calendar {
+  border-color: var(--mobile-accent-strong);
+  background: linear-gradient(180deg, var(--mobile-accent), var(--mobile-accent-strong));
+  color: var(--md-on-primary);
+}
+.mobile-shell .journal-calendar-header h2 {
+  color: var(--md-on-primary);
+}
+.mobile-shell .journal-calendar-weekday {
+  color: var(--md-on-primary);
+  opacity: 0.82;
+}
+.mobile-shell .journal-calendar-navigation .btn-icon {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--md-on-primary);
+}
+.mobile-shell .journal-calendar-day {
+  color: var(--md-on-primary);
+}
+.mobile-shell .journal-calendar-day:disabled,
+.mobile-shell .journal-calendar-day.outside-month {
+  color: color-mix(in srgb, var(--md-on-primary) 55%, transparent);
+  opacity: 1;
+}
+.mobile-shell .journal-calendar-day.is-today {
+  outline-color: var(--md-on-primary);
+}
+.mobile-shell .journal-calendar-day.has-journal {
+  background: color-mix(in srgb, var(--md-on-primary) 20%, transparent);
+  color: var(--md-on-primary);
+}
+.mobile-shell .journal-calendar-day.is-today.has-journal {
+  background: var(--md-on-primary);
+  color: var(--mobile-accent-strong);
+}
+.mobile-shell .journal-calendar-separator {
+  background: color-mix(in srgb, var(--md-on-primary) 30%, transparent);
+}
+
+/* La cabecera de la hoja de Ajustes sobra: el topbar ya muestra «Ajustes».
+ * Se oculta la cabecera (el h2 sigue etiquetando el diálogo por aria). */
+.mobile-settings-editor .mobile-editor-header { display: none; }
+
+/* Interruptor de Aprendizaje: círculo con borde de acento que cambia de color
+ * al activarse (en vez de la píldora poco visible). */
+.mobile-shell .mobile-learning-toggle {
+  align-items: center;
+}
+.mobile-shell .mobile-learning-toggle .mobile-switch {
+  position: relative;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--mobile-accent);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.mobile-shell .mobile-learning-toggle .mobile-switch::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  width: auto;
+  height: auto;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  transition: background-color 140ms ease;
+}
+.mobile-shell .mobile-learning-toggle.is-active .mobile-switch,
+.mobile-shell .mobile-learning-toggle[aria-checked="true"] .mobile-switch {
+  border-color: var(--mobile-accent);
+  background: var(--mobile-accent);
+}
+.mobile-shell .mobile-learning-toggle.is-active .mobile-switch::after,
+.mobile-shell .mobile-learning-toggle[aria-checked="true"] .mobile-switch::after {
+  background: var(--md-on-primary);
+  transform: none;
+}
+
+/* El switch abarcaba dos filas de rejilla (1 / span 2), por eso quedaba
+ * desalineado con la etiqueta: se fija a la primera fila. */
+.mobile-shell .mobile-learning-toggle .mobile-switch {
+  grid-row: 1;
+}
+
+/* Interruptor de Aprendizaje: píldora grande con estados claros.
+ * Apagado: hueca, borde de acento, bola tenue a la izquierda.
+ * Encendido: rellena de acento, bola de contraste a la derecha. */
+.mobile-shell .mobile-learning-toggle .mobile-switch {
+  position: relative;
+  align-self: center;
+  grid-row: 1;
+  width: 46px;
+  height: 26px;
+  border: 2px solid var(--mobile-accent);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+.mobile-shell .mobile-learning-toggle .mobile-switch::after {
+  content: "";
+  position: absolute;
+  inset: auto;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mobile-accent) 55%, transparent);
+  box-shadow: none;
+  transform: none;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.mobile-shell .mobile-learning-toggle.is-active .mobile-switch,
+.mobile-shell .mobile-learning-toggle[aria-checked="true"] .mobile-switch {
+  border-color: var(--mobile-accent);
+  background: var(--mobile-accent);
+}
+.mobile-shell .mobile-learning-toggle.is-active .mobile-switch::after,
+.mobile-shell .mobile-learning-toggle[aria-checked="true"] .mobile-switch::after {
+  background: var(--md-on-primary);
+  transform: translateX(20px);
+}
+
+/* Editor de tarjeta: los campos crecen con el contenido, sin scroll interno
+ * ni asa de redimensión que trunque el texto. */
+.mobile-editor-field textarea {
+  overflow-y: hidden;
+  resize: none;
+}
+
+/* Carruseles: ancho de contenido y centrados; en horizontal, tema y acento
+ * comparten fila. */
+.mobile-appearance-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+@media (orientation: landscape), (min-width: 640px) {
+  .mobile-appearance-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.mobile-appearance-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mobile-appearance-block > .mobile-appearance-title,
+.mobile-appearance-block > .mobile-editor-hint {
+  width: 100%;
+}
+.mobile-carousel {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.mobile-carousel > .mobile-theme-options,
+.mobile-carousel > .mobile-accent-grid {
+  flex: 0 0 auto;
+}
+.mobile-theme-options .is-active,
+.mobile-accent-grid .is-active {
+  min-width: 150px;
+}
+
+/* Acciones de Ajustes (Bóveda y mantenimiento y apariencia): botones de ancho
+ * de contenido, centrados, y mosaico adaptable que gana columnas en horizontal. */
+.mobile-shell .mobile-settings-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 8px;
+}
+.mobile-shell .mobile-settings-actions > button {
+  width: fit-content;
+  max-width: 100%;
+}
+@media (orientation: landscape), (min-width: 640px) {
+  .mobile-shell .mobile-settings-actions {
+    grid-template-columns: repeat(auto-fit, minmax(170px, max-content));
+    justify-content: center;
+  }
+}
+
+/* Calificaciones: colores semánticos fijos (Fácil siempre azul, no del acento)
+ * y tintes más saturados para que se distingan en claro y oscuro. */
+:root {
+  --mobile-info: #3b82f6;
+}
+.mobile-shell .mobile-rating {
+  border-width: 1.5px;
+}
+.mobile-shell .mobile-rating.again {
+  border-color: color-mix(in srgb, var(--mobile-danger) 72%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-danger) 18%, var(--mobile-bg-elevated));
+}
+.mobile-shell .mobile-rating.hard {
+  border-color: color-mix(in srgb, var(--mobile-warning) 78%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-warning) 20%, var(--mobile-bg-elevated));
+}
+.mobile-shell .mobile-rating.good {
+  border-color: color-mix(in srgb, var(--mobile-success) 72%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-success) 18%, var(--mobile-bg-elevated));
+}
+.mobile-shell .mobile-rating.easy {
+  border-color: color-mix(in srgb, var(--mobile-info) 78%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-info) 18%, var(--mobile-bg-elevated));
+}
+.mobile-shell .mobile-rating.again span { color: var(--mobile-danger); }
+.mobile-shell .mobile-rating.hard span { color: var(--mobile-warning); }
+.mobile-shell .mobile-rating.good span { color: var(--mobile-success); }
+.mobile-shell .mobile-rating.easy span { color: var(--mobile-info); }
+
+/* Calificaciones en claro con más saturación (colores semánticos fijos:
+ * rojo, ámbar, verde y azul). Especificidad alta para no depender del orden. */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.again.again {
+  border-color: color-mix(in srgb, var(--mobile-danger) 85%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-danger) 24%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.hard.hard {
+  border-color: color-mix(in srgb, var(--mobile-warning) 88%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-warning) 28%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.good.good {
+  border-color: color-mix(in srgb, var(--mobile-success) 85%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-success) 24%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.easy.easy {
+  border-color: color-mix(in srgb, var(--mobile-info) 88%, var(--mobile-border));
+  background: color-mix(in srgb, var(--mobile-info) 24%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.again.again span { color: var(--mobile-danger); }
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.hard.hard span { color: var(--mobile-warning); }
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.good.good span { color: var(--mobile-success); }
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.easy.easy span { color: var(--mobile-info); }
+
+/* En claro, el texto de las calificaciones se oscurece para no quedar pastel
+ * sobre el tinte (más contraste manteniendo el color semántico). */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.again.again span {
+  color: color-mix(in srgb, var(--mobile-danger) 55%, #000000);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.hard.hard span {
+  color: color-mix(in srgb, var(--mobile-warning) 45%, #000000);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.good.good span {
+  color: color-mix(in srgb, var(--mobile-success) 55%, #000000);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.easy.easy span {
+  color: color-mix(in srgb, var(--mobile-info) 65%, #000000);
+}
+
+/* Claro: un escalón más de saturación en el tinte y filtro de oscuridad en
+ * texto y borde de las cuatro calificaciones. */
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.again.again {
+  border-color: color-mix(in srgb, var(--mobile-danger) 72%, #000000);
+  background: color-mix(in srgb, var(--mobile-danger) 34%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.hard.hard {
+  border-color: color-mix(in srgb, var(--mobile-warning) 62%, #000000);
+  background: color-mix(in srgb, var(--mobile-warning) 36%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.good.good {
+  border-color: color-mix(in srgb, var(--mobile-success) 72%, #000000);
+  background: color-mix(in srgb, var(--mobile-success) 34%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.easy.easy {
+  border-color: color-mix(in srgb, var(--mobile-info) 82%, #000000);
+  background: color-mix(in srgb, var(--mobile-info) 34%, var(--mobile-bg-elevated));
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.again.again span {
+  color: color-mix(in srgb, var(--mobile-danger) 42%, #000000);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.hard.hard span {
+  color: color-mix(in srgb, var(--mobile-warning) 32%, #000000);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.good.good span {
+  color: color-mix(in srgb, var(--mobile-success) 42%, #000000);
+}
+:root[data-theme="light"]:root .mobile-shell.mobile-shell .mobile-rating.easy.easy span {
+  color: color-mix(in srgb, var(--mobile-info) 52%, #000000);
+}
+
+/* El área de la tarjeta no se encoge: su caja crece con el contenido para que
+ * el pie (botones y calificaciones) quede siempre después de la tarjeta y no
+ * flotando encima de una tarjeta larga. */
+.mobile-shell .mobile-main {
+  flex: 1 0 auto;
+}
+
+/* Las tareas ocupan todo el ancho de su subcontenedor (una sola columna),
+ * respetando el padding de la columna general; se anulan los mosaicos de 2/3
+ * columnas en pantallas anchas. */
+.mobile-shell .mobile-task-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mobile-shell .mobile-task-card {
+  width: 100%;
+}
+
+/* Marca de tarjeta suspendida: mismos métricas que la de sanguijuela, en ámbar. */
+.mobile-card-suspended {
+  border-color: color-mix(in srgb, var(--mobile-warning) 55%, transparent);
+  background: color-mix(in srgb, var(--mobile-warning) 16%, transparent);
+  color: var(--mobile-warning);
 }

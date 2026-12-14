@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
+import { koreanBySpanish } from "./i18n-ko";
+import { hindiBySpanish } from "./i18n-hi";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -27,6 +29,8 @@ function keys(section: string): Set<string> {
 
 const english = keys(source.slice(source.indexOf("const englishBySpanish"), source.indexOf("const chineseBySpanish")));
 const chinese = keys(source.slice(source.indexOf("const chineseBySpanish")));
+const korean = new Set(Object.keys(koreanBySpanish));
+const hindi = new Set(Object.keys(hindiBySpanish));
 
 const technical = (text: string): boolean =>
   /^[\d\s.,:+\-/°%()*]+$/.test(text) ||
@@ -73,7 +77,10 @@ function visibleStrings(): string[] {
 
 describe("cobertura de traducciones", () => {
   it("todo texto visible del HTML tiene versión en inglés y china", () => {
-    const missing = visibleStrings().filter((text) => !english.has(text) || !chinese.has(text));
+    const missing = visibleStrings().filter(
+      (text) =>
+        !english.has(text) || !chinese.has(text) || !korean.has(text) || !hindi.has(text)
+    );
     expect(missing).toEqual([]);
   });
 

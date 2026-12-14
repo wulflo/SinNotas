@@ -1,9 +1,12 @@
 /**
- * Ring global de deshacer/rehacer — `.sinnotas/progress/review-ring.txt`.
+ * Ring global de deshacer/rehacer.
  *
- * Máximo 100 repasos. Guarda la identidad de la tarjeta y los snapshots FSRS
+ * Modelo en memoria v2 (JSON). El texto `R3` de
+ * `.sinnotas/progress/review-ring.txt` se conserva SOLO para leer/migrar el
+ * historial antiguo: la fuente nueva vive en la caché local de la app.
+ *
+ * Máximo 10 repasos. Guarda la identidad de la tarjeta y los snapshots FSRS
  * anterior/posterior para poder deshacer, pero nunca el texto de la tarjeta.
- * Formato de texto con prefijo `R3`; sin compatibilidad con `R2`.
  */
 
 import type { FSRSRating } from "./fsrs";
@@ -14,7 +17,11 @@ import {
 } from "./fsrs-snapshot-format";
 import { escapeField, splitEscapedFields, unescapeField } from "./escaped-fields";
 
+/** Versión del formato de texto legacy (solo lectura/migración). */
 export const REVIEW_RING_VERSION = 1;
+/** Versión del ring JSON que vive en la caché local de la app. */
+export const REVIEW_RING_JSON_VERSION = 2;
+/** Ruta legacy en la bóveda; no se vuelve a escribir. */
 export const REVIEW_RING_PATH = ".sinnotas/progress/review-ring.txt";
 export const REVIEW_RING_HEADER = `SINNOTAS-REVIEW-RING:v${REVIEW_RING_VERSION}`;
 export const REVIEW_RING_LIMIT = 10;
@@ -44,7 +51,7 @@ export interface ReviewRingEvent {
 }
 
 export interface ReviewRingFile {
-  version: 1;
+  version: typeof REVIEW_RING_JSON_VERSION;
   events: ReviewRingEvent[];
 }
 
@@ -69,8 +76,8 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_ID_LENGTH = 256;
 const FIELD_COUNT = 14;
 
-function emptyRing(): ReviewRingFile {
-  return { version: 1, events: [] };
+export function emptyReviewRing(): ReviewRingFile {
+  return { version: REVIEW_RING_JSON_VERSION, events: [] };
 }
 
 function utf8Size(value: string): number {
@@ -154,7 +161,7 @@ function parseEventLine(line: string): ReviewRingEvent | undefined {
 
 /** Parsea sin lanzar; una línea inválida invalida el archivo completo. */
 export function parseReviewRing(raw: string | null | undefined): ReviewRingParseResult {
-  if (!raw || raw.trim().length === 0) return { ok: true, ring: emptyRing() };
+  if (!raw || raw.trim().length === 0) return { ok: true, ring: emptyReviewRing() };
   if (utf8Size(raw) > MAX_REVIEW_RING_BYTES) {
     return {
       ok: false,
@@ -229,7 +236,7 @@ function normalizeRing(events: readonly ReviewRingEvent[]): ReviewRingFile {
       left.at.localeCompare(right.at) ||
       left.id.localeCompare(right.id)
   );
-  return { version: 1, events: ordered.slice(-REVIEW_RING_LIMIT) };
+  return { version: REVIEW_RING_JSON_VERSION, events: ordered.slice(-REVIEW_RING_LIMIT) };
 }
 
 /** Serializa como máximo 10 eventos; lanza si supera 1 MB. */
@@ -260,12 +267,211 @@ export function serializeReviewRing(ring: ReviewRingFile): string {
   return output;
 }
 
-/** Merge por `id`/`updatedAt`; conserva los 100 más recientes. */
+/* ==================== Ring JSON v2 (caché local) ==================== */
+
+const SNAPSHOT_NUMERIC_KEYS = [
+  "stability",
+  "difficulty",
+  "stabilityFast",
+  "reps",
+  "lapses",
+  "intervalDays",
+  "easeFactor",
+  "state",
+  "learningStep",
+] as const;
+const SNAPSHOT_TEXT_KEYS = ["lastReviewDate", "dueDate"] as const;
+const EVENT_KEYS = new Set([
+  "id",
+  "updatedAt",
+  "at",
+  "date",
+  "deviceId",
+  "pageId",
+  "blockId",
+  "cardId",
+  "rating",
+  "cardFingerprint",
+  "before",
+  "after",
+  "state",
+]);
+
+/** Snapshot FSRS en JSON; claves desconocidas se rechazan (sin contrabando). */
+function parseSnapshotJson(value: unknown): CardScheduleSnapshot | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const source = value as Record<string, unknown>;
+  const snapshot: Record<string, number | string> = {};
+  for (const key of SNAPSHOT_NUMERIC_KEYS) {
+    const field = source[key];
+    if (field === undefined) continue;
+    if (typeof field !== "number" || !Number.isFinite(field)) return undefined;
+    snapshot[key] = field;
+  }
+  for (const key of SNAPSHOT_TEXT_KEYS) {
+    const field = source[key];
+    if (field === undefined) continue;
+    if (typeof field !== "string" || field.length === 0 || field.length > 128) {
+      return undefined;
+    }
+    snapshot[key] = field;
+  }
+  for (const key of Object.keys(source)) {
+    if (
+      !(SNAPSHOT_NUMERIC_KEYS as readonly string[]).includes(key) &&
+      !(SNAPSHOT_TEXT_KEYS as readonly string[]).includes(key)
+    ) {
+      return undefined;
+    }
+  }
+  return snapshot as CardScheduleSnapshot;
+}
+
+function parseEventJson(value: unknown): ReviewRingEvent | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const source = value as Record<string, unknown>;
+  for (const key of Object.keys(source)) {
+    if (!EVENT_KEYS.has(key)) return undefined;
+  }
+  const text = (key: string): string | undefined =>
+    isNonEmptyString(source[key]) ? (source[key] as string) : undefined;
+  const id = text("id");
+  const updatedAt = text("updatedAt");
+  const at = text("at");
+  const date = text("date");
+  const deviceId = text("deviceId");
+  const pageId = text("pageId");
+  const blockId = text("blockId");
+  const cardId = text("cardId");
+  if (!id || !updatedAt || !at || !date || !deviceId || !pageId || !blockId || !cardId) {
+    return undefined;
+  }
+  if (!isValidIso(updatedAt) || !isValidIso(at) || !DATE_PATTERN.test(date)) return undefined;
+  const rating = source.rating;
+  if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 4) {
+    return undefined;
+  }
+  const state = source.state;
+  if (state !== "applied" && state !== "undone") return undefined;
+  const before = parseSnapshotJson(source.before);
+  const after = parseSnapshotJson(source.after);
+  if (!before || !after) return undefined;
+  const fingerprint = source.cardFingerprint;
+  if (fingerprint !== undefined && typeof fingerprint !== "string") return undefined;
+  if (
+    typeof fingerprint === "string" &&
+    fingerprint.length > 0 &&
+    !isNonEmptyString(fingerprint)
+  ) {
+    return undefined;
+  }
+  return {
+    id,
+    updatedAt,
+    at,
+    date,
+    deviceId,
+    pageId,
+    blockId,
+    cardId,
+    rating: rating as FSRSRating,
+    ...(typeof fingerprint === "string" && fingerprint.length > 0
+      ? { cardFingerprint: fingerprint }
+      : {}),
+    before,
+    after,
+    state,
+  };
+}
+
+/** Parsea el ring JSON v2 de la caché local; no lanza. */
+export function parseReviewRingJson(
+  raw: string | null | undefined
+): ReviewRingParseResult {
+  if (!raw || raw.trim().length === 0) return { ok: true, ring: emptyReviewRing() };
+  if (utf8Size(raw) > MAX_REVIEW_RING_BYTES) {
+    return {
+      ok: false,
+      error: { code: "too-large", message: "El ring de repasos supera 1 MB." },
+    };
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return {
+      ok: false,
+      error: { code: "invalid-line", message: "El ring no es JSON válido." },
+    };
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return {
+      ok: false,
+      error: { code: "invalid-line", message: "El ring JSON debe ser un objeto." },
+    };
+  }
+  const file = data as Record<string, unknown>;
+  if (file.version !== REVIEW_RING_JSON_VERSION) {
+    return {
+      ok: false,
+      error: {
+        code: "unsupported-version",
+        message: `Versión no soportada: ${String(file.version)}`,
+      },
+    };
+  }
+  if (!Array.isArray(file.events)) {
+    return {
+      ok: false,
+      error: { code: "invalid-line", message: "El ring JSON no tiene una lista de eventos." },
+    };
+  }
+  const events: ReviewRingEvent[] = [];
+  for (let index = 0; index < file.events.length; index += 1) {
+    const event = parseEventJson(file.events[index]);
+    if (!event) {
+      return {
+        ok: false,
+        error: {
+          code: "invalid-line",
+          message: `Evento de ring inválido en la posición ${index + 1}.`,
+          line: index + 2,
+        },
+      };
+    }
+    events.push(event);
+  }
+  if (events.length > REVIEW_RING_LIMIT) {
+    return {
+      ok: false,
+      error: {
+        code: "too-many-events",
+        message: `El ring tiene ${events.length} repasos; el máximo es ${REVIEW_RING_LIMIT}.`,
+      },
+    };
+  }
+  return { ok: true, ring: normalizeRing(events) };
+}
+
+/** Serializa el ring JSON v2; lanza si supera 1 MB. */
+export function serializeReviewRingJson(ring: ReviewRingFile): string {
+  const normalized = normalizeRing(ring.events);
+  const output = JSON.stringify({
+    version: REVIEW_RING_JSON_VERSION,
+    events: normalized.events,
+  });
+  if (utf8Size(output) > MAX_REVIEW_RING_BYTES) {
+    throw new RangeError("El ring de repasos supera 1 MB.");
+  }
+  return output;
+}
+
+/** Merge por `id`/`updatedAt`; conserva los 10 más recientes. */
 export function mergeReviewRing(...rings: readonly ReviewRingFile[]): ReviewRingFile {
   return normalizeRing(rings.flatMap((ring) => ring.events));
 }
 
-/** Añade o actualiza un evento y aplica el tope de 100. */
+/** Añade o actualiza un evento y aplica el tope de 10. */
 export function appendReviewRing(ring: ReviewRingFile, event: ReviewRingEvent): ReviewRingFile {
   return normalizeRing([...ring.events, event]);
 }
@@ -280,10 +486,10 @@ export function filterReviewRingScope(
   scope: "all" | "previous" | "current",
   year: number
 ): ReviewRingFile {
-  if (scope === "all") return emptyRing();
+  if (scope === "all") return emptyReviewRing();
   const prefix = String(year);
   return {
-    version: 1,
+    version: REVIEW_RING_JSON_VERSION,
     events: ring.events.filter((event) =>
       scope === "previous" ? event.at >= prefix : !event.at.startsWith(prefix)
     ),
@@ -297,7 +503,7 @@ export function purgeReviewRingCards(
 ): ReviewRingFile {
   const ids = new Set(cardIds);
   return {
-    version: 1,
+    version: REVIEW_RING_JSON_VERSION,
     events: ring.events.filter((event) => !ids.has(event.cardId)),
   };
 }

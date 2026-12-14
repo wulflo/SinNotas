@@ -320,21 +320,44 @@ export function renderJournalsView(): void {
   sizeCaption.className = "journals-controls-caption";
   sizeCaption.textContent = translate("Por página");
   sizeGroup.appendChild(sizeCaption);
-  JOURNALS_PAGE_SIZES.forEach((size) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = `journals-size-chip${size === journalsPageSize ? " active" : ""}`;
-    chip.textContent = String(size);
-    chip.title = `${size}`;
-    chip.addEventListener("click", () => {
-      journalsPageSize = size;
-      saveJournalsPageSize(size);
-      journalsPage = 1;
-      saveJournalsPage(1);
-      renderJournalsView();
-    });
-    sizeGroup.appendChild(chip);
-  });
+
+  // Carrusel de una sola opción visible (mismo patrón que los acentos en Mobile).
+  const sizeCarousel = document.createElement("div");
+  sizeCarousel.className = "journals-size-carousel";
+  sizeCarousel.setAttribute("role", "group");
+  sizeCarousel.setAttribute("aria-label", translate("Por página"));
+  const cycleSize = (delta: number): void => {
+    const index = JOURNALS_PAGE_SIZES.indexOf(journalsPageSize as (typeof JOURNALS_PAGE_SIZES)[number]);
+    const next =
+      JOURNALS_PAGE_SIZES[
+        (index + delta + JOURNALS_PAGE_SIZES.length) % JOURNALS_PAGE_SIZES.length
+      ] as (typeof JOURNALS_PAGE_SIZES)[number];
+    journalsPageSize = next;
+    saveJournalsPageSize(next);
+    journalsPage = 1;
+    saveJournalsPage(1);
+    renderJournalsView();
+  };
+  const previousSize = document.createElement("button");
+  previousSize.type = "button";
+  previousSize.className = "journals-carousel-arrow";
+  previousSize.appendChild(paginationChevron("left"));
+  previousSize.title = translate("Tamaño anterior");
+  previousSize.setAttribute("aria-label", previousSize.title);
+  previousSize.addEventListener("click", () => cycleSize(-1));
+  const sizeValue = document.createElement("span");
+  sizeValue.className = "journals-carousel-value";
+  sizeValue.textContent = String(journalsPageSize);
+  sizeValue.setAttribute("aria-live", "polite");
+  const nextSize = document.createElement("button");
+  nextSize.type = "button";
+  nextSize.className = "journals-carousel-arrow";
+  nextSize.appendChild(paginationChevron("right"));
+  nextSize.title = translate("Tamaño siguiente");
+  nextSize.setAttribute("aria-label", nextSize.title);
+  nextSize.addEventListener("click", () => cycleSize(1));
+  sizeCarousel.append(previousSize, sizeValue, nextSize);
+  sizeGroup.appendChild(sizeCarousel);
   controls.appendChild(sizeGroup);
 
   const pagination = document.createElement("div");
@@ -342,7 +365,7 @@ export function renderJournalsView(): void {
   pagination.id = "journals-pagination";
   const previous = document.createElement("button");
   previous.type = "button";
-  previous.className = "btn-pagination";
+  previous.className = "journals-carousel-arrow";
   previous.id = "journals-prev";
   previous.appendChild(paginationChevron("left"));
   previous.title = translate("Página anterior");
@@ -353,12 +376,12 @@ export function renderJournalsView(): void {
     renderJournalsView();
   });
   const info = document.createElement("span");
-  info.className = "journals-pagination-info";
+  info.className = "journals-carousel-value journals-pagination-info";
   info.id = "journals-page-info";
   info.textContent = `${translate("Página")} ${journalsPage}/${totalPages} · ${paged.start + 1}–${paged.end} / ${journalPages.length}`;
   const next = document.createElement("button");
   next.type = "button";
-  next.className = "btn-pagination";
+  next.className = "journals-carousel-arrow";
   next.id = "journals-next";
   next.appendChild(paginationChevron("right"));
   next.title = translate("Página siguiente");
@@ -393,7 +416,7 @@ export function renderJournalsView(): void {
       journal.blocksLoaded === false
         ? journal.blockCount ?? 0
         : getAllBlocksFlat(journal.blocks).length;
-    meta.textContent = `${bulletCount} ${bulletCount === 1 ? "bullet" : "bullets"}`;
+    meta.textContent = `${bulletCount} ${translate(bulletCount === 1 ? "Bullet" : "Bullets")}`;
     button.append(icon, label, meta);
     button.addEventListener("click", () => {
       loadPage(journal.title);

@@ -25,6 +25,8 @@ const TRUSTED = [
   "OUTGOING_SVG",
   "SIDEBAR_",
   "MOBILE_ICONS.", // SVG propios de la superficie Mobile, sin datos del usuario
+  "OMNIBAR_ICONS[", // SVG propios del omnibar, sin datos del usuario
+  "EXPLORER_MENU_ICONS[", // SVG propios del menú del explorador
   "this.template()", // markup propio de confianza; valores dinámicos escapados con escapeHtml
 ];
 

@@ -2,7 +2,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_LEECH_THRESHOLD,
+  clearLeechFrontmatter,
+  clearSuspendedFrontmatter,
+  deckLeechAction,
   deckLeechThreshold,
+  isSuspendedFrontmatter,
+  markSuspendedFrontmatter,
+  isSuspendedBlock,
+  markSuspendedBlock,
+  clearSuspendedBlock,
+  normalizeLeechAction,
+  readLeechAction,
+  writeLeechAction,
   isLeechFrontmatter,
   isLeechLapses,
   markLeechFrontmatter,
@@ -42,5 +53,34 @@ describe("leech", () => {
     expect(isLeechFrontmatter(["leech:: yes"])).toBe(true);
     expect(isLeechFrontmatter(["leech: false"])).toBe(false);
     expect(isLeechFrontmatter(["otra: cosa"])).toBe(false);
+    expect(clearLeechFrontmatter(["a: b", "leech: true"])).toEqual(["a: b"]);
+  });
+});
+
+describe("acción y suspensión", () => {
+  it("persiste la acción de sanguijuela y el mazo manda", () => {
+    writeLeechAction("suspend");
+    expect(readLeechAction()).toBe("suspend");
+    expect(deckLeechAction({ leechAction: "notify" })).toBe("notify");
+    expect(deckLeechAction(null)).toBe("suspend");
+    expect(normalizeLeechAction("otra")).toBe("notify");
+  });
+
+  it("marca y quita la suspensión de la nota", () => {
+    const marked = markSuspendedFrontmatter(["leech: true"]);
+    expect(marked).toEqual(["leech: true", "suspended: true"]);
+    expect(isSuspendedFrontmatter(marked)).toBe(true);
+    expect(isSuspendedFrontmatter(["suspended: false"])).toBe(false);
+    expect(clearSuspendedFrontmatter(marked)).toEqual(["leech: true"]);
+  });
+
+  it("marca y quita la suspensión de una sola tarjeta en su bullet", () => {
+    const marked = markSuspendedBlock("Pregunta #card\ncard-s:: 1");
+    expect(marked).toBe("Pregunta #card\ncard-s:: 1\ncard-suspended:: true");
+    expect(isSuspendedBlock(marked)).toBe(true);
+    expect(isSuspendedBlock("card-suspended:: no")).toBe(false);
+    expect(clearSuspendedBlock(marked)).toBe("Pregunta #card\ncard-s:: 1");
+    // Marcar dos veces no duplica la propiedad.
+    expect(markSuspendedBlock(marked)).toBe(marked);
   });
 });

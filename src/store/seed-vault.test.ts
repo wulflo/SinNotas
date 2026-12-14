@@ -44,10 +44,15 @@ describe("notas Markdown que se instalan por defecto", () => {
     );
     expect(links.length).toBeGreaterThan(0);
     links.forEach((target) => expect(titles.has(target)).toBe(true));
-    const basicCards = contents().filter(
-      (content) => content.includes("#card") && content.includes("::")
+    // La tarjeta básica es un bullet #card cuyo anverso es el texto y cuyo
+    // reverso son los hijos (el tipo inline con `::` ya no existe).
+    const basicCards = initialVaultPages.flatMap((page) =>
+      getAllBlocksFlat(page.blocks).filter(
+        (block) => block.content.includes("#card") && block.children.length > 0
+      )
     );
     expect(basicCards.length).toBeGreaterThan(0);
+    expect(contents().some((content) => content.includes(" :: "))).toBe(false);
   });
 
   it("instala una tarjeta de oclusión y el PNG al que apunta", () => {

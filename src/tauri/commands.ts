@@ -171,9 +171,13 @@ export function readReviewRingCmd(): Promise<string | null> {
   return invoke<string | null>("read_review_ring");
 }
 
-export function writeReviewRingCmd(contents: string): Promise<string> {
+export function readReviewRingCacheCmd(): Promise<string | null> {
+  return invoke<string | null>("read_review_ring_cache");
+}
+
+export function writeReviewRingCacheCmd(contents: string): Promise<string> {
   assertRequired({ contents }, ["contents"]);
-  return invoke<string>("write_review_ring", { contents });
+  return invoke<string>("write_review_ring_cache", { contents });
 }
 
 export function clearReviewScopeCmd(scope: string, year: number): Promise<void> {
@@ -183,11 +187,6 @@ export function clearReviewScopeCmd(scope: string, year: number): Promise<void> 
 /** Borra solo estadísticas mensuales; no toca el ring ni FSRS/Pomodoro. */
 export function clearReviewStatsScopeCmd(scope: string, year: number): Promise<void> {
   return invoke("clear_review_stats_scope", { scope, year });
-}
-
-export function purgeReviewRingCardsCmd(cardIds: readonly string[]): Promise<string> {
-  assertRequired({ cardIds }, ["cardIds"]);
-  return invoke<string>("purge_review_ring_cards", { cardIds });
 }
 
 export function readFocusStatsCmd(): Promise<string | null> {
@@ -250,11 +249,6 @@ export function repairMonthlyStatsFileCmd(
 ): Promise<void> {
   assertRequired({ contents }, ["contents"]);
   return invoke("repair_monthly_stats_file", { base, year, month, contents });
-}
-
-export function repairReviewRingFileCmd(contents: string): Promise<void> {
-  assertRequired({ contents }, ["contents"]);
-  return invoke("repair_review_ring_file", { contents });
 }
 
 // ==================== ESTRUCTURA MENSUAL (solo carga puntual) ====================

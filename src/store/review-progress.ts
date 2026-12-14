@@ -12,10 +12,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import {
   clearReviewScopeCmd,
   clearReviewStatsScopeCmd,
-  purgeReviewRingCardsCmd,
-  readReviewRingCmd,
   readReviewStatsCmd,
-  writeReviewRingCmd,
   writeReviewStatsCmd,
 } from "../tauri/commands";
 import {
@@ -28,19 +25,21 @@ import {
 import {
   REVIEW_RING_LIMIT,
   appendReviewRing,
-  parseReviewRing,
-  serializeReviewRing,
+  filterReviewRingScope,
+  purgeReviewRingCards,
   type ReviewRingEvent,
   type ReviewRingFile,
   type ReviewRingState,
 } from "../editor/review-ring";
 import {
+  loadReviewRingCache,
+  migrateLegacyReviewRing,
+  saveReviewRingCache,
+} from "./review-ring-cache";
+import {
   clearReviewScopeWeb,
   clearReviewStatsWeb,
-  loadReviewRingWeb,
   loadReviewStatsWeb,
-  purgeReviewRingCardsWeb,
-  saveReviewRingWeb,
   saveReviewStatsWeb,
 } from "./review-stats-web";
 import type { LogDeleteScope } from "./log-scope";
@@ -156,7 +155,7 @@ function emptyStats(): ReviewStatsFile {
 }
 
 function emptyRing(): ReviewRingFile {
-  return { version: 1, events: [] };
+  return { version: 2, events: [] };
 }
 
 function eventSort(left: ReviewRingEvent, right: ReviewRingEvent): number {
@@ -168,9 +167,9 @@ function eventSort(left: ReviewRingEvent, right: ReviewRingEvent): number {
 }
 
 /**
- * Repositorio de los archivos planos de repaso. En Tauri usa comandos con lock
- * y merge en Rust; en la demo web reutiliza `review-stats-web.ts`. No interpreta
- * JSON legacy.
+ * Repositorio de repaso: stats en la bóveda (Tauri con comandos y merge en
+ * Rust; web con claves mensuales) y ring de undo/redo en la caché local del
+ * dispositivo. No interpreta JSON legacy.
  */
 export class ReviewStatsRepository {
   constructor(private readonly rootPath: string | null = null) {}
@@ -198,25 +197,23 @@ export class ReviewStatsRepository {
   }
 
   public async loadRing(): Promise<ReviewRingFile> {
-    if (!isTauri()) return loadReviewRingWeb(this.rootPath);
-    const result = parseReviewRing(await readReviewRingCmd());
-    if (!result.ok) throw new Error(result.error.message);
-    return result.ring;
+    await migrateLegacyReviewRing(this.rootPath);
+    return loadReviewRingCache(this.rootPath);
   }
 
   public async saveRing(ring: ReviewRingFile): Promise<ReviewRingFile> {
-    if (!isTauri()) return saveReviewRingWeb(this.rootPath, ring);
-    const result = parseReviewRing(await writeReviewRingCmd(serializeReviewRing(ring)));
-    if (!result.ok) throw new Error(result.error.message);
-    return result.ring;
+    return saveReviewRingCache(this.rootPath, ring);
   }
 
   public async clearScope(scope: LogDeleteScope, year: number): Promise<void> {
     if (isTauri()) {
       await clearReviewScopeCmd(scope, year);
-      return;
+    } else {
+      clearReviewScopeWeb(this.rootPath, scope, year);
     }
-    clearReviewScopeWeb(this.rootPath, scope, year);
+    // El ring ya no vive en la bóveda: se filtra también la caché local.
+    const ring = await loadReviewRingCache(this.rootPath);
+    await saveReviewRingCache(this.rootPath, filterReviewRingScope(ring, scope, year));
   }
 
   /**
@@ -232,10 +229,8 @@ export class ReviewStatsRepository {
   }
 
   public async purgeCards(cardIds: readonly string[]): Promise<ReviewRingFile> {
-    if (!isTauri()) return purgeReviewRingCardsWeb(this.rootPath, cardIds);
-    const result = parseReviewRing(await purgeReviewRingCardsCmd(cardIds));
-    if (!result.ok) throw new Error(result.error.message);
-    return result.ring;
+    const ring = purgeReviewRingCards(await loadReviewRingCache(this.rootPath), cardIds);
+    return saveReviewRingCache(this.rootPath, ring);
   }
 }
 
@@ -539,7 +534,7 @@ export class ReviewProgressStore {
 
 function replaceRingEvent(ring: ReviewRingFile, event: ReviewRingEvent): ReviewRingFile {
   return appendReviewRing(
-    { version: 1, events: ring.events.filter((item) => item.id !== event.id) },
+    { version: 2, events: ring.events.filter((item) => item.id !== event.id) },
     event
   );
 }

@@ -47,3 +47,23 @@ describe("note-search - coincidencias por bloque", () => {
     ]);
   });
 });
+
+describe("opciones de búsqueda", () => {
+  const blocks = [
+    { id: "b1", type: "text" as const, content: "Mundo mundo MUNDO mundial", children: [] },
+  ];
+
+  it("caseSensitive exige la misma caja", () => {
+    expect(findMatchesInBlocks(blocks, "MUNDO")).toHaveLength(3);
+    expect(findMatchesInBlocks(blocks, "MUNDO", { caseSensitive: true })).toHaveLength(1);
+    expect(findMatchesInBlocks(blocks, "mundo", { caseSensitive: true })).toHaveLength(1);
+  });
+
+  it("wholeWord descarta coincidencias dentro de otra palabra", () => {
+    expect(findMatchesInBlocks(blocks, "mundial")).toHaveLength(1);
+    expect(findMatchesInBlocks(blocks, "mund")).toHaveLength(4);
+    // «mund» siempre está dentro de una palabra: wholeWord no deja ninguna.
+    expect(findMatchesInBlocks(blocks, "mund", { wholeWord: true })).toHaveLength(0);
+    expect(findMatchesInBlocks(blocks, "mundo", { wholeWord: true })).toHaveLength(3);
+  });
+});

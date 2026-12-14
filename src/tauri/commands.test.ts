@@ -18,14 +18,14 @@ import {
   clearFocusScopeCmd,
   clearReviewScopeCmd,
   clearReviewStatsScopeCmd,
-  purgeReviewRingCardsCmd,
   readFocusStatsCmd,
   readPomodoroStateCmd,
   readReviewRingCmd,
   readReviewStatsCmd,
   writeFocusStatsCmd,
   writePomodoroStateCmd,
-  writeReviewRingCmd,
+  readReviewRingCacheCmd,
+  writeReviewRingCacheCmd,
   writeReviewStatsCmd,
   writeFlashcardDeckFileCmd,
   writePageRevisionsCmd,
@@ -136,11 +136,12 @@ describe("adaptador tipado de comandos Tauri", () => {
     expect(invokeMock).toHaveBeenNthCalledWith(1, "read_flashcard_deck_files");
   });
 
-  it("las estadísticas y el ring de repasos usan comandos propios", async () => {
+  it("las estadísticas van a la bóveda y el ring a su caché local", async () => {
     await readReviewStatsCmd();
     await writeReviewStatsCmd("stats", 2026, 12);
     await readReviewRingCmd();
-    await writeReviewRingCmd("ring");
+    await readReviewRingCacheCmd();
+    await writeReviewRingCacheCmd("ring");
     expect(invokeMock).toHaveBeenNthCalledWith(1, "read_review_stats");
     expect(invokeMock).toHaveBeenNthCalledWith(2, "write_review_stats", {
       contents: "stats",
@@ -148,13 +149,15 @@ describe("adaptador tipado de comandos Tauri", () => {
       month: 12,
     });
     expect(invokeMock).toHaveBeenNthCalledWith(3, "read_review_ring");
-    expect(invokeMock).toHaveBeenNthCalledWith(4, "write_review_ring", { contents: "ring" });
+    expect(invokeMock).toHaveBeenNthCalledWith(4, "read_review_ring_cache");
+    expect(invokeMock).toHaveBeenNthCalledWith(5, "write_review_ring_cache", {
+      contents: "ring",
+    });
   });
 
-  it("borrado por ámbito, purga y Pomodoro envían argumentos exactos", async () => {
+  it("borrado por ámbito y Pomodoro envían argumentos exactos", async () => {
     await clearReviewScopeCmd("current", 2026);
     await clearReviewStatsScopeCmd("all", 2026);
-    await purgeReviewRingCardsCmd(["fc-a", "fc-b"]);
     await readFocusStatsCmd();
     await writeFocusStatsCmd("focus", 2026, 12);
     await clearFocusScopeCmd("previous", 2025);
@@ -168,21 +171,18 @@ describe("adaptador tipado de comandos Tauri", () => {
       scope: "all",
       year: 2026,
     });
-    expect(invokeMock).toHaveBeenNthCalledWith(3, "purge_review_ring_cards", {
-      cardIds: ["fc-a", "fc-b"],
-    });
-    expect(invokeMock).toHaveBeenNthCalledWith(4, "read_focus_stats");
-    expect(invokeMock).toHaveBeenNthCalledWith(5, "write_focus_stats", {
+    expect(invokeMock).toHaveBeenNthCalledWith(3, "read_focus_stats");
+    expect(invokeMock).toHaveBeenNthCalledWith(4, "write_focus_stats", {
       contents: "focus",
       year: 2026,
       month: 12,
     });
-    expect(invokeMock).toHaveBeenNthCalledWith(6, "clear_focus_scope", {
+    expect(invokeMock).toHaveBeenNthCalledWith(5, "clear_focus_scope", {
       scope: "previous",
       year: 2025,
     });
-    expect(invokeMock).toHaveBeenNthCalledWith(7, "read_pomodoro_state");
-    expect(invokeMock).toHaveBeenNthCalledWith(8, "write_pomodoro_state", { contents: "state" });
+    expect(invokeMock).toHaveBeenNthCalledWith(6, "read_pomodoro_state");
+    expect(invokeMock).toHaveBeenNthCalledWith(7, "write_pomodoro_state", { contents: "state" });
   });
 
 

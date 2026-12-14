@@ -134,6 +134,72 @@ export function normalizeStalePomodoroState(
   };
 }
 
+/**
+ * Corrige un estado justo antes de escribirlo. Un `running`/`paused` sin
+ * `startedAt` (o con contadores fuera de rango) hacía que el archivo recién
+ * escrito ya no se pudiera volver a leer, bloqueando el Pomodoro en todas las
+ * superficies. Un estado válido se devuelve intacto.
+ */
+export function normalizePomodoroStateForSave(
+  state: PomodoroState,
+  now = Date.now()
+): PomodoroState {
+  const fallbackIso = new Date(now).toISOString();
+  const updatedAt =
+    typeof state.updatedAt === "string" && isValidIso(state.updatedAt)
+      ? state.updatedAt
+      : fallbackIso;
+  const heartbeatAt =
+    typeof state.heartbeatAt === "string" && isValidIso(state.heartbeatAt)
+      ? state.heartbeatAt
+      : updatedAt;
+  const durationSeconds =
+    Number.isSafeInteger(state.durationSeconds) && state.durationSeconds > 0
+      ? state.durationSeconds
+      : 25 * 60;
+  const remainingSeconds = Math.max(
+    0,
+    Math.min(
+      durationSeconds,
+      Number.isSafeInteger(state.remainingSeconds)
+        ? state.remainingSeconds
+        : durationSeconds
+    )
+  );
+  const sessionIndex =
+    Number.isSafeInteger(state.sessionIndex) && state.sessionIndex >= 0
+      ? state.sessionIndex
+      : 0;
+  const phase = PHASES.has(state.phase) ? state.phase : "focus";
+  const status = STATUSES.has(state.status) ? state.status : "idle";
+  const startedAt =
+    status === "idle"
+      ? ""
+      : typeof state.startedAt === "string" && isValidIso(state.startedAt)
+        ? state.startedAt
+        : updatedAt;
+  const deviceId =
+    typeof state.deviceId === "string" && DEVICE_PATTERN.test(state.deviceId)
+      ? state.deviceId
+      : "";
+  const ownerDeviceId =
+    typeof state.ownerDeviceId === "string" && DEVICE_PATTERN.test(state.ownerDeviceId)
+      ? state.ownerDeviceId
+      : deviceId;
+  return {
+    updatedAt,
+    deviceId,
+    ownerDeviceId,
+    phase,
+    status,
+    startedAt,
+    durationSeconds,
+    remainingSeconds,
+    sessionIndex,
+    heartbeatAt,
+  };
+}
+
 /** Parsea sin lanzar; un archivo corrupto no se debe reescribir. */
 export function parsePomodoroState(
   raw: string | null | undefined,
@@ -220,13 +286,19 @@ export function pomodoroRemainingSeconds(state: PomodoroState, now = Date.now())
  * Mobile. En cuenta atrás redondea al alza para no mostrar `00:00:00` antes de
  * que acabe la fase; en cuenta ascendente muestra el segundo completado.
  */
-export function formatPomodoroClock(seconds: number, countUp = false): string {
+export function formatPomodoroClock(
+  seconds: number,
+  countUp = false,
+  forceHours = false
+): string {
   const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
   const wholeSeconds = countUp ? Math.floor(safe) : Math.ceil(safe);
   const hours = Math.floor(wholeSeconds / 3600);
   const minutes = Math.floor((wholeSeconds % 3600) / 60);
   const secs = wholeSeconds % 60;
-  return [hours, minutes, secs].map((part) => String(part).padStart(2, "0")).join(":");
+  // Sin el par de horas salvo que la fase programada las necesite.
+  const parts = forceHours || hours > 0 ? [hours, minutes, secs] : [minutes, secs];
+  return parts.map((part) => String(part).padStart(2, "0")).join(":");
 }
 
 /**

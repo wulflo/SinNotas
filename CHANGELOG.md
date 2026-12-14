@@ -7,17 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-14
+
 ### Añadido
+
+- **Listado de tarjetas renovado:** tabla de una fila por tarjeta con columnas redimensionables y ordenables desde la cabecera, filtros por grupos AND/OR (estado nueva/aprendizaje/joven/madura/suspendida, suspensión, sanguijuela y vencimiento), menú contextual tokenizado, selección múltiple (Ctrl/Cmd y Shift) y suspender/reactivar por tarjeta.
+- **Cinco idiomas de interfaz:** coreano e hindi además de español, inglés y chino, con diccionarios completos, detección del idioma del sistema y bóveda semilla localizada al idioma del usuario.
+- **Buscador de la nota con reemplazo:** reemplazar la coincidencia actual o todas, con opciones de distinguir mayúsculas y palabra completa.
+- **Protocolo E2E como skill:** verificación funcional exhaustiva de Desktop, Mobile y matriz común, con cobertura automática de todos los controles.
+- **Protocolo PNB** (controles sin borde ni sombra, contraste por superficie) documentado en la skill de diseño y aplicado a las vistas.
 
 - **Todas las páginas:** columna de selección múltiple con acción «Añadir propiedad (N)» para aplicar una propiedad YAML a varias notas; botón «Nueva nota» que pide el nombre y conserva las propiedades del filtro activo; exportación a texto desde la columna de acciones; iconos de acciones tokenizados (sin emoji); columnas «Etiquetas», «Enlaces entrantes» y «Enlaces salientes» (ocultables desde Columnas) con chips acotados.
 - **Filtros booleanos por grupos:** el filtro de propiedades de «Todas las páginas» es un árbol con grupos AND/OR anidados (cada grupo elige «Todas» o «Alguna» de sus condiciones) y se pueden guardar combinaciones con nombre como vistas reutilizables. Los filtros planos anteriores se migran automáticamente.
 - **Límites diarios de repaso:** por mazo («Nuevas por día» y «Máximo de repasos por día», 0 = sin límite) o globales para el mazo «Todos»; la cola descuenta las tarjetas ya vistas hoy a partir de `last-reviewed`, sin contadores ni archivos extra.
-- **Sanguijuelas:** umbral configurable (8 por defecto, por mazo o global). Al alcanzarlo, la nota se marca con `leech: true` en su Markdown, se avisa y la tarjeta sale de la cola normal; se reactiva quitando la propiedad.
+- **Sanguijuelas:** umbral configurable (8 por defecto, por mazo o global). Al alcanzarlo, la nota se marca con `leech: true` en su Markdown, se avisa y la tarjeta sigue en la cola con un indicador visible en el explorador y durante el repaso; «Reactivar» quita la marca.
 - **Propiedades checklist:** una columna de propiedad puede ser `text` o `checklist` (se elige al crearla); la checklist escribe `yes`/`no` y se muestra como casilla.
 - **Consultas del editor:** `{{query prop:clave=valor}}` filtra por propiedad YAML (también `prop:clave` para no vacías), incluidas las de tipo checklist; al escribir dentro de `{{query …}}` aparece un autocompletado con claves/valores de propiedad y títulos, sin cambiar la sintaxis.
 - **Propiedades gráficas en el editor:** el panel «Propiedades» (siempre presente, discreto) muestra una fila por propiedad con nombre, valor, tipo **Texto/Casilla** y borrar, más «+ Añadir propiedad». Guarda al salir del campo o con Ctrl/Cmd+Enter; las claves anidadas se conservan intactas y `pinned` queda fuera.
 
 ### Corregido
+
+- **Entierro de hermanas:** ya no vacía la sesión cuando la hermana era la única tarjeta pendiente.
+- **Pomodoro:** un estado guardado corrupto ya no bloquea el reloj; el tiempo omite las horas cuando no hacen falta y los descansos muestran su nombre completo.
+- **Pruebas FSRS/scheduler:** dejan de depender de la hora real.
+- **Panel de referencias:** punto de corte en 960 px, apilado debajo de la nota y sin línea divisoria fantasma al cerrarse.
 
 - **`pinned`/`pinned-at`:** se escriben como YAML estándar (`:`), con lectura tolerante del formato antiguo `::`; siguen excluidos del editor de propiedades.
 - **Todas las páginas:** el contador concuerda en número (`1 página`, `0 páginas`); iconos de columnas y filtro simétricos; los chips de filtro activo llevan borde de acento visible.

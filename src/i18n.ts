@@ -1,4 +1,7 @@
-export type InterfaceLanguage = "es" | "en" | "zh";
+import { koreanBySpanish } from "./i18n-ko";
+import { hindiBySpanish } from "./i18n-hi";
+
+export type InterfaceLanguage = "es" | "en" | "zh" | "ko" | "hi";
 export type LanguagePreference = "auto" | InterfaceLanguage;
 
 const englishBySpanish: Record<string, string> = {
@@ -40,6 +43,7 @@ const englishBySpanish: Record<string, string> = {
   "Tareas": "Tasks",
   "Todas las páginas": "All pages",
   "Buscar o crear nota...": "Search or create a page...",
+  "Escribe para buscar en títulos, etiquetas y contenido": "Type to search titles, tags and content",
   "No hay notas coincidentes.": "No matching pages.",
   "Crear nota": "Create page",
   "Colapsar / Desplegar Barra Lateral (Ctrl+B)": "Collapse / expand sidebar (Ctrl+B)",
@@ -154,8 +158,6 @@ const englishBySpanish: Record<string, string> = {
   "Focus": "Focus",
   "Descanso corto": "Short break",
   "Descanso largo": "Long break",
-  "D. corto": "S. break",
-  "D. largo": "L. break",
   "Po": "Po",
   "Ac": "Ac",
   "Preparar enfoque": "Prepare focus",
@@ -267,6 +269,7 @@ const englishBySpanish: Record<string, string> = {
   "Texto": "Text",
   "Casilla": "Checkbox",
   "Bullet": "Bullet",
+  "Bullets": "Bullets",
   "Hueco Cloze (==...==)": "Cloze deletion (==...==)",
   "Crear Flashcard (#card)": "Create flashcard (#card)",
   "Limpiar formato": "Clear formatting",
@@ -310,6 +313,7 @@ const englishBySpanish: Record<string, string> = {
   "Flashcards": "Flashcards",
   "Repasar": "Review",
   "Explorador": "Explorer",
+  "Listado": "List",
   "Explorador de tarjetas": "Card browser",
   "Ir al bloque en la nota": "Go to the block in the note",
   "Controles de repaso": "Review controls",
@@ -687,7 +691,7 @@ const englishBySpanish: Record<string, string> = {
   "Vista previa de la versión": "Revision preview",
   "Restaurar esta Versión": "Restore this revision",
   "Sin snapshots previos aún.": "No previous snapshots yet.",
-  "Por hacer": "TODO",
+  "Por hacer": "To do",
   "Área": "Area",
   "Todavía no hay áreas ocultas. Arrastra sobre la imagen para añadir una.": "No occlusion areas yet. Drag on the image to add one.",
   "Eliminar área": "Delete area",
@@ -707,6 +711,24 @@ const englishBySpanish: Record<string, string> = {
   "Finalizar polígono": "Finish polygon",
   "Dibuja el polígono haciendo clic en cada punto y finalízalo con doble clic.": "Draw a polygon by clicking each point, then double-click to finish.",
   "Buscar": "Search",
+  "Buscar…": "Search…",
+  "Panel anterior": "Previous panel",
+  "Reemplazar en esta nota": "Replace in this note",
+  "Reemplazar…": "Replace…",
+  "Reemplazar": "Replace",
+  "Reemplazar la coincidencia actual": "Replace the current match",
+  "Todo": "All",
+  "Reemplazar todas las coincidencias": "Replace all matches",
+  "Aa": "Aa",
+  "Distinguir mayúsculas": "Match case",
+  "Palabra": "Word",
+  "Palabra completa": "Whole word",
+  "Reemplazos aplicados:": "Replacements applied:",
+  "No se pudieron reemplazar las coincidencias.": "Could not replace the matches.",
+  "Panel siguiente": "Next panel",
+  "Cambiar ancho del panel de referencias": "Resize references panel",
+  "Editar bloque de referencia": "Edit reference block",
+  "Doble clic para editar": "Double-click to edit",
   "Buscar páginas...": "Search pages...",
   "bloques": "blocks",
   "No se pudo guardar el mazo.": "Could not save the deck.",
@@ -732,7 +754,7 @@ const englishBySpanish: Record<string, string> = {
   "Mostrar todos": "Show all",
   "Escribe un título, o elige qué buscar:": "Type a title, or choose what to search:",
   "Seguimiento de tareas": "Task board",
-  "Ocultar completados": "Hide completed",
+  "Ocultar completadas": "Hide completed",
   "Borrar tareas completadas": "Delete completed tasks",
   "Borrar completadas": "Delete completed",
   "Más de 7 días": "Older than 7 days",
@@ -830,6 +852,11 @@ const englishBySpanish: Record<string, string> = {
   "Mostrar más notas": "Show more pages",
   "Ver bloque completo": "View full block",
   "Ocultar bloque": "Hide block",
+  "Notas": "Notes",
+  "nota": "note",
+  "notas": "notes",
+  "Nueva": "New",
+  "coincidencias": "matches",
   // Vista móvil de repaso (cadenas propias de review-app.ts).
   "Idioma": "Language",
   "Actualizar tarjetas": "Refresh cards",
@@ -1048,8 +1075,6 @@ const englishBySpanish: Record<string, string> = {
   "Busca y elige una nota para verla aquí.": "Search and choose a page to view it here.",
   "Esta nota ya no existe en la bóveda.": "This page no longer exists in the vault.",
   "Quitar nota de referencia": "Remove reference page",
-  "Ver nota sin truncar": "View full note",
-  "Ver nota truncada": "Collapse note",
   "Añadir otra nota de referencia": "Add another reference page",
   "Cerrar panel de referencia": "Close reference pane",
   // Ajustes de Flashcards: subsecciones y accesos rápidos.
@@ -1278,7 +1303,6 @@ const englishBySpanish: Record<string, string> = {
   "Cerrar ajustes del grafo": "Close graph settings",
   "Cerrar configuración": "Close settings",
   "Cerrar detalle": "Close detail",
-  "Completado (DONE)": "Done (DONE)",
   "Configura la retención objetivo, el intervalo máximo y los pasos del planificador. Cada mazo repasa con sus propios ajustes; con": "Set the target retention, maximum interval and scheduler steps. Each deck reviews with its own settings; with",
   "Código (`)": "Code (`)",
   "Configurar actividad": "Configure activity",
@@ -1290,7 +1314,6 @@ const englishBySpanish: Record<string, string> = {
   "Elegir mazo activo": "Choose active deck",
   "Elige qué mazo se repasará. Solo uno puede estar activo a la vez.": "Choose which deck will be reviewed. Only one can be active at a time.",
   "Eliminar mazo": "Delete deck",
-  "En progreso (DOING / NOW)": "In progress (DOING / NOW)",
   "Encabezado / Heading": "Heading",
   "año bisiesto": "leap year",
   "días con repasos": "days with reviews",
@@ -1322,11 +1345,11 @@ const englishBySpanish: Record<string, string> = {
   "Menú de texto": "Text menu",
   "Ver año": "View year",
   "Ocultar grafo": "Hide graph",
+  "Mostrar grafo": "Show graph",
   "Orden de la lista de mazos": "Deck list order",
   "Ordenar por": "Sort by",
   "Parámetros de FSRS-7": "FSRS-7 parameters",
   "Elige el año de actividad que quieres ver en el quipu. El historial local del repaso conserva hasta un año.": "Choose the activity year shown in the quipu. The local review history keeps up to one year.",
-  "Por hacer (TODO / LATER)": "To do (TODO / LATER)",
   "Quitar color": "Remove color",
   "Quitar flashcard (conserva el contenido)": "Remove flashcard (keeps the content)",
   "Redimensionar columna Acciones": "Resize Actions column",
@@ -1339,6 +1362,7 @@ const englishBySpanish: Record<string, string> = {
   "Sonido al terminar cada bloque": "Sound at the end of each block",
   "Iluminación al terminar cada bloque": "Glow at the end of each block",
   "Estadísticas": "Statistics",
+  "Ver estadísticas": "View statistics",
   "Subsecciones de Enfoque": "Focus subsections",
   "Mostrar más snapshots": "Show more snapshots",
   "Mostrar más retroenlaces": "Show more backlinks",
@@ -1363,8 +1387,59 @@ const englishBySpanish: Record<string, string> = {
   "Repasos por día": "Reviews by weekday",
   "Nuevas por día": "New cards per day",
   "Umbral de sanguijuela": "Leech threshold",
-  "Al llegar al umbral de sanguijuela la nota se marca con leech: true y sale de la cola hasta que la reactives.": "At the leech threshold the page is marked with leech: true and leaves the queue until you reactivate it.",
-  "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true y sale de la cola; quita esa propiedad para reactivarla.": "Leech: the card failed many times. It was marked with leech: true and leaves the queue; remove that property to reactivate it.",
+  "Acción de sanguijuela": "Leech action",
+  "Solo avisar": "Notify only",
+  "Suspender tarjeta": "Suspend card",
+  "Simulación de carga": "Load simulation",
+  "Simular": "Simulate",
+  "Filtro global de notas": "Global page filter",
+  "Notas del filtro": "Filter pages",
+  "Buscar nota...": "Search page...",
+  "1 de 1": "1 of 1",
+  "Toca una nota: sin marcar → lista blanca → lista negra → sin marcar.": "Tap a page: unmarked → whitelist → blacklist → unmarked.",
+  "Elige qué notas entran al repaso además del mazo activo.": "Choose which pages enter review in addition to the active deck.",
+  "Ámbito de notas": "Page scope",
+  "Solo la lista blanca": "Whitelist only",
+  "Todas menos la lista negra": "All except the blacklist",
+  "Lista blanca (una nota por línea)": "Whitelist (one page per line)",
+  "Lista negra (una nota por línea)": "Blacklist (one page per line)",
+  "Repasos estimados al año": "Estimated reviews per year",
+  "Pico de pendientes": "Peak due backlog",
+  "Días por encima del límite": "Days over the limit",
+  "Suspendida": "Suspended",
+  "Reactivar": "Reactivate",
+  "Tarjeta suspendida: no entra en la cola hasta reactivarla": "Suspended card: it stays out of the queue until reactivated",
+  "Tarjeta reactivada.": "Card reactivated.",
+  "No se pudo reactivar la tarjeta.": "Could not reactivate the card.",
+  "Sanguijuela": "Leech",
+  "Suspensión": "Suspension",
+  "En aprendizaje": "Learning",
+  "Joven": "Young",
+  "Madura": "Mature",
+  "No suspendida": "Not suspended",
+  "Vencida": "Due",
+  "No vencida": "Not due",
+  "Suspender": "Suspend",
+  "Tarjeta suspendida.": "Card suspended.",
+  "No se pudo suspender la tarjeta.": "Could not suspend the card.",
+  "No hay tarjetas que coincidan con los filtros.": "No cards match the filters.",
+  "Suspender la tarjeta: no entra en la cola hasta reactivarla": "Suspend the card: it leaves the queue until reactivated",
+  "Sin contenido": "No content",
+  "Cloze": "Cloze",
+  "Básica": "Basic",
+  "Tarjeta": "Card",
+  "Nota": "Note",
+  "Ver nota": "Open note",
+  "Ver flashcards en su nota": "Show flashcards in their note",
+  "Eliminar tarjeta": "Delete card",
+  "Tarjetas suspendidas.": "Cards suspended.",
+  "Tarjetas reactivadas.": "Cards reactivated.",
+  "No se pudo cambiar la suspensión de la tarjeta.": "Could not change the card's suspension.",
+  "Tarjetas eliminadas; el contenido se conservó.": "Cards deleted; the content was kept.",
+  "No se pudo guardar el cambio en el vault.": "Could not save the change to the vault.",
+  "Sanguijuela: edita y atomiza esta tarjeta": "Leech: edit and atomize this card",
+  "Al llegar al umbral de sanguijuela la nota se marca con leech: true y sigue en la cola con el indicador; reactívala desde el explorador si quieres quitar la marca.": "At the leech threshold the page is marked with leech: true and stays in the queue flagged; reactivate it from the explorer to clear the mark.",
+  "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true; puedes reactivarla desde el explorador.": "Leech: the card failed many times. It was marked with leech: true; you can reactivate it from the explorer.",
   "Máximo de repasos por día": "Maximum reviews per day",
   "0 = sin límite. Se descuentan las tarjetas ya vistas hoy (nuevas y repasos) según su fecha de último repaso.": "0 = no limit. Cards already seen today (new and reviews) are subtracted based on their last review date.",
   "Días activos": "Active days",
@@ -1469,6 +1544,7 @@ const chineseBySpanish: Record<string, string> = {
   "Tareas": "任务",
   "Todas las páginas": "所有页面",
   "Buscar o crear nota...": "搜索或创建页面…",
+  "Escribe para buscar en títulos, etiquetas y contenido": "输入以搜索标题、标签和内容",
   "No hay notas coincidentes.": "没有匹配的页面。",
   "Crear nota": "创建页面",
   "Colapsar / Desplegar Barra Lateral (Ctrl+B)": "折叠/展开侧边栏 (Ctrl+B)",
@@ -1583,8 +1659,6 @@ const chineseBySpanish: Record<string, string> = {
   "Focus": "专注",
   "Descanso corto": "短休息",
   "Descanso largo": "长休息",
-  "D. corto": "短休",
-  "D. largo": "长休",
   "Po": "Po",
   "Ac": "Ac",
   "Preparar enfoque": "准备专注",
@@ -1695,6 +1769,7 @@ const chineseBySpanish: Record<string, string> = {
   "Texto": "文本",
   "Casilla": "复选框",
   "Bullet": "项目符号",
+  "Bullets": "项目符号",
   "Hueco Cloze (==...==)": "填空（==…==）",
   "Crear Flashcard (#card)": "创建闪卡（#card）",
   "Limpiar formato": "清除格式",
@@ -1738,6 +1813,7 @@ const chineseBySpanish: Record<string, string> = {
   "Flashcards": "闪卡",
   "Repasar": "复习",
   "Explorador": "浏览",
+  "Listado": "列表",
   "Explorador de tarjetas": "卡片浏览器",
   "Ir al bloque en la nota": "跳转到笔记中的块",
   "Controles de repaso": "复习控制",
@@ -2135,6 +2211,24 @@ const chineseBySpanish: Record<string, string> = {
   "Finalizar polígono": "完成多边形",
   "Dibuja el polígono haciendo clic en cada punto y finalízalo con doble clic.": "依次点击每个点绘制多边形，双击完成。",
   "Buscar": "搜索",
+  "Buscar…": "搜索…",
+  "Panel anterior": "上一个面板",
+  "Reemplazar en esta nota": "在此笔记中替换",
+  "Reemplazar…": "替换…",
+  "Reemplazar": "替换",
+  "Reemplazar la coincidencia actual": "替换当前匹配项",
+  "Todo": "全部",
+  "Reemplazar todas las coincidencias": "替换所有匹配项",
+  "Aa": "Aa",
+  "Distinguir mayúsculas": "区分大小写",
+  "Palabra": "整词",
+  "Palabra completa": "全词匹配",
+  "Reemplazos aplicados:": "已应用替换：",
+  "No se pudieron reemplazar las coincidencias.": "无法替换匹配项。",
+  "Panel siguiente": "下一个面板",
+  "Cambiar ancho del panel de referencias": "调整参考面板宽度",
+  "Editar bloque de referencia": "编辑参考块",
+  "Doble clic para editar": "双击编辑",
   "Buscar páginas...": "搜索页面...",
   "bloques": "块",
   "No se pudo guardar el mazo.": "无法保存牌组。",
@@ -2160,7 +2254,7 @@ const chineseBySpanish: Record<string, string> = {
   "Mostrar todos": "显示全部",
   "Escribe un título, o elige qué buscar:": "输入标题，或选择要搜索的内容：",
   "Seguimiento de tareas": "任务看板",
-  "Ocultar completados": "隐藏已完成",
+  "Ocultar completadas": "隐藏已完成",
   "Borrar tareas completadas": "删除已完成任务",
   "Borrar completadas": "删除已完成",
   "Más de 7 días": "超过 7 天",
@@ -2258,6 +2352,11 @@ const chineseBySpanish: Record<string, string> = {
   "Mostrar más notas": "显示更多页面",
   "Ver bloque completo": "查看完整块",
   "Ocultar bloque": "收起块",
+  "Notas": "笔记",
+  "nota": "条笔记",
+  "notas": "条笔记",
+  "Nueva": "新建",
+  "coincidencias": "处匹配",
   // Vista móvil de repaso (cadenas propias de review-app.ts).
   "Idioma": "语言",
   "Actualizar tarjetas": "刷新卡片",
@@ -2476,8 +2575,6 @@ const chineseBySpanish: Record<string, string> = {
   "Busca y elige una nota para verla aquí.": "搜索并选择一个页面在此查看。",
   "Esta nota ya no existe en la bóveda.": "此页面已不在库中。",
   "Quitar nota de referencia": "移除参考页面",
-  "Ver nota sin truncar": "查看完整笔记",
-  "Ver nota truncada": "折叠笔记",
   "Añadir otra nota de referencia": "添加另一个参考页面",
   "Cerrar panel de referencia": "关闭参考面板",
   // Flashcards 设置：子分区与快捷入口。
@@ -2698,7 +2795,6 @@ const chineseBySpanish: Record<string, string> = {
   "Cerrar ajustes del grafo": "关闭图谱设置",
   "Cerrar configuración": "关闭设置",
   "Cerrar detalle": "关闭详情",
-  "Completado (DONE)": "已完成 (DONE)",
   "Configura la retención objetivo, el intervalo máximo y los pasos del planificador. Cada mazo repasa con sus propios ajustes; con": "设置目标保留率、最大间隔和规划器步骤。每个牌组使用自己的设置复习；使用",
   "Código (`)": "代码 (`)",
   "Configurar actividad": "配置活动",
@@ -2710,7 +2806,6 @@ const chineseBySpanish: Record<string, string> = {
   "Elegir mazo activo": "选择活动牌组",
   "Elige qué mazo se repasará. Solo uno puede estar activo a la vez.": "选择要复习的牌组。一次只能激活一个。",
   "Eliminar mazo": "删除牌组",
-  "En progreso (DOING / NOW)": "进行中 (DOING / NOW)",
   "Encabezado / Heading": "标题",
   "año bisiesto": "闰年",
   "días con repasos": "有复习的天数",
@@ -2742,11 +2837,11 @@ const chineseBySpanish: Record<string, string> = {
   "Menú de texto": "文本菜单",
   "Ver año": "查看年份",
   "Ocultar grafo": "隐藏图谱",
+  "Mostrar grafo": "显示图谱",
   "Orden de la lista de mazos": "牌组列表顺序",
   "Ordenar por": "排序方式",
   "Parámetros de FSRS-7": "FSRS-7 参数",
   "Elige el año de actividad que quieres ver en el quipu. El historial local del repaso conserva hasta un año.": "选择要在结绳图中查看的活动年份。本地复习历史最多保留一年。",
-  "Por hacer (TODO / LATER)": "待办 (TODO / LATER)",
   "Quitar color": "移除颜色",
   "Quitar flashcard (conserva el contenido)": "移除卡片（保留内容）",
   "Redimensionar columna Acciones": "调整“操作”列宽",
@@ -2759,6 +2854,7 @@ const chineseBySpanish: Record<string, string> = {
   "Sonido al terminar cada bloque": "每个块结束时播放声音",
   "Iluminación al terminar cada bloque": "每个块结束时发光提示",
   "Estadísticas": "统计",
+  "Ver estadísticas": "查看统计",
   "Subsecciones de Enfoque": "专注子分区",
   "Mostrar más snapshots": "显示更多快照",
   "Mostrar más retroenlaces": "显示更多反向链接",
@@ -2783,8 +2879,62 @@ const chineseBySpanish: Record<string, string> = {
   "Repasos por día": "按星期统计的复习",
   "Nuevas por día": "每日新卡片",
   "Umbral de sanguijuela": "顽固卡片阈值",
-  "Al llegar al umbral de sanguijuela la nota se marca con leech: true y sale de la cola hasta que la reactives.": "达到阈值后笔记会被标记为 leech: true 并移出队列，直到重新启用。",
-  "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true y sale de la cola; quita esa propiedad para reactivarla.": "顽固卡片：该卡片多次失败。已标记 leech: true 并移出队列；删除该属性即可重新启用。",
+  "Acción de sanguijuela": "顽固卡片操作",
+  "Solo avisar": "仅提醒",
+  "Suspender tarjeta": "暂停卡片",
+  "Simulación de carga": "负载模拟",
+  "Simular": "模拟",
+  "Filtro global de notas": "全局笔记筛选",
+  "Notas del filtro": "筛选笔记",
+  "Buscar nota...": "搜索笔记…",
+  "1 de 1": "1 / 1",
+  "Toca una nota: sin marcar → lista blanca → lista negra → sin marcar.": "点击笔记：未标记 → 白名单 → 黑名单 → 未标记。",
+  "Elige qué notas entran al repaso además del mazo activo.": "选择除当前牌组外参与复习的笔记。",
+  "Ámbito de notas": "笔记范围",
+  "Solo la lista blanca": "仅白名单",
+  "Todas menos la lista negra": "除黑名单外全部",
+  "Lista blanca (una nota por línea)": "白名单（每行一条笔记）",
+  "Lista negra (una nota por línea)": "黑名单（每行一条笔记）",
+  "Repasos estimados al año": "预计每年复习数",
+  "Pico de pendientes": "待复习峰值",
+  "Días por encima del límite": "超出上限的天数",
+  "Suspendida": "已暂停",
+  "Reactivar": "重新启用",
+  "Tarjeta suspendida: no entra en la cola hasta reactivarla": "已暂停的卡片：重新启用前不会进入队列",
+  "Tarjeta reactivada.": "卡片已重新启用。",
+  "No se pudo reactivar la tarjeta.": "无法重新启用卡片。",
+  "Sanguijuela": "顽固卡片",
+  "Suspensión": "暂停",
+  "En aprendizaje": "学习中",
+  "Joven": "年轻",
+  "Madura": "成熟",
+  "No suspendida": "未暂停",
+  "Vencida": "已到期",
+  "No vencida": "未到期",
+  "Suspender": "暂停",
+  "Tarjeta suspendida.": "卡片已暂停。",
+  "No se pudo suspender la tarjeta.": "无法暂停卡片。",
+  "No hay tarjetas que coincidan con los filtros.": "没有符合筛选条件的卡片。",
+  "Suspender la tarjeta: no entra en la cola hasta reactivarla": "暂停卡片：在重新启用前不会进入队列",
+  "Sin contenido": "无内容",
+  "Cloze": "填空",
+  "Básica": "基础",
+  "Tarjeta": "卡片",
+  "Nota": "笔记",
+  "Ver nota": "打开笔记",
+  "Ver flashcards en su nota": "在笔记中查看卡片",
+  "Eliminar tarjeta": "删除卡片",
+  "Tarjetas suspendidas.": "卡片已暂停。",
+  "Tarjetas reactivadas.": "卡片已重新启用。",
+  "No se pudo cambiar la suspensión de la tarjeta.": "无法更改卡片的暂停状态。",
+  "Tarjetas eliminadas; el contenido se conservó.": "卡片已删除；内容已保留。",
+  "No se pudo guardar el cambio en el vault.": "无法将更改保存到仓库。",
+  "Tarjeta marcada como sanguijuela; reactívala para quitar la marca": "已标记为顽固卡片；重新启用即可清除标记",
+  "Quitar leech: true de la nota y devolverla a la cola": "从笔记中删除 leech: true 并将其放回队列",
+  "Sanguijuela reactivada.": "顽固卡片已重新启用。",
+  "No se pudo reactivar la sanguijuela.": "无法重新启用顽固卡片。",
+  "Al llegar al umbral de sanguijuela la nota se marca con leech: true y sigue en la cola con el indicador; reactívala desde el explorador si quieres quitar la marca.": "达到阈值后笔记会被标记为 leech: true 并保留在队列中显示标记；可在浏览器中重新启用清除标记。",
+  "Sanguijuela: la tarjeta falló muchas veces. Se marcó con leech: true; puedes reactivarla desde el explorador.": "顽固卡片：该卡片多次失败。已标记 leech: true；可在浏览器中重新启用。",
   "Máximo de repasos por día": "每日最多复习",
   "0 = sin límite. Se descuentan las tarjetas ya vistas hoy (nuevas y repasos) según su fecha de último repaso.": "0 = 不限制。根据上次复习日期扣除今天已看过的卡片（新卡和复习）。",
   "Días activos": "活跃天数",
@@ -2861,6 +3011,13 @@ const spanishByChinese = Object.fromEntries(
   Object.entries(chineseBySpanish).map(([spanish, chinese]) => [chinese, spanish])
 );
 
+const spanishByKorean = Object.fromEntries(
+  Object.entries(koreanBySpanish).map(([spanish, korean]) => [korean, spanish])
+);
+const spanishByHindi = Object.fromEntries(
+  Object.entries(hindiBySpanish).map(([spanish, hindi]) => [hindi, spanish])
+);
+
 const excludedContentSelector = [
   ".block-editor",
   ".page-title",
@@ -2873,6 +3030,7 @@ const excludedContentSelector = [
   ".card-question",
   ".card-answer",
   ".image-occlusion-hint",
+  ".task-pill",
   ".graph-preview-title",
   ".graph-preview-body",
   ".pages-list",
@@ -2897,6 +3055,8 @@ const localizedAttributes = new WeakMap<Element, Map<string, string>>();
 const reverseDictionary = new Map<string, string>([
   ...Object.entries(spanishByEnglish),
   ...Object.entries(spanishByChinese),
+  ...Object.entries(spanishByKorean),
+  ...Object.entries(spanishByHindi),
 ]);
 const languageChangeListeners = new Set<(language: InterfaceLanguage) => void>();
 
@@ -2961,6 +3121,18 @@ function canonicalSpanish(value: string): string {
 
 function localizedText(value: string): string {
   const canonical = canonicalSpanish(value);
+  if (language === "ko" || language === "hi") {
+    const direct = (language === "ko" ? koreanBySpanish : hindiBySpanish)[canonical];
+    if (direct) return direct;
+    // Sin traducción propia todavía: se usa el inglés (no el español).
+    const previous = language;
+    language = "en";
+    try {
+      return localizedText(canonical);
+    } finally {
+      language = previous;
+    }
+  }
   if (language === "en") {
     const direct = englishBySpanish[canonical];
     if (direct) return direct;
@@ -3253,11 +3425,24 @@ function systemLanguageFromNavigator(): InterfaceLanguage {
   const lang = navigator.language.toLowerCase();
   if (lang.startsWith("es")) return "es";
   if (lang.startsWith("zh")) return "zh";
+  if (lang.startsWith("ko")) return "ko";
+  if (lang.startsWith("hi")) return "hi";
   return "en";
 }
 
+/** Idioma efectivo según la preferencia guardada o el sistema, sin tocar la UI. */
+export function preferredInterfaceLanguage(): InterfaceLanguage {
+  try {
+    const stored = localStorage.getItem("sinnotas-language");
+    if (isInterfaceLanguage(stored)) return stored;
+  } catch {
+    // Sin almacenamiento se usa el idioma del sistema.
+  }
+  return systemLanguageFromNavigator();
+}
+
 function isInterfaceLanguage(value: string | null): value is InterfaceLanguage {
-  return value === "es" || value === "en" || value === "zh";
+  return value === "es" || value === "en" || value === "zh" || value === "ko" || value === "hi";
 }
 
 /**
@@ -3294,6 +3479,16 @@ export function initializeLocalization(selector: HTMLSelectElement | null = null
     zhOption.value = "zh";
     zhOption.textContent = "中文";
     selector.appendChild(zhOption);
+
+    const koOption = document.createElement("option");
+    koOption.value = "ko";
+    koOption.textContent = "한국어";
+    selector.appendChild(koOption);
+
+    const hiOption = document.createElement("option");
+    hiOption.value = "hi";
+    hiOption.textContent = "हिन्दी";
+    selector.appendChild(hiOption);
 
     selector.value = preference;
     selector.addEventListener("change", () => {

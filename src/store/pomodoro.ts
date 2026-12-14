@@ -16,6 +16,7 @@ import {
 } from "../tauri/commands";
 import {
   emptyPomodoroState,
+  normalizePomodoroStateForSave,
   parsePomodoroState,
   pomodoroProgress,
   pomodoroRemainingSeconds,
@@ -216,8 +217,14 @@ export class PomodoroStore {
     if (this.loaded && !force) return;
     if (isTauri()) {
       const stateResult = parsePomodoroState(await readPomodoroStateCmd());
-      if (!stateResult.ok) throw new Error(stateResult.error.message);
-      this.state = stateResult.state;
+      if (stateResult.ok) {
+        this.state = stateResult.state;
+      } else {
+        // Un archivo corrupto no debe bloquear el Pomodoro en Desktop ni en
+        // Mobile: se usa un estado vacío en memoria y no se reescribe al leer.
+        console.warn("Estado del Pomodoro ilegible; se ignora:", stateResult.error.message);
+        this.state = emptyPomodoroState();
+      }
 
       const statsResult = parseFocusStats(await readFocusStatsCmd());
       if (!statsResult.ok) throw new Error(statsResult.error.message);
@@ -232,13 +239,20 @@ export class PomodoroStore {
 
   /** Guarda el estado con merge de último escritor; devuelve el resultante. */
   public async saveState(state: PomodoroState): Promise<PomodoroState> {
+    // Nunca escribir un estado que el parser rechazaría (p. ej. paused sin
+    // startedAt): eso dejaba el Pomodoro inservible en la siguiente lectura.
+    const safe = normalizePomodoroStateForSave(state);
     if (isTauri()) {
-      const merged = await writePomodoroStateCmd(serializePomodoroState(state));
+      const merged = await writePomodoroStateCmd(serializePomodoroState(safe));
       const parsed = parsePomodoroState(merged);
-      if (!parsed.ok) throw new Error(parsed.error.message);
-      this.state = parsed.state;
+      if (parsed.ok) {
+        this.state = parsed.state;
+      } else {
+        console.warn("Estado del Pomodoro ilegible tras guardar; se conserva el local:", parsed.error.message);
+        this.state = safe;
+      }
     } else {
-      this.state = savePomodoroStateWeb(this.rootPath, state);
+      this.state = savePomodoroStateWeb(this.rootPath, safe);
     }
     this.loaded = true;
     this.emit();
@@ -280,6 +294,9 @@ export class PomodoroStore {
 
   /** F8.1: pausa; conserva los segundos restantes calculados hasta ahora. */
   public async pausePomodoro(now = new Date()): Promise<PomodoroState> {
+    // En idle no hay nada que pausar: convertir idle→paused dejaba startedAt
+    // vacío y escribía una línea que el parser rechaza.
+    if (this.state.status === "idle") return this.state;
     const iso = now.toISOString();
     const remaining = this.remainingAt(now);
     return this.saveState({

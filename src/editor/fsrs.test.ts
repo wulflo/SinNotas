@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
   computeDueDate,
   DAY_MS,
@@ -8,6 +8,16 @@ import {
   type FSRSItem,
 } from "./fsrs";
 import { FSRS7_DEFAULT_WEIGHTS, FSRS7Algorithm, FSRS7_MODEL_BOUNDS } from "ts-fsrs/models/fsrs-7";
+
+// Hora fija: un paso corto (<1 día) no debe cruzar la medianoche según la hora
+// real en la que corra la suite.
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-03T12:00:00"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("FSRS-7 - parámetros", () => {
   it("usa los 34 pesos publicados para FSRS-7", () => {

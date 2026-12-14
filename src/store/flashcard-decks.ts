@@ -2,7 +2,7 @@ import { normalizeDeckTitle } from "../deck-title";
 import { normalizeFSRSParameters } from "../editor/fsrs-settings";
 import type { FSRSParameters } from "../editor/fsrs";
 import { normalizeDailyLimits, type FlashcardDeckLimits } from "./flashcard-limits";
-import { normalizeLeechThreshold } from "../editor/leech";
+import { normalizeLeechAction, normalizeLeechThreshold, type LeechAction } from "../editor/leech";
 
 /**
  * Mazos personalizados de flashcards.
@@ -39,6 +39,8 @@ export interface FlashcardDeck {
   limits?: FlashcardDeckLimits;
   /** Lapsos para marcar una tarjeta como sanguijuela (si falta, el global). */
   leechThreshold?: number;
+  /** Acción al cruzar el umbral de sanguijuela (avisar o suspender). */
+  leechAction?: LeechAction;
   createdAt: number;
   updatedAt: number;
 }
@@ -296,6 +298,7 @@ export function updateFlashcardDeck(
     fsrs?: FSRSParameters;
     limits?: FlashcardDeckLimits;
     leechThreshold?: number;
+    leechAction?: LeechAction;
   },
   now = Date.now()
 ): FlashcardDeckFile {
@@ -322,6 +325,10 @@ export function updateFlashcardDeck(
         changes.leechThreshold === undefined
           ? deck.leechThreshold
           : normalizeLeechThreshold(changes.leechThreshold),
+      leechAction:
+        changes.leechAction === undefined
+          ? deck.leechAction
+          : normalizeLeechAction(changes.leechAction),
       updatedAt: timestamp,
     };
   });
@@ -468,6 +475,8 @@ function parseDeck(value: unknown): FlashcardDeck | null {
       value.leechThreshold === undefined
         ? undefined
         : normalizeLeechThreshold(value.leechThreshold),
+    leechAction:
+      value.leechAction === undefined ? undefined : normalizeLeechAction(value.leechAction),
     createdAt,
     updatedAt,
   };
@@ -571,6 +580,7 @@ export function serializeFlashcardDeckFile(file: FlashcardDeckFile): string {
       fsrs: deck.fsrs,
       limits: deck.limits,
       leechThreshold: deck.leechThreshold,
+      leechAction: deck.leechAction,
       createdAt: deck.createdAt,
       updatedAt: deck.updatedAt,
     })),

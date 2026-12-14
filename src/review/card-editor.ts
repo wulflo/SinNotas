@@ -135,9 +135,8 @@ function renderCardEditorRows(block: BlockNode, includeRoot: boolean): void {
   });
 }
 
-function openCardEditor(): void {
+function openCardEditor(card: Flashcard | null = host.getFlashcardsManager().getCurrentCard()): void {
   if (host.isFlashcardLoading() || !cardEditorOverlay) return;
-  const card = host.getFlashcardsManager().getCurrentCard();
   if (!card) return;
   if (card.cardType === "image-occlusion") {
     openReviewOcclusionEditor(card);
@@ -177,6 +176,11 @@ function openCardEditor(): void {
 export function closeCardEditor(): void {
   cardEditorTarget = null;
   if (cardEditorOverlay) host.unmountOverlay(cardEditorOverlay);
+}
+
+/** Abre el editor de tarjeta (u oclusión) para una tarjeta concreta. */
+export function openCardEditorFor(card: Flashcard): void {
+  openCardEditor(card);
 }
 
 /** Abre el editor de oclusión de escritorio sin perder la tarjeta en repaso. */
@@ -243,7 +247,7 @@ async function saveCardEditor(): Promise<void> {
   }
 }
 
-btnEditFlashcard?.addEventListener("click", openCardEditor);
+btnEditFlashcard?.addEventListener("click", () => openCardEditor());
 btnCloseCardEditor?.addEventListener("click", closeCardEditor);
 btnCancelCardEditor?.addEventListener("click", closeCardEditor);
 btnSaveCardEditor?.addEventListener("click", () => {

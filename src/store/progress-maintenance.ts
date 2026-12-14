@@ -5,7 +5,6 @@
 
 import { isTauri } from "@tauri-apps/api/core";
 import {
-  REVIEW_RING_PATH,
   type ProgressFileReport,
   type ProgressFileSnapshot,
   type ProgressRepair,
@@ -17,14 +16,10 @@ import {
   loadFocusStatsMonthlyCmd,
   loadReviewStatsMonthlyCmd,
   repairMonthlyStatsFileCmd,
-  repairReviewRingFileCmd,
-  readReviewRingCmd,
 } from "../tauri/commands";
 import {
-  setReviewRingWeb,
   setReviewStatsMonthlyWeb,
   webReviewMonthlyKeys,
-  webReviewRingKey,
 } from "./review-stats-web";
 import {
   setFocusStatsMonthlyWeb,
@@ -74,14 +69,9 @@ export function tauriProgressMaintenanceBackend(): ProgressMaintenanceBackend {
           monthly.push({ file, kind, contents });
         }
       }
-      monthly.push({ file: REVIEW_RING_PATH, kind: "ring", contents: await readReviewRingCmd() });
       return monthly;
     },
     async write(file, contents) {
-      if (file === REVIEW_RING_PATH) {
-        await repairReviewRingFileCmd(contents);
-        return;
-      }
       const month = monthOf(file);
       if (!month) throw new Error("Ruta de progreso no válida.");
       await repairMonthlyStatsFileCmd(month.base, month.year, month.month, contents);
@@ -91,7 +81,6 @@ export function tauriProgressMaintenanceBackend(): ProgressMaintenanceBackend {
 
 /** Backend web: claves mensuales de `localStorage`, con las mismas rutas lógicas. */
 export function webProgressMaintenanceBackend(rootPath: string | null): ProgressMaintenanceBackend {
-  const ringKey = webReviewRingKey(rootPath);
   const fileOf = (base: "reviews" | "focus", key: string): string | null => {
     const match = key.match(/(\d{4})-(\d{2})$/);
     return match ? `.sinnotas/progress/${base}/${match[1]}/${match[2]}.txt` : null;
@@ -108,14 +97,9 @@ export function webProgressMaintenanceBackend(rootPath: string | null): Progress
           if (file) files.push({ file, kind, contents: localStorage.getItem(key) });
         }
       }
-      files.push({ file: REVIEW_RING_PATH, kind: "ring", contents: localStorage.getItem(ringKey) });
       return files;
     },
     async write(file, contents) {
-      if (file === REVIEW_RING_PATH) {
-        setReviewRingWeb(rootPath, contents);
-        return;
-      }
       const month = monthOf(file);
       if (!month) throw new Error("Ruta de progreso no válida.");
       if (month.base === "reviews") {
