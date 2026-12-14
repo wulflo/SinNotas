@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Flashcard } from "../types";
 import {
   flashcardSearchHaystack,
+  flashcardTypeLabel,
   formatFlashcardDate,
   plainFlashcardPreview,
 } from "./flashcard-explorer-format";
@@ -53,5 +54,13 @@ describe("flashcardSearchHaystack", () => {
     expect(haystack).toContain("rust core");
     expect(haystack).toContain("webview2");
     expect(haystack).toContain("windows");
+  });
+});
+
+describe("flashcardTypeLabel", () => {
+  it("etiqueta los tres tipos", () => {
+    expect(flashcardTypeLabel(card())).toBe("Básica");
+    expect(flashcardTypeLabel(card({ cardType: "cloze" }))).toBe("Cloze");
+    expect(flashcardTypeLabel(card({ cardType: "image-occlusion" }))).toBe("Imagen");
   });
 });

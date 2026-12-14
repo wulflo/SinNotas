@@ -138,9 +138,16 @@ import {
 } from "./views/flashcard-filters";
 import { createRenderedSnippet } from "./views/snippet-highlight";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
+import {
+  OCCLUSION_ZOOM_MAX,
+  OCCLUSION_ZOOM_MIN,
+  OCCLUSION_ZOOM_STEP,
+  clampOcclusionZoom,
+} from "./views/occlusion-zoom";
 import { renderReferenceBlocks, type ReferenceBlocksHost } from "./views/reference-blocks";
 import {
   flashcardSearchHaystack,
+  flashcardTypeLabel,
   formatFlashcardDate,
   plainFlashcardPreview,
 } from "./views/flashcard-explorer-format";
@@ -16045,14 +16052,6 @@ flashcardExplorerNext.addEventListener("click", () => {
   renderFlashcardExplorer();
 });
 
-/** Tope y paso del zoom del repaso de oclusiones (1×: tamaño normal). */
-const OCCLUSION_ZOOM_MIN = 1;
-const OCCLUSION_ZOOM_MAX = 4;
-const OCCLUSION_ZOOM_STEP = 0.25;
-
-function clampOcclusionZoom(value: number): number {
-  return Math.max(OCCLUSION_ZOOM_MIN, Math.min(OCCLUSION_ZOOM_MAX, value));
-}
 
 function createImageOcclusionPreview(card: Flashcard, revealed: boolean): HTMLDivElement {
   const viewport = document.createElement("div");
@@ -16261,13 +16260,6 @@ let explorerCardsById = new Map<string, Flashcard>();
 let explorerContextMenu: HTMLDivElement | null = null;
 
 /** Texto plano de la tarjeta para la fila (una línea, sin HTML). */
-function flashcardTypeLabel(card: Flashcard): string {
-  return card.cardType === "image-occlusion"
-    ? translate("Imagen")
-    : card.cardType === "cloze"
-      ? translate("Cloze")
-      : translate("Básica");
-}
 
 /** Marca compacta de sanguijuela: icono con nombre accesible, no una píldora. */
 function createLeechBadge(): HTMLElement {

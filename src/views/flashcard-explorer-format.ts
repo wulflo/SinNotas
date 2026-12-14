@@ -34,3 +34,12 @@ export function flashcardSearchHaystack(card: Flashcard): string {
     `${card.pageTitle} ${card.question} ${card.answer}`.replace(/<[^>]*>/g, " ")
   );
 }
+
+/** Etiqueta corta del tipo de tarjeta. */
+export function flashcardTypeLabel(card: Flashcard): string {
+  return card.cardType === "image-occlusion"
+    ? translate("Imagen")
+    : card.cardType === "cloze"
+      ? translate("Cloze")
+      : translate("Básica");
+}
