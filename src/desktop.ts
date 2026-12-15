@@ -155,6 +155,7 @@ import {
 } from "./ui/context-submenu";
 import { validatePageTitle } from "./store/page-title";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
+import { readFlashcardPageFilter, writeFlashcardPageFilter } from "./store/flashcard-page-filter";
 import {
   isAccentColor,
   readAccentPreference,
@@ -594,19 +595,8 @@ let flashcardReviewOrder: FlashcardReviewOrder =
     ? storedFlashcardReviewOrder
     : "mixed";
 
-const storedFlashcardPages = localStorage.getItem("sinnotas-flashcard-pages");
-let flashcardPageFilter: string[] | null = null;
-if (storedFlashcardPages) {
-  try {
-    const parsed = JSON.parse(storedFlashcardPages);
-    if (Array.isArray(parsed)) {
-      // Un array vacío significa "ninguna nota seleccionada"; null/ausente = todas.
-      flashcardPageFilter = parsed.filter((value: unknown) => typeof value === "string");
-    }
-  } catch {
-    flashcardPageFilter = null;
-  }
-}
+// Un array vacío significa "ninguna nota seleccionada"; null/ausente = todas.
+let flashcardPageFilter: string[] | null = readFlashcardPageFilter(localStorage);
 // Aplicar la selección guardada al arrancar para que la sesión respete el filtro.
 flashcardsManager.setPageFilter(flashcardPageFilter);
 
@@ -697,7 +687,7 @@ function renameFlashcardPageReferences(oldTitle: string, newTitle: string): void
     });
     if (changed) {
       flashcardPageFilter = [...new Set(nextFilter)];
-      localStorage.setItem("sinnotas-flashcard-pages", JSON.stringify(flashcardPageFilter));
+      writeFlashcardPageFilter(localStorage, flashcardPageFilter);
       flashcardsManager.setPageFilter(flashcardPageFilter);
     }
   }
@@ -2703,10 +2693,7 @@ function applyActiveFlashcardDeckFilter(options: {
   // no existen. Si el manager aún no ha escaneado, cae a los títulos guardados.
   flashcardPageFilter = deck ? flashcardDeckPages(deck) : null;
   try {
-    localStorage.setItem(
-      "sinnotas-flashcard-pages",
-      JSON.stringify(flashcardPageFilter)
-    );
+    writeFlashcardPageFilter(localStorage, flashcardPageFilter);
   } catch {
     // El filtro sigue activo aunque el WebView no permita persistirlo.
   }
@@ -3311,10 +3298,7 @@ function renderFlashcardPagesFilter(scanVault = true): void {
       if (!flashcardDeckPageTitlesEqual(resolved, flashcardPageFilter ?? [])) {
         flashcardPageFilter = resolved;
         try {
-          localStorage.setItem(
-            "sinnotas-flashcard-pages",
-            JSON.stringify(flashcardPageFilter)
-          );
+          writeFlashcardPageFilter(localStorage, flashcardPageFilter);
         } catch {
           // El filtro sigue activo aunque no se pueda persistir.
         }
@@ -3339,10 +3323,7 @@ function renderFlashcardPagesFilter(scanVault = true): void {
         ? null
         : validFilter;
       try {
-        localStorage.setItem(
-          "sinnotas-flashcard-pages",
-          JSON.stringify(flashcardPageFilter)
-        );
+        writeFlashcardPageFilter(localStorage, flashcardPageFilter);
       } catch {
         // Igual que arriba: la sesión actual no depende de localStorage.
       }

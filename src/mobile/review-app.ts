@@ -7,6 +7,7 @@ import {
 } from "../views/journal-calendar";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
+import { readFlashcardPageFilter, writeFlashcardPageFilter } from "../store/flashcard-page-filter";
 import {
   ACCENT_COLORS,
   DEFAULT_ACCENT,
@@ -250,7 +251,6 @@ interface OcclusionEditingContext {
   blockId: string;
 }
 
-const FLASHCARD_PAGES_STORAGE_KEY = "sinnotas-flashcard-pages";
 const LEARNING_MODE_STORAGE_KEY = "sinnotas-learning-mode";
 type MobileTheme = "light" | "dark";
 
@@ -1553,23 +1553,11 @@ class MobileReviewApp {
   }
 
   private readStoredPageFilter(): string[] | null {
-    try {
-      const stored = localStorage.getItem(FLASHCARD_PAGES_STORAGE_KEY);
-      if (!stored) return null;
-      const parsed: unknown = JSON.parse(stored);
-      if (!Array.isArray(parsed)) return null;
-      return parsed.filter((value): value is string => typeof value === "string");
-    } catch {
-      return null;
-    }
+    return readFlashcardPageFilter(localStorage);
   }
 
   private writeStoredPageFilter(filter: string[] | null): void {
-    try {
-      localStorage.setItem(FLASHCARD_PAGES_STORAGE_KEY, JSON.stringify(filter));
-    } catch {
-      // El filtro sigue activo aunque el WebView no permita persistirlo.
-    }
+    writeFlashcardPageFilter(localStorage, filter);
   }
 
   /** Descarta del filtro notas que ya no existen o no tienen tarjetas, y
