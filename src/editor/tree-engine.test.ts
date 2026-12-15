@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BlockNode } from "../types";
 import {
   enterAtEnd,
+  expandAncestorsToBlock,
   getFlatVisibleBlocks,
   getHighestSelectedRoot,
   indentBlock,
@@ -295,5 +296,28 @@ describe("moveBlocksTo", () => {
     const tree = [block("parent", "P", [block("child", "C")])];
 
     expect(moveBlocksTo(tree, new Set(["parent"]), "child", "inside")).toBeNull();
+  });
+});
+
+describe("expandAncestorsToBlock", () => {
+  const withCollapse = (id: string, collapsed: boolean, children: BlockNode[] = []): BlockNode => ({
+    id,
+    type: "text",
+    content: id,
+    children,
+    collapsed,
+  });
+
+  it("descolapsa los ancestros del objetivo", () => {
+    const tree = [withCollapse("a", true, [withCollapse("b", true, [withCollapse("c", false)])])];
+    expect(expandAncestorsToBlock(tree, "c")).toBe(true);
+    expect(tree[0].collapsed).toBe(false);
+    expect(tree[0].children[0].collapsed).toBe(false);
+  });
+
+  it("no cambia nada si ya está visible o no existe", () => {
+    const tree = [withCollapse("a", false, [withCollapse("b", false)])];
+    expect(expandAncestorsToBlock(tree, "b")).toBe(false);
+    expect(expandAncestorsToBlock(tree, "zz")).toBe(false);
   });
 });

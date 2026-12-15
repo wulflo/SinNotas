@@ -709,3 +709,29 @@ export function toggleCollapse(tree: BlockNode[], targetId: string): BlockNode[]
   }
   return newTree;
 }
+
+/**
+ * Descolapsa todos los ancestros de `targetId` para que el bloque exista en el
+ * DOM. Devuelve true si cambió el estado de algún nodo.
+ */
+export function expandAncestorsToBlock(blocks: BlockNode[], targetId: string): boolean {
+  const walk = (nodes: BlockNode[], ancestors: BlockNode[]): boolean => {
+    for (const node of nodes) {
+      if (node.id === targetId) {
+        let changed = false;
+        ancestors.forEach((ancestor) => {
+          if (ancestor.collapsed) {
+            ancestor.collapsed = false;
+            changed = true;
+          }
+        });
+        return changed;
+      }
+      if (node.children.length > 0 && walk(node.children, [...ancestors, node])) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return walk(blocks, []);
+}

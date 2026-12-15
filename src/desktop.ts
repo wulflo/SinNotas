@@ -48,6 +48,7 @@ import {
   cloneTree,
   indentBlocks,
   outdentBlocks,
+  expandAncestorsToBlock,
 } from "./editor/tree-engine";
 import { DocumentHistory } from "./editor/history";
 import { VaultStore, isMetadataOnlyBoot } from "./store/vault";
@@ -18277,27 +18278,6 @@ function openContentHit(hit: ContentHit, query = ""): void {
  * Expande los ancestros colapsados de un bloque. Devuelve true si cambió el
  * estado de algún nodo, para que el llamador vuelva a pintar el árbol.
  */
-function expandAncestorsToBlock(blocks: BlockNode[], targetId: string): boolean {
-  const walk = (nodes: BlockNode[], ancestors: BlockNode[]): boolean => {
-    for (const node of nodes) {
-      if (node.id === targetId) {
-        let changed = false;
-        ancestors.forEach((ancestor) => {
-          if (ancestor.collapsed) {
-            ancestor.collapsed = false;
-            changed = true;
-          }
-        });
-        return changed;
-      }
-      if (node.children.length > 0 && walk(node.children, [...ancestors, node])) {
-        return true;
-      }
-    }
-    return false;
-  };
-  return walk(blocks, []);
-}
 
 /** Selecciona un rango de texto plano dentro de un `contenteditable`. */
 
