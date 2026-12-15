@@ -90,6 +90,20 @@ export function parseLearningSteps(value: string): number[] | null {
  * defecto (antes `Number("")` producía `0` y el motor lo convertía en 1 día).
  * Devuelve `null` si el texto no es un número.
  */
+/** Pesos FSRS desde texto separado por comas o espacios; `null` si no son válidos. */
+export function parseFSRSWeights(
+  value: string,
+  expected: number = FSRS7_WEIGHT_COUNT
+): number[] | null {
+  const weights = value
+    .split(/[,\s]+/)
+    .filter(Boolean)
+    .map(Number);
+  if (weights.length !== expected) return null;
+  if (weights.some((weight) => !Number.isFinite(weight) || weight < 0)) return null;
+  return weights;
+}
+
 export function parseMaximumInterval(value: string): number | null {
   const input = value.trim();
   if (!input) return defaultFSRSParams.maximumInterval;

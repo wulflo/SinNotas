@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultFSRSParams, FSRS7_WEIGHT_COUNT } from "./fsrs";
 import {
+  parseFSRSWeights,
   FSRS_SETTINGS_KEY,
   formatLearningSteps,
   loadFSRSParameters,
@@ -9,6 +10,7 @@ import {
   parseMaximumInterval,
   saveFSRSParameters,
   type StorageLike,
+
 } from "./fsrs-settings";
 
 function makeStorage(initial: Record<string, string> = {}): StorageLike {
@@ -109,5 +111,24 @@ describe("FSRS settings", () => {
     expect(parseMaximumInterval("12.7")).toBe(13);
     expect(parseMaximumInterval("0")).toBe(1);
     expect(parseMaximumInterval("999999")).toBe(36500);
+  });
+});
+describe("parseFSRSWeights", () => {
+  const valid = Array.from({ length: 34 }, (_value, index) => (index + 1) / 10);
+
+  it("acepta 34 números separados por coma o espacio", () => {
+    expect(parseFSRSWeights(valid.join(", "))).toEqual(valid);
+    expect(parseFSRSWeights(valid.join(" "))).toEqual(valid);
+  });
+
+  it("rechaza recuento distinto, negativos y no numéricos", () => {
+    expect(parseFSRSWeights(valid.slice(0, 33).join(","))).toBeNull();
+    const negative = [...valid];
+    negative[0] = -1;
+    expect(parseFSRSWeights(negative.join(","))).toBeNull();
+    const nan = [...valid];
+    nan[1] = Number.NaN;
+    expect(parseFSRSWeights(nan.join(","))).toBeNull();
+    expect(parseFSRSWeights("hola")).toBeNull();
   });
 });

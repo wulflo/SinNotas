@@ -293,11 +293,12 @@ import {
   splitBlockProperties,
 } from "./editor/flashcard-markers";
 import { resolveCardTargetIds } from "./editor/flashcard-target";
-import { FSRS7_WEIGHT_COUNT, defaultFSRSParams, FSRSRating, type FSRSParameters } from "./editor/fsrs";
+import { defaultFSRSParams, FSRSRating, type FSRSParameters } from "./editor/fsrs";
 import {
   formatLearningSteps,
   loadFSRSParameters,
   normalizeFSRSParameters,
+  parseFSRSWeights,
   parseLearningSteps,
   parseMaximumInterval,
   saveFSRSParameters,
@@ -3698,14 +3699,8 @@ async function saveFSRSSettings(useDefaults = false): Promise<void> {
     : parseMaximumInterval(flashcardFSRSMaximumInterval.value);
   const weights = useDefaults
     ? [...defaultFSRSParams.w]
-    : flashcardFSRSWeights.value.split(/[,\s]+/).filter(Boolean).map(Number);
-  if (
-    !learningSteps ||
-    !relearningSteps ||
-    maximumInterval === null ||
-    weights.length !== FSRS7_WEIGHT_COUNT ||
-    weights.some((weight) => !Number.isFinite(weight) || weight < 0)
-  ) {
+    : parseFSRSWeights(flashcardFSRSWeights.value);
+  if (!learningSteps || !relearningSteps || maximumInterval === null || !weights) {
     flashcardFSRSStatus.textContent = translate("Revisa los pasos y los 34 parámetros numéricos de FSRS.");
     return;
   }

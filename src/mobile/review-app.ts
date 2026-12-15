@@ -29,14 +29,16 @@ import {
 } from "./review-helpers";
 import { join } from "@tauri-apps/api/path";
 import "katex/dist/katex.min.css";
-import { FSRS7_WEIGHT_COUNT, defaultFSRSParams, type FSRSRating } from "../editor/fsrs";
+import { defaultFSRSParams, type FSRSRating } from "../editor/fsrs";
 import {
+  parseFSRSWeights,
   formatLearningSteps,
   loadFSRSParameters,
   normalizeFSRSParameters,
   parseLearningSteps,
   parseMaximumInterval,
   saveFSRSParameters,
+
 } from "../editor/fsrs-settings";
 import type { FSRSParameters } from "../editor/fsrs";
 import {
@@ -4718,17 +4720,8 @@ class MobileReviewApp {
       : parseMaximumInterval(this.refs.fsrsMaximumInterval.value);
     const weights = useDefaults
       ? [...defaultFSRSParams.w]
-      : this.refs.fsrsWeights.value
-          .split(/[,\s]+/)
-          .filter(Boolean)
-          .map(Number);
-    if (
-      !learningSteps ||
-      !relearningSteps ||
-      maximumInterval === null ||
-      weights.length !== FSRS7_WEIGHT_COUNT ||
-      weights.some((weight) => !Number.isFinite(weight) || weight < 0)
-    ) {
+      : parseFSRSWeights(this.refs.fsrsWeights.value);
+    if (!learningSteps || !relearningSteps || maximumInterval === null || !weights) {
       this.refs.fsrsStatus.textContent = translate(
         "Revisa los pasos y los 34 parámetros numéricos de FSRS."
       );
