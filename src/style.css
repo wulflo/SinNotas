@@ -16572,8 +16572,8 @@ body .history-modal-footer {
 
 /* Contraste AA en los modales de historial y atajos. */
 #history-modal-overlay :is(label, .snapshot-help, .settings-section-title, .history-preview-title) {
-  color: var(--ls-text-primary) !important;
+  color: var(--ls-text-primary);
 }
 #shortcuts-modal-overlay kbd {
-  color: var(--pnb-text) !important;
+  color: var(--pnb-text);
 }
