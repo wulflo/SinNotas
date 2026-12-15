@@ -140,6 +140,7 @@ import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
 import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
 import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./views/time-format";
 import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot-state";
+import { initNoteFindBar } from "./views/note-find-bar";
 import {
   MENU_CLOSE_MS,
   OVERLAY_CLOSE_MS,
@@ -353,10 +354,10 @@ import {
   saveWebAttachmentAt,
 } from "./services/web-attachments";
 import { installSeedImage } from "./services/seed-image";
-import { findMatchesInBlocks, replaceMatchesInBlocks, type NoteMatch } from "./editor/note-search";
 import {
   getCaretOffset,
   getRenderedCaretOffset,
+  selectEditorRange,
   serializeEditorContent,
   serializeEditorNode,
   setCaretOffset,
@@ -953,18 +954,6 @@ const sidebarPinnedTab = document.getElementById("sidebar-pinned-tab") as HTMLBu
 const sidebarSearchTab = document.getElementById("sidebar-search-tab") as HTMLButtonElement;
 const searchResultsDropdown = document.getElementById("search-results-dropdown") as HTMLDivElement;
 const pageTitleHeading = document.getElementById("page-title-heading") as HTMLHeadingElement;
-const noteFindBar = document.getElementById("note-find-bar") as HTMLDivElement | null;
-const noteFindInput = document.getElementById("note-find-input") as HTMLInputElement | null;
-const noteFindReplaceInput = document.getElementById("note-find-replace-input") as HTMLInputElement | null;
-const noteFindCount = document.getElementById("note-find-count") as HTMLSpanElement | null;
-const btnNoteFindPrev = document.getElementById("btn-note-find-prev") as HTMLButtonElement | null;
-const btnNoteFindNext = document.getElementById("btn-note-find-next") as HTMLButtonElement | null;
-const btnNoteFindClose = document.getElementById("btn-note-find-close") as HTMLButtonElement | null;
-const btnNoteFindOpen = document.getElementById("btn-note-find-open") as HTMLButtonElement | null;
-const btnNoteFindReplace = document.getElementById("btn-note-find-replace") as HTMLButtonElement | null;
-const btnNoteFindReplaceAll = document.getElementById("btn-note-find-replace-all") as HTMLButtonElement | null;
-const btnNoteFindCase = document.getElementById("btn-note-find-case") as HTMLButtonElement | null;
-const btnNoteFindWord = document.getElementById("btn-note-find-word") as HTMLButtonElement | null;
 const noteScrollNavEl = document.getElementById("note-scroll-nav") as HTMLElement | null;
 const btnNoteScrollTop = document.getElementById("btn-note-scroll-top") as HTMLButtonElement | null;
 const btnNoteScrollBottom = document.getElementById(
@@ -5628,7 +5617,7 @@ function switchView(view: ViewType) {
   void vault.flushPendingSaves();
   if (view !== "flashcards") setFlashcardFocusMode(false);
   if (view !== "flashcards") clearFlashcardDueRecheck();
-  if (view !== "editor") closeNoteFind(false);
+  if (view !== "editor") noteFind.close(false);
   if (view !== "graph") closeGraphPreview();
 
   // El lector PDF puede compartir pantalla con el editor. La preferencia se
@@ -11295,7 +11284,7 @@ function renderEditor() {
   noteScrollNav?.refresh();
   // Si la barra de búsqueda interna está abierta, sus coincidencias dependen
   // del contenido de la nota: recalcularlas al abrir otra página (T20).
-  if (noteFindBar && !noteFindBar.hidden) runNoteFind(true);
+  noteFind.refresh();
 }
 
 async function loadPage(title: string): Promise<void> {
@@ -18311,326 +18300,16 @@ function expandAncestorsToBlock(blocks: BlockNode[], targetId: string): boolean 
 }
 
 /** Selecciona un rango de texto plano dentro de un `contenteditable`. */
-function createTextRange(editor: HTMLElement, start: number, end: number): Range | null {
-  const range = document.createRange();
-  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
-  let current = 0;
-  let started = false;
-  let node = walker.nextNode();
-  while (node) {
-    const length = node.textContent?.length || 0;
-    if (!started && start <= current + length) {
-      range.setStart(node, Math.max(0, start - current));
-      started = true;
-    }
-    if (started && end <= current + length) {
-      range.setEnd(node, Math.max(0, end - current));
-      break;
-    }
-    current += length;
-    node = walker.nextNode();
-  }
-  return started ? range : null;
-}
 
-function selectEditorRange(editor: HTMLElement, start: number, end: number): void {
-  const selection = window.getSelection();
-  if (!selection) return;
-  const range = createTextRange(editor, start, end);
-  if (!range) return;
-  selection.removeAllRanges();
-  selection.addRange(range);
-}
-
-/* ==================== BUSCAR DENTRO DE LA NOTA (T20) ==================== */
-let noteFindMatches: NoteMatch[] = [];
-let noteFindIndex = -1;
-let noteFindQuery = "";
-let noteFindDebounce: number | null = null;
-let noteFindPreviousFocus: HTMLElement | null = null;
-let noteFindUsedNativeSelection = false;
-const noteFindOptions = { caseSensitive: false, wholeWord: false };
-
-function updateNoteFindCount(): void {
-  if (!noteFindCount) return;
-  noteFindCount.textContent =
-    noteFindMatches.length === 0 ? "0/0" : `${noteFindIndex + 1}/${noteFindMatches.length}`;
-  const hasMatches = noteFindMatches.length > 0;
-  if (btnNoteFindReplace) btnNoteFindReplace.disabled = !hasMatches;
-  if (btnNoteFindReplaceAll) btnNoteFindReplaceAll.disabled = !hasMatches;
-}
-
-/** Borra el resaltado nativo o de la Highlight API sin tocar el contenido. */
-function clearNoteFindHighlight(): void {
-  const highlights = (CSS as unknown as { highlights?: Map<string, unknown> } | undefined)
-    ?.highlights;
-  highlights?.delete("note-find-active");
-  if (noteFindUsedNativeSelection) {
-    window.getSelection()?.removeAllRanges();
-    noteFindUsedNativeSelection = false;
-  }
-  blocksContainer
-    .querySelectorAll<HTMLElement>(".note-find-current")
-    .forEach((item) => item.classList.remove("note-find-current"));
-}
-
-/**
- * La Highlight API pinta el rango sin mover el foco (el usuario sigue
- * escribiendo en la barra). Si el WebView no la soporta se usa una selección
- * nativa como respaldo.
- */
-function setNoteFindHighlight(range: Range): void {
-  const HighlightCtor = (window as unknown as { Highlight?: new (range: Range) => unknown })
-    .Highlight;
-  const highlights = (CSS as unknown as { highlights?: Map<string, unknown> } | undefined)
-    ?.highlights;
-  if (typeof HighlightCtor === "function" && highlights) {
-    highlights.set("note-find-active", new HighlightCtor(range));
-    return;
-  }
-  const selection = window.getSelection();
-  if (!selection) return;
-  selection.removeAllRanges();
-  selection.addRange(range);
-  noteFindUsedNativeSelection = true;
-}
-
-function runNoteFind(resetIndex = true): void {
-  if (!noteFindBar || noteFindBar.hidden || !noteFindInput) return;
-  noteFindQuery = noteFindInput.value;
-  noteFindMatches = noteFindQuery
-    ? findMatchesInBlocks(currentPage.blocks, noteFindQuery, noteFindOptions)
-    : [];
-  clearNoteFindHighlight();
-
-  if (noteFindMatches.length === 0) {
-    noteFindIndex = -1;
-    updateNoteFindCount();
-    return;
-  }
-  noteFindIndex =
-    resetIndex || noteFindIndex < 0
-      ? 0
-      : Math.min(noteFindIndex, noteFindMatches.length - 1);
-  showNoteFindMatch(noteFindIndex);
-}
-
-function showNoteFindMatch(index: number): void {
-  const match = noteFindMatches[index];
-  if (!match) return;
-  noteFindIndex = index;
-  clearNoteFindHighlight();
-
-  // Un bullet dentro de un padre colapsado no existe en el DOM: se expande y
-  // se repinta antes de buscar su editor.
-  if (expandAncestorsToBlock(currentPage.blocks, match.blockId)) {
-    renderBlocksTree();
-  }
-
-  const item = blocksContainer.querySelector<HTMLElement>(
-    `.block-item[data-id="${CSS.escape(match.blockId)}"]`
-  );
-  if (!item) {
-    updateNoteFindCount();
-    return;
-  }
-
-  const reduced =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  item.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
-  item.classList.add("note-find-current");
-
-  const editor = item.querySelector<HTMLElement>(".block-editor");
-  const range = editor
-    ? locateMatch(
-        editor.textContent || "",
-        noteFindQuery,
-        match.start,
-        match.end - match.start
-      )
-    : null;
-
-  // Mantener el foco en la barra permite pulsar Enter para seguir saltando.
-  noteFindInput?.focus({ preventScroll: true });
-  if (editor && range) {
-    const domRange = createTextRange(editor, range.start, range.end);
-    if (domRange) setNoteFindHighlight(domRange);
-  }
-  updateNoteFindCount();
-}
-
-function moveNoteFind(delta: number): void {
-  if (noteFindMatches.length === 0) return;
-  const next =
-    (noteFindIndex + delta + noteFindMatches.length) % noteFindMatches.length;
-  showNoteFindMatch(next);
-}
-
-/**
- * Reemplaza la coincidencia actual (o todas) dentro del texto visible de los
- * bloques. Las propiedades `clave::` se conservan tal cual.
- */
-function replaceNoteFind(all: boolean): void {
-  if (!noteFindBar || noteFindBar.hidden || !noteFindReplaceInput) return;
-  if (noteFindMatches.length === 0) return;
-  const replacement = noteFindReplaceInput.value;
-  const targets = all
-    ? [...noteFindMatches]
-    : noteFindMatches[noteFindIndex]
-      ? [noteFindMatches[noteFindIndex]]
-      : [];
-  if (targets.length === 0) return;
-
-  const { blocks, replaced } = replaceMatchesInBlocks(
-    currentPage.blocks,
-    targets,
-    replacement
-  );
-  if (replaced === 0) return;
-  currentPage.blocks = blocks;
-
-  void vault
-    .savePage(currentPage)
-    .then(() => {
-      renderBlocksTree();
-      // En «reemplazar uno» el índice se conserva y salta a la siguiente.
-      runNoteFind(all);
-      showToast(`${translate("Reemplazos aplicados:")} ${replaced}`);
-    })
-    .catch((error: unknown) => {
-      console.error("No se pudieron reemplazar las coincidencias:", error);
-      showToast(translate("No se pudieron reemplazar las coincidencias."));
-    });
-}
-
-/** La búsqueda interna solo tiene sentido si el panel del editor está visible. */
-function noteFindAvailable(): boolean {
-  return viewEditor.classList.contains("active-view");
-}
-
-/** Abre Ctrl/Cmd+F solo dentro del editor y sin robar el buscar del navegador. */
-function openNoteFind(): void {
-  if (!noteFindBar || !noteFindInput || !noteFindAvailable()) return;
-  if (!noteFindBar.hidden) {
-    // Ya estaba abierta: no sustituir el foco previo por el propio input.
-    noteFindInput.focus();
-    noteFindInput.select();
-    runNoteFind(true);
-    return;
-  }
-  noteFindPreviousFocus =
-    document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-  const selection = window.getSelection();
-  if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
-    const anchor = selection.anchorNode;
-    const selected = selection.toString();
-    if (
-      anchor &&
-      blocksContainer.contains(anchor) &&
-      selected.length > 0 &&
-      selected.length <= 120 &&
-      !selected.includes("\n")
-    ) {
-      noteFindInput.value = selected;
-    }
-  }
-
-  noteFindBar.hidden = false;
-  noteFindInput.focus();
-  noteFindInput.select();
-  runNoteFind(true);
-}
-
-function closeNoteFind(restoreFocus = true): void {
-  if (!noteFindBar || noteFindBar.hidden) return;
-  if (noteFindDebounce !== null) {
-    window.clearTimeout(noteFindDebounce);
-    noteFindDebounce = null;
-  }
-  noteFindBar.hidden = true;
-  clearNoteFindHighlight();
-  noteFindMatches = [];
-  noteFindIndex = -1;
-  noteFindQuery = "";
-
-  if (restoreFocus) {
-    const previous =
-      noteFindPreviousFocus &&
-      noteFindPreviousFocus !== noteFindInput &&
-      noteFindPreviousFocus.isConnected
-        ? noteFindPreviousFocus
-        : blocksContainer.querySelector<HTMLElement>(".block-editor");
-    previous?.focus({ preventScroll: true });
-  }
-  noteFindPreviousFocus = null;
-}
-
-noteFindInput?.addEventListener("input", () => {
-  if (noteFindDebounce !== null) window.clearTimeout(noteFindDebounce);
-  noteFindDebounce = window.setTimeout(() => {
-    noteFindDebounce = null;
-    runNoteFind(true);
-  }, 120);
+const noteFind = initNoteFindBar({
+  getPage: () => currentPage,
+  getBlocksContainer: () => blocksContainer,
+  isAvailable: () => viewEditor.classList.contains("active-view"),
+  expandAncestors: (page, blockId) => expandAncestorsToBlock(page.blocks, blockId),
+  renderBlocks: () => renderBlocksTree(),
+  savePage: (page) => vault.savePage(page),
+  showToast: (message) => showToast(message),
 });
-
-noteFindInput?.addEventListener("keydown", (event: KeyboardEvent) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    event.stopPropagation();
-    moveNoteFind(event.shiftKey ? -1 : 1);
-  } else if (event.key === "ArrowDown") {
-    event.preventDefault();
-    event.stopPropagation();
-    moveNoteFind(1);
-  } else if (event.key === "ArrowUp") {
-    event.preventDefault();
-    event.stopPropagation();
-    moveNoteFind(-1);
-  } else if (matchesShortcut(event, "escape")) {
-    event.preventDefault();
-    event.stopPropagation();
-    closeNoteFind();
-  }
-});
-
-noteFindBar?.addEventListener("keydown", (event: KeyboardEvent) => {
-  // Evita que Enter/Escape lleguen a los atajos globales del editor.
-  if (event.key === "Enter" || event.key === "Escape") event.stopPropagation();
-});
-
-btnNoteFindPrev?.addEventListener("click", () => moveNoteFind(-1));
-btnNoteFindNext?.addEventListener("click", () => moveNoteFind(1));
-btnNoteFindClose?.addEventListener("click", () => closeNoteFind());
-btnNoteFindOpen?.addEventListener("click", () => openNoteFind());
-
-const toggleNoteFindOption = (
-  button: HTMLButtonElement | null,
-  key: "caseSensitive" | "wholeWord"
-): void => {
-  if (!button) return;
-  const pressed = button.getAttribute("aria-pressed") === "true";
-  button.setAttribute("aria-pressed", String(!pressed));
-  noteFindOptions[key] = !pressed;
-  runNoteFind(true);
-};
-btnNoteFindReplace?.addEventListener("click", () => replaceNoteFind(false));
-btnNoteFindReplaceAll?.addEventListener("click", () => replaceNoteFind(true));
-btnNoteFindCase?.addEventListener("click", () => toggleNoteFindOption(btnNoteFindCase, "caseSensitive"));
-btnNoteFindWord?.addEventListener("click", () => toggleNoteFindOption(btnNoteFindWord, "wholeWord"));
-noteFindReplaceInput?.addEventListener("keydown", (event: KeyboardEvent) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    event.stopPropagation();
-    replaceNoteFind(false);
-  } else if (matchesShortcut(event, "escape")) {
-    event.preventDefault();
-    event.stopPropagation();
-    closeNoteFind();
-  }
-});
-
 
 /* ==================== VISTA DIVIDIDA: PANEL DE REFERENCIA (T7, fase 1) ==================== */
 /** Punto de corte del panel apilado; debe coincidir con el CSS. */
@@ -19034,20 +18713,20 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
     const target = e.target instanceof HTMLElement ? e.target : null;
     const inAnotherField =
       target !== null &&
-      target !== noteFindInput &&
+      !target.closest("#note-find-bar") &&
       (target.matches("input, textarea, select") ||
         (target.isContentEditable && !target.closest("#view-editor")));
-    if (noteFindAvailable() && !hasMountedModal() && !inAnotherField) {
+    if (noteFind.isAvailable() && !hasMountedModal() && !inAnotherField) {
       e.preventDefault();
       e.stopPropagation();
-      openNoteFind();
+      noteFind.open();
       return;
     }
   }
 
-  if (matchesShortcut(e, "escape") && noteFindBar && !noteFindBar.hidden) {
+  if (matchesShortcut(e, "escape") && noteFind.isOpen()) {
     e.preventDefault();
-    closeNoteFind();
+    noteFind.close();
     return;
   }
 

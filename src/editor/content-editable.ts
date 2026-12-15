@@ -249,3 +249,34 @@ export function setVisibleBlockContent(node: BlockNode, text: string): void {
   const { prefix } = splitTaskPrefix(splitBlockProperties(node.content).text);
   node.content = `${prefix}${text}${properties.length ? `\n${properties.join("\n")}` : ""}`;
 }
+
+export function createTextRange(editor: HTMLElement, start: number, end: number): Range | null {
+  const range = document.createRange();
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  let current = 0;
+  let started = false;
+  let node = walker.nextNode();
+  while (node) {
+    const length = node.textContent?.length || 0;
+    if (!started && start <= current + length) {
+      range.setStart(node, Math.max(0, start - current));
+      started = true;
+    }
+    if (started && end <= current + length) {
+      range.setEnd(node, Math.max(0, end - current));
+      break;
+    }
+    current += length;
+    node = walker.nextNode();
+  }
+  return started ? range : null;
+}
+
+export function selectEditorRange(editor: HTMLElement, start: number, end: number): void {
+  const selection = window.getSelection();
+  if (!selection) return;
+  const range = createTextRange(editor, start, end);
+  if (!range) return;
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
