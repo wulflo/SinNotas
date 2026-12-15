@@ -16567,5 +16567,13 @@ body .history-modal-footer {
   color: var(--ls-text-title) !important;
 }
 #app #view-bibliography .bib-filter-tab.active {
-  color: var(--ls-text-title) !important;
+  color: var(--ls-text-title);
+}
+
+/* Contraste AA en los modales de historial y atajos. */
+#history-modal-overlay :is(label, .snapshot-help, .settings-section-title, .history-preview-title) {
+  color: var(--ls-text-primary) !important;
+}
+#shortcuts-modal-overlay kbd {
+  color: var(--pnb-text) !important;
 }
