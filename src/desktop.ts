@@ -109,9 +109,6 @@ import {
   isLeechPage,
   markLeechFrontmatter,
   markSuspendedFrontmatter,
-  clearSuspendedFrontmatter,
-  markSuspendedBlock,
-  clearSuspendedBlock,
   normalizeLeechThreshold,
   writeLeechThreshold,
   writeLeechAction,
@@ -135,6 +132,11 @@ import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
+import {
+  deleteFlashcards,
+  setCardsSuspended,
+  type ExplorerActionsHost,
+} from "./views/flashcard-explorer-actions";
 import {
   MENU_CLOSE_MS,
   OVERLAY_CLOSE_MS,
@@ -15939,76 +15941,16 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && explorerContextMenu) hideExplorerContextMenu();
 });
 
-/** Suspende o reactiva varias tarjetas agrupando el guardado por nota. */
-async function setExplorerCardsSuspended(cards: Flashcard[], suspended: boolean): Promise<void> {
-  const touched = new Map<string, PageData>();
-  const previousContent = new Map<BlockNode, string>();
-  const previousFrontmatter = new Map<string, string[] | undefined>();
-  for (const card of cards) {
-    const page = vault.getPages().find((candidate) => candidate.title === card.pageTitle);
-    if (!page) continue;
-    const location = findNodeLocation(page.blocks, card.blockId);
-    if (!location) continue;
-    const node = location.parentList[location.index];
-    if (!previousContent.has(node)) previousContent.set(node, node.content);
-    node.content = suspended ? markSuspendedBlock(node.content) : clearSuspendedBlock(node.content);
-    if (!suspended) {
-      if (!previousFrontmatter.has(page.id)) previousFrontmatter.set(page.id, page.frontmatter);
-      page.frontmatter = clearSuspendedFrontmatter(page.frontmatter);
-    }
-    touched.set(page.id, page);
-  }
-  if (touched.size === 0) return;
-  try {
-    for (const page of touched.values()) await vault.savePage(page, true);
+const explorerActionsHost: ExplorerActionsHost = {
+  getPages: () => vault.getPages(),
+  savePage: (page) => vault.savePage(page, true),
+  afterSuspendChange: () => {
     flashcardLoader.invalidate();
     invalidateChasquiIndex();
     renderFlashcardExplorer();
-    void startFlashcardsSession();
-    showToast(
-      suspended
-        ? translate(cards.length > 1 ? "Tarjetas suspendidas." : "Tarjeta suspendida.")
-        : translate(cards.length > 1 ? "Tarjetas reactivadas." : "Tarjeta reactivada.")
-    );
-  } catch (error) {
-    previousContent.forEach((content, node) => {
-      node.content = content;
-    });
-    for (const page of touched.values()) {
-      if (previousFrontmatter.has(page.id)) {
-        page.frontmatter = previousFrontmatter.get(page.id);
-      }
-    }
-    console.error("No se pudo cambiar la suspensión de la tarjeta:", error);
-    showToast(translate("No se pudo cambiar la suspensión de la tarjeta."));
-    renderFlashcardExplorer();
-  }
-}
-
-/** Elimina una o varias tarjetas quitando sus marcadores, sin borrar el texto. */
-async function deleteFlashcardsFromExplorer(cards: Flashcard[]): Promise<void> {
-  const touched = new Map<string, PageData>();
-  for (const card of cards) {
-    const page = vault.getPages().find((candidate) => candidate.title === card.pageTitle);
-    if (!page) continue;
-    const location = findNodeLocation(page.blocks, card.blockId);
-    if (!location) continue;
-    const node = location.parentList[location.index];
-    const next = card.cardType === "image-occlusion" && card.imageOcclusion
-      ? removeImageOcclusionMarker(node.content, card.imageOcclusion)
-      : isFlashcardBlockContent(node.content)
-        ? removeFlashcardMarkers(node.content)
-        : node.content;
-    if (next === node.content) continue;
-    node.content = next;
-    touched.set(page.id, page);
-  }
-  if (touched.size === 0) {
-    showToast(translate("No se pudieron quitar los marcadores de la tarjeta."));
-    return;
-  }
-  try {
-    for (const page of touched.values()) await vault.savePage(page, true);
+  },
+  restartSession: () => void startFlashcardsSession(),
+  afterDelete: () => {
     flashcardLoader.invalidate();
     invalidateChasquiIndex();
     runFlashcardScan({
@@ -16016,17 +15958,23 @@ async function deleteFlashcardsFromExplorer(cards: Flashcard[]): Promise<void> {
         if (currentView === "flashcards") renderFlashcardExplorer();
       },
     });
-    showToast(
-      translate(
-        cards.length > 1
-          ? "Tarjetas eliminadas; el contenido se conservó."
-          : "Tarjeta eliminada; el contenido se conservó."
-      )
-    );
-  } catch (error) {
-    console.error("No se pudo eliminar la tarjeta:", error);
-    showToast(translate("No se pudo guardar el cambio en el vault."));
-  }
+  },
+  removeOcclusionMarker: (content, card) =>
+    card.imageOcclusion
+      ? removeImageOcclusionMarker(content, card.imageOcclusion)
+      : content,
+  showToast: (message) => showToast(message),
+};
+
+async function setExplorerCardsSuspended(
+  cards: Flashcard[],
+  suspended: boolean
+): Promise<void> {
+  await setCardsSuspended(cards, suspended, explorerActionsHost);
+}
+
+async function deleteFlashcardsFromExplorer(cards: Flashcard[]): Promise<void> {
+  await deleteFlashcards(cards, explorerActionsHost);
 }
 
 /** Cabecera de la tabla: orden por clic y asas de ancho por columna. */
