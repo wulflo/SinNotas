@@ -1,5 +1,6 @@
 import { MOBILE_ICONS } from "./mobile-icons";
 import { renderAboutSection } from "./settings-about";
+import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { allDeckStats, createDeckCard } from "./decks-view";
 import { renderFocusSection as renderFocusSectionView } from "./focus-section";
 import { renderPomodoroUi } from "./pomodoro-ui";
@@ -3859,21 +3860,14 @@ class MobileReviewApp {
     this.updatePomodoroUI(translate("Listo para empezar."));
   }
 
-  private static readonly TASKS_PER_PAGE = 20;
-
-  private taskStatusLabel(status: KanbanStatus): string {
-    return status === "todo" ? translate("Por hacer")
-      : status === "doing" ? translate("En progreso") : translate("Completadas");
-  }
 
   private updateTaskChip(): void {
-    this.refs.sectionChipStatus.textContent = this.taskStatusLabel(this.taskStatus);
+    this.refs.sectionChipStatus.textContent = taskStatusLabel(this.taskStatus);
   }
 
   private cycleTaskStatus(): void {
     if (this.currentSection !== "tasks") return;
-    const order: KanbanStatus[] = ["todo", "doing", "done"];
-    this.taskStatus = order[(order.indexOf(this.taskStatus) + 1) % order.length];
+    this.taskStatus = nextTaskStatus(this.taskStatus);
     this.taskPage = 0;
     this.updateTaskChip();
     this.refreshVisibleTasks();
@@ -3909,7 +3903,7 @@ class MobileReviewApp {
     const manager = new KanbanManager();
     const tasks = manager.scanTasks(this.pages, this.vault.getVersionView())
       .filter((task) => task.status === this.taskStatus);
-    const totalPages = Math.max(1, Math.ceil(tasks.length / MobileReviewApp.TASKS_PER_PAGE));
+    const totalPages = Math.max(1, Math.ceil(tasks.length / TASKS_PER_PAGE));
     if (this.taskPage >= totalPages) this.taskPage = totalPages - 1;
 
     const board = document.createElement("div");
@@ -3920,7 +3914,7 @@ class MobileReviewApp {
     const header = document.createElement("div");
     header.className = "mobile-task-column-header";
     const heading = document.createElement("span");
-    heading.textContent = this.taskStatusLabel(this.taskStatus);
+    heading.textContent = taskStatusLabel(this.taskStatus);
     const badge = document.createElement("span");
     badge.className = "mobile-task-badge";
     badge.textContent = String(tasks.length);
@@ -3940,8 +3934,8 @@ class MobileReviewApp {
     column.appendChild(list);
 
     const visible = tasks.slice(
-      this.taskPage * MobileReviewApp.TASKS_PER_PAGE,
-      (this.taskPage + 1) * MobileReviewApp.TASKS_PER_PAGE
+      this.taskPage * TASKS_PER_PAGE,
+      (this.taskPage + 1) * TASKS_PER_PAGE
     );
     if (visible.length === 0) {
       const empty = document.createElement("p");
@@ -3950,36 +3944,18 @@ class MobileReviewApp {
       column.appendChild(empty);
     }
     visible.forEach((task) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "mobile-task-card";
-      const title = document.createElement("span");
-      title.className = "mobile-task-card-title";
-      title.textContent = task.text;
-      const meta = document.createElement("span");
-      meta.className = "mobile-task-card-meta";
-      const source = document.createElement("span");
-      source.innerHTML = MOBILE_ICONS.note;
-      const sourceText = document.createElement("span");
-      sourceText.textContent = task.pageTitle;
-      source.append(sourceText);
-      const due = document.createElement("span");
-      due.innerHTML = MOBILE_ICONS.calendar;
-      const dueText = document.createElement("span");
-      dueText.textContent = task.dueDate
-        ? new Date(`${task.dueDate}T00:00:00`).toLocaleDateString("es", { day: "2-digit", month: "short" })
-        : translate("Sin fecha");
-      due.appendChild(dueText);
-      meta.append(source, due);
-      card.append(title, meta);
-      card.addEventListener("click", () => {
-        if (this.taskMenu?.dataset.taskId === task.id) {
-          this.closeTaskMenu();
-          return;
-        }
-        this.openTaskMenu(card, task, () => this.refreshVisibleTasks());
-      });
-      list.appendChild(card);
+      list.appendChild(
+        createTaskCard({
+          task,
+          onOpen: (card, openedTask) => {
+            if (this.taskMenu?.dataset.taskId === openedTask.id) {
+              this.closeTaskMenu();
+              return;
+            }
+            this.openTaskMenu(card, openedTask, () => this.refreshVisibleTasks());
+          },
+        })
+      );
     });
     board.appendChild(column);
 
@@ -4037,7 +4013,7 @@ class MobileReviewApp {
       button.type = "button";
       button.className = "mobile-task-menu-item";
       button.innerHTML = MOBILE_ICONS.check;
-      button.append(this.taskStatusLabel(status));
+      button.append(taskStatusLabel(status));
       if (status === task.status) button.classList.add("is-current");
       button.addEventListener("click", () => {
         void this.vault
