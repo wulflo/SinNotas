@@ -598,7 +598,7 @@ class MobileReviewApp {
         <section class="mobile-editor mobile-settings-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-settings-title">
           <header class="mobile-editor-header">
             <h2 id="mobile-settings-title">Ajustes</h2>
-
+            <button class="mobile-icon-button" type="button" data-action="close-settings" aria-label="Cerrar ajustes" title="Cerrar ajustes">${MOBILE_ICONS.close}</button>
           </header>
 
           <div class="mobile-appearance-pair">
@@ -1064,7 +1064,12 @@ class MobileReviewApp {
       } else if (action === "toggle-learning") {
         this.setLearningMode(!this.learningMode);
       } else if (action === "settings") {
-        this.openSettings();
+        // Alterna: si la hoja ya está montada como sección, la cierra.
+        if (this.root.querySelector("[data-section-view-body] .mobile-settings-editor")) {
+          this.closeSettings();
+        } else {
+          this.openSettings();
+        }
       } else if (action === "close-settings") {
         this.closeSettings();
       } else if (action === "fsrs") {
