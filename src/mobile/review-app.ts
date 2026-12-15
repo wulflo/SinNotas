@@ -20,6 +20,7 @@ import {
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
 import { MobileRibbons } from "./ribbons";
+import { openNewTaskForm as openNewTaskFormView } from "./new-task-form";
 import {
   clearReviewLog as clearReviewLogView,
   detectProgressCorruption as detectProgressCorruptionView,
@@ -43,7 +44,6 @@ import {
   cloneOcclusionRegion,
   clonePages,
   errorMessage,
-  formatTaskDateKey,
   hexToHsl,
   sameStringArray,
 } from "./review-helpers";
@@ -200,7 +200,6 @@ import { getWebAttachmentUrl, saveWebAttachmentAt } from "../services/web-attach
 import { installSeedImage } from "../services/seed-image";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
 import { NOTES_RENDER_CHUNK, paginateNotes } from "./notes-pagination";
-import { localDateKey } from "../editor/local-date";
 import "./mobile.css";
 
 /**
@@ -3887,147 +3886,15 @@ class MobileReviewApp {
 
   /** Formulario de nueva tarea con fecha, en el estado de la columna actual. */
   private openNewTaskForm(anchor: HTMLElement, refresh: () => void): void {
-    this.taskMenu.close();
-    const menu = document.createElement("div");
-    menu.className = "mobile-task-menu mobile-task-add-menu";
-    const today = localDateKey(new Date());
-    const title = document.createElement("input");
-    title.type = "text";
-    title.placeholder = translate("Título de la tarea");
-    title.setAttribute("aria-label", translate("Título de la tarea"));
-    let selectedDate = today;
-    let calendarMonth = new Date(`${today}T00:00:00`);
-    const dateField = document.createElement("div");
-    dateField.className = "mobile-task-date-field";
-    const date = document.createElement("button");
-    date.type = "button";
-    date.className = "mobile-task-date-trigger";
-    date.setAttribute("aria-label", translate("Fecha de la nota diaria"));
-    date.setAttribute("aria-expanded", "false");
-    date.setAttribute("aria-controls", "mobile-task-calendar");
-    date.textContent = formatTaskDateKey(selectedDate);
-    const calendar = document.createElement("section");
-    calendar.className = "journal-calendar mobile-task-calendar";
-    calendar.id = "mobile-task-calendar";
-    calendar.hidden = true;
-    calendar.setAttribute("role", "dialog");
-    calendar.setAttribute("aria-label", translate("Fecha de la nota diaria"));
-
-    const renderCalendar = (): void => {
-      const header = document.createElement("header");
-      header.className = "journal-calendar-header";
-      const monthTitle = document.createElement("h2");
-      const monthLabel = calendarMonth.toLocaleDateString(currentLanguage(), { month: "long", year: "numeric" });
-      monthTitle.textContent = currentLanguage() === "es"
-        ? monthLabel.replace(/\s+de\s+/i, " ").replace(/^./, (c) => c.toLowerCase())
-        : monthLabel;
-      const navigation = document.createElement("div");
-      navigation.className = "journal-calendar-navigation";
-      const previousMonth = document.createElement("button");
-      previousMonth.type = "button";
-      previousMonth.className = "btn-icon";
-      previousMonth.setAttribute("aria-label", translate("Mes anterior"));
-      previousMonth.textContent = "‹";
-      previousMonth.addEventListener("click", () => {
-        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
-        renderCalendar();
-      });
-      const nextMonth = document.createElement("button");
-      nextMonth.type = "button";
-      nextMonth.className = "btn-icon";
-      nextMonth.setAttribute("aria-label", translate("Mes siguiente"));
-      nextMonth.textContent = "›";
-      nextMonth.addEventListener("click", () => {
-        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
-        renderCalendar();
-      });
-      navigation.append(previousMonth, nextMonth);
-      header.append(monthTitle, navigation);
-
-      const grid = document.createElement("div");
-      grid.className = "journal-calendar-grid";
-      const topSeparator = document.createElement("div");
-      topSeparator.className = "journal-calendar-separator";
-      topSeparator.setAttribute("aria-hidden", "true");
-      grid.appendChild(topSeparator);
-      JOURNAL_WEEKDAY_KEYS.forEach((name) => {
-        const weekday = document.createElement("span");
-        weekday.className = "journal-calendar-weekday";
-        weekday.textContent = translate(name);
-        grid.appendChild(weekday);
-      });
-      const separator = document.createElement("div");
-      separator.className = "journal-calendar-separator";
-      separator.setAttribute("aria-hidden", "true");
-      grid.appendChild(separator);
-
-      const firstOfMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-      const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
-      const firstCalendarDay = new Date(firstOfMonth.getFullYear(), firstOfMonth.getMonth(), 1 - mondayOffset);
-      const todayKey = localDateKey(new Date());
-      for (let index = 0; index < 42; index += 1) {
-        const dayDate = new Date(firstCalendarDay.getFullYear(), firstCalendarDay.getMonth(), firstCalendarDay.getDate() + index);
-        const dateKey = localDateKey(dayDate);
-        const isCurrentMonth = dayDate.getMonth() === calendarMonth.getMonth();
-        const day = document.createElement("button");
-        day.type = "button";
-        day.className = "journal-calendar-day";
-        day.classList.toggle("outside-month", !isCurrentMonth);
-        day.classList.toggle("is-today", dateKey === todayKey);
-        day.classList.toggle("is-selected", dateKey === selectedDate);
-        day.setAttribute("aria-pressed", String(dateKey === selectedDate));
-        day.setAttribute("aria-label", dayDate.toLocaleDateString(currentLanguage(), { dateStyle: "full" }));
-        day.textContent = String(dayDate.getDate());
-        day.addEventListener("click", () => {
-          selectedDate = dateKey;
-          calendarMonth = new Date(dayDate.getFullYear(), dayDate.getMonth(), 1);
-          date.textContent = formatTaskDateKey(selectedDate);
-          calendar.hidden = true;
-          date.setAttribute("aria-expanded", "false");
-          renderCalendar();
-        });
-        grid.appendChild(day);
-      }
-      calendar.replaceChildren(header, grid);
-    };
-
-    date.addEventListener("click", () => {
-      const open = calendar.hidden;
-      calendar.hidden = !open;
-      date.setAttribute("aria-expanded", String(open));
-      if (open) renderCalendar();
+    openNewTaskFormView(anchor, {
+      getStatus: () => this.taskStatus,
+      mountMenu: (menu, target) => this.taskMenu.mount(menu, target),
+      closeMenu: () => this.taskMenu.close(),
+      createJournal: (dateKey) => this.vault.createJournal(dateKey),
+      appendBlockToPage: (title, content) => this.vault.appendBlockToPage(title, content),
+      showToast: (message) => this.showToast(message),
+      refresh,
     });
-    dateField.append(date, calendar);
-    const save = document.createElement("button");
-    save.type = "button";
-    save.className = "mobile-task-menu-item";
-    save.innerHTML = MOBILE_ICONS.check;
-    save.append(translate("Guardar"));
-    save.addEventListener("click", () => {
-      const text = title.value.trim();
-      const value = selectedDate || today;
-      if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-      const prefix = this.taskStatus === "todo" ? "TODO"
-        : this.taskStatus === "doing" ? "DOING" : "DONE";
-      const content = KanbanManager.formatBlockWithStatus(
-        `${prefix} ${text}\ntask-due:: ${value}`,
-        this.taskStatus
-      );
-      const journal = this.vault.createJournal(value);
-      void this.vault.appendBlockToPage(journal.title, content).then((saved) => {
-        if (saved) {
-          this.taskMenu.close();
-          refresh();
-        } else {
-          this.showToast(translate("No se pudo guardar la tarea."));
-        }
-      });
-    });
-    menu.append(title, dateField, save);
-    // El ancla es el botón «+»; el menú se coloca tras la cabecera de la
-    // columna, no dentro de ella (que es un flex row).
-    this.taskMenu.mount(menu, anchor.parentElement ?? anchor);
-    title.focus();
   }
 
   private async cleanCompletedTasks(days: 7 | 30): Promise<void> {
