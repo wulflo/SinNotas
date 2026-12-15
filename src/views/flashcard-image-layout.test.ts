@@ -199,8 +199,12 @@ describe("matriz de tarjetas: filtros y suspensión del explorador", () => {
   it("la suspensión por tarjeta se escribe en el bullet y se puede reactivar", () => {
     expect(managerSource).toContain("isSuspendedBlock(block.content)");
     expect(desktopSource).toContain("setExplorerCardsSuspended");
-    expect(desktopSource).toContain("markSuspendedBlock(node.content)");
-    expect(desktopSource).toContain("clearSuspendedBlock(node.content)");
+    const actionsSource = readFileSync(
+      fileURLToPath(new URL("./flashcard-explorer-actions.ts", import.meta.url)),
+      "utf8"
+    );
+    expect(actionsSource).toContain("markSuspendedBlock(node.content)");
+    expect(actionsSource).toContain("clearSuspendedBlock(node.content)");
   });
 });
 
