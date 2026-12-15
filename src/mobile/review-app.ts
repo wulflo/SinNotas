@@ -1,6 +1,7 @@
 import { MOBILE_ICONS } from "./mobile-icons";
 import { renderAboutSection } from "./settings-about";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
+import { TaskMenuController } from "./task-menu";
 import { allDeckStats, createDeckCard } from "./decks-view";
 import { renderFocusSection as renderFocusSectionView } from "./focus-section";
 import { renderPomodoroUi } from "./pomodoro-ui";
@@ -75,7 +76,6 @@ import {
   outdentBlock,
   removeBlocks,
 } from "../editor/tree-engine";
-import { splitBlockProperties } from "../editor/flashcard-markers";
 import {
   parseMobileNoteBlock,
   renderNoteBlockHtml,
@@ -287,8 +287,7 @@ class MobileReviewApp {
   private taskStatus: KanbanStatus = "todo";
   private taskPage = 0;
   private taskCleanInFlight = false;
-  private taskMenu: HTMLElement | null = null;
-  private taskMenuOutside: ((event: PointerEvent) => void) | null = null;
+  private readonly taskMenu = new TaskMenuController();
   private focusStatsYear = new Date().getFullYear();
 
   private pages: PageData[] = [];
@@ -3888,7 +3887,7 @@ class MobileReviewApp {
   }
 
   private renderTasksSection(panel: HTMLElement): void {
-    this.closeTaskMenu();
+    this.taskMenu.close();
     // Sacar el borrador antes de vaciar el panel: solo se muestra en
     // «Completadas» y va al pie, después del paginador.
     if (this.refs.sidebarCleanup.parentElement !== this.refs.sidebarScrim) {
@@ -3946,8 +3945,8 @@ class MobileReviewApp {
         createTaskCard({
           task,
           onOpen: (card, openedTask) => {
-            if (this.taskMenu?.dataset.taskId === openedTask.id) {
-              this.closeTaskMenu();
+            if (this.taskMenu.isOpenFor(openedTask.id)) {
+              this.taskMenu.close();
               return;
             }
             this.openTaskMenu(card, openedTask, () => this.refreshVisibleTasks());
@@ -3988,99 +3987,19 @@ class MobileReviewApp {
     }
   }
 
-  private closeTaskMenu(): void {
-    this.taskMenu?.remove();
-    this.taskMenu = null;
-    if (this.taskMenuOutside) {
-      document.removeEventListener("pointerdown", this.taskMenuOutside, true);
-      this.taskMenuOutside = null;
-    }
-  }
-
   private openTaskMenu(card: HTMLElement, task: KanbanTask, refresh: () => void): void {
-    this.closeTaskMenu();
-    const menu = document.createElement("div");
-    menu.className = "mobile-task-menu";
-    menu.dataset.taskId = task.id;
-    // El menú vive fuera del <button> de la tarjeta: si estuviera dentro, el
-    // clic en sus botones burbujeaba a la tarjeta y volvía a abrirlo.
-    menu.addEventListener("click", (event) => event.stopPropagation());
-    const statuses: KanbanStatus[] = ["todo", "doing", "done"];
-    statuses.forEach((status) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "mobile-task-menu-item";
-      button.innerHTML = MOBILE_ICONS.check;
-      button.append(taskStatusLabel(status));
-      if (status === task.status) button.classList.add("is-current");
-      button.addEventListener("click", () => {
-        void this.vault
-          .updateBlockContent(task.pageTitle, task.blockId, KanbanManager.formatBlockWithStatus(task.content, status))
-          .then(refresh);
-      });
-      menu.appendChild(button);
+    this.taskMenu.open(card, task, {
+      updateBlockContent: (pageTitle, blockId, content) =>
+        this.vault.updateBlockContent(pageTitle, blockId, content),
+      getPageByTitle: (title) => this.pages.find((page) => page.title === title),
+      savePage: (page) => this.vault.savePage(page, true),
+      refresh,
     });
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "mobile-task-menu-item";
-    edit.innerHTML = MOBILE_ICONS.editor;
-    edit.append("Editar texto");
-    edit.addEventListener("click", () => {
-      menu.replaceChildren();
-      const input = document.createElement("input");
-      input.type = "text";
-      input.value = task.text;
-      const save = document.createElement("button");
-      save.type = "button";
-      save.className = "mobile-task-menu-item";
-      save.textContent = "Guardar";
-      save.addEventListener("click", () => {
-        const text = input.value.trim();
-        if (!text) return;
-        // Conservar el prefijo de estado: sin él el bullet deja de ser tarea
-        // y desaparece de la vista al guardar.
-        const prefix = task.content.match(/^\s*(TODO|LATER|DOING|NOW|DONE)\s+/i)?.[1] ?? "TODO";
-        const { properties } = splitBlockProperties(task.content);
-        const next = `${prefix} ${text}${properties.length ? `\n${properties.join("\n")}` : ""}`;
-        void this.vault.updateBlockContent(task.pageTitle, task.blockId, next).then(refresh);
-      });
-      menu.append(input, save);
-    });
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "mobile-task-menu-item danger";
-    remove.innerHTML = MOBILE_ICONS.trash;
-    remove.append("Borrar tarea");
-    remove.addEventListener("click", () => {
-      const page = this.pages.find((candidate) => candidate.title === task.pageTitle);
-      if (!page) return;
-      const location = findNodeLocation(page.blocks, task.blockId);
-      if (!location) return;
-      location.parentList.splice(location.index, 1);
-      void this.vault.savePage(page, true).then(refresh);
-    });
-    menu.append(edit, remove);
-    this.attachTaskMenu(menu, card);
-  }
-
-  /** Coloca el menú junto a su ancla y lo cierra al tocar fuera. */
-  private attachTaskMenu(menu: HTMLElement, anchor: HTMLElement): void {
-    this.closeTaskMenu();
-    menu.addEventListener("click", (event) => event.stopPropagation());
-    anchor.after(menu);
-    this.taskMenu = menu;
-    this.taskMenuOutside = (event) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (menu.contains(target) || anchor.contains(target)) return;
-      this.closeTaskMenu();
-    };
-    document.addEventListener("pointerdown", this.taskMenuOutside, true);
   }
 
   /** Formulario de nueva tarea con fecha, en el estado de la columna actual. */
   private openNewTaskForm(anchor: HTMLElement, refresh: () => void): void {
-    this.closeTaskMenu();
+    this.taskMenu.close();
     const menu = document.createElement("div");
     menu.className = "mobile-task-menu mobile-task-add-menu";
     const today = localDateKey(new Date());
@@ -4209,7 +4128,7 @@ class MobileReviewApp {
       const journal = this.vault.createJournal(value);
       void this.vault.appendBlockToPage(journal.title, content).then((saved) => {
         if (saved) {
-          this.closeTaskMenu();
+          this.taskMenu.close();
           refresh();
         } else {
           this.showToast(translate("No se pudo guardar la tarea."));
@@ -4219,7 +4138,7 @@ class MobileReviewApp {
     menu.append(title, dateField, save);
     // El ancla es el botón «+»; el menú se coloca tras la cabecera de la
     // columna, no dentro de ella (que es un flex row).
-    this.attachTaskMenu(menu, anchor.parentElement ?? anchor);
+    this.taskMenu.mount(menu, anchor.parentElement ?? anchor);
     title.focus();
   }
 
