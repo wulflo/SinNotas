@@ -11,6 +11,7 @@ const css = read("../src/style.css");
 const html = read("../index.html");
 const source = read("../src/desktop.ts");
 const referenceBlocksSource = read("../src/views/reference-blocks.ts");
+const referencePaneSource = read("../src/views/reference-pane.ts");
 
 describe("panel de referencias", () => {
   it("un solo botón de referencias, con flecha", () => {
@@ -31,8 +32,8 @@ describe("panel de referencias", () => {
     expect(css).toMatch(/\.reference-pane\s*\{[^}]*border-left:\s*0/m);
     expect(css).toMatch(/\.reference-pane\s*\{[^}]*flex:\s*0 0 var\(--reference-pane-width/m);
     expect(source).toContain('"sinnotas-reference-pane-width"');
-    expect(source).toMatch(/referencePaneResizer\.hidden = false/);
-    expect(source).toMatch(/referencePaneResizer\.hidden = true/);
+    expect(referencePaneSource).toMatch(/resizer\.hidden = false/);
+    expect(referencePaneSource).toMatch(/resizer\.hidden = true/);
     expect(source).toContain('document.addEventListener("selectstart", blockNativeSelection, true)');
     expect(source).toContain('document.removeEventListener("selectstart", blockNativeSelection, true)');
     expect(source).toMatch(
@@ -66,9 +67,9 @@ describe("panel de referencias", () => {
     expect(css).toMatch(
       /\.reference-pane-graph\.is-collapsed canvas\s*\{\s*display:\s*none/m
     );
-    expect(source).toContain('referenceGraphSection.classList.toggle("is-collapsed")');
-    expect(source).toMatch(
-      /btnToggleReferenceGraph\.setAttribute\("aria-expanded", String\(!collapsed\)\)/
+    expect(referencePaneSource).toContain('graphSection.classList.toggle("is-collapsed")');
+    expect(referencePaneSource).toMatch(
+      /graphToggle\.setAttribute\("aria-expanded", String\(!collapsed\)\)/
     );
   });
 
