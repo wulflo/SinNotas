@@ -8,6 +8,12 @@ import {
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
 import { TaskMenuController } from "./task-menu";
+import {
+  clearReviewLog as clearReviewLogView,
+  detectProgressCorruption as detectProgressCorruptionView,
+  repairProgressCorruption as repairProgressCorruptionView,
+  type MobileMaintenanceHost,
+} from "./maintenance";
 import { allDeckStats, createDeckCard } from "./decks-view";
 import { renderFocusSection as renderFocusSectionView } from "./focus-section";
 import { renderPomodoroUi } from "./pomodoro-ui";
@@ -98,11 +104,6 @@ import {
   type ReviewProgressEvent,
 } from "../store/review-progress";
 import { purgeLegacyReviewLogsOnce } from "../store/legacy-review-purge";
-import {
-  detectProgressProblems,
-  progressMaintenanceBackend,
-  repairProgressProblems,
-} from "../store/progress-maintenance";
 import {
   addFlashcardDeck,
   deleteFlashcardDeck,
@@ -2454,70 +2455,41 @@ class MobileReviewApp {
   /* ==================== ENFOQUE Y REPASOS: ESTADÍSTICAS ==================== */
 
   /** F6.2: borrar historial de repasos (stats + ring); refresca Enfoque y repasos. */
+  private maintenanceHost(): MobileMaintenanceHost {
+    return {
+      confirm: (message) => this.confirmDestructive(message),
+      clearReviewHistory: async () => {
+        await this.reviewProgress.clearScope("all", new Date().getFullYear());
+      },
+      getActiveRootPath: () => this.vault.getActiveRootPath() ?? null,
+      reloadProgress: async () => {
+        await this.reviewProgress.load(true);
+        await this.pomodoroStore.load(true);
+      },
+      refreshFocusSection: async () => {
+        const panel = this.root.querySelector<HTMLElement>("[data-section-view-body]");
+        if (panel && this.currentSection === "focus") await this.renderFocusSection(panel);
+      },
+      showStatus: (message) => {
+        const status = this.root.querySelector<HTMLElement>(
+          "#mobile-progress-maintenance-status"
+        );
+        if (status) status.textContent = message;
+      },
+      showToast: (message) => this.showToast(message),
+    };
+  }
+
   private async clearReviewLog(): Promise<void> {
-    const confirmed = await this.confirmDestructive(
-      translate("Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro.")
-    );
-    if (!confirmed) return;
-    try {
-      // Mismo `clearScope` que Desktop; ámbito `all`, sin backup.
-      await this.reviewProgress.clearScope("all", new Date().getFullYear());
-      const panel = this.root.querySelector<HTMLElement>("[data-section-view-body]");
-      // Solo refrescar «Enfoque y repasos» si se está en esa sección.
-      if (panel && this.currentSection === "focus") await this.renderFocusSection(panel);
-      this.showToast(translate("Historial de repasos borrado."));
-    } catch (error) {
-      console.error("No se pudo borrar el historial de repasos:", error);
-      this.showToast(translate("No se pudo borrar el historial de repasos."));
-    }
+    await clearReviewLogView(this.maintenanceHost());
   }
 
-  /** Mantenimiento: solo detecta sintaxis rota en stats mensuales y ring. */
   private async detectProgressCorruption(): Promise<void> {
-    const status = this.root.querySelector<HTMLElement>("#mobile-progress-maintenance-status");
-    try {
-      const problems = await detectProgressProblems(
-        progressMaintenanceBackend(this.vault.getActiveRootPath() ?? null)
-      );
-      const corrupt = problems.filter((problem) => problem.status === "corrupt").length;
-      if (status) status.textContent = corrupt === 0
-        ? translate("Sin archivos corruptos.")
-        : `${translate("Archivos corruptos:")} ${corrupt}`;
-      this.showToast(corrupt === 0
-        ? translate("Sin archivos corruptos.")
-        : `${translate("Archivos corruptos:")} ${corrupt}`);
-    } catch (error) {
-      console.error("No se pudo detectar corrupción de progreso:", error);
-      this.showToast(translate("No se pudo completar la detección."));
-    }
+    await detectProgressCorruptionView(this.maintenanceHost());
   }
 
-  /** Mantenimiento: regenera sintaxis rota; no recupera contadores perdidos. */
   private async repairProgressCorruption(): Promise<void> {
-    const confirmed = await this.confirmDestructive(
-      translate("La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.")
-    );
-    if (!confirmed) return;
-    const status = this.root.querySelector<HTMLElement>("#mobile-progress-maintenance-status");
-    try {
-      const report = await repairProgressProblems(
-        progressMaintenanceBackend(this.vault.getActiveRootPath() ?? null)
-      );
-      if (report.errors.length > 0) console.error("Errores al regenerar progreso:", report.errors);
-      await this.reviewProgress.load(true);
-      await this.pomodoroStore.load(true);
-      if (status) status.textContent = report.repaired.length === 0
-        ? translate("Sin archivos corruptos.")
-        : `${translate("Archivos regenerados:")} ${report.repaired.length}`;
-      this.showToast(report.errors.length > 0
-        ? translate("No se pudo completar la regeneración.")
-        : report.repaired.length === 0
-          ? translate("Sin archivos corruptos.")
-          : `${translate("Archivos regenerados:")} ${report.repaired.length}`);
-    } catch (error) {
-      console.error("No se pudo regenerar el progreso:", error);
-      this.showToast(translate("No se pudo completar la regeneración."));
-    }
+    await repairProgressCorruptionView(this.maintenanceHost());
   }
 
   private async renderFocusSection(panel: HTMLElement): Promise<void> {
