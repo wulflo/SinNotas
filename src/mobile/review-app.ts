@@ -21,6 +21,7 @@ import {
 import { TaskMenuController } from "./task-menu";
 import { MobileRibbons } from "./ribbons";
 import { openNewTaskForm as openNewTaskFormView } from "./new-task-form";
+import { cleanCompletedTasks as cleanCompletedTasksView } from "./clean-tasks";
 import {
   clearReviewLog as clearReviewLogView,
   detectProgressCorruption as detectProgressCorruptionView,
@@ -66,7 +67,6 @@ import {
   type FlashcardMaintenanceAction,
 } from "../views/flashcard-maintenance";
 import { KanbanManager } from "../views/kanban-view";
-import { completedTasksToRemove, groupTasksByPage } from "../views/kanban-cleanup";
 import { readMobileModules } from "../app-mode";
 import {
   FocusCommitTracker,
@@ -96,7 +96,6 @@ import {
   indentBlock,
   insertBlockAfter,
   outdentBlock,
-  removeBlocks,
 } from "../editor/tree-engine";
 import {
   parseMobileNoteBlock,
@@ -3899,40 +3898,22 @@ class MobileReviewApp {
 
   private async cleanCompletedTasks(days: 7 | 30): Promise<void> {
     if (this.taskCleanInFlight) return;
-    const candidates = completedTasksToRemove(
-      new KanbanManager().scanTasks(this.pages, this.vault.getVersionView()).filter((task) => task.status === "done"),
-      days,
-      Date.now()
-    );
-    if (candidates.length === 0) {
-      this.showToast(translate("No hay tareas completadas hace más de ese tiempo"));
-      return;
-    }
-    const cleanConfirmed = await this.confirmAction({
-      title: translate("Borrar completadas"),
-      message: `¿Borrar ${candidates.length} tareas completadas hace más de ${days} días?`,
-      acceptLabel: translate("Eliminar"),
-      danger: true,
-    });
-    if (!cleanConfirmed) return;
-
     this.taskCleanInFlight = true;
     try {
-      for (const [pageId, tasks] of groupTasksByPage(candidates, this.pages.map((page) => page.id))) {
-        const page = this.pages.find((candidate) => candidate.id === pageId);
-        if (!page) continue;
-        const ids = tasks
-          .filter((task) => {
-            const location = findNodeLocation(page.blocks, task.blockId);
-            return Boolean(location && /^DONE\s/i.test(location.parentList[location.index].content));
-          })
-          .map((task) => task.blockId);
-        if (ids.length === 0) continue;
-        page.blocks = removeBlocks(page.blocks, new Set(ids));
-        await this.vault.savePage(page, true);
-      }
-      this.showToast(translate("Tareas completadas borradas"));
-      this.refreshVisibleTasks();
+      await cleanCompletedTasksView(days, {
+        getPages: () => this.pages,
+        getVersionView: () => this.vault.getVersionView(),
+        confirm: (message) =>
+          this.confirmAction({
+            title: translate("Borrar completadas"),
+            message,
+            acceptLabel: translate("Eliminar"),
+            danger: true,
+          }),
+        savePage: (page) => this.vault.savePage(page, true),
+        showToast: (message) => this.showToast(message),
+        refresh: () => this.refreshVisibleTasks(),
+      });
     } finally {
       this.taskCleanInFlight = false;
     }
