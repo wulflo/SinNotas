@@ -19,6 +19,7 @@ import {
   type AccentColor,
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
+import { MobileRibbons } from "./ribbons";
 import {
   clearReviewLog as clearReviewLogView,
   detectProgressCorruption as detectProgressCorruptionView,
@@ -2347,48 +2348,22 @@ class MobileReviewApp {
   private ribbonCardProgress = 0;
   private ribbonPomodoroProgress = 0;
 
-  private buildRibbons(): void {
-    const host = this.refs.ribbons.querySelector<HTMLElement>("[data-ribbon-row]");
-    if (!host) return;
+  private ribbonsController: MobileRibbons | null = null;
 
-    const rebuild = (): void => {
-      // Ancho real de la fila (la cápsula incluye el contador a la izquierda).
-      const width = host.clientWidth;
-      // Parejas grande+pequeña: ~24 px por par, redondeado a huecos de 11 px.
-      const slots = Math.max(4, Math.floor((width - 32) / 16));
-      host.replaceChildren();
-      let pomodoroIndex = 0;
-      let cardsIndex = 0;
-      for (let slot = 0; slot < slots; slot += 1) {
-        const isPomodoro = slot % 2 === 0;
-        const bead = document.createElement("span");
-        bead.className = `ribbon-bead ribbon-bead--${isPomodoro ? "pomodoro" : "cards"}`;
-        bead.dataset.kind = isPomodoro ? "pomodoro" : "cards";
-        bead.dataset.index = String(isPomodoro ? pomodoroIndex++ : cardsIndex++);
-        host.appendChild(bead);
-      }
-      this.updateRibbons();
-    };
-
-    rebuild();
-    // Primera pasada tras el layout (al construir, la fila aún mide 0).
-    requestAnimationFrame(rebuild);
-    if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(rebuild).observe(host);
-    }
+  /** La cinta necesita `refs`, que se asigna en el constructor: se crea al usar. */
+  private get ribbons(): MobileRibbons {
+    return (this.ribbonsController ??= new MobileRibbons(this.refs.ribbons, () => ({
+      cards: this.ribbonCardProgress,
+      pomodoro: this.ribbonPomodoroProgress,
+    })));
   }
 
-  /** Tiñe por índice cada tipo de esfera con su propio progreso. */
+  private buildRibbons(): void {
+    this.ribbons.build();
+  }
+
   private updateRibbons(): void {
-    const paint = (kind: "cards" | "pomodoro", progress: number): void => {
-      const beads = [...this.refs.ribbons.querySelectorAll<HTMLElement>(`[data-kind="${kind}"]`)];
-      const filled = Math.round(Math.max(0, Math.min(1, progress)) * beads.length);
-      beads.forEach((bead) => {
-        bead.classList.toggle("is-filled", Number(bead.dataset.index) < filled);
-      });
-    };
-    paint("cards", this.ribbonCardProgress);
-    paint("pomodoro", this.ribbonPomodoroProgress);
+    this.ribbons.update();
   }
 
   /* ==================== ACERCA DE ==================== */
