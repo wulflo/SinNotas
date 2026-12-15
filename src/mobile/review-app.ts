@@ -6,6 +6,7 @@ import {
   journalMonthLabel,
 } from "../views/journal-calendar";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
+import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
 import { TaskMenuController } from "./task-menu";
 import { allDeckStats, createDeckCard } from "./decks-view";
 import { renderFocusSection as renderFocusSectionView } from "./focus-section";
@@ -282,14 +283,14 @@ class MobileReviewApp {
   private dueScheduleChecked = false;
   // F8.3: preferencias (`sinnotas-pomodoro-*`) son settings; la fase/vida del
   // temporizador está en `pomodoroStore`.
-  private pomodoroFocusMinutes = Number(localStorage.getItem("sinnotas-pomodoro-focus")) || 25;
-  private pomodoroBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-break")) || 5;
-  private pomodoroLongBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-long-break")) || 15;
+  private pomodoroFocusMinutes = readPomodoroSettings(localStorage).focusMinutes;
+  private pomodoroBreakMinutes = readPomodoroSettings(localStorage).breakMinutes;
+  private pomodoroLongBreakMinutes = readPomodoroSettings(localStorage).longBreakMinutes;
   private pomodoroGlow = localStorage.getItem("sinnotas-pomodoro-glow") !== "false";
   private pomodoroSoundEnabled = localStorage.getItem("sinnotas-pomodoro-sound") !== "false";
   private pomodoroCountUp = localStorage.getItem("sinnotas-pomodoro-count-up") === "true";
   private pomodoroFocusSaveMode = readFocusSaveMode();
-  private pomodoroSessionsBeforeLongBreak = Number(localStorage.getItem("sinnotas-pomodoro-sessions")) || 4;
+  private pomodoroSessionsBeforeLongBreak = readPomodoroSettings(localStorage).sessionsBeforeLongBreak;
   private currentSection = "review";
   private taskStatus: KanbanStatus = "todo";
   private taskPage = 0;
@@ -3771,10 +3772,10 @@ class MobileReviewApp {
       input.value = String(current);
       input.addEventListener("change", () => {
         const value = Math.max(min, Math.min(max, Number(input.value) || min));
-        if (key === "focus") { this.pomodoroFocusMinutes = value; localStorage.setItem("sinnotas-pomodoro-focus", String(value)); }
-        else if (key === "break") { this.pomodoroBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-break", String(value)); }
-        else if (key === "long") { this.pomodoroLongBreakMinutes = value; localStorage.setItem("sinnotas-pomodoro-long-break", String(value)); }
-        else { this.pomodoroSessionsBeforeLongBreak = value; localStorage.setItem("sinnotas-pomodoro-sessions", String(value)); }
+        if (key === "focus") { this.pomodoroFocusMinutes = writePomodoroSetting(localStorage, "focus", value); }
+        else if (key === "break") { this.pomodoroBreakMinutes = writePomodoroSetting(localStorage, "break", value); }
+        else if (key === "long") { this.pomodoroLongBreakMinutes = writePomodoroSetting(localStorage, "longBreak", value); }
+        else { this.pomodoroSessionsBeforeLongBreak = writePomodoroSetting(localStorage, "sessions", value); }
         if (!this.pomodoroTimer.running) {
           void this.pomodoroPreparePhase(this.pomodoroState().phase);
         }

@@ -154,6 +154,7 @@ import {
   initializeContextSubmenus,
 } from "./ui/context-submenu";
 import { validatePageTitle } from "./store/page-title";
+import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
   defaultFlashcardProgressStats,
   normalizeFlashcardProgressStats,
@@ -1772,14 +1773,11 @@ function initThemeAndTypography() {
   // guardado para que vuelva a su intensidad por defecto (1).
   localStorage.removeItem("sinnotas-glow-intensity");
 
-  const savedFocusMinutes = Number(localStorage.getItem("sinnotas-pomodoro-focus")) || 25;
-  const savedBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-break")) || 5;
-  const savedLongBreakMinutes = Number(localStorage.getItem("sinnotas-pomodoro-long-break")) || 15;
-  const savedSessionsBeforeLongBreak = Number(localStorage.getItem("sinnotas-pomodoro-sessions")) || 4;
-  pomodoroFocusMinutes = Math.max(1, Math.min(120, savedFocusMinutes));
-  pomodoroBreakMinutes = Math.max(1, Math.min(60, savedBreakMinutes));
-  pomodoroLongBreakMinutes = Math.max(1, Math.min(120, savedLongBreakMinutes));
-  pomodoroSessionsBeforeLongBreak = Math.max(1, Math.min(12, savedSessionsBeforeLongBreak));
+  const savedPomodoro = readPomodoroSettings(localStorage);
+  pomodoroFocusMinutes = savedPomodoro.focusMinutes;
+  pomodoroBreakMinutes = savedPomodoro.breakMinutes;
+  pomodoroLongBreakMinutes = savedPomodoro.longBreakMinutes;
+  pomodoroSessionsBeforeLongBreak = savedPomodoro.sessionsBeforeLongBreak;
   pomodoroHeadbarVisible = localStorage.getItem("sinnotas-pomodoro-headbar") !== "false";
   pomodoroSoundEnabled = localStorage.getItem("sinnotas-pomodoro-sound") !== "false";
   pomodoroCountUp = localStorage.getItem("sinnotas-pomodoro-count-up") === "true";
@@ -4290,34 +4288,34 @@ if (gamepadEnabledCheckbox.checked) startGamepadPolling();
 updateGamepadStatus();
 
 pomodoroFocusDurationInput.addEventListener("change", () => {
-  const value = Math.max(1, Math.min(120, Number(pomodoroFocusDurationInput.value) || 25));
+  const value = writePomodoroSetting(localStorage, "focus", pomodoroFocusDurationInput.value);
   pomodoroFocusMinutes = value;
   pomodoroFocusDurationInput.value = String(value);
-  localStorage.setItem("sinnotas-pomodoro-focus", String(value));
   void syncIdlePomodoroDuration();
 });
 
 pomodoroBreakDurationInput.addEventListener("change", () => {
-  const value = Math.max(1, Math.min(60, Number(pomodoroBreakDurationInput.value) || 5));
+  const value = writePomodoroSetting(localStorage, "break", pomodoroBreakDurationInput.value);
   pomodoroBreakMinutes = value;
   pomodoroBreakDurationInput.value = String(value);
-  localStorage.setItem("sinnotas-pomodoro-break", String(value));
   void syncIdlePomodoroDuration();
 });
 
 pomodoroLongBreakDurationInput.addEventListener("change", () => {
-  const value = Math.max(1, Math.min(120, Number(pomodoroLongBreakDurationInput.value) || 15));
+  const value = writePomodoroSetting(localStorage, "longBreak", pomodoroLongBreakDurationInput.value);
   pomodoroLongBreakMinutes = value;
   pomodoroLongBreakDurationInput.value = String(value);
-  localStorage.setItem("sinnotas-pomodoro-long-break", String(value));
   void syncIdlePomodoroDuration();
 });
 
 pomodoroSessionsBeforeLongBreakInput.addEventListener("change", () => {
-  const value = Math.max(1, Math.min(12, Number(pomodoroSessionsBeforeLongBreakInput.value) || 4));
+  const value = writePomodoroSetting(
+    localStorage,
+    "sessions",
+    pomodoroSessionsBeforeLongBreakInput.value
+  );
   pomodoroSessionsBeforeLongBreak = value;
   pomodoroSessionsBeforeLongBreakInput.value = String(value);
-  localStorage.setItem("sinnotas-pomodoro-sessions", String(value));
 });
 
 pomodoroShowHeadbarInput.addEventListener("change", () => {
