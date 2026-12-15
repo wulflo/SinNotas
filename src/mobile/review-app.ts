@@ -1,4 +1,5 @@
 import { MOBILE_ICONS } from "./mobile-icons";
+import { settingsEditorTemplate } from "./settings-editor";
 import { renderAboutSection } from "./settings-about";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
@@ -164,8 +165,6 @@ import { normalizeDeckTitle } from "../deck-title";
 import { hideAppSplash } from "../splash";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
 import {
-  INTERFACE_LANGUAGE_OPTIONS,
-  LANGUAGE_AUTO_LABEL,
   currentLanguage,
   currentLanguagePreference,
   initializeLocalization,
@@ -177,7 +176,6 @@ import {
   applyFontSizes,
   applyStoredFontFamily,
   clampFontSize,
-  fontSizeDefinition,
   readFontSize,
   readFontSizes,
   writeFontSize,
@@ -594,103 +592,7 @@ class MobileReviewApp {
         </section>
       </div>
 
-      <div class="mobile-editor-scrim" data-settings-sheet hidden>
-        <section class="mobile-editor mobile-settings-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-settings-title">
-          <header class="mobile-editor-header">
-            <h2 id="mobile-settings-title">Ajustes</h2>
-            <button class="mobile-icon-button" type="button" data-action="close-settings" aria-label="Cerrar ajustes" title="Cerrar ajustes">${MOBILE_ICONS.close}</button>
-          </header>
-
-          <div class="mobile-appearance-pair">
-            <div class="mobile-appearance-block">
-              <h3 class="mobile-appearance-title">Tema</h3>
-              <div class="mobile-carousel" role="group" aria-label="Tema">
-                <button class="mobile-carousel-arrow" type="button" data-action="theme-prev" aria-label="Tema anterior">${MOBILE_ICONS.arrowLeft}</button>
-                <div class="mobile-theme-options" data-theme-options role="group" aria-label="Tema">
-                  <button class="mobile-theme-option" type="button" data-action="set-theme" data-theme-option="light" aria-pressed="false">
-                    <span aria-hidden="true">${MOBILE_ICONS.sun}</span>
-                    <small>Claro</small>
-                  </button>
-                  <button class="mobile-theme-option" type="button" data-action="set-theme" data-theme-option="dark" aria-pressed="false">
-                    <span aria-hidden="true">${MOBILE_ICONS.moon}</span>
-                    <small>Oscuro</small>
-                  </button>
-                </div>
-                <button class="mobile-carousel-arrow" type="button" data-action="theme-next" aria-label="Tema siguiente">${MOBILE_ICONS.arrowRight}</button>
-              </div>
-              <p class="mobile-editor-hint mobile-theme-hint">Elige el tema de la app. Se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
-            </div>
-
-            <div class="mobile-appearance-block">
-              <h3 class="mobile-appearance-title">Color de acento</h3>
-              <div class="mobile-carousel" role="group" aria-label="Colores de acento">
-                <button class="mobile-carousel-arrow" type="button" data-action="accent-prev" aria-label="Color anterior">${MOBILE_ICONS.arrowLeft}</button>
-                <div class="mobile-accent-grid" data-accent-grid role="group" aria-label="Colores de acento">
-                  ${ACCENT_COLORS.map(({ id, label }) => `
-                    <button class="mobile-accent-option" type="button" data-action="set-accent" data-accent-option="${id}" aria-label="${label}" title="${label}" aria-pressed="false">
-                      <span class="mobile-accent-swatch" data-accent-swatch="${id}" aria-hidden="true"></span>
-                      <small>${label}</small>
-                    </button>
-                  `).join("")}
-                </div>
-                <button class="mobile-carousel-arrow" type="button" data-action="accent-next" aria-label="Color siguiente">${MOBILE_ICONS.arrowRight}</button>
-              </div>
-              <p class="mobile-editor-hint">El color se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
-            </div>
-          </div>
-
-          <h3 class="mobile-appearance-title">Tamaño de texto global</h3>
-          <label class="mobile-font-size-control" for="mobile-font-size">
-            <input id="mobile-font-size" type="range" min="${fontSizeDefinition("ui").min}" max="${fontSizeDefinition("ui").max}" step="${fontSizeDefinition("ui").step}" value="${readFontSize("ui")}" data-mobile-font-size />
-            <output data-mobile-font-size-value for="mobile-font-size">${readFontSize("ui")} px</output>
-          </label>
-          <p class="mobile-editor-hint">Todos los textos de la app se adaptan a este tamaño.</p>
-
-          <h3 class="mobile-appearance-title">Idioma</h3>
-          <div class="mobile-lang-options">
-            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="auto">${LANGUAGE_AUTO_LABEL}</button>
-            ${INTERFACE_LANGUAGE_OPTIONS.map((option) => '<button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="' + option.id + '">' + option.label + '</button>').join("")}
-          </div>
-          <p class="mobile-editor-hint">El idioma se guarda en este dispositivo.</p>
-
-          <div data-update-block>
-            <h3 class="mobile-appearance-title">Actualizaciones</h3>
-            <div class="mobile-update-card" data-update-section>
-              <div class="mobile-update-row">
-                <span>Versión instalada</span>
-                <strong data-update-current-version>—</strong>
-              </div>
-              <div class="mobile-update-row" data-update-available hidden>
-                <span>Nueva versión</span>
-                <strong data-update-new-version>—</strong>
-              </div>
-              <div class="mobile-settings-actions">
-                <button class="mobile-secondary" type="button" data-action="check-updates">Buscar actualizaciones</button>
-                <button class="mobile-primary" type="button" data-action="install-update" data-update-install hidden>Descargar APK</button>
-              </div>
-              <progress class="mobile-update-progress" data-update-progress max="1" value="0" hidden></progress>
-              <span class="mobile-update-progress-label" data-update-progress-label hidden></span>
-              <p class="mobile-editor-hint mobile-update-status" data-update-status role="status" aria-live="polite"></p>
-              <details class="mobile-update-notes" data-update-notes hidden>
-                <summary>Notas de la versión</summary>
-                <pre data-update-notes-content></pre>
-              </details>
-            </div>
-            <p class="mobile-editor-hint">Sin Notas solo consulta GitHub cuando pulsás el botón. El APK se guarda en Descargas/SinNotas; abrilo desde un gestor de archivos para instalarlo.</p>
-          </div>
-
-          <h3 class="mobile-appearance-title">Bóveda y mantenimiento</h3>
-          <div class="mobile-settings-actions">
-            <button class="mobile-secondary" type="button" data-action="vault">Cambiar bóveda</button>
-            <button class="mobile-secondary" type="button" data-action="refresh">Actualizar tarjetas</button>
-            <button class="mobile-secondary" type="button" data-action="detect-progress" data-i18n="Detectar archivos de progreso corruptos">Detectar archivos de progreso corruptos</button>
-            <button class="mobile-secondary" type="button" data-action="repair-progress" data-i18n="Regenerar archivos de progreso">Regenerar archivos de progreso</button>
-            <button class="mobile-secondary" type="button" data-action="reload-app">Recargar aplicación</button>
-            <button class="mobile-secondary" type="button" data-action="clear-review-log" data-i18n="Borrar historial de repasos">Borrar historial de repasos</button>
-          </div>
-          <p class="mobile-editor-hint" id="mobile-progress-maintenance-status" role="status" aria-live="polite"></p>
-        </section>
-      </div>
+      ${settingsEditorTemplate()}
 
       <div class="mobile-editor-scrim" data-notes-sheet hidden>
         <section class="mobile-editor mobile-notes-editor" role="dialog" aria-modal="true" aria-labelledby="mobile-notes-title">
