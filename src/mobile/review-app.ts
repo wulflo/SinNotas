@@ -1,6 +1,6 @@
 import { MOBILE_ICONS } from "./mobile-icons";
 import { settingsEditorTemplate } from "./settings-editor";
-import { MobileAppearance, type MobileTheme } from "./appearance";
+import { MobileAppearance, drawerTone, systemTheme, type MobileTheme } from "./appearance";
 import { renderAboutSection } from "./settings-about";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
@@ -52,7 +52,6 @@ import {
   cloneOcclusionRegion,
   clonePages,
   errorMessage,
-  hexToHsl,
   sameStringArray,
 } from "./review-helpers";
 import { join } from "@tauri-apps/api/path";
@@ -2871,16 +2870,15 @@ class MobileReviewApp {
   }
 
   private systemTheme(): MobileTheme {
-    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    return systemTheme();
   }
 
   /** Calcula el tono de cada entrada de Inicio según el tema/acento vigente. */
   private refreshDrawerTones(): void {
     const accent = getComputedStyle(document.documentElement)
       .getPropertyValue("--mobile-accent").trim();
-    const [hue, saturation, lightness] = hexToHsl(accent);
     this.root.querySelectorAll<HTMLElement>(".mobile-sidebar-sections > button").forEach((button, index) => {
-      button.style.setProperty("--sidebar-tone", `hsl(${(hue + index * 5) % 360} ${saturation}% ${lightness}%)`);
+      button.style.setProperty("--sidebar-tone", drawerTone(accent, index));
     });
   }
 

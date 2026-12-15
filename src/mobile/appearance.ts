@@ -10,6 +10,7 @@ import {
   writeThemePreference,
   type AccentColor,
 } from "../store/appearance-preference";
+import { hexToHsl } from "./review-helpers";
 import {
   applyFontSizes,
   applyStoredFontFamily,
@@ -136,4 +137,16 @@ export class MobileAppearance {
     writeFontSize("flashcardText", next);
     this.applyStoredFontSizes();
   }
+}
+
+/** Tema del sistema según la preferencia de color del SO. */
+export function systemTheme(matchesLight?: boolean): MobileTheme {
+  const light = matchesLight ?? Boolean(window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+  return light ? "light" : "dark";
+}
+
+/** Tono del botón `index` de la sidebar: rota el matiz 5° por posición. */
+export function drawerTone(accentHex: string, index: number): string {
+  const [hue, saturation, lightness] = hexToHsl(accentHex);
+  return `hsl(${(hue + index * 5) % 360} ${saturation}% ${lightness}%)`;
 }
