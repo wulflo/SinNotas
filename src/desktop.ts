@@ -118,7 +118,7 @@ import {
   normalizeLeechAction,
 } from "./editor/leech";
 import { collectOutgoingLinks } from "./store/wikilinks";
-import { connectedPageTitles, referenceGraphPages } from "./views/graph-neighborhood";
+import { connectedPageTitles } from "./views/graph-neighborhood";
 import { renderBacklinkSnippetHtml, wireBacklinkWikilinks } from "./views/backlink-render";
 import {
   appendToFlashcardFilterGroup,
@@ -142,6 +142,7 @@ import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from 
 import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot-state";
 import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
+import { ReferencePaneController } from "./views/reference-pane";
 import {
   MENU_CLOSE_MS,
   OVERLAY_CLOSE_MS,
@@ -5870,7 +5871,7 @@ function applyPdfEditorSplit(active: boolean): void {
     // El panel de notas de referencia y el PDF comparten el mismo costado y
     // no deben intentar ocupar el ancho del editor a la vez.
     if (document.body.classList.contains("editor-split-active")) {
-      closeReferencePane();
+      referencePaneController.close();
     }
     document.body.classList.add("pdf-editor-split-active");
     viewEditor.classList.add("active-view");
@@ -11270,7 +11271,7 @@ function renderEditor() {
   }
   renderBlocksTree();
   scheduleRenderBacklinks();
-  refreshReferenceGraphForCurrentPage();
+  referencePaneController.refreshGraphForCurrentPage();
   noteScrollNav?.refresh();
   // Si la barra de búsqueda interna está abierta, sus coincidencias dependen
   // del contenido de la nota: recalcularlas al abrir otra página (T20).
@@ -18030,135 +18031,35 @@ function renderReferencePane(title?: string): void {
   renderReferenceSlots();
 }
 
-function openReferencePane(title?: string): void {
-  if (!splitViewEnabled() || !referencePane) return;
-  // El PDF lateral ya ocupa el costado del editor.
-  if (document.body.classList.contains("pdf-editor-split-active")) return;
-  document.body.classList.add("editor-split-active");
-  referencePane.hidden = false;
-  if (referencePaneResizer) referencePaneResizer.hidden = false;
-  btnSplitView?.classList.add("active");
-  btnSplitView?.setAttribute("aria-pressed", "true");
-  localStorage.setItem(SPLIT_OPEN_KEY, "true");
-  renderReferencePane(title);
-  // En modo apilado (ventana estrecha) el panel va arriba del editor: si el
-  // usuario estaba desplazado en la nota, hay que traerlo a la vista.
-  if (window.matchMedia(`(max-width: ${REFERENCE_STACK_BREAKPOINT}px)`).matches) {
-    requestAnimationFrame(() => referencePane.scrollIntoView({ block: "nearest" }));
-  }
-  noteScrollNav?.refresh();
-}
-
-function closeReferencePane(): void {
-  if (!referencePane) return;
-  document.body.classList.remove("editor-split-active");
-  referencePane.hidden = true;
-  if (referencePaneResizer) referencePaneResizer.hidden = true;
-  btnSplitView?.classList.remove("active");
-  btnSplitView?.setAttribute("aria-pressed", "false");
-  localStorage.setItem(SPLIT_OPEN_KEY, "false");
-  hideReferenceGraph();
-  noteScrollNav?.refresh();
-}
-
-let referenceGraphView: GraphView | null = null;
-let referenceGraphRun = 0;
-/** Última nota pintada en el grafo de la sidebar (evita renders redundantes). */
-let referenceGraphOrigin: string | null = null;
-
-/** Dibuja en la sidebar derecha la vecindad de 1 salto de la nota abierta. */
-async function renderReferenceGraph(): Promise<void> {
-  if (!referenceGraphSection || referenceGraphSection.hidden) return;
-  if (referenceGraphSection.classList.contains("is-collapsed")) return;
-  if (!referenceGraphView) {
-    referenceGraphView = new GraphView("reference-graph-canvas", (title) => {
-      loadPage(title);
-    });
-  }
-  const run = ++referenceGraphRun;
-  const edges = await buildGraphEdges();
-  if (run !== referenceGraphRun || !referenceGraphView) return;
-  const origin = currentPage?.title ?? null;
-  referenceGraphView.updateData(
-    referenceGraphPages(vault.getPages(), origin, edges ?? undefined),
-    edges ?? undefined
-  );
-  referenceGraphView.resetView();
-  if (origin) {
-    referenceGraphView.selectNode(origin);
-    referenceGraphView.centerOn(origin);
-  }
-  referenceGraphView.resize();
-  referenceGraphOrigin = origin;
-}
-
-/**
- * Al cambiar de nota en el editor, el grafo de la sidebar debe seguir a la
- * nota abierta. Se llama desde renderEditor(), punto común de loadPage,
- * openPage, historial y restauración; con el panel cerrado no hace nada.
- */
-function refreshReferenceGraphForCurrentPage(): void {
-  if (!referenceGraphSection || referenceGraphSection.hidden) return;
-  if (referenceGraphSection.classList.contains("is-collapsed")) return;
-  if ((currentPage?.title ?? null) === referenceGraphOrigin) return;
-  void renderReferenceGraph();
-}
-
-/** Abre las referencias con el grafo en la parte superior. */
-function showReferenceGraph(): void {
-  if (!referenceGraphSection || !splitViewEnabled()) return;
-  openReferencePane();
-  referenceGraphSection.hidden = false;
-  void renderReferenceGraph();
-  noteScrollNav?.refresh();
-}
-
-function hideReferenceGraph(): void {
-  if (referenceGraphSection) referenceGraphSection.hidden = true;
-  referenceGraphRun += 1;
-}
-
-btnToggleReferenceGraph?.addEventListener("click", () => {
-  if (!referenceGraphSection) return;
-  const collapsed = referenceGraphSection.classList.toggle("is-collapsed");
-  const label = translate(collapsed ? "Mostrar grafo" : "Ocultar grafo");
-  btnToggleReferenceGraph.title = label;
-  btnToggleReferenceGraph.setAttribute("aria-label", label);
-  btnToggleReferenceGraph.setAttribute("aria-expanded", String(!collapsed));
-  if (!collapsed) void renderReferenceGraph();
-  noteScrollNav?.refresh();
+const referencePaneController = new ReferencePaneController({
+  pane: referencePane as HTMLElement,
+  graphSection: referenceGraphSection as HTMLElement,
+  splitButton: btnSplitView,
+  graphToggle: btnToggleReferenceGraph,
+  closeButton: btnCloseReferencePane,
+  addButton: btnAddReferencePane,
+  resizer: referencePaneResizer,
+  storageKey: SPLIT_OPEN_KEY,
+  stackBreakpoint: REFERENCE_STACK_BREAKPOINT,
+  maxSlots: MAX_REFERENCE_NOTES,
+  host: {
+    translate,
+    splitViewEnabled,
+    getPages: () => vault.getPages(),
+    getCurrentPageTitle: () => currentPage?.title ?? null,
+    loadPage: (title) => loadPage(title),
+    buildGraphEdges: () => buildGraphEdges(),
+    renderSlots: (title) => renderReferencePane(title),
+    getTitles: () => referenceNoteTitles,
+    addSlot: () => {
+      if (referenceNoteTitles.length >= MAX_REFERENCE_NOTES) return false;
+      referenceNoteTitles.push("");
+      renderReferenceSlots();
+      return true;
+    },
+    refreshScrollNav: () => noteScrollNav?.refresh(),
+  },
 });
-
-/** Restaura el panel tras recargar; solo si el flag sigue activo. */
-function restoreEditorSplitView(): void {
-  if (!btnSplitView) return;
-  // En el editor completo de Android el botón está oculto por CSS; tampoco
-  // debe reaparecer el panel de referencias guardado de otra sesión.
-  if (document.body.classList.contains("mobile-full-editor")) return;
-  if (!splitViewEnabled()) {
-    btnSplitView.hidden = true;
-    return;
-  }
-  if (localStorage.getItem(SPLIT_OPEN_KEY) !== "true") return;
-  requestAnimationFrame(() => showReferenceGraph());
-}
-
-btnSplitView?.addEventListener("click", () => {
-  if (!referencePane) return;
-  // Una sola acción «Ver referencias»: abre la sidebar derecha con el grafo
-  // de la nota actual arriba y las notas vinculadas debajo.
-  if (referencePane.hidden) showReferenceGraph();
-  else closeReferencePane();
-});
-btnCloseReferencePane?.addEventListener("click", closeReferencePane);
-btnAddReferencePane?.addEventListener("click", () => {
-  if (referenceNoteTitles.length >= MAX_REFERENCE_NOTES) return;
-  referenceNoteTitles.push("");
-  renderReferenceSlots();
-});
-
-if (!splitViewEnabled() && btnSplitView) btnSplitView.hidden = true;
-btnSplitView?.setAttribute("aria-pressed", String(!referencePane?.hidden));
 
 
 
@@ -18830,7 +18731,7 @@ async function initializeDesktopApp(): Promise<void> {
     renderEditor();
   }
   recordNavigationHistory();
-  restoreEditorSplitView();
+  referencePaneController.restore();
   updatePdfEditorSplitButton();
 
   scheduleAfterFirstPaint(() => {
