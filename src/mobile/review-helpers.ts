@@ -57,27 +57,6 @@ export function cloneOcclusionRegion(region: ImageOcclusionRegion): ImageOcclusi
   };
 }
 
-/** Acentos disponibles en Mobile (el id se guarda en `sinnotas-accent`). */
-export const ACCENT_COLORS = [
-  { id: "blue", label: "Azul" },
-  { id: "green", label: "Verde" },
-  { id: "violet", label: "Violeta" },
-  { id: "amber", label: "Ámbar" },
-  { id: "rose", label: "Rosa" },
-  { id: "cyan", label: "Cian" },
-  { id: "teal", label: "Turquesa" },
-  { id: "indigo", label: "Índigo" },
-  { id: "orange", label: "Naranja" },
-  { id: "fuchsia", label: "Fucsia" },
-  { id: "gray", label: "Gris" },
-] as const;
-export type AccentColor = (typeof ACCENT_COLORS)[number]["id"];
-export const DEFAULT_ACCENT = "teal" as const;
-
-export function isAccentColor(value: string | null | undefined): value is AccentColor {
-  return ACCENT_COLORS.some((accent) => accent.id === value);
-}
-
 /** Orden y clases de los cuatro botones de calificación. */
 export const RATING_BUTTONS: Array<{ rating: FSRSRating; label: string; className: string }> = [
   { rating: 1, label: "Otra vez", className: "again" },

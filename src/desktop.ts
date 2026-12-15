@@ -156,6 +156,14 @@ import {
 import { validatePageTitle } from "./store/page-title";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
+  isAccentColor,
+  readAccentPreference,
+  readThemePreference,
+  writeAccentPreference,
+  writeThemePreference,
+  type AccentColor,
+} from "./store/appearance-preference";
+import {
   defaultFlashcardProgressStats,
   normalizeFlashcardProgressStats,
 } from "./store/flashcard-progress";
@@ -841,20 +849,6 @@ function deleteSelectedOcclusionRegions(): void {
 }
 const resolvedImagePaths = new Map<string, string>();
 const resolvedImageFallbackUrls = new Map<string, string>();
-const accentColors = [
-  "blue",
-  "green",
-  "violet",
-  "amber",
-  "rose",
-  "cyan",
-  "teal",
-  "indigo",
-  "orange",
-  "fuchsia",
-  "gray",
-] as const;
-type AccentColor = (typeof accentColors)[number];
 let selectedImageOcclusionIndex: number | null = null;
 /** Selección múltiple para agrupar regiones con el mismo `cId`. */
 let selectedImageOcclusionIndices = new Set<number>();
@@ -1738,15 +1732,15 @@ function setupPomodoroSelect(
 function initThemeAndTypography() {
   // Una instalación nueva arranca en claro; las preferencias ya guardadas
   // por el usuario se respetan.
-  const savedTheme = localStorage.getItem("sinnotas-theme") || "light";
+  const savedTheme = readThemePreference(localStorage) ?? "light";
   setTheme(savedTheme === "light");
 
   // Preferencia obsoleta retirada: se limpia el valor heredado.
   localStorage.removeItem("sinnotas-visual");
   document.documentElement.removeAttribute("data-visual");
 
-  const savedAccent = localStorage.getItem("sinnotas-accent");
-  setAccent(accentColors.includes(savedAccent as AccentColor) ? savedAccent as AccentColor : "blue");
+  const savedAccent = readAccentPreference(localStorage);
+  setAccent(savedAccent ?? "blue");
 
   const savedFont = (localStorage.getItem("sinnotas-font") as TypographyType) || "sans";
   if (savedFont === "system") {
@@ -1958,10 +1952,10 @@ function syncNativeScrollbarTheme(): void {
 function setTheme(isLight: boolean) {
   if (isLight) {
     document.documentElement.setAttribute("data-theme", "light");
-    localStorage.setItem("sinnotas-theme", "light");
+    writeThemePreference(localStorage, "light");
   } else {
     document.documentElement.removeAttribute("data-theme");
-    localStorage.setItem("sinnotas-theme", "dark");
+    writeThemePreference(localStorage, "dark");
   }
   // El switch es solo iconos (sol/luna): no escribir textContent desde JS,
   // borraría los SVG. El estado lo expone `aria-checked`.
@@ -1971,7 +1965,7 @@ function setTheme(isLight: boolean) {
 
 function setAccent(accent: AccentColor): void {
   document.documentElement.setAttribute("data-accent", accent);
-  localStorage.setItem("sinnotas-accent", accent);
+  writeAccentPreference(localStorage, accent);
   settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-accent-option]").forEach((button) => {
     const selected = button.dataset.accentOption === accent;
     button.setAttribute("aria-pressed", String(selected));
@@ -5111,7 +5105,7 @@ btnThemeSwitch.addEventListener("click", () => {
 settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-accent-option]").forEach((button) => {
   button.addEventListener("click", () => {
     const accent = button.dataset.accentOption;
-    if (accent && accentColors.includes(accent as AccentColor)) setAccent(accent as AccentColor);
+    if (isAccentColor(accent)) setAccent(accent);
   });
 });
 

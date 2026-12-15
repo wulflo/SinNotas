@@ -7,6 +7,16 @@ import {
 } from "../views/journal-calendar";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
+import {
+  ACCENT_COLORS,
+  DEFAULT_ACCENT,
+  isAccentColor,
+  readAccentPreference,
+  readThemePreference,
+  writeAccentPreference,
+  writeThemePreference,
+  type AccentColor,
+} from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
 import {
   clearReviewLog as clearReviewLogView,
@@ -25,19 +35,15 @@ import {
 } from "./pomodoro-transitions";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
-  ACCENT_COLORS,
   isAndroidRuntime,
   requireElement,
-  DEFAULT_ACCENT,
   RATING_BUTTONS,
   cloneOcclusionRegion,
   clonePages,
   errorMessage,
   formatTaskDateKey,
   hexToHsl,
-  isAccentColor,
   sameStringArray,
-  type AccentColor,
 } from "./review-helpers";
 import { join } from "@tauri-apps/api/path";
 import "katex/dist/katex.min.css";
@@ -244,8 +250,6 @@ interface OcclusionEditingContext {
   blockId: string;
 }
 
-const ACCENT_STORAGE_KEY = "sinnotas-accent";
-const THEME_STORAGE_KEY = "sinnotas-theme";
 const FLASHCARD_PAGES_STORAGE_KEY = "sinnotas-flashcard-pages";
 const LEARNING_MODE_STORAGE_KEY = "sinnotas-learning-mode";
 type MobileTheme = "light" | "dark";
@@ -3269,7 +3273,7 @@ class MobileReviewApp {
 
   private readStoredTheme(): MobileTheme | null {
     try {
-      const stored = localStorage.getItem(THEME_STORAGE_KEY);
+      const stored = readThemePreference(localStorage);
       if (stored === "light" || stored === "dark") return stored;
     } catch {
       // Algunos WebViews pueden bloquear localStorage.
@@ -3299,7 +3303,7 @@ class MobileReviewApp {
     }
     if (persist) {
       try {
-        localStorage.setItem(THEME_STORAGE_KEY, theme);
+        writeThemePreference(localStorage, theme);
       } catch {
         // El cambio visual sigue funcionando aunque no se pueda persistir.
       }
@@ -3325,7 +3329,7 @@ class MobileReviewApp {
 
   private readStoredAccent(): AccentColor {
     try {
-      const stored = localStorage.getItem(ACCENT_STORAGE_KEY);
+      const stored = readAccentPreference(localStorage);
       if (isAccentColor(stored)) return stored;
     } catch {
       // Algunos WebViews pueden bloquear localStorage; se usa el color por defecto.
@@ -3338,7 +3342,7 @@ class MobileReviewApp {
     document.documentElement.setAttribute("data-accent", accent);
     if (persist) {
       try {
-        localStorage.setItem(ACCENT_STORAGE_KEY, accent);
+        writeAccentPreference(localStorage, accent);
       } catch {
         // El cambio visual sigue funcionando aunque no se pueda persistir.
       }

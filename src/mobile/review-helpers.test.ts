@@ -1,13 +1,11 @@
+import { ACCENT_COLORS, DEFAULT_ACCENT, isAccentColor } from "../store/appearance-preference";
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import type { ImageOcclusionRegion, PageData } from "../types";
 import {
-  ACCENT_COLORS,
   isAndroidRuntime,
   requireElement,
-  DEFAULT_ACCENT,
   RATING_BUTTONS,
-  isAccentColor,
   cloneOcclusionRegion,
   clonePages,
   errorMessage,
