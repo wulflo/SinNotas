@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const app = readFileSync(fileURLToPath(new URL("./review-app.ts", import.meta.url)), "utf8");
 const css = readFileSync(fileURLToPath(new URL("./mobile.css", import.meta.url)), "utf8");
+const sheets = readFileSync(fileURLToPath(new URL("./sidebar-sheets.ts", import.meta.url)), "utf8");
 
 describe("Sidebar de Mobile (F9)", () => {
   it("mantiene las diez secciones con data-section / data-action", () => {
@@ -37,13 +38,13 @@ describe("Sidebar de Mobile (F9)", () => {
   });
 
   it("las hojas montadas como sección vuelven a su scrim antes de cambiar", () => {
-    expect(app).toMatch(
-      /private parkMountedSheets\(\): void \{[\s\S]*?\[this\.refs\.fsrsSheet[\s\S]*?\[this\.refs\.decksSheet[\s\S]*?\[this\.refs\.settingsSheet[\s\S]*?mobile-settings-editor/
+    expect(sheets).toMatch(
+      /park\(\): void \{[\s\S]*?\[this\.refs\.fsrsSheet[\s\S]*?\[this\.refs\.decksSheet[\s\S]*?\[this\.refs\.settingsSheet[\s\S]*?mobile-settings-editor/
     );
     const open = app.match(/private openSidebarSection\([\s\S]*?\n  \}/)?.[0] ?? "";
-    expect(open).toContain("this.parkMountedSheets();");
+    expect(open).toContain("this.sidebarSheets().park();");
     const close = app.match(/private closeSidebarSection\(\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
-    expect(close).toContain("this.parkMountedSheets();");
+    expect(close).toContain("this.sidebarSheets().park();");
   });
 
   it("Escape cierra la sidebar off-canvas", () => {

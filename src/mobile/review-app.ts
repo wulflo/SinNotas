@@ -12,6 +12,7 @@ import {
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
 import { MobileRibbons } from "./ribbons";
+import { SidebarSheets } from "./sidebar-sheets";
 import { UpdateSettingsView } from "./update-settings";
 import { CardEditorSheet } from "./card-editor-sheet";
 import { checkForUpdates, installAvailableUpdate } from "../services/updater";
@@ -1579,13 +1580,13 @@ class MobileReviewApp {
     if (this.busy) return;
     this.pendingDeckDeleteId = null;
     this.renderDecksList();
-    this.mountSheetInSection(this.refs.decksSheet, "Mazos", "decks");
+    this.sidebarSheets().mount(this.refs.decksSheet, "Mazos", "decks");
     void this.refreshDecksFromDisk();
   }
 
   private closeDecks(): void {
     this.pendingDeckDeleteId = null;
-    this.unmountSheetFromSection(this.refs.decksSheet);
+    this.sidebarSheets().unmount(this.refs.decksSheet);
   }
 
   private allDeckStats(statsByPage: ReadonlyMap<string, FlashcardPageStats>): FlashcardPageStats {
@@ -1663,7 +1664,7 @@ class MobileReviewApp {
     this.refs.applyNotesButton.textContent = translate("Guardar mazo");
     this.renderNotesList({ resetScroll: true });
     this.validateDeckEditorName();
-    this.unmountSheetFromSection(this.refs.decksSheet);
+    this.sidebarSheets().unmount(this.refs.decksSheet);
     this.refs.notesSheet.hidden = false;
     this.syncOverlayState();
   }
@@ -1683,7 +1684,7 @@ class MobileReviewApp {
     this.refs.applyNotesButton.textContent = translate("Crear mazo");
     this.renderNotesList({ resetScroll: true });
     this.validateDeckEditorName();
-    this.unmountSheetFromSection(this.refs.decksSheet);
+    this.sidebarSheets().unmount(this.refs.decksSheet);
     this.refs.notesSheet.hidden = false;
     this.syncOverlayState();
   }
@@ -3493,26 +3494,6 @@ class MobileReviewApp {
     }
   }
 
-  /**
-   * Devuelve al scrim las hojas que estén montadas dentro de
-   * `[data-section-view-body]`. `mountSheetInSection()` mueve el
-   * `.mobile-editor` fuera de su scrim; si se vacía el cuerpo sin devolverlo,
-   * el editor se pierde y esa sección ya no se puede volver a abrir (la app
-   * caía de nuevo en Repaso).
-   */
-  private parkMountedSheets(): void {
-    const body = this.root.querySelector<HTMLElement>("[data-section-view-body]");
-    if (!body) return;
-    const sheets: Array<[HTMLElement, string]> = [
-      [this.refs.fsrsSheet, ".mobile-fsrs-editor"],
-      [this.refs.decksSheet, ".mobile-decks-editor"],
-      [this.refs.settingsSheet, ".mobile-settings-editor"],
-    ];
-    for (const [sheet, selector] of sheets) {
-      const editor = body.querySelector<HTMLElement>(selector);
-      if (editor) sheet.appendChild(editor);
-    }
-  }
 
   /** Marca en la sidebar la sección activa (antes Ajustes quedaba fija). */
   private syncSidebarActive(name: string): void {
@@ -3522,7 +3503,7 @@ class MobileReviewApp {
   private openSidebarSection(name: string): void {
     // Si había una hoja montada como sección, devolver su markup al scrim
     // antes de limpiar el cuerpo (si no, se destruye y la sección se pierde).
-    this.parkMountedSheets();
+    this.sidebarSheets().park();
     this.currentSection = name;
     this.syncSidebarActive(name);
     this.updateTaskChip();
@@ -3556,11 +3537,37 @@ class MobileReviewApp {
     this.renderSidebarSection(name, view.querySelector<HTMLElement>("[data-section-view-body]"));
   }
 
+  private sidebarSheetsController: SidebarSheets | null = null;
+
+  private sidebarSheets(): SidebarSheets {
+    return (this.sidebarSheetsController ??= new SidebarSheets(
+      {
+        sectionChip: this.refs.sectionChip,
+        sectionChipName: this.refs.sectionChipName,
+        reviewControls: this.refs.reviewControls,
+        settingsSheet: this.refs.settingsSheet,
+        fsrsSheet: this.refs.fsrsSheet,
+        decksSheet: this.refs.decksSheet,
+      },
+      {
+        root: this.root,
+        closeSidebar: () => this.closeSidebar(),
+        closeSection: () => this.closeSidebarSection(),
+        syncOverlayState: () => this.syncOverlayState(),
+        syncSidebarActive: (name) => this.syncSidebarActive(name),
+        updateTaskChip: () => this.updateTaskChip(),
+        setCurrentSection: (name) => {
+          this.currentSection = name;
+        },
+      }
+    ));
+  }
+
   private closeSidebarSection(): void {
     // Devolver al scrim las hojas montadas antes de vaciar el cuerpo: si se
     // quedan dentro, `replaceChildren()` las elimina del DOM y ya no se pueden
     // volver a abrir.
-    this.parkMountedSheets();
+    this.sidebarSheets().park();
     // Igual para la limpieza de tareas.
     if (this.refs.sidebarCleanup.parentElement !== this.refs.sidebarScrim) {
       this.refs.sidebarLayout.appendChild(this.refs.sidebarCleanup);
@@ -3598,36 +3605,7 @@ class MobileReviewApp {
   /* Retención, Mazos y Ajustes son secciones bajo el topbar compartido: se
    * reutiliza el markup de sus hojas, pero se monta dentro del panel de
    * sección en lugar de dibujar un modal que tape el topbar. */
-  private mountSheetInSection(sheet: HTMLElement, label: string, name: string): void {
-    const view = this.root.querySelector<HTMLElement>("[data-section-view]");
-    const body = view?.querySelector<HTMLElement>("[data-section-view-body]");
-    const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
-    if (!view || !body || !editor) return;
-    this.currentSection = name;
-    this.syncSidebarActive(name);
-    this.updateTaskChip();
-    this.closeSidebar();
-    body.replaceChildren(editor);
-    const main = this.root.querySelector<HTMLElement>(".mobile-main");
-    if (main) main.scrollTop = 0;
-    const scroller = this.root.querySelector<HTMLElement>(".mobile-content");
-    if (scroller) scroller.scrollTop = 0;
-    view.hidden = false;
-    this.root.classList.add("has-section");
-    this.root.querySelector<HTMLElement>(".mobile-main")?.classList.add("has-section");
-    this.refs.sectionChipName.textContent = label;
-    this.refs.sectionChip.hidden = false;
-    this.refs.reviewControls.hidden = true;
-    sheet.hidden = true;
-    this.syncOverlayState();
-  }
 
-  private unmountSheetFromSection(sheet: HTMLElement): void {
-    const editor = sheet.querySelector<HTMLElement>(".mobile-editor");
-    if (editor) sheet.appendChild(editor);
-    this.closeSidebarSection();
-    this.syncOverlayState();
-  }
 
   /** Confirmación de borrado de nota con diálogo propio estilo app (no diálogo del SO). */
   /** F6.2: confirmación destructiva simple para borrado de historial. */
@@ -3928,7 +3906,7 @@ class MobileReviewApp {
     this.closeSidebar();
     this.appearance().applyStoredFontSizes();
     this.updateLanguageButtons();
-    this.mountSheetInSection(this.refs.settingsSheet, "Ajustes", "settings");
+    this.sidebarSheets().mount(this.refs.settingsSheet, "Ajustes", "settings");
     const selected = this.refs.accentGrid.querySelector<HTMLButtonElement>(
       `[data-accent-option="${this.appearance().getAccent()}"]`
     );
@@ -3936,7 +3914,7 @@ class MobileReviewApp {
   }
 
   private closeSettings(): void {
-    this.unmountSheetFromSection(this.refs.settingsSheet);
+    this.sidebarSheets().unmount(this.refs.settingsSheet);
   }
 
   /** Mazo cuyos ajustes se editan en la hoja FSRS. */
@@ -3997,12 +3975,12 @@ class MobileReviewApp {
     this.renderFSRSSettings();
     this.refs.fsrsRecalcStatus.textContent = "";
     this.updateFSRSRecalcControls();
-    this.mountSheetInSection(this.refs.fsrsSheet, translate("Retención"), "retention");
+    this.sidebarSheets().mount(this.refs.fsrsSheet, translate("Retención"), "retention");
     window.setTimeout(() => this.refs.fsrsRetention.focus(), 30);
   }
 
   private closeFSRSSettings(): void {
-    this.unmountSheetFromSection(this.refs.fsrsSheet);
+    this.sidebarSheets().unmount(this.refs.fsrsSheet);
   }
 
   private async saveFSRSSettings(useDefaults = false): Promise<void> {
