@@ -1,5 +1,10 @@
 import { MOBILE_ICONS } from "./mobile-icons";
 import { renderAboutSection } from "./settings-about";
+import {
+  JOURNAL_WEEKDAY_KEYS,
+  buildJournalCalendarDays,
+  journalMonthLabel,
+} from "../views/journal-calendar";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { TaskMenuController } from "./task-menu";
 import { allDeckStats, createDeckCard } from "./decks-view";
@@ -2575,13 +2580,7 @@ class MobileReviewApp {
     const header = document.createElement("header");
     header.className = "journal-calendar-header";
     const monthTitle = document.createElement("h2");
-    let monthLabel = this.journalCalendarMonth.toLocaleDateString(currentLanguage(), { month: "long", year: "numeric" });
-    if (currentLanguage() === "es") {
-      monthLabel = monthLabel.replace(/\s+de\s+/i, " ");
-      monthTitle.textContent = monthLabel.charAt(0).toLowerCase() + monthLabel.slice(1);
-    } else {
-      monthTitle.textContent = monthLabel;
-    }
+    monthTitle.textContent = journalMonthLabel(this.journalCalendarMonth, currentLanguage());
     const navigation = document.createElement("div");
     navigation.className = "journal-calendar-navigation";
     const previousMonth = document.createElement("button");
@@ -2611,7 +2610,7 @@ class MobileReviewApp {
     topSeparator.className = "journal-calendar-separator";
     topSeparator.setAttribute("aria-hidden", "true");
     grid.appendChild(topSeparator);
-    ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].forEach((name) => {
+    JOURNAL_WEEKDAY_KEYS.forEach((name) => {
       const weekday = document.createElement("span");
       weekday.className = "journal-calendar-weekday";
       weekday.textContent = translate(name);
@@ -2623,21 +2622,18 @@ class MobileReviewApp {
     grid.appendChild(separator);
 
     const existingDates = new Set(this.pages.map((page) => page.journalDate).filter((d): d is string => Boolean(d)));
-    const firstOfMonth = new Date(this.journalCalendarMonth.getFullYear(), this.journalCalendarMonth.getMonth(), 1);
-    const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
-    const firstCalendarDay = new Date(firstOfMonth.getFullYear(), firstOfMonth.getMonth(), 1 - mondayOffset);
-    const today = localDateKey(new Date());
-
-    for (let index = 0; index < 42; index += 1) {
-      const date = new Date(firstCalendarDay.getFullYear(), firstCalendarDay.getMonth(), firstCalendarDay.getDate() + index);
-      const dateKey = localDateKey(date);
-      const isCurrentMonth = date.getMonth() === this.journalCalendarMonth.getMonth();
-      const hasJournal = existingDates.has(dateKey);
+    for (const {
+      date,
+      dateKey,
+      inMonth: isCurrentMonth,
+      isToday,
+      hasJournal,
+    } of buildJournalCalendarDays(this.journalCalendarMonth, existingDates)) {
       const day = document.createElement("button");
       day.type = "button";
       day.className = "journal-calendar-day";
       day.classList.toggle("outside-month", !isCurrentMonth);
-      day.classList.toggle("is-today", dateKey === today);
+      day.classList.toggle("is-today", isToday);
       day.classList.toggle("has-journal", hasJournal);
       day.disabled = !isCurrentMonth;
       day.setAttribute("aria-label",
@@ -4064,7 +4060,7 @@ class MobileReviewApp {
       topSeparator.className = "journal-calendar-separator";
       topSeparator.setAttribute("aria-hidden", "true");
       grid.appendChild(topSeparator);
-      ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].forEach((name) => {
+      JOURNAL_WEEKDAY_KEYS.forEach((name) => {
         const weekday = document.createElement("span");
         weekday.className = "journal-calendar-weekday";
         weekday.textContent = translate(name);

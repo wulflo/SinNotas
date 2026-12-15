@@ -69,6 +69,11 @@ let journalCalendarMonth = new Date(new Date().getFullYear(), new Date().getMont
 
 /* ==================== JOURNALS VIEW ==================== */
 import { localDateKey } from "../editor/local-date";
+import {
+  JOURNAL_WEEKDAY_KEYS,
+  buildJournalCalendarDays,
+  journalMonthLabel,
+} from "./journal-calendar";
 export { localDateKey };
 
 /** Fecha legible de un diario (sin el prefijo "Diario"). */
@@ -97,17 +102,7 @@ function renderJournalCalendar(container: HTMLElement, journalPages: PageData[])
   const header = document.createElement("header");
   header.className = "journal-calendar-header";
   const monthTitle = document.createElement("h2");
-  let monthLabel = journalCalendarMonth.toLocaleDateString(currentLanguage(), {
-    month: "long",
-    year: "numeric",
-  });
-  if (currentLanguage() === "es") {
-    // es devuelve "noviembre de 2026"; el calendario solo necesita "noviembre 2026".
-    monthLabel = monthLabel.replace(/\s+de\s+/i, " ");
-    monthTitle.textContent = monthLabel.charAt(0).toLowerCase() + monthLabel.slice(1);
-  } else {
-    monthTitle.textContent = monthLabel;
-  }
+  monthTitle.textContent = journalMonthLabel(journalCalendarMonth, currentLanguage());
 
   const navigation = document.createElement("div");
   navigation.className = "journal-calendar-navigation";
@@ -149,7 +144,7 @@ function renderJournalCalendar(container: HTMLElement, journalPages: PageData[])
   topSeparator.setAttribute("aria-hidden", "true");
   grid.appendChild(topSeparator);
 
-  ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].forEach((name) => {
+  JOURNAL_WEEKDAY_KEYS.forEach((name) => {
     const weekday = document.createElement("span");
     weekday.className = "journal-calendar-weekday";
     weekday.textContent = translate(name);
@@ -165,33 +160,18 @@ function renderJournalCalendar(container: HTMLElement, journalPages: PageData[])
   const existingDates = new Set(
     journalPages.map((page) => page.journalDate).filter((date): date is string => Boolean(date))
   );
-  const firstOfMonth = new Date(
-    journalCalendarMonth.getFullYear(),
-    journalCalendarMonth.getMonth(),
-    1
-  );
-  const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
-  const firstCalendarDay = new Date(
-    firstOfMonth.getFullYear(),
-    firstOfMonth.getMonth(),
-    1 - mondayOffset
-  );
-  const today = localDateKey(new Date());
-
-  for (let index = 0; index < 42; index += 1) {
-    const date = new Date(
-      firstCalendarDay.getFullYear(),
-      firstCalendarDay.getMonth(),
-      firstCalendarDay.getDate() + index
-    );
-    const dateKey = localDateKey(date);
-    const isCurrentMonth = date.getMonth() === journalCalendarMonth.getMonth();
-    const hasJournal = existingDates.has(dateKey);
+  for (const {
+    date,
+    dateKey,
+    inMonth: isCurrentMonth,
+    isToday,
+    hasJournal,
+  } of buildJournalCalendarDays(journalCalendarMonth, existingDates)) {
     const day = document.createElement("button");
     day.type = "button";
     day.className = "journal-calendar-day";
     day.classList.toggle("outside-month", !isCurrentMonth);
-    day.classList.toggle("is-today", dateKey === today);
+    day.classList.toggle("is-today", isToday);
     day.classList.toggle("has-journal", hasJournal);
     day.disabled = !isCurrentMonth;
     day.setAttribute(
