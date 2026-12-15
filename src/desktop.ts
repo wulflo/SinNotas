@@ -127,6 +127,7 @@ import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
 import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
 import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./views/time-format";
 import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot-state";
+import { exportPageAsPlainText as exportPageAsPlainTextView } from "./services/page-export";
 import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
@@ -243,9 +244,6 @@ import { join } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { platform } from "@tauri-apps/plugin-os";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import {
-  serializePageAsPlainText,
-} from "./store/export";
 import { GraphView } from "./views/graph-view";
 import {
   FlashcardsManager,
@@ -5356,23 +5354,22 @@ window.addEventListener("click", (event) => {
  * La usan el menú «Exportar» del editor y la columna Acciones de Todas las páginas.
  */
 async function exportPageAsPlainText(page: PageData): Promise<void> {
-  const fileName = `${page.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_") || "pagina"}.txt`;
-  const contents = serializePageAsPlainText(page);
-  if (isTauri()) {
-    const savedPath = await invoke<string | null>("export_page_text", { contents, fileName });
-    if (!savedPath) return;
-    showToast("Página exportada como texto plano.");
-    return;
-  }
-  const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast(`Página exportada como ${fileName}.`);
+  await exportPageAsPlainTextView(page, {
+    saveNative: isTauri()
+      ? (contents, fileName) => invoke<string | null>("export_page_text", { contents, fileName })
+      : undefined,
+    download: (contents, fileName) => {
+      const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    notify: (message) => showToast(message),
+  });
 }
 
 document.getElementById("btn-export-current-text")?.addEventListener("click", async () => {
