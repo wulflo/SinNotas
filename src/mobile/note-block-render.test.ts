@@ -11,9 +11,11 @@ import type { PageData } from "../types";
 
 const css = readFileSync(join(process.cwd(), "src/mobile/mobile.css"), "utf8");
 const mobileApp = readFileSync(join(process.cwd(), "src/mobile/review-app.ts"), "utf8");
+const pageEditorStart = mobileApp.indexOf('<div class="mobile-editor-scrim" data-page-sheet');
 const pageEditorMarkup = mobileApp.slice(
-  mobileApp.indexOf('<div class="mobile-editor-scrim" data-page-sheet'),
-  mobileApp.indexOf('<div class="mobile-editor-scrim" data-settings-sheet')
+  pageEditorStart,
+  // Hasta el siguiente scrim, sin depender de qué hoja venga después.
+  mobileApp.indexOf('<div class="mobile-editor-scrim"', pageEditorStart + 1)
 );
 const addBlockAfterBlock = mobileApp.slice(
   mobileApp.indexOf("private async addBlockAfterBlock"),
