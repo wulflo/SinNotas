@@ -121,20 +121,11 @@ import { collectOutgoingLinks } from "./store/wikilinks";
 import { connectedPageTitles } from "./views/graph-neighborhood";
 import { renderBacklinkSnippetHtml, wireBacklinkWikilinks } from "./views/backlink-render";
 import {
-  appendToFlashcardFilterGroup,
   countFlashcardFilterLeaves,
-  createFlashcardFilterId,
-  emptyFlashcardFilterGroup,
-  FLASHCARD_FILTER_FIELDS,
-  FLASHCARD_FILTER_VALUES,
   flashcardStateBucket,
   matchesFlashcardFilter,
   persistFlashcardFilterTree,
   readFlashcardFilterTree,
-  removeFlashcardFilterNode,
-  updateFlashcardFilterNode,
-  type FlashcardFilterField,
-  type FlashcardFilterNode,
 } from "./views/flashcard-filters";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
 import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
@@ -143,6 +134,7 @@ import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot
 import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
+import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
 import {
   MENU_CLOSE_MS,
   OVERLAY_CLOSE_MS,
@@ -14551,235 +14543,27 @@ const flashcardFilterCount = document.getElementById("flashcard-filter-count") a
 
 let flashcardFilterTree = readFlashcardFilterTree(localStorage);
 
-const FILTER_FIELD_LABELS: Record<FlashcardFilterField, string> = {
-  state: "Estado",
-  suspended: "Suspensión",
-  leeched: "Sanguijuela",
-  due: "Vencimiento",
-};
-const FILTER_VALUE_LABELS: Record<FlashcardFilterField, Record<string, string>> = {
-  state: {
-    new: "Nueva",
-    learning: "En aprendizaje",
-    young: "Joven",
-    mature: "Madura",
-    suspended: "Suspendida",
-  },
-  suspended: { yes: "Suspendida", no: "No suspendida" },
-  leeched: { yes: "Sanguijuela" },
-  due: { due: "Vencida", "not-due": "No vencida" },
-};
-
-function flashcardFilterFieldLabel(field: FlashcardFilterField): string {
-  return translate(FILTER_FIELD_LABELS[field]);
-}
-function flashcardFilterValueLabel(field: FlashcardFilterField, value: string): string {
-  return translate(FILTER_VALUE_LABELS[field][value] ?? value);
-}
 function flashcardFilterActive(): boolean {
   return countFlashcardFilterLeaves(flashcardFilterTree) > 0;
 }
 
-function updateFlashcardFilterChrome(): void {
-  const active = countFlashcardFilterLeaves(flashcardFilterTree);
-  flashcardFilterCount.hidden = active === 0;
-  flashcardFilterCount.textContent = String(active);
-  flashcardFiltersToggle.classList.toggle("active", active > 0);
-}
-
-function commitFlashcardFilter(tree: FlashcardFilterNode): void {
-  flashcardFilterTree = tree;
-  persistFlashcardFilterTree(localStorage, tree);
-  renderFlashcardFilterEditor();
-  updateFlashcardFilterChrome();
-  flashcardExplorerPage = 1;
-  renderFlashcardExplorer();
-}
-
-function makeFilterField(
-  id: string,
-  labelText: string,
-  options: Array<{ value: string; label: string }>,
-  value: string,
-  onChange: (value: string) => void
-): HTMLElement {
-  const wrapper = document.createElement("div");
-  wrapper.className = "all-pages-modal-field";
-  const select = document.createElement("select");
-  select.id = id;
-  if (labelText) {
-    const label = document.createElement("label");
-    label.htmlFor = id;
-    label.textContent = labelText;
-    wrapper.appendChild(label);
-  }
-  for (const option of options) {
-    const element = document.createElement("option");
-    element.value = option.value;
-    element.textContent = option.label;
-    select.appendChild(element);
-  }
-  select.value = value;
-  select.addEventListener("change", () => onChange(select.value));
-  wrapper.append(select);
-  return wrapper;
-}
-
-function renderFlashcardFilterRow(
-  container: HTMLElement,
-  leaf: FlashcardFilterNode & { kind: "filter" }
-): void {
-  const row = document.createElement("div");
-  row.className = "all-pages-filter-row";
-
-  const field = makeFilterField(
-    `flashcard-filter-field-${leaf.id}`,
-    translate("Tipo"),
-    FLASHCARD_FILTER_FIELDS.map((value) => ({
-      value,
-      label: flashcardFilterFieldLabel(value),
-    })),
-    leaf.field,
-    (value) => {
-      const nextField = value as FlashcardFilterField;
-      commitFlashcardFilter(
-        updateFlashcardFilterNode(flashcardFilterTree, leaf.id, (node) =>
-          node.kind === "filter"
-            ? { ...node, field: nextField, value: FLASHCARD_FILTER_VALUES[nextField][0] }
-            : node
-        )
-      );
-    }
-  );
-
-  const value = makeFilterField(
-    `flashcard-filter-value-${leaf.id}`,
-    translate("Valor"),
-    FLASHCARD_FILTER_VALUES[leaf.field].map((option) => ({
-      value: option,
-      label: flashcardFilterValueLabel(leaf.field, option),
-    })),
-    leaf.value,
-    (next) =>
-      commitFlashcardFilter(
-        updateFlashcardFilterNode(flashcardFilterTree, leaf.id, (node) =>
-          node.kind === "filter" ? { ...node, value: next } : node
-        )
-      )
-  );
-
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "font-option-btn";
-  remove.textContent = "×";
-  remove.title = translate("Quitar filtro");
-  remove.addEventListener("click", () =>
-    commitFlashcardFilter(removeFlashcardFilterNode(flashcardFilterTree, leaf.id))
-  );
-
-  row.append(field, value, remove);
-  container.appendChild(row);
-}
-
-function renderFlashcardFilterGroup(
-  container: HTMLElement,
-  group: FlashcardFilterNode & { kind: "group" },
-  depth: number
-): void {
-  const groupEl = document.createElement("div");
-  groupEl.className = `all-pages-filter-group${depth > 0 ? " is-nested" : ""}`;
-
-  const header = document.createElement("div");
-  header.className = "all-pages-filter-group-header";
-  const logicField = makeFilterField(
-    depth === 0 ? "flashcard-filter-logic" : `flashcard-filter-logic-${group.id}`,
-    "",
-    [
-      { value: "and", label: translate("Todas las condiciones (and)") },
-      { value: "or", label: translate("Cualquiera de las condiciones (or)") },
-    ],
-    group.logic,
-    (value) =>
-      commitFlashcardFilter(
-        updateFlashcardFilterNode(flashcardFilterTree, group.id, (node) =>
-          node.kind === "group" ? { ...node, logic: value === "or" ? "or" : "and" } : node
-        )
-      )
-  );
-  // Sin etiqueta visible: el nombre accesible va en el select.
-  logicField
-    .querySelector("select")
-    ?.setAttribute("aria-label", translate("Coincidir condiciones"));
-  header.appendChild(logicField);
-  if (depth > 0) {
-    const removeGroup = document.createElement("button");
-    removeGroup.type = "button";
-    removeGroup.className = "font-option-btn";
-    removeGroup.textContent = "×";
-    removeGroup.title = translate("Quitar grupo");
-    removeGroup.addEventListener("click", () =>
-      commitFlashcardFilter(removeFlashcardFilterNode(flashcardFilterTree, group.id))
-    );
-    header.appendChild(removeGroup);
-  }
-  groupEl.appendChild(header);
-
-  for (const child of group.children) {
-    if (child.kind === "filter") renderFlashcardFilterRow(groupEl, child);
-    else renderFlashcardFilterGroup(groupEl, child, depth + 1);
-  }
-
-  const actions = document.createElement("div");
-  actions.className = "all-pages-filter-group-actions";
-  const addFilter = document.createElement("button");
-  addFilter.type = "button";
-  addFilter.className = "font-option-btn";
-  addFilter.textContent = `+ ${translate("Añadir filtro")}`;
-  addFilter.addEventListener("click", () =>
-    commitFlashcardFilter(
-      appendToFlashcardFilterGroup(flashcardFilterTree, group.id, {
-        kind: "filter",
-        id: createFlashcardFilterId(),
-        field: "state",
-        value: "new",
-      })
-    )
-  );
-  const addGroup = document.createElement("button");
-  addGroup.type = "button";
-  addGroup.className = "font-option-btn";
-  addGroup.textContent = `+ ${translate("Añadir grupo de filtros")}`;
-  addGroup.addEventListener("click", () =>
-    commitFlashcardFilter(
-      appendToFlashcardFilterGroup(flashcardFilterTree, group.id, emptyFlashcardFilterGroup("or"))
-    )
-  );
-  actions.append(addFilter, addGroup);
-  groupEl.appendChild(actions);
-  container.appendChild(groupEl);
-}
-
-function renderFlashcardFilterEditor(): void {
-  flashcardFilterTreeHost.replaceChildren();
-  if (flashcardFilterTree.kind !== "group") return;
-  renderFlashcardFilterGroup(flashcardFilterTreeHost, flashcardFilterTree, 0);
-  flashcardFilterTreeHost
-    .querySelectorAll<HTMLSelectElement>("select")
-    .forEach((select) => migrateSelect(select));
-}
-
-flashcardFiltersToggle.addEventListener("click", () => {
-  const open = flashcardFiltersPanel.hidden;
-  flashcardFiltersPanel.hidden = !open;
-  flashcardFiltersToggle.setAttribute("aria-expanded", String(open));
+const flashcardFilterEditor = new FlashcardFilterEditor({
+  container: flashcardFilterTreeHost,
+  toggle: flashcardFiltersToggle,
+  count: flashcardFilterCount,
+  panel: flashcardFiltersPanel,
+  getTree: () => flashcardFilterTree,
+  setTree: (tree) => {
+    flashcardFilterTree = tree;
+    persistFlashcardFilterTree(localStorage, tree);
+  },
+  onChanged: () => {
+    flashcardExplorerPage = 1;
+    renderFlashcardExplorer();
+  },
 });
-onLanguageChange(() => {
-  renderFlashcardFilterEditor();
-  updateFlashcardFilterChrome();
-});
-updateFlashcardFilterChrome();
-renderFlashcardFilterEditor();
-
+flashcardFilterEditor.render();
+flashcardFilterEditor.renderChrome();
 const intAgain = document.getElementById("int-again") as HTMLElement;
 const intHard = document.getElementById("int-hard") as HTMLElement;
 const intGood = document.getElementById("int-good") as HTMLElement;
