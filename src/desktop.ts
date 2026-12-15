@@ -889,7 +889,7 @@ interface FlashcardProgressStats {
 const flashcardProgressStorageKey = "sinnotas-flashcard-progress";
 const flashcardHeatmapSettingsKey = "sinnotas-flashcard-heatmap-settings";
 /** Año completo que muestra el quipu (de enero a diciembre). */
-let flashcardHeatmapYear = Number(currentLocalDate().slice(0, 4));
+let flashcardHeatmapYear = Number(localDateKey().slice(0, 4));
 try {
   const savedHeatmapSettings = JSON.parse(localStorage.getItem(flashcardHeatmapSettingsKey) || "null") as {
     year?: unknown;
@@ -14813,18 +14813,13 @@ const intHard = document.getElementById("int-hard") as HTMLElement;
 const intGood = document.getElementById("int-good") as HTMLElement;
 const intEasy = document.getElementById("int-easy") as HTMLElement;
 
-function currentLocalDate(): string {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
 
 /**
  * Reinicia el progreso diario (repasos de hoy, tiempo de enfoque y puntos del
  * átomo) cuando cambia la fecha local. Los repasos totales se conservan.
  */
 function resetFlashcardDailyProgress(): boolean {
-  const today = currentLocalDate();
+  const today = localDateKey();
   if (flashcardProgressStats.date === today) return false;
 
   flashcardProgressStats.date = today;
@@ -14872,7 +14867,7 @@ function loadFlashcardProgressStats(): void {
           ? candidate.totalReviews!
           : 0;
         flashcardProgressStats = {
-          date: typeof candidate.date === "string" ? candidate.date : currentLocalDate(),
+          date: typeof candidate.date === "string" ? candidate.date : localDateKey(),
           reviewsToday: Number.isSafeInteger(candidate.reviewsToday) && candidate.reviewsToday! >= 0
             ? candidate.reviewsToday!
             : 0,
@@ -14889,7 +14884,7 @@ function loadFlashcardProgressStats(): void {
       console.error("No se pudieron leer las estadísticas de repaso guardadas:", error);
     }
   }
-  if (flashcardProgressStats.date !== currentLocalDate()) {
+  if (flashcardProgressStats.date !== localDateKey()) {
     resetFlashcardDailyProgress();
   }
 
@@ -14902,7 +14897,7 @@ function saveFlashcardHeatmapSettings(): void {
 }
 
 function renderFlashcardHeatmap(): void {
-  const today = currentLocalDate();
+  const today = localDateKey();
   const currentYear = Number(today.slice(0, 4));
   const earliestYear = Number(defaultHeatmapStart(today, 365).slice(0, 4));
   if (
@@ -15020,7 +15015,7 @@ function renderFlashcardHeatmap(): void {
 flashcardHeatmapYearSelect.addEventListener("change", () => {
   flashcardHeatmapYear =
     Number(flashcardHeatmapYearSelect.value) ||
-    Number(currentLocalDate().slice(0, 4));
+    Number(localDateKey().slice(0, 4));
   saveFlashcardHeatmapSettings();
   renderFlashcardHeatmap();
 });

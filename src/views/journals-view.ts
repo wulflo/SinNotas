@@ -68,12 +68,8 @@ let journalsPrewarmGeneration = 0;
 let journalCalendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 /* ==================== JOURNALS VIEW ==================== */
-export function localDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
+import { localDateKey } from "../editor/local-date";
+export { localDateKey };
 
 /** Fecha legible de un diario (sin el prefijo "Diario"). */
 function journalDateLabel(page: PageData): string {

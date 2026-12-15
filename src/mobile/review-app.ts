@@ -180,7 +180,7 @@ import { getWebAttachmentUrl, saveWebAttachmentAt } from "../services/web-attach
 import { installSeedImage } from "../services/seed-image";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
 import { NOTES_RENDER_CHUNK, paginateNotes } from "./notes-pagination";
-import { localDateKey } from "../views/journals-view";
+import { localDateKey } from "../editor/local-date";
 import "./mobile.css";
 
 /**
