@@ -1,18 +1,14 @@
 import { MOBILE_ICONS } from "./mobile-icons";
 import { settingsEditorTemplate } from "./settings-editor";
+import { MobileAppearance, type MobileTheme } from "./appearance";
 import { renderAboutSection } from "./settings-about";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
 import { readFlashcardPageFilter, writeFlashcardPageFilter } from "../store/flashcard-page-filter";
 import {
   ACCENT_COLORS,
-  DEFAULT_ACCENT,
   isAccentColor,
-  readAccentPreference,
   readThemePreference,
-  writeAccentPreference,
-  writeThemePreference,
-  type AccentColor,
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
 import { MobileRibbons } from "./ribbons";
@@ -173,11 +169,6 @@ import {
   type LanguagePreference,
 } from "../i18n";
 import {
-  applyFontSizes,
-  applyStoredFontFamily,
-  clampFontSize,
-  readFontSize,
-  readFontSizes,
   writeFontSize,
 } from "../typography";
 import { getWebAttachmentUrl, saveWebAttachmentAt } from "../services/web-attachments";
@@ -227,7 +218,6 @@ interface OcclusionEditingContext {
   blockId: string;
 }
 
-type MobileTheme = "light" | "dark";
 
 
 /** Hex → HSL para derivar matices sin depender de `oklch(from …)`. */
@@ -283,7 +273,6 @@ class MobileReviewApp {
   private mobileOcclusionEditor: MobileOcclusionEditor | null = null;
   private pageEditingId: string | null = null;
   private journalCalendarMonth: Date = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  private accent: AccentColor = DEFAULT_ACCENT;
   private notesSearch = "";
   private notesDraft = new Map<string, boolean>();
   private notesCollapsed = new Set<string>();
@@ -872,9 +861,10 @@ class MobileReviewApp {
         hideAppSplash();
       } catch {}
     }, 15000);
-    this.applyTheme(this.readStoredTheme() ?? this.systemTheme(), false);
-    this.applyAccent(this.readStoredAccent(), false);
-    this.applyStoredFontSizes();
+    this.appearance().applyTheme(this.readStoredTheme() ?? this.systemTheme(), false);
+    const appearance = this.appearance();
+    appearance.applyAccent(appearance.readStoredAccent(), false);
+    this.appearance().applyStoredFontSizes();
     // El motor FSRS usa los ajustes del mazo activo o, con «Todos», los globales.
     this.manager.setFSRSParameters(
       this.activeDeck() ? deckFSRSSettings(this.activeDeck()) : this.globalFSRSSettings
@@ -946,9 +936,9 @@ class MobileReviewApp {
         const rating = Number(target.dataset.rating) as FSRSRating;
         void this.rate(rating);
       } else if (action === "card-font-decrease") {
-        this.nudgeCardTextSize(-0.1);
+        this.appearance().nudgeCardTextSize(-0.1);
       } else if (action === "card-font-increase") {
-        this.nudgeCardTextSize(0.1);
+        this.appearance().nudgeCardTextSize(0.1);
       } else if (action === "refresh") {
         this.closeSettings();
         void this.loadAndApply(this.vault.getActiveRootPath(), "Tarjetas actualizadas");
@@ -1019,11 +1009,11 @@ class MobileReviewApp {
       } else if (action === "set-theme") {
         const option = target.dataset.themeOption;
         if (option === "light" || option === "dark") {
-          this.applyTheme(option);
+          this.appearance().applyTheme(option);
           this.showToast(option === "light" ? "Tema claro activado" : "Tema oscuro activado");
         }
       } else if (action === "theme-prev" || action === "theme-next") {
-        this.cycleOption("[data-theme-option]", action === "theme-next" ? 1 : -1);
+        this.appearance().cycleOption("[data-theme-option]", action === "theme-next" ? 1 : -1);
       } else if (action === "close-editor") {
         this.closeEditor();
       } else if (action === "save-editor") {
@@ -1046,11 +1036,11 @@ class MobileReviewApp {
           this.updateLanguageButtons();
         }
       } else if (action === "accent-prev" || action === "accent-next") {
-        this.cycleOption("[data-accent-option]", action === "accent-next" ? 1 : -1);
+        this.appearance().cycleOption("[data-accent-option]", action === "accent-next" ? 1 : -1);
       } else if (action === "set-accent") {
         const accent = target.dataset.accentOption;
         if (isAccentColor(accent)) {
-          this.applyAccent(accent);
+          this.appearance().applyAccent(accent);
           const label = ACCENT_COLORS.find((option) => option.id === accent)?.label || accent;
           this.showToast(`Color de acento: ${label}`);
         }
@@ -1126,7 +1116,7 @@ class MobileReviewApp {
     });
     this.refs.fontSizeInput.addEventListener("input", () => {
       const size = writeFontSize("ui", Number(this.refs.fontSizeInput.value));
-      this.applyStoredFontSizes();
+      this.appearance().applyStoredFontSizes();
       this.refs.fontSizeValue.value = `${size} px`;
     });
     this.refs.fsrsRetention.addEventListener("input", () => {
@@ -2894,92 +2884,22 @@ class MobileReviewApp {
     });
   }
 
-  private applyTheme(theme: MobileTheme, persist = true): void {
-    if (theme === "light") {
-      document.documentElement.setAttribute("data-theme", "light");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-    if (persist) {
-      try {
-        writeThemePreference(localStorage, theme);
-      } catch {
-        // El cambio visual sigue funcionando aunque no se pueda persistir.
-      }
-    }
-    this.refreshDrawerTones();
-    this.refs.themeOptions
-      .querySelectorAll<HTMLButtonElement>("[data-theme-option]")
-      .forEach((button) => {
-        const selected = button.dataset.themeOption === theme;
-        button.setAttribute("aria-pressed", String(selected));
-        button.classList.toggle("is-active", selected);
-      });
-  }
+  private appearanceController: MobileAppearance | null = null;
 
-  /** Avanza la opción activa de un grupo (carruseles de tema/acento). */
-  private cycleOption(selector: string, delta: 1 | -1): void {
-    const options = [...this.root.querySelectorAll<HTMLButtonElement>(selector)];
-    if (options.length === 0) return;
-    const activeIndex = options.findIndex((option) => option.classList.contains("is-active"));
-    const next = ((activeIndex < 0 ? 0 : activeIndex) + delta + options.length) % options.length;
-    options[next].click();
-  }
-
-  private readStoredAccent(): AccentColor {
-    try {
-      const stored = readAccentPreference(localStorage);
-      if (isAccentColor(stored)) return stored;
-    } catch {
-      // Algunos WebViews pueden bloquear localStorage; se usa el color por defecto.
-    }
-    return DEFAULT_ACCENT;
-  }
-
-  private applyAccent(accent: AccentColor, persist = true): void {
-    this.accent = accent;
-    document.documentElement.setAttribute("data-accent", accent);
-    if (persist) {
-      try {
-        writeAccentPreference(localStorage, accent);
-      } catch {
-        // El cambio visual sigue funcionando aunque no se pueda persistir.
-      }
-    }
-    this.refreshDrawerTones();
-    this.refs.accentGrid
-      .querySelectorAll<HTMLButtonElement>("[data-accent-option]")
-      .forEach((button) => {
-        const selected = button.dataset.accentOption === accent;
-        button.setAttribute("aria-pressed", String(selected));
-        button.classList.toggle("is-active", selected);
-      });
-  }
-
-  private applyStoredFontSizes(): void {
-    // La APK comparte las preferencias de tipografía con el escritorio.
-    applyStoredFontFamily();
-    const sizes = readFontSizes();
-    applyFontSizes(sizes);
-    this.refs.fontSizeInput.value = String(sizes.ui);
-    this.refs.fontSizeValue.value = `${sizes.ui} px`;
-    this.syncCardTextSizeControls(sizes.flashcardText);
-  }
-
-  /** Refleja el tamaño de tarjeta en el indicador y los límites de − / +. */
-  private syncCardTextSizeControls(value: number): void {
-    this.refs.cardFontValue.value = `${value} em`;
-    this.refs.cardFontDecrease.disabled = value <= 0.8;
-    this.refs.cardFontIncrease.disabled = value >= 3;
-  }
-
-  /** Ajusta el tamaño del texto de la tarjeta desde el propio repaso (T13). */
-  private nudgeCardTextSize(delta: number): void {
-    const current = readFontSize("flashcardText");
-    const next = clampFontSize("flashcardText", current + delta);
-    if (next === current) return;
-    writeFontSize("flashcardText", next);
-    this.applyStoredFontSizes();
+  private appearance(): MobileAppearance {
+    return (this.appearanceController ??= new MobileAppearance(
+      {
+        root: this.root,
+        themeOptions: this.refs.themeOptions,
+        accentGrid: this.refs.accentGrid,
+        fontSizeInput: this.refs.fontSizeInput,
+        fontSizeValue: this.refs.fontSizeValue,
+        cardFontValue: this.refs.cardFontValue,
+        cardFontDecrease: this.refs.cardFontDecrease,
+        cardFontIncrease: this.refs.cardFontIncrease,
+      },
+      { refreshDrawerTones: () => this.refreshDrawerTones() }
+    ));
   }
 
   private readStoredLearningMode(): boolean {
@@ -4015,11 +3935,11 @@ class MobileReviewApp {
 
   private openSettings(): void {
     this.closeSidebar();
-    this.applyStoredFontSizes();
+    this.appearance().applyStoredFontSizes();
     this.updateLanguageButtons();
     this.mountSheetInSection(this.refs.settingsSheet, "Ajustes", "settings");
     const selected = this.refs.accentGrid.querySelector<HTMLButtonElement>(
-      `[data-accent-option="${this.accent}"]`
+      `[data-accent-option="${this.appearance().getAccent()}"]`
     );
     window.setTimeout(() => selected?.focus(), 30);
   }
