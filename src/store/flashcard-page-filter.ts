@@ -2,6 +2,8 @@
  * Filtro de notas de Flashcards persistido por dispositivo. Compartido por
  * Desktop y Mobile: un array vacío significa «ninguna nota», `null` = todas.
  */
+import type { PageData } from "../types";
+
 export const FLASHCARD_PAGES_STORAGE_KEY = "sinnotas-flashcard-pages";
 
 export interface PageFilterStorage {
@@ -32,4 +34,12 @@ export function writeFlashcardPageFilter(
   } catch {
     // El filtro sigue activo aunque el WebView no permita persistirlo.
   }
+}
+
+/** Páginas que entran al repaso según el filtro activo (`null` = todas). */
+export function filterPagesForReview(
+  pages: PageData[],
+  filter: readonly string[] | null
+): PageData[] {
+  return filter ? pages.filter((page) => filter.includes(page.title)) : pages;
 }

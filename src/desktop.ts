@@ -124,13 +124,19 @@ import {
   readFlashcardFilterTree,
 } from "./views/flashcard-filters";
 import { installHorizontalScrollbar } from "./views/horizontal-scrollbar";
-import { formatTaskDueDate, taskDueTint, taskDueUrgency } from "./views/task-due";
+import {
+  formatTaskDueDate,
+  taskDueDateInputValue,
+  taskDueTint,
+  taskDueUrgency,
+} from "./views/task-due";
 import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./views/time-format";
 import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot-state";
 import { exportPageAsPlainText as exportPageAsPlainTextView } from "./services/page-export";
 import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
+import { PageExportMenu } from "./ui/page-export-menu";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
 import {
   deleteFlashcards,
@@ -143,7 +149,6 @@ import {
   type ExplorerTableHost,
 } from "./views/flashcard-explorer-table";
 import {
-  MENU_CLOSE_MS,
   OVERLAY_CLOSE_MS,
   closeDisplayMenu,
   motionDuration,
@@ -156,7 +161,11 @@ import {
 } from "./ui/context-submenu";
 import { validatePageTitle } from "./store/page-title";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
-import { readFlashcardPageFilter, writeFlashcardPageFilter } from "./store/flashcard-page-filter";
+import {
+  filterPagesForReview,
+  readFlashcardPageFilter,
+  writeFlashcardPageFilter,
+} from "./store/flashcard-page-filter";
 import {
   isAccentColor,
   readAccentPreference,
@@ -5301,52 +5310,12 @@ shortcutsModalOverlay.addEventListener("click", (event) => {
 });
 
 
-let pageExportCloseTimer: number | null = null;
-
-function setPageExportMenuOpen(open: boolean): void {
-  if (open) {
-    if (pageExportCloseTimer !== null) {
-      window.clearTimeout(pageExportCloseTimer);
-      pageExportCloseTimer = null;
-    }
-    pageExportDropdown.classList.remove("is-menu-closing");
-    pageExportDropdown.hidden = false;
+const pageExportMenu = new PageExportMenu({
+  dropdown: pageExportDropdown,
+  toggle: pageExportToggle,
+  onOpen: () => {
     if (btnOpenCurrentWithApp) btnOpenCurrentWithApp.hidden = !isTauri();
-    pageExportToggle.setAttribute("aria-expanded", "true");
-    replayAnimation(pageExportDropdown, "is-menu-opening");
-    return;
-  }
-
-  if (pageExportDropdown.hidden || pageExportCloseTimer !== null) return;
-  pageExportDropdown.classList.remove("is-menu-opening");
-  pageExportDropdown.classList.add("is-menu-closing");
-  pageExportToggle.setAttribute("aria-expanded", "false");
-
-  const finish = () => {
-    pageExportCloseTimer = null;
-    pageExportDropdown.classList.remove("is-menu-closing");
-    pageExportDropdown.hidden = true;
-  };
-  const delay = motionDuration(MENU_CLOSE_MS);
-  if (delay === 0) {
-    finish();
-    return;
-  }
-  pageExportCloseTimer = window.setTimeout(finish, delay);
-}
-
-pageExportToggle.addEventListener("click", (event) => {
-  event.stopPropagation();
-  const isOpen = !pageExportDropdown.hidden && pageExportCloseTimer === null;
-  setPageExportMenuOpen(!isOpen);
-});
-
-
-pageExportDropdown.addEventListener("click", (event) => event.stopPropagation());
-window.addEventListener("click", (event) => {
-  if (!(event.target instanceof Node) || !pageExportDropdown.contains(event.target)) {
-    setPageExportMenuOpen(false);
-  }
+  },
 });
 
 /**
@@ -5373,7 +5342,7 @@ async function exportPageAsPlainText(page: PageData): Promise<void> {
 }
 
 document.getElementById("btn-export-current-text")?.addEventListener("click", async () => {
-  setPageExportMenuOpen(false);
+  pageExportMenu.setOpen(false);
   try {
     await exportPageAsPlainText(currentPage);
   } catch (error) {
@@ -5383,7 +5352,7 @@ document.getElementById("btn-export-current-text")?.addEventListener("click", as
 });
 
 btnOpenCurrentWithApp?.addEventListener("click", async () => {
-  setPageExportMenuOpen(false);
+  pageExportMenu.setOpen(false);
   if (!isTauri()) return;
   const page = vault.getPages().find((item) => item.id === currentPage.id);
   if (!page) return;
@@ -11992,9 +11961,6 @@ interface TaskDueDateTarget {
   dueDate?: string;
 }
 
-function taskDueDateInputValue(value?: string): string {
-  return value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "";
-}
 
 async function promptTaskDueDate(target: TaskDueDateTarget): Promise<void> {
   const value = await showTextDialog(
@@ -15157,8 +15123,7 @@ function runFlashcardScan(options: EnsureFlashcardScanOptions = {}): void {
  */
 /** Páginas que aportan tarjetas al mazo activo. */
 function flashcardScanPages(pages: PageData[]): PageData[] {
-  const filter = flashcardPageFilter;
-  return filter ? pages.filter((page) => filter.includes(page.title)) : pages;
+  return filterPagesForReview(pages, flashcardPageFilter);
 }
 
 let chasquiLoadInFlight = false;

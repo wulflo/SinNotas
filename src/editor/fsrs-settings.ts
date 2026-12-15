@@ -122,6 +122,51 @@ export function formatLearningSteps(steps: number[]): string {
   }).join(" ");
 }
 
+export interface FSRSFormInput {
+  retention: number;
+  maximumInterval: string;
+  learningSteps: string;
+  relearningSteps: string;
+  weights: string;
+  useDefaults: boolean;
+}
+
+/**
+ * Construye los parámetros FSRS desde el formulario. Devuelve `null` si los
+ * pasos, el intervalo o los 34 pesos no son válidos.
+ */
+export function buildFSRSParametersFromForm(
+  current: FSRSParameters,
+  form: FSRSFormInput
+): FSRSParameters | null {
+  const learningSteps = form.useDefaults
+    ? [...defaultFSRSParams.learningSteps]
+    : parseLearningSteps(form.learningSteps);
+  const relearningSteps = form.useDefaults
+    ? [...defaultFSRSParams.relearningSteps]
+    : parseLearningSteps(form.relearningSteps);
+  const maximumInterval = form.useDefaults
+    ? defaultFSRSParams.maximumInterval
+    : parseMaximumInterval(form.maximumInterval);
+  const weights = form.useDefaults
+    ? [...defaultFSRSParams.w]
+    : parseFSRSWeights(form.weights);
+  if (!learningSteps || !relearningSteps || maximumInterval === null || !weights) {
+    return null;
+  }
+  return normalizeFSRSParameters({
+    ...current,
+    w: weights,
+    legacyWeights: undefined,
+    requestRetention: form.useDefaults
+      ? defaultFSRSParams.requestRetention
+      : form.retention,
+    maximumInterval,
+    learningSteps,
+    relearningSteps,
+  });
+}
+
 export function loadFSRSParameters(storage: StorageLike): FSRSParameters {
   try {
     const stored = storage.getItem(FSRS_SETTINGS_KEY);

@@ -3,6 +3,7 @@ import {
   FLASHCARD_DECKS_LEGACY_DECK_ID,
   addFlashcardDeck,
   deckFSRSSettings,
+  deckFSRSSettingsForPage,
   deleteFlashcardDeck,
   emptyFlashcardDeckFile,
   flashcardDeckContainsPageTitle,
@@ -358,5 +359,24 @@ describe("configuración FSRS por mazo", () => {
     const configured = deck({ pageTitles: ["Exámen FINAL"] });
     expect(flashcardDeckContainsPageTitle(configured, "examen final")).toBe(true);
     expect(flashcardDeckContainsPageTitle(configured, "otra nota")).toBe(false);
+  });
+});
+
+describe("ajustes FSRS por nota", () => {
+  it("devuelve los del mazo que contiene la nota", () => {
+    const custom: FSRSParameters = { ...defaultFSRSParams, requestRetention: 0.85 };
+    const decks = [
+      deck({ id: "d1", name: "A", pageTitles: ["Otra"], fsrs: custom }),
+      deck({ id: "d2", name: "B", pageTitles: ["Nota → Sub"] }),
+    ];
+    expect(deckFSRSSettingsForPage(decks, "nota → sub")?.requestRetention).toBe(
+      defaultFSRSParams.requestRetention
+    );
+    expect(deckFSRSSettingsForPage(decks, "Otra")?.requestRetention).toBe(0.85);
+  });
+
+  it("sin mazo que la contenga devuelve undefined", () => {
+    expect(deckFSRSSettingsForPage([deck()], "Inexistente")).toBeUndefined();
+    expect(deckFSRSSettingsForPage([], "Nota")).toBeUndefined();
   });
 });

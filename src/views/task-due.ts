@@ -59,3 +59,8 @@ export function formatTaskDueDate(value: string, now: Date = new Date()): string
     ...(due.getFullYear() === now.getFullYear() ? {} : { year: "2-digit" as const }),
   });
 }
+
+/** Valor `YYYY-MM-DD` para un `<input type="date">` a partir de una fecha ISO. */
+export function taskDueDateInputValue(value?: string): string {
+  return value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "";
+}

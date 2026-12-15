@@ -255,6 +255,17 @@ export function flashcardDeckContainsPageTitle(deck: FlashcardDeck, pageTitle: s
   return deck.pageTitles.some((title) => pageTitleKey(title) === key);
 }
 
+/** Ajustes FSRS del primer mazo que contiene la nota, o `undefined`. */
+export function deckFSRSSettingsForPage(
+  decks: readonly FlashcardDeck[],
+  pageTitle: string
+): FSRSParameters | undefined {
+  for (const deck of decks) {
+    if (flashcardDeckContainsPageTitle(deck, pageTitle)) return deckFSRSSettings(deck);
+  }
+  return undefined;
+}
+
 /** Crea un mazo y lo añade al archivo. Garantiza nombre e id únicos. */
 export function addFlashcardDeck(
   file: FlashcardDeckFile,

@@ -1,10 +1,5 @@
 import { MOBILE_ICONS } from "./mobile-icons";
 import { renderAboutSection } from "./settings-about";
-import {
-  JOURNAL_WEEKDAY_KEYS,
-  buildJournalCalendarDays,
-  journalMonthLabel,
-} from "../views/journal-calendar";
 import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
 import { readFlashcardPageFilter, writeFlashcardPageFilter } from "../store/flashcard-page-filter";
@@ -20,6 +15,14 @@ import {
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
 import { MobileRibbons } from "./ribbons";
+import { UpdateSettingsView } from "./update-settings";
+import { CardEditorSheet } from "./card-editor-sheet";
+import { checkForUpdates, installAvailableUpdate } from "../services/updater";
+import { syncSidebarActive } from "./sidebar-chrome";
+import { markActiveLanguageOption } from "./language-options";
+import { renderMobileJournalCalendar as renderMobileJournalCalendarView } from "./journal-calendar";
+import { readLearningMode, renderLearningSwitch, writeLearningMode } from "./learning-mode";
+import { applyPageFormat as applyPageFormatView, type PageFormat } from "./page-format";
 import { openNewTaskForm as openNewTaskFormView } from "./new-task-form";
 import { cleanCompletedTasks as cleanCompletedTasksView } from "./clean-tasks";
 import {
@@ -28,7 +31,14 @@ import {
   repairProgressCorruption as repairProgressCorruptionView,
   type MobileMaintenanceHost,
 } from "./maintenance";
-import { allDeckStats, appendDeckRow as appendDeckRowView, createDeckCard } from "./decks-view";
+import {
+  allDeckStats,
+  appendDeckRow as appendDeckRowView,
+  applyAllNotesSelection,
+  applyDeckSelection,
+  createDeckCard,
+  updateDeckIndicators as updateDeckIndicatorsView,
+} from "./decks-view";
 import { renderFocusSection as renderFocusSectionView } from "./focus-section";
 import { renderPomodoroUi } from "./pomodoro-ui";
 import { PomodoroTimer } from "./pomodoro-timer";
@@ -52,14 +62,10 @@ import { join } from "@tauri-apps/api/path";
 import "katex/dist/katex.min.css";
 import { defaultFSRSParams, type FSRSRating } from "../editor/fsrs";
 import {
-  parseFSRSWeights,
+  buildFSRSParametersFromForm,
   formatLearningSteps,
   loadFSRSParameters,
-  normalizeFSRSParameters,
-  parseLearningSteps,
-  parseMaximumInterval,
   saveFSRSParameters,
-
 } from "../editor/fsrs-settings";
 import type { FSRSParameters } from "../editor/fsrs";
 import {
@@ -91,7 +97,6 @@ import { isRemoteImageSource, resolveAllowedRemoteImageUrl } from "../editor/url
 import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
 import { sanitizeHtml } from "../editor/markdown";
 import {
-  applyFormatting,
   findNodeLocation,
   indentBlock,
   insertBlockAfter,
@@ -115,9 +120,9 @@ import {
   addFlashcardDeck,
   deleteFlashcardDeck,
   deckFSRSSettings,
+  deckFSRSSettingsForPage,
   emptyFlashcardDeckFile,
   findFlashcardDeck,
-  flashcardDeckContainsPageTitle,
   mergeFlashcardDeckSelection,
   normalizeFlashcardDeckName,
   resolveFlashcardDeckPageTitles,
@@ -137,15 +142,7 @@ import {
   markSuspendedFrontmatter,
 } from "../editor/leech";
 import { FlashcardDeckRepository } from "../store/flashcard-deck-storage";
-import {
-  applyCardMiniEditor,
-  cardMiniEditorRows,
-  changeCardMiniEditorIndent,
-  createCardMiniEditorTextarea,
-  resizeCardMiniEditorTextarea,
-  type CardMiniEditorRow,
-} from "../views/card-mini-editor";
-import type { BlockNode, Flashcard, FlashcardType, KanbanStatus, KanbanTask, PageData } from "../types";
+import type { BlockNode, Flashcard, KanbanStatus, KanbanTask, PageData } from "../types";
 import { FlashcardsManager, type FlashcardPageStats } from "../views/flashcards-manager";
 import {
   findReviewCardTarget,
@@ -158,7 +155,6 @@ import {
 } from "../views/image-source";
 import {
   buildDeckTree,
-  collectDeckPageTitles,
   flattenDeckRows,
   searchDeckTree,
   visibleDeckRoots,
@@ -186,15 +182,6 @@ import {
   readFontSizes,
   writeFontSize,
 } from "../typography";
-import {
-  checkForUpdates,
-  getCurrentVersion,
-  getUpdatePlatform,
-  installAvailableUpdate,
-  subscribeUpdateState,
-  type UpdateState,
-} from "../services/updater";
-import { formatBytes } from "../services/update-utils";
 import { getWebAttachmentUrl, saveWebAttachmentAt } from "../services/web-attachments";
 import { installSeedImage } from "../services/seed-image";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
@@ -236,20 +223,12 @@ interface SkippedEntry {
   reason: string;
 }
 
-interface EditingContext {
-  cardId: string;
-  pageId: string;
-  blockId: string;
-  cardType: FlashcardType;
-}
-
 interface OcclusionEditingContext {
   cardId: string;
   pageId: string;
   blockId: string;
 }
 
-const LEARNING_MODE_STORAGE_KEY = "sinnotas-learning-mode";
 type MobileTheme = "light" | "dark";
 
 
@@ -302,9 +281,6 @@ class MobileReviewApp {
   private focusStatsYear = new Date().getFullYear();
 
   private pages: PageData[] = [];
-  private editing: EditingContext | null = null;
-  private cardEditBlock: BlockNode | null = null;
-  private cardEditRows: CardMiniEditorRow[] = [];
   private occlusionEditing: OcclusionEditingContext | null = null;
   private mobileOcclusionEditor: MobileOcclusionEditor | null = null;
   private pageEditingId: string | null = null;
@@ -331,8 +307,6 @@ class MobileReviewApp {
   private busy = false;
   private learningMode = false;
   private learnAheadMs = 0;
-  private updateUiReady = false;
-  private lastUpdateStatus: UpdateState["status"] = "idle";
 
   private readonly root: HTMLDivElement;
   private readonly refs: {
@@ -1011,7 +985,7 @@ class MobileReviewApp {
     this.updateLearningSwitch();
     this.updateLanguageButtons();
     this.bindEvents();
-    this.initUpdateSettings();
+    this.updateSettingsView().init();
     void this.bootstrapVault().finally(() => {
       window.clearTimeout(splashTimeout);
     });
@@ -1970,17 +1944,13 @@ class MobileReviewApp {
   }
 
   private setAllNotesSelected(selected: boolean): void {
-    this.manager.getPagesWithCards().forEach((title) => {
-      this.notesDraft.set(title, selected);
-    });
+    applyAllNotesSelection(this.notesDraft, this.manager.getPagesWithCards(), selected);
     this.renderNotesList();
   }
 
   /** Marca un mazo completo, incluidos todos sus mazos y notas hijas. */
   private setDeckSelected(node: DeckNode, selected: boolean): void {
-    for (const title of collectDeckPageTitles(node)) {
-      this.notesDraft.set(title, selected);
-    }
+    applyDeckSelection(this.notesDraft, node, selected);
     this.renderNotesList();
   }
 
@@ -2066,20 +2036,11 @@ class MobileReviewApp {
 
   private updateDeckIndicators(): void {
     const deck = this.activeDeck();
-    const deckCount = this.deckFile.decks.length;
-    this.refs.activeDeckName.textContent = deck?.name ?? "Todos";
-    this.refs.decksBadge.hidden = deckCount === 0;
-    this.refs.decksBadge.textContent = deckCount > 0 ? String(deckCount) : "";
-    const chip = this.refs.activeDeckName.closest<HTMLElement>(".mobile-deck-chip");
-    if (chip) {
-      chip.title = deck
-        ? `Mazo activo: ${deck.name}`
-        : "Repasando todas las notas";
-      chip.setAttribute(
-        "aria-label",
-        deck ? `Mazos de repaso. Mazo activo: ${deck.name}` : "Mazos de repaso. Todas las notas"
-      );
-    }
+    updateDeckIndicatorsView(
+      { name: this.refs.activeDeckName, badge: this.refs.decksBadge },
+      deck?.name ?? null,
+      this.deckFile.decks.length
+    );
   }
 
   private async pickVault(): Promise<void> {
@@ -2221,131 +2182,43 @@ class MobileReviewApp {
     }
   }
 
-  private cardEditorFields(): { question: string; text: string } {
-    return {
-      question: this.refs.questionInput.value,
-      text: this.refs.textInput.value,
-    };
-  }
+  private cardEditorSheetInstance: CardEditorSheet | null = null;
 
-  /** Vuelca campos y filas en la copia de trabajo antes de guardar o indentar. */
-  private commitCardEditRows(): void {
-    if (!this.cardEditBlock || !this.editing) return;
-    this.cardEditBlock = applyCardMiniEditor(
-      this.cardEditBlock,
-      this.editing.cardType,
-      this.cardEditorFields(),
-      this.cardEditRows
-    );
-  }
-
-  private renderCardEditRows(includeRoot: boolean): void {
-    if (!this.cardEditBlock) return;
-    this.cardEditRows = cardMiniEditorRows(this.cardEditBlock, includeRoot);
-    this.refs.childrenField.hidden = this.cardEditRows.length === 0;
-    this.refs.cardEditorRows.replaceChildren();
-    this.cardEditRows.forEach((row) => {
-      const line = document.createElement("div");
-      line.className = "mobile-card-editor-row";
-      line.style.setProperty("--card-edit-depth", String(row.depth));
-
-      const textarea = createCardMiniEditorTextarea(
-        row,
-        `${translate("Bullet")} ${row.depth + 1}`
-      );
-
-      const actions = document.createElement("div");
-      actions.className = "mobile-card-editor-row-actions";
-      if (!row.isImage && row.depth > 0) {
-        (["in", "out"] as const).forEach((direction) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "mobile-icon-button";
-          button.textContent = direction === "in" ? "↳" : "↰";
-          button.title = translate(direction === "in" ? "Indentar" : "Desindentar");
-          button.setAttribute("aria-label", button.title);
-          button.addEventListener("click", () => {
-            this.commitCardEditRows();
-            if (!this.cardEditBlock) return;
-            this.cardEditBlock = changeCardMiniEditorIndent(
-              this.cardEditBlock,
-              row.id,
-              direction
-            );
-            this.renderCardEditRows(includeRoot);
-          });
-          actions.appendChild(button);
-        });
-      }
-
-      line.append(textarea, actions);
-      this.refs.cardEditorRows.appendChild(line);
-      resizeCardMiniEditorTextarea(textarea);
-    });
+  private cardEditorSheet(): CardEditorSheet {
+    return (this.cardEditorSheetInstance ??= new CardEditorSheet({
+      refs: {
+        questionField: this.refs.questionField,
+        textField: this.refs.textField,
+        questionInput: this.refs.questionInput,
+        textInput: this.refs.textInput,
+        childrenField: this.refs.childrenField,
+        cardEditorRows: this.refs.cardEditorRows,
+        editor: this.refs.editor,
+      },
+      root: this.root,
+      isBusy: () => this.busy,
+      isHistoryActionInFlight: () => this.historyActionInFlight,
+      getCurrentCard: () => this.manager.getCurrentCard(),
+      findTarget: (card) => this.findReviewTarget(card),
+      openOcclusionEditor: (card) => this.openOcclusionEditor(card),
+      syncOverlayState: () => this.syncOverlayState(),
+    }));
   }
 
   private openEditor(): void {
-    if (this.busy || this.historyActionInFlight) return;
-    const card = this.manager.getCurrentCard();
-    if (!card) return;
-    if (card.cardType === "image-occlusion") {
-      this.openOcclusionEditor(card);
-      return;
-    }
-    const target = this.findReviewTarget(card);
-    if (!target) return;
-    const { page, block } = target;
-
-    const fields = FlashcardsManager.readEditableFields(block.content, card.cardType);
-    const isBasic = card.cardType === "basic";
-    this.refs.questionField.hidden = !isBasic;
-    // En cloze el bullet de la card se edita en el minieditor, junto a sus hijos.
-    this.refs.textField.hidden = true;
-    this.refs.questionInput.value = fields.question;
-    this.refs.textInput.value = fields.text;
-    this.cardEditBlock = block;
-    this.renderCardEditRows(!isBasic);
-
-    this.editing = {
-      cardId: card.id,
-      pageId: page.id,
-      blockId: card.blockId,
-      cardType: card.cardType,
-    };
-    this.refs.editor.hidden = false;
-    this.root.classList.add("has-editor");
-    this.autoGrowEditorFields();
-    const firstInput = this.refs.questionInput;
-    window.setTimeout(() => {
-      firstInput.focus();
-      try { firstInput.setSelectionRange(firstInput.value.length, firstInput.value.length); } catch {}
-      this.autoGrowEditorFields();
-    }, 30);
-  }
-
-  /** Crece con el contenido: el editor de tarjeta no debe truncar el texto. */
-  private autoGrowEditorFields(): void {
-    for (const field of [this.refs.questionInput, this.refs.textInput]) {
-      if (field.offsetParent === null) continue;
-      field.style.height = "auto";
-      field.style.height = `${field.scrollHeight}px`;
-    }
+    this.cardEditorSheet().open();
   }
 
   private closeEditor(): void {
-    this.editing = null;
-    this.cardEditBlock = null;
-    this.cardEditRows = [];
-    this.refs.cardEditorRows.replaceChildren();
-    this.refs.editor.hidden = true;
-    this.syncOverlayState();
+    this.cardEditorSheet().close();
   }
 
-  /* ==================== CINTAS DE PROGRESO ==================== */
+  private autoGrowEditorFields(): void {
+    this.cardEditorSheet().autoGrow();
+  }
 
   private ribbonCardProgress = 0;
   private ribbonPomodoroProgress = 0;
-
   private ribbonsController: MobileRibbons | null = null;
 
   /** La cinta necesita `refs`, que se asigna en el constructor: se crea al usar. */
@@ -2434,13 +2307,6 @@ class MobileReviewApp {
     });
   }
 
-  /* ==================== PÁGINAS: HOJA DE EDICIÓN ==================== */
-
-  /**
-   * Crea una nota nueva en la bóveda y la abre en el editor. Nombre único
-   * generado (no `window.prompt`, no fiable en WebView Android); renombrar en
-   * el editor. `this.pages` (Mobile) se sincroniza con `vault.getPages()`.
-   */
   private createNewPageNote(): void {
     const base = translate("Nueva nota");
     let title = base;
@@ -2462,111 +2328,24 @@ class MobileReviewApp {
    * hoy, día existente con marcador, `vault.createJournal(dateKey)` + abrir.
    */
   private renderMobileJournalCalendar(container: HTMLElement): void {
-    const calendar = document.createElement("section");
-    calendar.className = "journal-calendar";
-
-    const header = document.createElement("header");
-    header.className = "journal-calendar-header";
-    const monthTitle = document.createElement("h2");
-    monthTitle.textContent = journalMonthLabel(this.journalCalendarMonth, currentLanguage());
-    const navigation = document.createElement("div");
-    navigation.className = "journal-calendar-navigation";
-    const previousMonth = document.createElement("button");
-    previousMonth.type = "button";
-    previousMonth.className = "btn-icon";
-    previousMonth.setAttribute("aria-label", translate("Mes anterior"));
-    previousMonth.textContent = "‹";
-    previousMonth.addEventListener("click", () => {
-      this.journalCalendarMonth = new Date(this.journalCalendarMonth.getFullYear(), this.journalCalendarMonth.getMonth() - 1, 1);
-      this.renderMobileJournalCalendar(container);
-    });
-    const nextMonth = document.createElement("button");
-    nextMonth.type = "button";
-    nextMonth.className = "btn-icon";
-    nextMonth.setAttribute("aria-label", translate("Mes siguiente"));
-    nextMonth.textContent = "›";
-    nextMonth.addEventListener("click", () => {
-      this.journalCalendarMonth = new Date(this.journalCalendarMonth.getFullYear(), this.journalCalendarMonth.getMonth() + 1, 1);
-      this.renderMobileJournalCalendar(container);
-    });
-    navigation.append(previousMonth, nextMonth);
-    header.append(monthTitle, navigation);
-
-    const grid = document.createElement("div");
-    grid.className = "journal-calendar-grid";
-    const topSeparator = document.createElement("div");
-    topSeparator.className = "journal-calendar-separator";
-    topSeparator.setAttribute("aria-hidden", "true");
-    grid.appendChild(topSeparator);
-    JOURNAL_WEEKDAY_KEYS.forEach((name) => {
-      const weekday = document.createElement("span");
-      weekday.className = "journal-calendar-weekday";
-      weekday.textContent = translate(name);
-      grid.appendChild(weekday);
-    });
-    const separator = document.createElement("div");
-    separator.className = "journal-calendar-separator";
-    separator.setAttribute("aria-hidden", "true");
-    grid.appendChild(separator);
-
-    const existingDates = new Set(this.pages.map((page) => page.journalDate).filter((d): d is string => Boolean(d)));
-    for (const {
-      date,
-      dateKey,
-      inMonth: isCurrentMonth,
-      isToday,
-      hasJournal,
-    } of buildJournalCalendarDays(this.journalCalendarMonth, existingDates)) {
-      const day = document.createElement("button");
-      day.type = "button";
-      day.className = "journal-calendar-day";
-      day.classList.toggle("outside-month", !isCurrentMonth);
-      day.classList.toggle("is-today", isToday);
-      day.classList.toggle("has-journal", hasJournal);
-      day.disabled = !isCurrentMonth;
-      day.setAttribute("aria-label",
-        `${date.toLocaleDateString(currentLanguage(), { dateStyle: "full" })}${hasJournal ? `, ${translate("diario existente")}` : `, ${translate("crear diario")}`}`);
-      const dayNumber = document.createElement("span");
-      dayNumber.textContent = String(date.getDate());
-      day.appendChild(dayNumber);
-      if (hasJournal) {
-        const marker = document.createElement("span");
-        marker.className = "journal-calendar-marker";
-        marker.setAttribute("aria-hidden", "true");
-        day.appendChild(marker);
-      }
-      day.addEventListener("click", () => {
+    renderMobileJournalCalendarView(container, {
+      getMonth: () => this.journalCalendarMonth,
+      setMonth: (month) => {
+        this.journalCalendarMonth = month;
+      },
+      getPages: () => this.pages,
+      openJournal: (dateKey) => {
         const page = this.vault.createJournal(dateKey);
         this.pages = this.vault.getPages();
         this.render();
         this.openPageEditor(page);
-      });
-      grid.appendChild(day);
-    }
-    calendar.append(header, grid);
-    container.replaceChildren(calendar);
+      },
+      rerender: (target) => this.renderMobileJournalCalendar(target),
+    });
   }
 
-  /** Conserva los atajos de formato de Desktop sin una barra fija sobre la nota. */
-  private applyPageFormat(
-    textarea: HTMLTextAreaElement,
-    format: "bold" | "italic" | "underline" | "strike"
-  ): void {
-    const start = textarea.selectionStart ?? 0;
-    const end = textarea.selectionEnd ?? 0;
-    const next = applyFormatting(textarea.value, format, start, end);
-    textarea.value = next;
-    const wrappers = {
-      bold: ["**", "**"],
-      italic: ["*", "*"],
-      underline: ["<u>", "</u>"],
-      strike: ["~~", "~~"],
-    } as const;
-    const [opening, closing] = wrappers[format];
-    const selectionStart = end > start ? start + opening.length : next.length - closing.length;
-    const selectionEnd = end > start ? selectionStart + end - start : selectionStart;
-    textarea.setSelectionRange(selectionStart, selectionEnd);
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  private applyPageFormat(textarea: HTMLTextAreaElement, format: PageFormat): void {
+    applyPageFormatView(textarea, format);
   }
 
   /** Renombrar la nota actual (título = archivo). */
@@ -2877,11 +2656,13 @@ class MobileReviewApp {
   }
 
   private async saveEditor(): Promise<void> {
-    if (!this.editing) return;
-    const { cardId, pageId, blockId, cardType } = this.editing;
-    const fields = this.cardEditorFields();
-    this.commitCardEditRows();
-    const editedBlock = this.cardEditBlock;
+    const sheet = this.cardEditorSheet();
+    const editing = sheet.getEditing();
+    if (!editing) return;
+    const { cardId, pageId, blockId, cardType } = editing;
+    const fields = sheet.fields();
+    sheet.commitRows();
+    const editedBlock = sheet.getBlock();
     if (!editedBlock) return;
 
     const required = cardType === "basic"
@@ -3295,21 +3076,12 @@ class MobileReviewApp {
   }
 
   private readStoredLearningMode(): boolean {
-    try {
-      return localStorage.getItem(LEARNING_MODE_STORAGE_KEY) === "true";
-    } catch {
-      // Si el WebView bloquea localStorage, el modo sigue funcionando en memoria.
-      return false;
-    }
+    return readLearningMode(localStorage);
   }
 
   private setLearningMode(active: boolean): void {
     this.learningMode = active;
-    try {
-      localStorage.setItem(LEARNING_MODE_STORAGE_KEY, String(active));
-    } catch {
-      // El cambio de modo sigue funcionando aunque no se pueda persistir.
-    }
+    writeLearningMode(localStorage, active);
 
     // Al activar el modo, la cola se reinicia con todas las tarjetas (no solo
     // las vencidas). Al desactivarlo también se reinicia con todas para poder
@@ -3330,27 +3102,11 @@ class MobileReviewApp {
   }
 
   private updateLearningSwitch(): void {
-    const label = translate("Aprendizaje");
-    const detail = translate("Repasa sin guardar el progreso FSRS");
-    this.refs.learningToggle.setAttribute("aria-checked", String(this.learningMode));
-    this.refs.learningToggle.setAttribute("aria-label", label);
-    this.refs.learningToggle.classList.toggle("is-active", this.learningMode);
-    const strong = this.refs.learningToggle.querySelector("strong");
-    const small = this.refs.learningToggle.querySelector("small");
-    if (strong) strong.textContent = label;
-    if (small) small.textContent = detail;
-    this.root.classList.toggle("is-learning-mode", this.learningMode);
+    renderLearningSwitch({ toggle: this.refs.learningToggle, root: this.root }, this.learningMode);
   }
 
   private updateLanguageButtons(): void {
-    const preference = currentLanguagePreference();
-    this.refs.settingsSheet
-      .querySelectorAll<HTMLButtonElement>("[data-action='set-lang']")
-      .forEach((button) => {
-        const selected = button.dataset.lang === preference;
-        button.classList.toggle("is-active", selected);
-        button.setAttribute("aria-pressed", String(selected));
-      });
+    markActiveLanguageOption(this.refs.settingsSheet, currentLanguagePreference());
   }
 
   private pomodoroState(): PomodoroState {
@@ -3942,14 +3698,7 @@ class MobileReviewApp {
 
   /** Marca en la sidebar la sección activa (antes Ajustes quedaba fija). */
   private syncSidebarActive(name: string): void {
-    this.root
-      .querySelectorAll<HTMLElement>(".mobile-sidebar-section[data-section]")
-      .forEach((button) => {
-        button.classList.toggle(
-          "mobile-sidebar-action--accent",
-          button.dataset.section === name
-        );
-      });
+    syncSidebarActive(this.root, name);
   }
 
   private openSidebarSection(name: string): void {
@@ -4443,19 +4192,15 @@ class MobileReviewApp {
     const current = selectedDeck
       ? deckFSRSSettings(selectedDeck)
       : this.globalFSRSSettings;
-    const learningSteps = useDefaults
-      ? [...defaultFSRSParams.learningSteps]
-      : parseLearningSteps(this.refs.fsrsLearningSteps.value);
-    const relearningSteps = useDefaults
-      ? [...defaultFSRSParams.relearningSteps]
-      : parseLearningSteps(this.refs.fsrsRelearningSteps.value);
-    const maximumInterval = useDefaults
-      ? defaultFSRSParams.maximumInterval
-      : parseMaximumInterval(this.refs.fsrsMaximumInterval.value);
-    const weights = useDefaults
-      ? [...defaultFSRSParams.w]
-      : parseFSRSWeights(this.refs.fsrsWeights.value);
-    if (!learningSteps || !relearningSteps || maximumInterval === null || !weights) {
+    const parameters = buildFSRSParametersFromForm(current, {
+      retention: this.refs.fsrsRetention.valueAsNumber,
+      maximumInterval: this.refs.fsrsMaximumInterval.value,
+      learningSteps: this.refs.fsrsLearningSteps.value,
+      relearningSteps: this.refs.fsrsRelearningSteps.value,
+      weights: this.refs.fsrsWeights.value,
+      useDefaults,
+    });
+    if (!parameters) {
       this.refs.fsrsStatus.textContent = translate(
         "Revisa los pasos y los 34 parámetros numéricos de FSRS."
       );
@@ -4463,17 +4208,6 @@ class MobileReviewApp {
     }
 
     try {
-      const parameters = normalizeFSRSParameters({
-        ...current,
-        w: weights,
-        legacyWeights: undefined,
-        requestRetention: useDefaults
-          ? defaultFSRSParams.requestRetention
-          : this.refs.fsrsRetention.valueAsNumber,
-        maximumInterval,
-        learningSteps,
-        relearningSteps,
-      });
       if (selectedDeck) {
         // Los ajustes de recálculo son propios de cada mazo.
         this.deckFile = updateFlashcardDeck(this.deckFile, selectedDeck.id, {
@@ -4508,12 +4242,7 @@ class MobileReviewApp {
 
   /** Ajustes FSRS de la nota: los del mazo que la contiene (si existe). */
   private pageDeckFSRSSettings(page: PageData): FSRSParameters | undefined {
-    for (const deck of this.deckFile.decks) {
-      if (flashcardDeckContainsPageTitle(deck, page.title)) {
-        return deckFSRSSettings(deck);
-      }
-    }
-    return undefined;
+    return deckFSRSSettingsForPage(this.deckFile.decks, page.title);
   }
 
   /**
@@ -5219,71 +4948,25 @@ class MobileReviewApp {
     this.updateHistoryButtons();
   }
 
-  private initUpdateSettings(): void {
-    if (this.updateUiReady) return;
-    this.updateUiReady = true;
+  private updateSettingsViewInstance: UpdateSettingsView | null = null;
 
-    // En Android el actualizador descarga el APK y el backend lo guarda en
-    // Descargas/SinNotas; la instalación sigue siendo manual. Solo se oculta
-    // en plataformas sin flujo de actualización.
-    if (getUpdatePlatform() === "unsupported") {
-      this.refs.updateBlock.hidden = true;
-      return;
-    }
-
-    void getCurrentVersion().then((version) => {
-      if (version) this.refs.updateCurrentVersion.textContent = version;
-    });
-
-    subscribeUpdateState((state) => this.renderUpdateState(state));
-    this.refs.updateCheckButton.addEventListener("click", () => {
-      void checkForUpdates();
-    });
-    this.refs.updateInstallButton.addEventListener("click", () => {
-      void installAvailableUpdate();
-    });
-  }
-
-  private renderUpdateState(state: UpdateState): void {
-    this.refs.updateCurrentVersion.textContent = state.currentVersion || "—";
-    this.refs.updateAvailable.hidden = !state.newVersion;
-    this.refs.updateNewVersion.textContent = state.newVersion ?? "—";
-
-    const busy = state.status === "checking" || state.status === "downloading";
-    this.refs.updateCheckButton.disabled = busy;
-    this.refs.updateCheckButton.textContent =
-      state.status === "checking" ? "Buscando…" : "Buscar actualizaciones";
-    this.refs.updateInstallButton.hidden = state.status !== "available";
-    this.refs.updateInstallButton.disabled = busy;
-
-    this.refs.updateStatus.textContent = state.message ?? "";
-    this.refs.updateStatus.dataset.status = state.status;
-
-    const showProgress =
-      state.status === "downloading" ||
-      (state.status === "ready" && state.progress !== null);
-    this.refs.updateProgress.hidden = !showProgress;
-    this.refs.updateProgressLabel.hidden = !showProgress;
-    if (showProgress) {
-      if (state.progress === null) this.refs.updateProgress.removeAttribute("value");
-      else this.refs.updateProgress.value = state.progress;
-      const percent = state.progress === null ? "" : ` · ${Math.round(state.progress * 100)} %`;
-      this.refs.updateProgressLabel.textContent =
-        state.totalBytes > 0
-          ? `${formatBytes(state.receivedBytes)} / ${formatBytes(state.totalBytes)}${percent}`
-          : `${formatBytes(state.receivedBytes)}${percent}`;
-    }
-
-    this.refs.updateNotesWrap.hidden = !state.notes;
-    this.refs.updateNotes.textContent = state.notes;
-
-    // Avisar una sola vez cuando termina la descarga o aparece un error, sin
-    // tapar la interfaz con toasts repetidos en cada actualización de progreso.
-    if (state.status !== this.lastUpdateStatus) {
-      if (state.status === "ready" && state.message) this.showToast(state.message);
-      else if (state.status === "error" && state.message) this.showToast(state.message);
-      this.lastUpdateStatus = state.status;
-    }
+  private updateSettingsView(): UpdateSettingsView {
+    return (this.updateSettingsViewInstance ??= new UpdateSettingsView(
+      {
+        updateBlock: this.refs.updateBlock,
+        updateCurrentVersion: this.refs.updateCurrentVersion,
+        updateAvailable: this.refs.updateAvailable,
+        updateNewVersion: this.refs.updateNewVersion,
+        updateCheckButton: this.refs.updateCheckButton,
+        updateInstallButton: this.refs.updateInstallButton,
+        updateStatus: this.refs.updateStatus,
+        updateProgress: this.refs.updateProgress,
+        updateProgressLabel: this.refs.updateProgressLabel,
+        updateNotesWrap: this.refs.updateNotesWrap,
+        updateNotes: this.refs.updateNotes,
+      },
+      (message) => this.showToast(message)
+    ));
   }
 
   private showToast(message: string): void {

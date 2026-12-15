@@ -2,7 +2,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FlashcardDeck } from "../store/flashcard-decks";
 import type { FlashcardPageStats } from "../views/flashcards-manager";
-import { appendDeckRow, createDeckCard, deckStatsLabel, type DeckRowHost } from "./decks-view";
+import {
+  appendDeckRow,
+  applyAllNotesSelection,
+  applyDeckSelection,
+  createDeckCard,
+  deckStatsLabel,
+  type DeckRowHost,
+  updateDeckIndicators,
+} from "./decks-view";
 import type { DeckNode } from "../views/flashcard-decks";
 
 const stats = (total: number, due: number): FlashcardPageStats => ({ total, due, new: 0 });
@@ -108,5 +116,55 @@ describe("appendDeckRow", () => {
       checkbox.dispatchEvent(new Event("change"));
     }
     expect(options.setDeckSelected).toHaveBeenCalledWith(expect.objectContaining({ id: "n-1" }), true);
+  });
+});
+
+describe("selección de notas", () => {
+  const deckNode = (overrides: Partial<DeckNode> = {}): DeckNode => ({
+    id: "n-1",
+    name: "Vocabulario",
+    path: ["Vocabulario"],
+    pageTitles: ["A"],
+    cardCount: 1,
+    totalCardCount: 1,
+    totalPageCount: 1,
+    children: [],
+    ...overrides,
+  });
+
+  it("marca todas las notas indicadas", () => {
+    const draft = new Map<string, boolean>();
+    applyAllNotesSelection(draft, ["A", "B"], true);
+    expect([...draft]).toEqual([["A", true], ["B", true]]);
+  });
+
+  it("marca el mazo y sus notas hijas", () => {
+    const draft = new Map<string, boolean>();
+    applyDeckSelection(
+      draft,
+      deckNode({ pageTitles: ["A"], children: [deckNode({ id: "n-2", pageTitles: ["B"], path: ["Vocabulario", "Sub"] })] }),
+      false
+    );
+    expect(draft.get("A")).toBe(false);
+    expect(draft.get("B")).toBe(false);
+  });
+});
+
+describe("updateDeckIndicators", () => {
+  it("muestra el mazo activo y la insignia", () => {
+    const chip = document.createElement("div");
+    chip.className = "mobile-deck-chip";
+    const name = document.createElement("span");
+    const badge = document.createElement("span");
+    chip.append(name, badge);
+    document.body.appendChild(chip);
+    updateDeckIndicators({ name, badge }, "Vocabulario", 3);
+    expect(name.textContent).toBe("Vocabulario");
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toBe("3");
+    expect(chip.getAttribute("aria-label")).toContain("Vocabulario");
+    updateDeckIndicators({ name, badge }, null, 0);
+    expect(name.textContent).toBe("Todos");
+    expect(badge.hidden).toBe(true);
   });
 });

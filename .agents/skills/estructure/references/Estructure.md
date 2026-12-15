@@ -887,3 +887,102 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | **SAF** | Storage Access Framework de Android para elegir la raíz de la bóveda. |
 | **Chasqui / Fase 7** | Índice derivado de tarjetas y sus logs (`[chasqui]`; `[fase7]` obsoleto). |
 | **Surface** | Desktop o Mobile (ver §0.3). |
+
+## Consolidación 2026-12-15
+
+Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consolidación.
+
+### Editor
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `content-editable.ts`, `content-editable.test.ts` | Serialización Markdown del DOM y caret: `serializeEditorNode/Content`, `getCaretOffset`, `getRenderedCaretOffset`, `setCaretOffset`, `setVisibleBlockContent`, `createTextRange`, `selectEditorRange`. |
+| `local-date.ts`, `local-date.test.ts` | `localDateKey(date?)`: fecha local `YYYY-MM-DD` compartida por Desktop y Mobile. |
+
+### UI
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `ui/display-menu.ts`, `display-menu.test.ts` | `openDisplayMenu`, `closeDisplayMenu`, `motionDuration`, `replayAnimation`, `MENU_CLOSE_MS`/`OVERLAY_CLOSE_MS`. |
+| `ui/context-submenu.ts`, `context-submenu.test.ts` | Submenús de los menús contextuales: abrir/cerrar, posicionar y cablear hover/clic/teclado. |
+
+### Stores
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `appearance-preference.ts`, `appearance-preference.test.ts` | Tema y acento compartidos: claves, `ACCENT_COLORS`, `AccentColor`, `isAccentColor`, lectura/escritura. |
+| `flashcard-page-filter.ts`, `flashcard-page-filter.test.ts` | Filtro de notas de Flashcards persistido (`sinnotas-flashcard-pages`). |
+| `flashcard-progress.ts`, `flashcard-progress.test.ts` | Normalización del progreso diario de repaso (`FlashcardProgressStats`). |
+| `page-title.ts`, `page-title.test.ts` | `validatePageTitle(value, pageId, pages)`: vacío, caracteres inválidos y duplicados. |
+| `pomodoro-settings.ts`, `pomodoro-settings.test.ts` | Preferencias del Pomodoro compartidas: claves, límites, `readPomodoroSettings`, `writePomodoroSetting`. |
+
+### Vistas y servicios
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `services/page-export.ts`, `page-export.test.ts` | `exportFileName()` y `exportPageAsPlainText(page, host)` (diálogo nativo o descarga web). |
+| `views/flashcard-explorer-actions.ts`, `flashcard-explorer-actions.test.ts` | Suspender/reactivar y eliminar tarjetas por lotes con rollback. |
+| `views/flashcard-explorer-state.ts`, `flashcard-explorer-state.test.ts` | Orden, selección múltiple, anchos y persistencia del Listado. |
+| `views/flashcard-explorer-table.ts` | Fila, selección y menú contextual del Listado. |
+| `views/flashcard-filter-editor.ts` | Editor del árbol de filtros (grupos AND/OR y hojas por campo). |
+| `views/journal-calendar.ts`, `journal-calendar.test.ts` | Modelo compartido del calendario de diarios (42 días desde lunes). |
+| `views/note-find-bar.ts` | Buscador y reemplazo dentro de la nota (`NoteFindController`). |
+| `views/occlusion-zoom.ts`, `occlusion-zoom.test.ts` | Topes/paso del zoom de oclusión y `clampOcclusionZoom`. |
+| `views/omnibar-sections.ts` | Secciones e iconos del desplegable del omnibar. |
+| `views/snapshot-state.ts`, `snapshot-state.test.ts` | Texto del estado de snapshots y validación del formulario. |
+| `views/task-due.ts`, `task-due.test.ts` | Vencimiento de tareas: parseo, urgencia y tinte. |
+| `views/time-format.ts`, `time-format.test.ts` | `formatDuration`, `formatSnapshotRemaining` y `timestampImageFileName`. |
+| `reference-pane-layout.test.ts` | Contratos del panel de referencias (ancho, grafo, apilado y edición). |
+
+### Mobile
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `mobile/ribbons.ts`, `ribbons.test.ts` | `MobileRibbons`: construcción y teñido de la cinta del ribbon. |
+| `mobile/task-menu.ts`, `task-menu.test.ts` | `TaskMenuController`: menú de una tarea (estado, editar texto, borrar). |
+| `mobile/tasks-view.ts`, `tasks-view.test.ts` | Etiqueta/ciclo de estado, tarjeta de tarea y tamaño de página. |
+
+### Resto de la consolidación
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `editor/tree-engine.test.ts` | Tests del árbol: expansión de ancestros (`expandAncestorsToBlock`) y operaciones de bloques. |
+| `i18n-languages.test.ts` | Cobertura de los diccionarios ko/hi y de la lista compartida de idiomas. |
+| `mobile/clean-tasks.ts`, `clean-tasks.test.ts` | Limpieza de tareas completadas antiguas en Mobile (`cleanCompletedTasks(days, host)`). |
+| `mobile/decks-view.ts`, `decks-view.test.ts` | Piezas del editor de mazos: etiqueta de stats, tarjeta de mazo y fila del árbol de notas. |
+| `mobile/new-task-form.ts` | Formulario de nueva tarea con fecha y guardado en el diario. |
+
+### API nueva de la consolidación
+
+| Archivo | Símbolos exportados |
+| :--- | :--- |
+| `src/editor/fsrs-settings.ts` | `parseFSRSWeights` |
+| `src/i18n.ts` | `INTERFACE_LANGUAGE_OPTIONS`, `LANGUAGE_AUTO_LABEL` |
+| `src/mobile/clean-tasks.ts` | `CleanTasksHost` |
+| `src/mobile/decks-view.ts` | `DeckCardOptions`, `DeckRowHost`, `allDeckStats`, `appendDeckRow`, `createDeckCard`, `deckStatsLabel` |
+| `src/mobile/maintenance.ts` | `MobileMaintenanceHost`, `clearReviewLog`, `repairProgressCorruption` |
+| `src/mobile/new-task-form.ts` | `NewTaskFormHost`, `openNewTaskForm` |
+| `src/mobile/ribbons.ts` | `RibbonProgress` |
+| `src/mobile/task-menu.ts` | `TaskMenuHost` |
+| `src/mobile/tasks-view.ts` | `TaskCardOptions`, `createTaskCard`, `nextTaskStatus`, `taskStatusLabel` |
+| `src/services/page-export.ts` | `PageExportHost` |
+| `src/store/appearance-preference.ts` | `ACCENT_STORAGE_KEY`, `DEFAULT_ACCENT`, `PreferenceStorage`, `THEME_STORAGE_KEY`, `ThemePreference`, `readAccentPreference`, `readThemePreference`, `writeAccentPreference`, `writeThemePreference` |
+| `src/store/flashcard-page-filter.ts` | `FLASHCARD_PAGES_STORAGE_KEY`, `PageFilterStorage`, `readFlashcardPageFilter`, `writeFlashcardPageFilter` |
+| `src/store/flashcard-progress.ts` | `defaultFlashcardProgressStats`, `normalizeFlashcardProgressStats` |
+| `src/store/page-title.ts` | `PageTitleCandidate` |
+| `src/store/pomodoro-settings.ts` | `POMODORO_SETTING_KEYS`, `POMODORO_SETTING_LIMITS`, `PomodoroSettingField`, `PomodoroSettingsStorage`, `normalizePomodoroSetting` |
+| `src/ui/context-submenu.ts` | `closeAllContextSubmenus`, `closeContextSubmenu`, `initializeContextSubmenus`, `openContextSubmenu` |
+| `src/views/flashcard-explorer-actions.ts` | `ExplorerActionsHost`, `setCardsSuspended` |
+| `src/views/flashcard-explorer-format.ts` | `flashcardTypeLabel` |
+| `src/views/flashcard-explorer-state.ts` | `FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY`, `FLASHCARD_EXPLORER_SORT_STORAGE_KEY`, `FlashcardExplorerStorage`, `persistFlashcardExplorerSort`, `readFlashcardExplorerSort` |
+| `src/views/flashcard-explorer-table.ts` | `EXPLORER_MENU_ICONS`, `ExplorerTableHost`, `createFlashcardExplorerRow`, `hideExplorerContextMenu`, `installExplorerMenuDismissal`, `openExplorerMenuAt` |
+| `src/views/flashcard-filter-editor.ts` | `FlashcardFilterEditor`, `FlashcardFilterEditorOptions` |
+| `src/views/journal-calendar.ts` | `JOURNAL_WEEKDAY_KEYS`, `JournalCalendarDay`, `buildJournalCalendarDays`, `journalMonthLabel` |
+| `src/views/note-find-bar.ts` | `NoteFindHost`, `initNoteFindBar` |
+| `src/views/omnibar-sections.ts` | `OMNIBAR_ICONS`, `OmnibarSectionKind`, `ensureOmnibarSection`, `omnibarIcon` |
+| `src/views/omnibar.ts` | `OmnibarController`, `OmnibarHost`, `initOmnibar` |
+| `src/views/reference-pane.ts` | `ReferencePaneController`, `ReferencePaneHost`, `ReferencePaneOptions` |
+| `src/views/snapshot-state.ts` | `SnapshotFormParse`, `SnapshotFormValues`, `describeSnapshotState`, `parseSnapshotFormValues` |
+| `src/views/task-due.ts` | `TaskDueTint`, `formatTaskDueDate`, `localDayStart`, `parseTaskDueDateValue`, `taskDueTint`, `taskDueUrgency` |
+
+Métodos de superficie citados: `buildRibbons()` (review-app, monta `MobileRibbons`) y `renderGroup()` (render recursivo privado de `FlashcardFilterEditor`).

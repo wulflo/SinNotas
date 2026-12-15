@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultFSRSParams, FSRS7_WEIGHT_COUNT } from "./fsrs";
 import {
+  buildFSRSParametersFromForm,
   parseFSRSWeights,
   FSRS_SETTINGS_KEY,
   formatLearningSteps,
@@ -10,6 +11,7 @@ import {
   parseMaximumInterval,
   saveFSRSParameters,
   type StorageLike,
+
 
 } from "./fsrs-settings";
 
@@ -130,5 +132,40 @@ describe("parseFSRSWeights", () => {
     nan[1] = Number.NaN;
     expect(parseFSRSWeights(nan.join(","))).toBeNull();
     expect(parseFSRSWeights("hola")).toBeNull();
+  });
+});
+
+describe("buildFSRSParametersFromForm", () => {
+  const form = {
+    retention: 0.9,
+    maximumInterval: "365",
+    learningSteps: formatLearningSteps(defaultFSRSParams.learningSteps),
+    relearningSteps: formatLearningSteps(defaultFSRSParams.relearningSteps),
+    weights: defaultFSRSParams.w.join(", "),
+    useDefaults: false,
+  };
+
+  it("construye los parámetros desde el formulario", () => {
+    const params = buildFSRSParametersFromForm(defaultFSRSParams, form);
+    expect(params?.requestRetention).toBe(0.9);
+    expect(params?.maximumInterval).toBe(365);
+    expect(params?.w).toHaveLength(34);
+  });
+
+  it("devuelve null si pesos, intervalo o pasos no son válidos", () => {
+    expect(buildFSRSParametersFromForm(defaultFSRSParams, { ...form, weights: "1, 2" })).toBeNull();
+    expect(buildFSRSParametersFromForm(defaultFSRSParams, { ...form, maximumInterval: "no-es-numero" })).toBeNull();
+    expect(buildFSRSParametersFromForm(defaultFSRSParams, { ...form, learningSteps: "no" })).toBeNull();
+  });
+
+  it("usa los valores por defecto si se pide", () => {
+    const params = buildFSRSParametersFromForm(defaultFSRSParams, {
+      ...form,
+      useDefaults: true,
+      weights: "mal",
+      retention: 0.5,
+    });
+    expect(params?.requestRetention).toBe(defaultFSRSParams.requestRetention);
+    expect(params?.w).toEqual(defaultFSRSParams.w);
   });
 });

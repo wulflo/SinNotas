@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   FLASHCARD_PAGES_STORAGE_KEY,
+  filterPagesForReview,
   readFlashcardPageFilter,
   writeFlashcardPageFilter,
 } from "./flashcard-page-filter";
+import type { PageData } from "../types";
 
 function storage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -53,5 +55,18 @@ describe("filtro de notas de Flashcards", () => {
     };
     expect(readFlashcardPageFilter(broken)).toBeNull();
     expect(() => writeFlashcardPageFilter(broken, ["A"])).not.toThrow();
+  });
+});
+
+describe("filterPagesForReview", () => {
+  const pages: PageData[] = [
+    { id: "a", title: "A", path: "a.md", blocks: [] },
+    { id: "b", title: "B", path: "b.md", blocks: [] },
+  ];
+
+  it("filtra por título y null devuelve todas", () => {
+    expect(filterPagesForReview(pages, null)).toBe(pages);
+    expect(filterPagesForReview(pages, ["B"]).map((page) => page.title)).toEqual(["B"]);
+    expect(filterPagesForReview(pages, [])).toEqual([]);
   });
 });

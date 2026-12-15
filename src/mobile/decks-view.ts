@@ -5,7 +5,11 @@
 import { translate } from "../i18n";
 import { DECK_SEPARATOR } from "../deck-title";
 import type { FlashcardDeck } from "../store/flashcard-decks";
-import { getDeckSelectionState, type DeckNode } from "../views/flashcard-decks";
+import {
+  collectDeckPageTitles,
+  getDeckSelectionState,
+  type DeckNode,
+} from "../views/flashcard-decks";
 import { FlashcardsManager, type FlashcardPageStats } from "../views/flashcards-manager";
 
 /** «12 tarjetas · 3 pendientes» (o «Sin tarjetas»). */
@@ -169,4 +173,47 @@ export function appendDeckRow(
   row.appendChild(detail);
 
   host.getNotesList().appendChild(row);
+}
+
+/** Marca en el borrador todas las notas indicadas. */
+export function applyAllNotesSelection(
+  draft: Map<string, boolean>,
+  titles: readonly string[],
+  selected: boolean
+): void {
+  titles.forEach((title) => draft.set(title, selected));
+}
+
+/** Marca un mazo completo (incluidas sus notas hijas) en el borrador. */
+export function applyDeckSelection(
+  draft: Map<string, boolean>,
+  node: DeckNode,
+  selected: boolean
+): void {
+  for (const title of collectDeckPageTitles(node)) draft.set(title, selected);
+}
+
+export interface DeckIndicatorElements {
+  name: HTMLElement;
+  badge: HTMLElement;
+}
+
+/** Nombre del mazo activo, insignia de mazos y etiquetas accesibles del chip. */
+export function updateDeckIndicators(
+  elements: DeckIndicatorElements,
+  deckName: string | null,
+  deckCount: number
+): void {
+  elements.name.textContent = deckName ?? "Todos";
+  elements.badge.hidden = deckCount === 0;
+  elements.badge.textContent = deckCount > 0 ? String(deckCount) : "";
+  const chip = elements.name.closest<HTMLElement>(".mobile-deck-chip");
+  if (!chip) return;
+  chip.title = deckName ? `Mazo activo: ${deckName}` : "Repasando todas las notas";
+  chip.setAttribute(
+    "aria-label",
+    deckName
+      ? `Mazos de repaso. Mazo activo: ${deckName}`
+      : "Mazos de repaso. Todas las notas"
+  );
 }
