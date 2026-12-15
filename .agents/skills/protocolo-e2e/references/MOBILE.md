@@ -82,7 +82,7 @@ Las acciones citadas son `data-action` reales (ver `INVENTARIO.md`).
 
 ## 9. Ajustes Mobile
 
-- [ ] `settings` abre la hoja; cerrar la cierra.
+- [ ] `settings` abre la hoja y vuelve a pulsarlo la cierra (alterna); `close-settings` (× de la cabecera) y el toque en el scrim también la cierran.
 - [ ] `set-theme` / `theme-prev` / `theme-next` cambian el tema.
 - [ ] `set-accent` / `accent-prev` / `accent-next` recorren los acentos; el activo
   se ve en la muestra.
