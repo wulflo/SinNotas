@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FlashcardDeck } from "../store/flashcard-decks";
 import type { FlashcardPageStats } from "../views/flashcards-manager";
-import { createDeckCard, deckStatsLabel } from "./decks-view";
+import { appendDeckRow, createDeckCard, deckStatsLabel, type DeckRowHost } from "./decks-view";
+import type { DeckNode } from "../views/flashcard-decks";
 
 const stats = (total: number, due: number): FlashcardPageStats => ({ total, due, new: 0 });
 
@@ -46,5 +47,66 @@ describe("createDeckCard", () => {
   it("pide confirmación si el mazo está pendiente de borrar", () => {
     const card = createDeckCard({ deck: deck({ id: "deck-9" }), stats: stats(1, 0), active: false, pendingDeleteId: "deck-9" });
     expect(card.querySelector(".mobile-deck-card-action.is-danger")?.textContent).toBe("Confirmar");
+  });
+});
+
+describe("appendDeckRow", () => {
+  function node(overrides: Partial<DeckNode> = {}): DeckNode {
+    return {
+      id: "n-1",
+      name: "Vocabulario",
+      path: ["Vocabulario"],
+      pageTitles: ["Nota A", "Nota B"],
+      cardCount: 4,
+      totalCardCount: 4,
+      totalPageCount: 2,
+      children: [],
+      ...overrides,
+    };
+  }
+
+  function host(overrides: Partial<DeckRowHost> = {}): DeckRowHost & { list: HTMLElement } {
+    const list = document.createElement("div");
+    document.body.appendChild(list);
+    return {
+      list,
+      getNotesList: () => list,
+      isCollapsed: () => false,
+      toggleCollapsed: vi.fn(),
+      isDraftSelected: () => false,
+      setDeckSelected: vi.fn(),
+      rerender: vi.fn(),
+      translate: (text: string) => text,
+      ...overrides,
+    };
+  }
+
+  it("pinta la fila con contador y checkbox de tres estados", () => {
+    const options = host({ isDraftSelected: () => true });
+    appendDeckRow(node(), 1, true, options);
+    const row = options.list.querySelector(".mobile-deck-row") as HTMLElement;
+    expect(row.classList.contains("is-search-match")).toBe(true);
+    expect(row.getAttribute("aria-level")).toBe("2");
+    expect(row.querySelector(".mobile-deck-count")?.textContent).toContain("4 tarjetas · 2 notas");
+    const checkbox = row.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkbox?.checked).toBe(true);
+    expect(checkbox?.indeterminate).toBe(false);
+  });
+
+  it("el toggle pliega/expande y el checkbox selecciona", () => {
+    const options = host({ isCollapsed: () => true });
+    appendDeckRow(node({ children: [node({ id: "n-2", path: ["Vocabulario", "Sub"] })] }), 0, false, options);
+    const row = options.list.querySelector(".mobile-deck-row") as HTMLElement;
+    const toggle = row.querySelector<HTMLButtonElement>(".mobile-deck-toggle");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    toggle?.click();
+    expect(options.toggleCollapsed).toHaveBeenCalledWith("n-1");
+    expect(options.rerender).toHaveBeenCalled();
+    const checkbox = row.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (checkbox) {
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event("change"));
+    }
+    expect(options.setDeckSelected).toHaveBeenCalledWith(expect.objectContaining({ id: "n-1" }), true);
   });
 });

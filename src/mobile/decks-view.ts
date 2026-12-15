@@ -3,7 +3,9 @@
  * tarjeta de mazo. Extraídas de `review-app.ts`.
  */
 import { translate } from "../i18n";
+import { DECK_SEPARATOR } from "../deck-title";
 import type { FlashcardDeck } from "../store/flashcard-decks";
+import { getDeckSelectionState, type DeckNode } from "../views/flashcard-decks";
 import { FlashcardsManager, type FlashcardPageStats } from "../views/flashcards-manager";
 
 /** «12 tarjetas · 3 pendientes» (o «Sin tarjetas»). */
@@ -91,4 +93,80 @@ export function createDeckCard(options: DeckCardOptions): HTMLElement {
   }
 
   return card;
+}
+
+export interface DeckRowHost {
+  getNotesList(): HTMLElement;
+  isCollapsed(id: string): boolean;
+  toggleCollapsed(id: string): void;
+  isDraftSelected(title: string): boolean;
+  setDeckSelected(node: DeckNode, selected: boolean): void;
+  rerender(): void;
+  translate(text: string): string;
+}
+
+/** Fila del árbol de notas de un mazo (checkbox de tres estados + contador). */
+export function appendDeckRow(
+  node: DeckNode,
+  depth: number,
+  matchedBySearch: boolean,
+  host: DeckRowHost
+): void {
+  const row = document.createElement("div");
+  row.className = "mobile-deck-row";
+  row.classList.toggle("is-search-match", matchedBySearch);
+  row.style.setProperty("--deck-depth", String(depth));
+  row.setAttribute("role", "treeitem");
+  row.setAttribute("aria-level", String(depth + 1));
+  row.title = node.path.join(DECK_SEPARATOR);
+
+  if (node.children.length > 0) {
+    const collapsed = host.isCollapsed(node.id);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "mobile-deck-toggle";
+    toggle.setAttribute("aria-label", host.translate(collapsed ? "Expandir mazo" : "Contraer mazo"));
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.textContent = collapsed ? "▸" : "▾";
+    toggle.addEventListener("click", () => {
+      host.toggleCollapsed(node.id);
+      host.rerender();
+    });
+    row.appendChild(toggle);
+  } else {
+    const spacer = document.createElement("span");
+    spacer.className = "mobile-deck-toggle is-placeholder";
+    spacer.setAttribute("aria-hidden", "true");
+    row.appendChild(spacer);
+  }
+
+  const label = document.createElement("label");
+  label.className = "mobile-deck-label";
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  const state = getDeckSelectionState(node, (title) => host.isDraftSelected(title));
+  checkbox.checked = state === "checked";
+  checkbox.indeterminate = state === "indeterminate";
+  checkbox.setAttribute("aria-label", node.path.join(DECK_SEPARATOR));
+  checkbox.addEventListener("change", () => {
+    host.setDeckSelected(node, checkbox.checked);
+  });
+  label.appendChild(checkbox);
+
+  const name = document.createElement("span");
+  name.className = "mobile-deck-name";
+  name.textContent = node.name;
+  label.appendChild(name);
+  row.appendChild(label);
+
+  const detail = document.createElement("small");
+  detail.className = "mobile-deck-count";
+  detail.textContent =
+    node.totalPageCount > 1
+      ? `${node.totalCardCount} ${host.translate("tarjetas")} · ${node.totalPageCount} ${host.translate("notas")}`
+      : `${node.totalCardCount} ${host.translate(node.totalCardCount === 1 ? "tarjeta" : "tarjetas")}`;
+  row.appendChild(detail);
+
+  host.getNotesList().appendChild(row);
 }

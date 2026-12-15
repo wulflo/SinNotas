@@ -25,7 +25,7 @@ import {
   repairProgressCorruption as repairProgressCorruptionView,
   type MobileMaintenanceHost,
 } from "./maintenance";
-import { allDeckStats, createDeckCard } from "./decks-view";
+import { allDeckStats, appendDeckRow as appendDeckRowView, createDeckCard } from "./decks-view";
 import { renderFocusSection as renderFocusSectionView } from "./focus-section";
 import { renderPomodoroUi } from "./pomodoro-ui";
 import { PomodoroTimer } from "./pomodoro-timer";
@@ -160,12 +160,11 @@ import {
   buildDeckTree,
   collectDeckPageTitles,
   flattenDeckRows,
-  getDeckSelectionState,
   searchDeckTree,
   visibleDeckRoots,
   type DeckNode,
 } from "../views/flashcard-decks";
-import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
+import { normalizeDeckTitle } from "../deck-title";
 import { hideAppSplash } from "../splash";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
 import {
@@ -2052,67 +2051,18 @@ class MobileReviewApp {
   }
 
   private appendDeckRow(node: DeckNode, depth: number, matchedBySearch: boolean): void {
-    const row = document.createElement("div");
-    row.className = "mobile-deck-row";
-    row.classList.toggle("is-search-match", matchedBySearch);
-    row.style.setProperty("--deck-depth", String(depth));
-    row.setAttribute("role", "treeitem");
-    row.setAttribute("aria-level", String(depth + 1));
-    row.title = node.path.join(DECK_SEPARATOR);
-
-    if (node.children.length > 0) {
-      const collapsed = this.notesCollapsed.has(node.id);
-      const toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.className = "mobile-deck-toggle";
-      toggle.setAttribute("aria-label", collapsed ? "Expandir mazo" : "Contraer mazo");
-      toggle.setAttribute("aria-expanded", String(!collapsed));
-      toggle.textContent = collapsed ? "▸" : "▾";
-      toggle.addEventListener("click", () => {
-        if (this.notesCollapsed.has(node.id)) this.notesCollapsed.delete(node.id);
-        else this.notesCollapsed.add(node.id);
-        this.renderNotesList();
-      });
-      row.appendChild(toggle);
-    } else {
-      const spacer = document.createElement("span");
-      spacer.className = "mobile-deck-toggle is-placeholder";
-      spacer.setAttribute("aria-hidden", "true");
-      row.appendChild(spacer);
-    }
-
-    const label = document.createElement("label");
-    label.className = "mobile-deck-label";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    const state = getDeckSelectionState(
-      node,
-      (title) => this.notesDraft.get(title) ?? false
-    );
-    checkbox.checked = state === "checked";
-    checkbox.indeterminate = state === "indeterminate";
-    checkbox.setAttribute("aria-label", node.path.join(DECK_SEPARATOR));
-    checkbox.addEventListener("change", () => {
-      this.setDeckSelected(node, checkbox.checked);
+    appendDeckRowView(node, depth, matchedBySearch, {
+      getNotesList: () => this.refs.notesList,
+      isCollapsed: (id) => this.notesCollapsed.has(id),
+      toggleCollapsed: (id) => {
+        if (this.notesCollapsed.has(id)) this.notesCollapsed.delete(id);
+        else this.notesCollapsed.add(id);
+      },
+      isDraftSelected: (title) => this.notesDraft.get(title) ?? false,
+      setDeckSelected: (target, selected) => this.setDeckSelected(target, selected),
+      rerender: () => this.renderNotesList(),
+      translate,
     });
-    label.appendChild(checkbox);
-
-    const name = document.createElement("span");
-    name.className = "mobile-deck-name";
-    name.textContent = node.name;
-    label.appendChild(name);
-    row.appendChild(label);
-
-    const detail = document.createElement("small");
-    detail.className = "mobile-deck-count";
-    detail.textContent =
-      node.totalPageCount > 1
-        ? `${node.totalCardCount} tarjetas · ${node.totalPageCount} notas`
-        : `${node.totalCardCount} ${node.totalCardCount === 1 ? "tarjeta" : "tarjetas"}`;
-    row.appendChild(detail);
-
-    this.refs.notesList.appendChild(row);
   }
 
   private updateDeckIndicators(): void {
