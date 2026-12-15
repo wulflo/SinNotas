@@ -153,6 +153,8 @@ import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
 import { hideAppSplash } from "../splash";
 import { migrateSelect, syncCustomSelect } from "../views/custom-select";
 import {
+  INTERFACE_LANGUAGE_OPTIONS,
+  LANGUAGE_AUTO_LABEL,
   currentLanguage,
   currentLanguagePreference,
   initializeLocalization,
@@ -662,12 +664,8 @@ class MobileReviewApp {
 
           <h3 class="mobile-appearance-title">Idioma</h3>
           <div class="mobile-lang-options">
-            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="auto">Automático (Sistema)</button>
-            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="es">Español</button>
-            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="en">English</button>
-            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="zh">中文</button>
-            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="ko">한국어</button>
-            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="hi">हिन्दी</button>
+            <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="auto">${LANGUAGE_AUTO_LABEL}</button>
+            ${INTERFACE_LANGUAGE_OPTIONS.map((option) => '<button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="' + option.id + '">' + option.label + '</button>').join("")}
           </div>
           <p class="mobile-editor-hint">El idioma se guarda en este dispositivo.</p>
 

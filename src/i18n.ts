@@ -3,6 +3,19 @@ import { hindiBySpanish } from "./i18n-hi";
 
 export type InterfaceLanguage = "es" | "en" | "zh" | "ko" | "hi";
 export type LanguagePreference = "auto" | InterfaceLanguage;
+/** Etiqueta de la opción «Automático». */
+export const LANGUAGE_AUTO_LABEL = "Automático (Sistema)";
+/** Idiomas de interfaz con su nombre nativo (Desktop y Mobile). */
+export const INTERFACE_LANGUAGE_OPTIONS: ReadonlyArray<{
+  id: InterfaceLanguage;
+  label: string;
+}> = [
+  { id: "es", label: "Español" },
+  { id: "en", label: "English" },
+  { id: "zh", label: "中文" },
+  { id: "ko", label: "한국어" },
+  { id: "hi", label: "हिन्दी" },
+];
 
 const englishBySpanish: Record<string, string> = {
   "Editor": "Editor",
@@ -3464,33 +3477,14 @@ export function initializeLocalization(selector: HTMLSelectElement | null = null
     // Add new options
     const autoOption = document.createElement("option");
     autoOption.value = "auto";
-    autoOption.textContent = "Automático (Sistema)";
+    autoOption.textContent = LANGUAGE_AUTO_LABEL;
     selector.appendChild(autoOption);
-
-    const esOption = document.createElement("option");
-    esOption.value = "es";
-    esOption.textContent = "Español";
-    selector.appendChild(esOption);
-
-    const enOption = document.createElement("option");
-    enOption.value = "en";
-    enOption.textContent = "English";
-    selector.appendChild(enOption);
-
-    const zhOption = document.createElement("option");
-    zhOption.value = "zh";
-    zhOption.textContent = "中文";
-    selector.appendChild(zhOption);
-
-    const koOption = document.createElement("option");
-    koOption.value = "ko";
-    koOption.textContent = "한국어";
-    selector.appendChild(koOption);
-
-    const hiOption = document.createElement("option");
-    hiOption.value = "hi";
-    hiOption.textContent = "हिन्दी";
-    selector.appendChild(hiOption);
+    for (const option of INTERFACE_LANGUAGE_OPTIONS) {
+      const element = document.createElement("option");
+      element.value = option.id;
+      element.textContent = option.label;
+      selector.appendChild(element);
+    }
 
     selector.value = preference;
     selector.addEventListener("change", () => {

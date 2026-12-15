@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { INTERFACE_LANGUAGE_OPTIONS, LANGUAGE_AUTO_LABEL } from "./i18n";
 import { hindiBySpanish } from "./i18n-hi";
 import { koreanBySpanish } from "./i18n-ko";
 
@@ -30,5 +31,15 @@ describe("diccionarios de coreano e hindi", () => {
     ]) {
       expect(value.trim().length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("lista compartida de idiomas", () => {
+  it("cubre los cinco idiomas con ids y etiquetas únicas", () => {
+    const ids = INTERFACE_LANGUAGE_OPTIONS.map((option) => option.id);
+    expect(ids).toEqual(["es", "en", "zh", "ko", "hi"]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(INTERFACE_LANGUAGE_OPTIONS.map((option) => option.label)).size).toBe(ids.length);
+    expect(LANGUAGE_AUTO_LABEL.length).toBeGreaterThan(0);
   });
 });
