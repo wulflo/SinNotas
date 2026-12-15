@@ -137,6 +137,7 @@ import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
 import { PageExportMenu } from "./ui/page-export-menu";
+import { syncNativeScrollbarTheme } from "./ui/native-scrollbar";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
 import {
   deleteFlashcards,
@@ -1921,8 +1922,6 @@ function applySystemFont(fontFamily: string): void {
   graphView?.refresh();
 }
 
-let nativeScrollbarFrame = 0;
-
 /**
  * WebKitGTK pinta las barras con el tema nativo de GTK e ignora
  * `scrollbar-color`/`::-webkit-scrollbar` en varias versiones (Snap/Flatpak
@@ -1930,21 +1929,6 @@ let nativeScrollbarFrame = 0;
  * navegador no hace nada. Se agrupa en un frame para que encadenar
  * tema + acento no dispare dos invocaciones.
  */
-function syncNativeScrollbarTheme(): void {
-  if (!isTauri() || nativeScrollbarFrame !== 0) return;
-  nativeScrollbarFrame = window.requestAnimationFrame(() => {
-    nativeScrollbarFrame = 0;
-    // Se lee en el frame siguiente: los atributos `data-*` ya están aplicados
-    // y `--ls-accent` contiene el valor resuelto del acento elegido.
-    const accent = getComputedStyle(document.documentElement)
-      .getPropertyValue("--ls-accent")
-      .trim();
-    if (!accent) return;
-    void invoke("set_native_scrollbar_style", { accent }).catch(() => {
-      // El CSS sigue funcionando aunque GTK no acepte el color.
-    });
-  });
-}
 
 function setTheme(isLight: boolean) {
   if (isLight) {

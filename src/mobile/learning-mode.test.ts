@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   LEARNING_MODE_STORAGE_KEY,
+  applyLearningMode,
   readLearningMode,
   renderLearningSwitch,
   writeLearningMode,
@@ -55,5 +56,25 @@ describe("renderLearningSwitch", () => {
     renderLearningSwitch({ toggle, root }, false);
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(root.classList.contains("is-learning-mode")).toBe(false);
+  });
+});
+
+describe("applyLearningMode", () => {
+  it("persiste y aplica el modo con aviso", () => {
+    const calls: string[] = [];
+    const host = {
+      setIncludeAllCards: (include: boolean) => calls.push('include:' + include),
+      restartQueue: () => calls.push('restart'),
+      updateSwitch: () => calls.push('switch'),
+      render: () => calls.push('render'),
+      showToast: (message: string) => calls.push('toast:' + message),
+    };
+    applyLearningMode(true, host);
+    expect(calls.slice(0, 4)).toEqual(['include:true', 'restart', 'switch', 'render']);
+    expect(calls[4]).toContain('activado');
+    expect(localStorage.getItem(LEARNING_MODE_STORAGE_KEY)).toBe('true');
+    applyLearningMode(false, host);
+    expect(localStorage.getItem(LEARNING_MODE_STORAGE_KEY)).toBe('false');
+    expect(calls[calls.length - 1]).toContain('desactivado');
   });
 });

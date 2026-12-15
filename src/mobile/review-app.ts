@@ -18,7 +18,11 @@ import { checkForUpdates, installAvailableUpdate } from "../services/updater";
 import { syncSidebarActive } from "./sidebar-chrome";
 import { markActiveLanguageOption } from "./language-options";
 import { renderMobileJournalCalendar as renderMobileJournalCalendarView } from "./journal-calendar";
-import { readLearningMode, renderLearningSwitch, writeLearningMode } from "./learning-mode";
+import {
+  applyLearningMode,
+  readLearningMode,
+  renderLearningSwitch,
+} from "./learning-mode";
 import { applyPageFormat as applyPageFormatView, type PageFormat } from "./page-format";
 import { openNewTaskForm as openNewTaskFormView } from "./new-task-form";
 import { cleanCompletedTasks as cleanCompletedTasksView } from "./clean-tasks";
@@ -2906,24 +2910,13 @@ class MobileReviewApp {
 
   private setLearningMode(active: boolean): void {
     this.learningMode = active;
-    writeLearningMode(localStorage, active);
-
-    // Al activar el modo, la cola se reinicia con todas las tarjetas (no solo
-    // las vencidas). Al desactivarlo también se reinicia con todas para poder
-    // repasar de verdad, en esta misma sesión, lo que se acaba de practicar.
-    // Los escaneos posteriores vuelven a la cola normal de vencidas.
-    this.manager.setIncludeAllCards(active);
-    this.manager.restartWithAllCards();
-
-    this.updateLearningSwitch();
-    this.render();
-    this.showToast(
-      translate(
-        active
-          ? "Modo aprendizaje activado: los repasos no se guardan."
-          : "Modo aprendizaje desactivado: los repasos se guardan."
-      )
-    );
+    applyLearningMode(active, {
+      setIncludeAllCards: (include) => this.manager.setIncludeAllCards(include),
+      restartQueue: () => this.manager.restartWithAllCards(),
+      updateSwitch: () => this.updateLearningSwitch(),
+      render: () => this.render(),
+      showToast: (message) => this.showToast(message),
+    });
   }
 
   private updateLearningSwitch(): void {

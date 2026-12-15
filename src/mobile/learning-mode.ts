@@ -49,3 +49,30 @@ export function renderLearningSwitch(
   if (small) small.textContent = detail;
   elements.root.classList.toggle("is-learning-mode", active);
 }
+
+export interface LearningModeHost {
+  setIncludeAllCards(include: boolean): void;
+  restartQueue(): void;
+  updateSwitch(): void;
+  render(): void;
+  showToast(message: string): void;
+}
+
+/**
+ * Persiste y aplica el modo aprendizaje: la cola pasa a todas las tarjetas del
+ * filtro (o vuelve a la normal) sin modificar el estado FSRS.
+ */
+export function applyLearningMode(active: boolean, host: LearningModeHost): void {
+  writeLearningMode(localStorage, active);
+  host.setIncludeAllCards(active);
+  host.restartQueue();
+  host.updateSwitch();
+  host.render();
+  host.showToast(
+    translate(
+      active
+        ? "Modo aprendizaje activado: los repasos no se guardan."
+        : "Modo aprendizaje desactivado: los repasos se guardan."
+    )
+  );
+}
