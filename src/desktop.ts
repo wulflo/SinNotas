@@ -119,7 +119,6 @@ import { connectedPageTitles } from "./views/graph-neighborhood";
 import { renderBacklinkSnippetHtml, wireBacklinkWikilinks } from "./views/backlink-render";
 import {
   countFlashcardFilterLeaves,
-  flashcardStateBucket,
   matchesFlashcardFilter,
   persistFlashcardFilterTree,
   readFlashcardFilterTree,
@@ -137,6 +136,11 @@ import {
   setCardsSuspended,
   type ExplorerActionsHost,
 } from "./views/flashcard-explorer-actions";
+import {
+  createFlashcardExplorerRow,
+  installExplorerMenuDismissal,
+  type ExplorerTableHost,
+} from "./views/flashcard-explorer-table";
 import {
   MENU_CLOSE_MS,
   OVERLAY_CLOSE_MS,
@@ -163,8 +167,6 @@ import {
 import { renderReferenceBlocks, type ReferenceBlocksHost } from "./views/reference-blocks";
 import {
   flashcardSearchHaystack,
-  flashcardTypeLabel,
-  formatFlashcardDate,
   plainFlashcardPreview,
 } from "./views/flashcard-explorer-format";
 import {
@@ -181,7 +183,6 @@ import {
   persistFlashcardExplorerSort,
   readFlashcardExplorerSort,
   sortFlashcardExplorerCards,
-  updateFlashcardExplorerSelection,
   type FlashcardExplorerColumnId,
 } from "./views/flashcard-explorer-state";
 import { createOutgoingLinkIcon, createPageIcon } from "./views/page-icon";
@@ -14508,7 +14509,7 @@ let flashcardExplorerSort = readFlashcardExplorerSort(localStorage);
 const flashcardExplorerVirtual = new VirtualList<Flashcard>({
   scroller: flashcardExplorerPane,
   host: flashcardExplorerList,
-  renderItem: (card) => createFlashcardExplorerRow(card),
+  renderItem: (card) => createFlashcardExplorerRow(card, explorerTableHost),
   estimateHeight: 42,
   gap: 2,
   overscan: 400,
@@ -15692,114 +15693,13 @@ async function openFlashcardBlock(card: Flashcard): Promise<void> {
 }
 
 /* ==================== TABLA DEL EXPLORADOR ==================== */
-const EXPLORER_MENU_ICONS = {
-  note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>',
-  focus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>',
-  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>',
-  suspend: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg>',
-  reactivate: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"></path></svg>',
-  delete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path><path d="M10 11v5M14 11v5"></path></svg>',
-} as const;
-
-/** Tarjetas marcadas en el explorador (Ctrl/Cmd y Shift). */
+/** Tarjetas marcadas en el Listado (Ctrl/Cmd y Shift). */
 const explorerSelectedCardIds = new Set<string>();
 let explorerSelectionAnchorId: string | null = null;
 /** Orden visible de la página actual, para rangos con Shift. */
 let explorerVisibleCardIds: string[] = [];
 /** Tarjetas del último render, por id (menú contextual y acciones). */
 let explorerCardsById = new Map<string, Flashcard>();
-let explorerContextMenu: HTMLDivElement | null = null;
-
-/** Texto plano de la tarjeta para la fila (una línea, sin HTML). */
-
-/** Marca compacta de sanguijuela: icono con nombre accesible, no una píldora. */
-function createLeechBadge(): HTMLElement {
-  const badge = document.createElement("span");
-  badge.className = "flashcard-explorer-leech";
-  badge.title = translate("Sanguijuela");
-  badge.setAttribute("aria-label", translate("Sanguijuela"));
-  badge.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2l1.5 2M16 2l-1.5 2M9 7h6a4 4 0 0 1 4 4v2a7 7 0 0 1-14 0v-2a4 4 0 0 1 4-4z"></path><path d="M3 11h3M18 11h3M4 16h3M17 16h3M12 8v11"></path></svg>';
-  return badge;
-}
-
-function createFlashcardStateChip(card: Flashcard): HTMLElement {
-  const bucket = flashcardStateBucket(card);
-  const labels: Record<string, string> = {
-    new: "Nueva",
-    learning: "En aprendizaje",
-    young: "Joven",
-    mature: "Madura",
-    suspended: "Suspendida",
-  };
-  const chip = document.createElement("span");
-  chip.className = `flashcard-state-chip is-${bucket}`;
-  chip.textContent = translate(labels[bucket] ?? bucket);
-  return chip;
-}
-
-/** Una fila de la tabla: una tarjeta por línea. */
-function createFlashcardExplorerRow(card: Flashcard): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "flashcard-explorer-row";
-  row.dataset.cardId = card.id;
-  row.tabIndex = 0;
-  row.setAttribute("role", "row");
-  row.classList.toggle("is-selected", explorerSelectedCardIds.has(card.id));
-  row.classList.toggle("is-suspended", Boolean(card.suspended));
-  row.classList.toggle("is-leeched", Boolean(card.leeched));
-
-  const appendCell = (
-    column: FlashcardExplorerColumnId,
-    content?: Node | string
-  ): HTMLElement => {
-    const cell = document.createElement("div");
-    cell.className = `flashcard-explorer-cell cell-${column}`;
-    cell.dataset.col = column;
-    cell.setAttribute("role", "cell");
-    if (typeof content === "string") cell.textContent = content;
-    else if (content) cell.appendChild(content);
-    row.appendChild(cell);
-    return cell;
-  };
-
-  const cardCell = appendCell("card");
-  const preview = document.createElement("span");
-  preview.className = "flashcard-explorer-card-text";
-  preview.textContent = plainFlashcardPreview(card);
-  cardCell.appendChild(preview);
-  if (card.leeched) cardCell.appendChild(createLeechBadge());
-
-  appendCell("page", card.pageTitle);
-  appendCell("type", flashcardTypeLabel(card));
-  appendCell("state").appendChild(createFlashcardStateChip(card));
-  appendCell("due", formatFlashcardDate(card.dueDate));
-  appendCell("last", formatFlashcardDate(card.fsrs.lastReviewDate));
-  appendCell("created", formatFlashcardDate(card.createdAt));
-
-  row.addEventListener("click", (event) => {
-    // El clic izquierdo solo selecciona; el menú es del clic derecho.
-    selectExplorerCard(card, event);
-  });
-  row.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    if (!explorerSelectedCardIds.has(card.id)) {
-      explorerSelectedCardIds.clear();
-      explorerSelectedCardIds.add(card.id);
-      explorerSelectionAnchorId = card.id;
-      refreshExplorerSelection();
-    }
-    openExplorerMenuAt(event.clientX, event.clientY);
-  });
-  row.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    selectExplorerCard(card, { ctrlKey: false, metaKey: false, shiftKey: false });
-    const box = row.getBoundingClientRect();
-    openExplorerMenuAt(box.left + 24, box.top + box.height / 2);
-  });
-  return row;
-}
 
 function refreshExplorerSelection(): void {
   flashcardExplorerList.querySelectorAll<HTMLElement>(".flashcard-explorer-row").forEach((row) => {
@@ -15807,139 +15707,25 @@ function refreshExplorerSelection(): void {
   });
 }
 
-function selectExplorerCard(
-  card: Flashcard,
-  event: Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">
-): void {
-  const selection = updateFlashcardExplorerSelection(
-    { ids: explorerSelectedCardIds, anchor: explorerSelectionAnchorId },
-    explorerVisibleCardIds,
-    card.id,
-    event
-  );
-  explorerSelectedCardIds.clear();
-  selection.ids.forEach((id) => explorerSelectedCardIds.add(id));
-  explorerSelectionAnchorId = selection.anchor;
-  refreshExplorerSelection();
-}
-
-function selectedExplorerCards(): Flashcard[] {
-  return [...explorerSelectedCardIds]
-    .map((id) => explorerCardsById.get(id))
-    .filter((card): card is Flashcard => Boolean(card));
-}
-
-function hideExplorerContextMenu(): void {
-  explorerContextMenu?.remove();
-  explorerContextMenu = null;
-}
-
-interface ExplorerMenuItem {
-  label: string;
-  icon: keyof typeof EXPLORER_MENU_ICONS;
-  danger?: boolean;
-  disabled?: boolean;
-  action: () => void;
-}
-
-/** Menú contextual tokenizado: acciones simples o de lote si hay selección. */
-function openExplorerMenuAt(x: number, y: number): void {
-  const cards = selectedExplorerCards();
-  if (cards.length === 0) return;
-  hideExplorerContextMenu();
-  const menu = document.createElement("div");
-  menu.className = "custom-context-menu flashcard-explorer-menu";
-  menu.setAttribute("role", "menu");
-  menu.style.display = "flex";
-
-  for (const entry of explorerMenuItems(cards)) {
-    const item = document.createElement("div");
-    item.className = `menu-item${entry.danger ? " is-danger" : ""}${entry.disabled ? " is-disabled" : ""}`;
-    item.setAttribute("role", "menuitem");
-    item.setAttribute("aria-disabled", String(Boolean(entry.disabled)));
-    item.tabIndex = 0;
-    const icon = document.createElement("span");
-    icon.className = "flashcard-explorer-menu-icon";
-    icon.innerHTML = EXPLORER_MENU_ICONS[entry.icon];
-    const label = document.createElement("span");
-    label.textContent = entry.label;
-    item.append(icon, label);
-    const run = (): void => {
-      if (entry.disabled) return;
-      hideExplorerContextMenu();
-      entry.action();
-    };
-    item.addEventListener("click", run);
-    item.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      run();
-    });
-    menu.appendChild(item);
-  }
-
-  document.body.appendChild(menu);
-  const box = menu.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - box.width - 10))}px`;
-  menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - box.height - 10))}px`;
-  explorerContextMenu = menu;
-  menu.querySelector<HTMLElement>(".menu-item")?.focus();
-}
-
-function explorerMenuItems(cards: Flashcard[]): ExplorerMenuItem[] {
-  if (cards.length > 1) {
-    const suspended = cards.filter((card) => card.suspended);
-    const active = cards.filter((card) => !card.suspended);
-    const items: ExplorerMenuItem[] = [
-      {
-        label: translate("Suspender"),
-        icon: "suspend",
-        disabled: active.length === 0,
-        action: () => void setExplorerCardsSuspended(active, true),
-      },
-      {
-        label: translate("Reactivar"),
-        icon: "reactivate",
-        disabled: suspended.length === 0,
-        action: () => void setExplorerCardsSuspended(suspended, false),
-      },
-    ];
-    items.push({
-      label: `${translate("Eliminar tarjeta")} (${cards.length})`,
-      icon: "delete",
-      danger: true,
-      action: () => void deleteFlashcardsFromExplorer(cards),
-    });
-    return items;
-  }
-
-  const card = cards[0];
-  const items: ExplorerMenuItem[] = [
-    { label: translate("Ver nota"), icon: "note", action: () => void loadPage(card.pageTitle) },
-    { label: translate("Ver flashcards en su nota"), icon: "focus", action: () => void openFlashcardBlock(card) },
-    {
-      label: card.cardType === "image-occlusion" ? translate("Editar oclusión") : translate("Editar tarjeta"),
-      icon: "edit",
-      action: () => openCardEditorFor(card),
-    },
-  ];
-  if (card.suspended) {
-    items.push({ label: translate("Reactivar"), icon: "reactivate", action: () => void setExplorerCardsSuspended([card], false) });
-  } else {
-    items.push({ label: translate("Suspender"), icon: "suspend", action: () => void setExplorerCardsSuspended([card], true) });
-  }
-  items.push({ label: translate("Eliminar tarjeta"), icon: "delete", danger: true, action: () => void deleteFlashcardsFromExplorer([card]) });
-  return items;
-}
-
-document.addEventListener("pointerdown", (event) => {
-  if (explorerContextMenu && !explorerContextMenu.contains(event.target as Node)) {
-    hideExplorerContextMenu();
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && explorerContextMenu) hideExplorerContextMenu();
-});
+const explorerTableHost: ExplorerTableHost = {
+  isSelected: (id) => explorerSelectedCardIds.has(id),
+  getSelection: () => explorerSelectedCardIds,
+  getAnchor: () => explorerSelectionAnchorId,
+  getVisibleIds: () => explorerVisibleCardIds,
+  setSelection: (ids, anchor) => {
+    explorerSelectedCardIds.clear();
+    ids.forEach((id) => explorerSelectedCardIds.add(id));
+    explorerSelectionAnchorId = anchor;
+  },
+  refreshSelection: () => refreshExplorerSelection(),
+  getCardById: (id) => explorerCardsById.get(id),
+  loadPage: (title) => loadPage(title),
+  openBlock: (card) => void openFlashcardBlock(card),
+  editCard: (card) => openCardEditorFor(card),
+  setSuspended: (cards, suspended) => void setExplorerCardsSuspended([...cards], suspended),
+  remove: (cards) => void deleteFlashcardsFromExplorer([...cards]),
+};
+installExplorerMenuDismissal();
 
 const explorerActionsHost: ExplorerActionsHost = {
   getPages: () => vault.getPages(),
