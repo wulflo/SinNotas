@@ -100,6 +100,15 @@ export interface VaultCacheDelta {
   revision: number;
 }
 
+/** Progreso local de repaso del día (se guarda en localStorage). */
+export interface FlashcardProgressStats {
+  date: string;
+  reviewsToday: number;
+  totalReviews: number;
+  focusSeconds: number;
+  totalFocusSeconds: number;
+}
+
 export interface CursorState {
   blockId: string;
   offset: number;

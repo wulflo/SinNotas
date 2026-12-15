@@ -14,6 +14,7 @@ import {
   VaultCacheDelta,
   Backlink,
   PdfListItem,
+  FlashcardProgressStats,
 } from "./types";
 import "katex/dist/katex.min.css";
 import DOMPurify from "dompurify";
@@ -153,6 +154,10 @@ import {
 } from "./ui/context-submenu";
 import { ensureOmnibarSection, omnibarIcon } from "./views/omnibar-sections";
 import { validatePageTitle } from "./store/page-title";
+import {
+  defaultFlashcardProgressStats,
+  normalizeFlashcardProgressStats,
+} from "./store/flashcard-progress";
 import {
   OCCLUSION_ZOOM_MAX,
   OCCLUSION_ZOOM_MIN,
@@ -879,13 +884,6 @@ let pomodoroGlowEnabled = true;
 // tiempo transcurrido del bloque actual (00:00 → duración configurada).
 let pomodoroCountUp = false;
 let pomodoroAudioContextRef: AudioContext | null = null;
-interface FlashcardProgressStats {
-  date: string;
-  reviewsToday: number;
-  totalReviews: number;
-  focusSeconds: number;
-  totalFocusSeconds: number;
-}
 const flashcardProgressStorageKey = "sinnotas-flashcard-progress";
 const flashcardHeatmapSettingsKey = "sinnotas-flashcard-heatmap-settings";
 /** Año completo que muestra el quipu (de enero a diciembre). */
@@ -907,13 +905,7 @@ try {
 } catch {
   localStorage.removeItem(flashcardHeatmapSettingsKey);
 }
-let flashcardProgressStats: FlashcardProgressStats = {
-  date: new Date().toLocaleDateString("en-CA"),
-  reviewsToday: 0,
-  totalReviews: 0,
-  focusSeconds: 0,
-  totalFocusSeconds: 0,
-};
+let flashcardProgressStats: FlashcardProgressStats = defaultFlashcardProgressStats();
 let imageOcclusionPointerAction: {
   pointerId: number;
   mode: "draw" | "move" | "resize" | "marquee";
@@ -14861,25 +14853,7 @@ function loadFlashcardProgressStats(): void {
   if (stored) {
     try {
       const value: unknown = JSON.parse(stored);
-      if (value && typeof value === "object") {
-        const candidate = value as Partial<FlashcardProgressStats>;
-        const totalReviews = Number.isSafeInteger(candidate.totalReviews) && candidate.totalReviews! >= 0
-          ? candidate.totalReviews!
-          : 0;
-        flashcardProgressStats = {
-          date: typeof candidate.date === "string" ? candidate.date : localDateKey(),
-          reviewsToday: Number.isSafeInteger(candidate.reviewsToday) && candidate.reviewsToday! >= 0
-            ? candidate.reviewsToday!
-            : 0,
-          totalReviews,
-          focusSeconds: Number.isSafeInteger(candidate.focusSeconds) && candidate.focusSeconds! >= 0
-            ? candidate.focusSeconds!
-            : 0,
-          totalFocusSeconds: Number.isSafeInteger(candidate.totalFocusSeconds) && candidate.totalFocusSeconds! >= 0
-            ? candidate.totalFocusSeconds!
-            : 0,
-        };
-      }
+      flashcardProgressStats = normalizeFlashcardProgressStats(value, localDateKey());
     } catch (error) {
       console.error("No se pudieron leer las estadísticas de repaso guardadas:", error);
     }
