@@ -49,7 +49,10 @@ describe("Sidebar de Mobile (F9)", () => {
 
   it("Escape cierra la sidebar off-canvas", () => {
     expect(app).toContain("this.sidebarExpanded && this.isSidebarOverlay()");
-    expect(app).toContain('window.matchMedia("(max-width: 479px)").matches');
+    expect(app).toContain("return isSidebarOverlay();");
+    expect(sheets).toBeTruthy();
+    const chrome = readFileSync(fileURLToPath(new URL("./sidebar-chrome.ts", import.meta.url)), "utf8");
+    expect(chrome).toContain('window.matchMedia("(max-width: 479px)").matches');
   });
 
   it("una sola barra de scroll: la sidebar y el contenido no duplican scroll", () => {

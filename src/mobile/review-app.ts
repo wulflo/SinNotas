@@ -16,7 +16,7 @@ import { SidebarSheets } from "./sidebar-sheets";
 import { UpdateSettingsView } from "./update-settings";
 import { CardEditorSheet } from "./card-editor-sheet";
 import { checkForUpdates, installAvailableUpdate } from "../services/updater";
-import { syncSidebarActive } from "./sidebar-chrome";
+import { isSidebarOverlay, setSidebarLabel, syncSidebarActive } from "./sidebar-chrome";
 import { markActiveLanguageOption } from "./language-options";
 import { renderMobileJournalCalendar as renderMobileJournalCalendarView } from "./journal-calendar";
 import {
@@ -3853,13 +3853,11 @@ class MobileReviewApp {
   }
 
   private isSidebarOverlay(): boolean {
-    return typeof window.matchMedia === "function"
-      && window.matchMedia("(max-width: 479px)").matches;
+    return isSidebarOverlay();
   }
 
   private setSidebarLabel(label: string): void {
-    this.refs.brand.setAttribute("aria-label", translate(label));
-    this.refs.brand.setAttribute("title", translate(label));
+    setSidebarLabel(this.refs.brand, label);
   }
 
   private openSidebar(): void {
