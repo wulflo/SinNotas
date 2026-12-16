@@ -16320,3 +16320,74 @@ body .history-modal-footer {
 #app .flashcard-size-button:focus-visible {
   background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
 }
+
+/* Carrusel de color de acento: una muestra visible, flechas y etiqueta. */
+.accent-selector {
+  grid-template-columns: 32px 26px 32px;
+  align-items: center;
+  justify-content: center;
+  column-gap: 12px;
+  row-gap: 6px;
+}
+.accent-selector .accent-option {
+  display: none;
+}
+.accent-selector .accent-option.active {
+  display: block;
+  grid-column: 2;
+  grid-row: 1;
+}
+#accent-prev {
+  grid-column: 1;
+  grid-row: 1;
+}
+#accent-next {
+  grid-column: 3;
+  grid-row: 1;
+}
+.accent-carousel-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--ls-accent);
+  font: inherit;
+  font-size: calc(18px * var(--ls-font-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+.accent-carousel-arrow:hover,
+.accent-carousel-arrow:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+}
+.accent-carousel-label {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  text-align: center;
+  color: var(--ls-text-secondary);
+  font-size: calc(12px * var(--ls-font-scale, 1));
+}
+
+/* Carrusel de acento: muestra más grande y sin anillo de énfasis (las flechas
+   ya indican que es un carrusel). */
+.accent-selector {
+  grid-template-columns: 32px 34px 32px;
+}
+.accent-selector .accent-option.active {
+  width: 34px;
+  height: 34px;
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+  transform: none;
+}
+
+#settings-overlay .accent-selector .accent-option.active {
+  outline: none !important;
+  box-shadow: none !important;
+}

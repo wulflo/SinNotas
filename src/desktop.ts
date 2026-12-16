@@ -1960,6 +1960,13 @@ function setAccent(accent: AccentColor): void {
     button.setAttribute("aria-pressed", String(selected));
     button.classList.toggle("active", selected);
   });
+  const accentLabel = document.getElementById("accent-carousel-label");
+  if (accentLabel) {
+    accentLabel.textContent =
+      settingsDropdownMenu
+        .querySelector<HTMLElement>(`[data-accent-option="${accent}"]`)
+        ?.getAttribute("aria-label") ?? accent;
+  }
   syncNativeScrollbarTheme();
 }
 
@@ -5089,6 +5096,42 @@ settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-accent-option]")
   });
 });
 
+// El carrusel de acento reutiliza los botones existentes: las flechas hacen
+// clic en la muestra siguiente/anterior.
+const cycleAccent = (delta: 1 | -1): void => {
+  const options = [
+    ...settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-accent-option]"),
+  ];
+  if (options.length === 0) return;
+  const index = options.findIndex((option) => option.classList.contains("active"));
+  options[((index < 0 ? 0 : index) + delta + options.length) % options.length].click();
+  syncAccentLabel();
+};
+// Delegación: el menú de Ajustes es estable y las flechas pueden montarse
+// después de este punto.
+settingsDropdownMenu.addEventListener("click", (event) => {
+  const target =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>("#accent-prev, #accent-next")
+      : null;
+  if (!target) return;
+  cycleAccent(target.id === "accent-next" ? 1 : -1);
+});
+
+/** La etiqueta del carrusel sigue a la muestra activa. */
+function syncAccentLabel(): void {
+  const active = settingsDropdownMenu.querySelector<HTMLElement>("[data-accent-option].active");
+  const label = document.getElementById("accent-carousel-label");
+  if (label) label.textContent = active?.getAttribute("aria-label") ?? "";
+}
+// La clase `active` puede ponerse antes o después del arranque: se observa.
+syncAccentLabel();
+window.addEventListener("load", syncAccentLabel, { once: true });
+const accentLabelObserver = new MutationObserver(syncAccentLabel);
+settingsDropdownMenu.querySelectorAll("[data-accent-option]").forEach((option) =>
+  accentLabelObserver.observe(option, { attributes: true, attributeFilter: ["class"] })
+);
+
 pageWidthSlider.addEventListener("input", () => {
   setPageWidth(Number(pageWidthSlider.value));
 });
@@ -5110,6 +5153,8 @@ function openSettingsOverlay(): void {
   settingsOverlay.classList.remove("is-overlay-closing");
   settingsDropdownMenu.classList.remove("is-opening");
   mountOverlay(settingsOverlay);
+  // La etiqueta del carrusel de acento depende de la muestra activa.
+  syncAccentLabel();
   replayAnimation(settingsOverlay, "is-overlay-opening");
   replayAnimation(settingsDropdownMenu, "is-opening");
 
