@@ -16083,7 +16083,6 @@ body .history-modal-footer {
 ),
 #app :is(
   .flashcard-tab.active,
-  .sidebar-panel-tab.active,
   .font-option-btn.active
 ) {
   color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
@@ -16157,6 +16156,6 @@ body .history-modal-footer {
 /* Pestaña activa del carrusel de paneles: relleno de acento y icono de
    contraste. Una regla posterior la dejaba transparente con icono blanco. */
 #app .sidebar-panel-tab.active {
-  background: var(--ls-accent) !important;
-  color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
 }
