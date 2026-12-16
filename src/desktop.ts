@@ -139,7 +139,6 @@ import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
 import {
   configureWikilinkAutocomplete,
-  ensureWikilinkTitleIndex,
   handleWikilinkAutocompleteKeyDown,
   handleWikilinkAutocompleteOutsidePointerDown,
   hideWikilinkAutocomplete,
@@ -147,6 +146,15 @@ import {
   isWikilinkAutocompleteOpen,
   updateWikilinkAutocomplete,
 } from "./views/wikilink-autocomplete";
+import {
+  configureQueryAutocomplete,
+  handleQueryAutocompleteEditorBlur,
+  handleQueryAutocompleteKeyDown,
+  handleQueryAutocompleteOutsidePointerDown,
+  isQueryAutocompleteOpen,
+  openQueryStarter,
+  updateQueryAutocomplete,
+} from "./views/query-autocomplete";
 import { PageExportMenu } from "./ui/page-export-menu";
 import { syncNativeScrollbarTheme } from "./ui/native-scrollbar";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
@@ -229,7 +237,7 @@ import {
 } from "./views/all-pages-view";
 import { openEquationEditor } from "./views/equation-editor";
 import { findEquationAtCaret, insertEquationText } from "./editor/equation-text";
-import { allPagesPropertyKeys, editableAllPagesYaml, normalizeAllPagesYaml, pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
+import { editableAllPagesYaml, normalizeAllPagesYaml, pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
 import {
   checkboxValue,
   isCheckboxChecked,
@@ -304,11 +312,6 @@ import {
   defaultHeatmapStart,
 } from "./views/review-heatmap";
 import { describeQuery, getVisibleBlockContent, runQuery, splitTaskPrefix, type QueryResult } from "./views/query-results";
-import {
-  buildQuerySuggestions,
-  queryTokenBeforeCaret,
-  type QuerySuggestion,
-} from "./views/query-suggestions";
 import { fetchRemoteImageCmd, findBacklinksPageCmd } from "./tauri/commands";
 import {
   isFlashcardBlockContent,
@@ -6735,172 +6738,23 @@ configureWikilinkAutocomplete({
   renderSidebar,
 });
 
-document.addEventListener("pointerdown", (event) => {
-  handleWikilinkAutocompleteOutsidePointerDown(event.target);
-  if (queryAutocompleteMenu && !queryAutocompleteMenu.hidden) {
-    if (event.target instanceof Node && !queryAutocompleteMenu.contains(event.target) &&
-      !(event.target instanceof Element && event.target.closest(".block-editor"))) {
-      hideQueryAutocomplete();
-    }
-  }
+configureQueryAutocomplete({
+  getPages: () => vault.getPages(),
+  getMutationVersion: () => vault.getMutationVersion(),
+  serializeEditorContent,
+  getCaretOffset,
+  setCaretOffset,
+  findPageForBlock,
+  findNodeLocation,
+  setVisibleBlockContent,
+  savePage: (page) => vault.savePage(page),
+  renderBlocksTree,
 });
 
-/* ==================== AUTOCOMPLETADO DE {{query}} ==================== */
-
-interface QueryAutocompleteState {
-  editor: HTMLElement;
-  blockId: string;
-  tokenStart: number;
-  cursorEnd: number;
-  selectedIndex: number;
-  suggestions: QuerySuggestion[];
-}
-
-let queryAutocompleteMenu: HTMLDivElement | null = null;
-let queryAutocompleteSearch: HTMLInputElement | null = null;
-let queryAutocompleteOptions: HTMLDivElement | null = null;
-let queryAutocompleteState: QueryAutocompleteState | null = null;
-let queryPropertyKeys: string[] | null = null;
-let queryPropertyKeysStructural = -1;
-
-function getQueryAutocompleteMenu(): HTMLDivElement {
-  if (queryAutocompleteMenu) return queryAutocompleteMenu;
-
-  const menu = document.createElement("div");
-  // Reutiliza el estilo del autocompletado de [[…]]: mismo lenguaje visual.
-  menu.className = "wikilink-autocomplete query-autocomplete";
-  menu.hidden = true;
-
-  // Cuadro de búsqueda propio: con bóvedas grandes la lista se filtra aquí
-  // (tope de 8 opciones) en vez de renderizar todos los títulos.
-  const search = document.createElement("input");
-  search.type = "search";
-  search.className = "query-autocomplete-search";
-  search.placeholder = translate("Buscar propiedad o título…");
-  search.setAttribute("aria-label", translate("Buscar propiedad o título…"));
-  search.autocomplete = "off";
-  search.spellcheck = false;
-  search.addEventListener("input", () => {
-    const state = queryAutocompleteState;
-    if (!state) return;
-    state.suggestions = suggestionsForToken(search.value);
-    state.selectedIndex = 0;
-    renderQueryMenuOptions(state.suggestions, 0);
-  });
-  search.addEventListener("keydown", (event) => {
-    const state = queryAutocompleteState;
-    if (!state) return;
-    const total = state.suggestions.length;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (total === 0) return;
-      const delta = event.key === "ArrowDown" ? 1 : -1;
-      state.selectedIndex = (state.selectedIndex + delta + total) % total;
-      renderQueryMenuOptions(state.suggestions, state.selectedIndex);
-      queryAutocompleteOptions
-        ?.querySelector<HTMLElement>(".wikilink-autocomplete-option.selected")
-        ?.scrollIntoView({ block: "nearest" });
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      const selected = state.suggestions[state.selectedIndex];
-      if (selected) completeQuerySuggestion(selected.insert);
-      return;
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      hideQueryAutocomplete();
-      state.editor.focus();
-    }
-  });
-
-  const options = document.createElement("div");
-  options.className = "query-options";
-  options.setAttribute("role", "listbox");
-
-  menu.append(search, options);
-  document.body.appendChild(menu);
-  queryAutocompleteMenu = menu;
-  queryAutocompleteSearch = search;
-  queryAutocompleteOptions = options;
-  return menu;
-}
-
-function hideQueryAutocomplete(): void {
-  if (queryAutocompleteMenu) queryAutocompleteMenu.hidden = true;
-  queryAutocompleteState = null;
-}
-
-function suggestionsForToken(token: string): QuerySuggestion[] {
-  return buildQuerySuggestions(token, {
-    titles: ensureWikilinkTitleIndex().map((entry) => entry.title),
-    propertyKeys: queryPropertyKeyIndex(),
-    propertyValues: queryPropertyValueIndex,
-  });
-}
-
-function renderQueryMenuOptions(
-  suggestions: readonly QuerySuggestion[],
-  selectedIndex: number
-): void {
-  const list = queryAutocompleteOptions;
-  if (!list) return;
-  list.replaceChildren();
-  if (suggestions.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "wikilink-autocomplete-empty";
-    empty.textContent = translate("No hay coincidencias.");
-    list.appendChild(empty);
-    return;
-  }
-  suggestions.forEach((suggestion, index) => {
-    const option = document.createElement("button");
-    option.type = "button";
-    option.className = `wikilink-autocomplete-option${index === selectedIndex ? " selected" : ""}`;
-    option.setAttribute("role", "option");
-    option.setAttribute("aria-selected", String(index === selectedIndex));
-    option.dataset.index = String(index);
-    option.dataset.insert = suggestion.insert;
-    const label = document.createElement("span");
-    label.textContent =
-      suggestion.kind === "property"
-        ? `prop: ${suggestion.label}`
-        : suggestion.kind === "value"
-          ? `= ${suggestion.label}`
-          : suggestion.label;
-    option.appendChild(label);
-    if (suggestion.hint) {
-      const hint = document.createElement("span");
-      hint.className = "query-autocomplete-hint";
-      hint.textContent = suggestion.hint;
-      option.appendChild(hint);
-    }
-    option.addEventListener("pointerdown", (event) => event.preventDefault());
-    option.addEventListener("click", () => completeQuerySuggestion(suggestion.insert));
-    list.appendChild(option);
-  });
-}
-
-function queryPropertyKeyIndex(): string[] {
-  const structural = vault.getMutationVersion();
-  if (queryPropertyKeys && queryPropertyKeysStructural === structural) return queryPropertyKeys;
-  queryPropertyKeys = allPagesPropertyKeys(vault.getPages());
-  queryPropertyKeysStructural = structural;
-  return queryPropertyKeys;
-}
-
-/** Valores distintos de una propiedad; O(notas) solo mientras se escribe el valor. */
-function queryPropertyValueIndex(key: string): string[] {
-  const values = new Set<string>();
-  for (const page of vault.getPages()) {
-    const value = pagePropertyValue(page, key)?.trim();
-    if (value) values.add(value);
-  }
-  return [...values].sort((left, right) =>
-    left.localeCompare(right, undefined, { sensitivity: "base" })
-  );
-}
+document.addEventListener("pointerdown", (event) => {
+  handleWikilinkAutocompleteOutsidePointerDown(event.target);
+  handleQueryAutocompleteOutsidePointerDown(event.target);
+});
 
 /**
  * Valores ya usados para una propiedad en la bóveda, acotados y ordenados por
@@ -6924,94 +6778,6 @@ function propertyValueSuggestions(key: string, query: string, limit = 8): string
       left.localeCompare(right, undefined, { sensitivity: "base" })
     )
     .slice(0, limit);
-}
-
-function updateQueryAutocomplete(editor: HTMLElement, blockId: string): void {
-  const content = serializeEditorContent(editor);
-  const cursorEnd = getCaretOffset(editor);
-  const token = queryTokenBeforeCaret(content.slice(0, cursorEnd));
-  if (!token) {
-    if (queryAutocompleteState?.editor === editor) hideQueryAutocomplete();
-    return;
-  }
-
-  const selection = window.getSelection();
-  const caretRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-  if (!caretRange || !editor.contains(caretRange.startContainer)) return;
-  caretRange.collapse(false);
-  const caretRect = caretRange.getBoundingClientRect();
-
-  const suggestions = suggestionsForToken(token.token);
-  if (suggestions.length === 0) {
-    hideQueryAutocomplete();
-    return;
-  }
-
-  queryAutocompleteState = {
-    editor,
-    blockId,
-    tokenStart: token.start,
-    cursorEnd,
-    selectedIndex: 0,
-    suggestions,
-  };
-  const menu = getQueryAutocompleteMenu();
-  // Si el foco ya está en el buscador del menú, no se pisa lo que escribe.
-  if (queryAutocompleteSearch && document.activeElement !== queryAutocompleteSearch) {
-    queryAutocompleteSearch.value = token.token;
-  }
-  renderQueryMenuOptions(suggestions, 0);
-
-  menu.hidden = false;
-  const left = Math.max(8, Math.min(caretRect.left, window.innerWidth - 320));
-  const top = Math.min(caretRect.bottom + 4, window.innerHeight - menu.offsetHeight - 8);
-  menu.style.left = `${left}px`;
-  menu.style.top = `${Math.max(8, top)}px`;
-}
-
-/**
- * Sustituye el token actual por la sugerencia. Se escribe en el DOM del editor
- * y se emite `input` para que el guardado diferido y el render de Markdown
- * sigan el mismo camino que una tecla.
- */
-function completeQuerySuggestion(insert: string): void {
-  const state = queryAutocompleteState;
-  if (!state) return;
-  const content = serializeEditorContent(state.editor);
-  const nextContent =
-    content.slice(0, state.tokenStart) + insert + content.slice(state.cursorEnd);
-  state.editor.focus();
-  state.editor.textContent = nextContent;
-  setCaretOffset(state.editor, state.tokenStart + insert.length);
-  state.editor.dispatchEvent(
-    new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert })
-  );
-  updateQueryAutocomplete(state.editor, state.blockId);
-}
-
-/** Abre el bloque `{{query}}` en edición con el token elegido y su menú. */
-function openQueryStarter(blockId: string, token: string): void {
-  const page = findPageForBlock(blockId);
-  const location = page ? findNodeLocation(page.blocks, blockId) : null;
-  if (!page || !location) return;
-  const node = location.parentList[location.index];
-  setVisibleBlockContent(node, token ? `{{query ${token}}}` : "{{query }}");
-  void vault.savePage(page);
-  renderBlocksTree();
-  const item = [...document.querySelectorAll<HTMLElement>(".block-item")]
-    .find((candidate) => candidate.dataset.id === blockId);
-  const editor = item?.querySelector<HTMLElement>(".block-editor");
-  if (!editor) return;
-  editor.focus();
-  // El foco puede conservar el contenedor ya renderizado: se deja el texto
-  // crudo (coincide con lo guardado) para poder autocompletar sobre él.
-  const raw = token ? `{{query ${token}}}` : "{{query }}";
-  editor.textContent = raw;
-  // El caret va DENTRO de la query (antes de `}}`), que es donde se escribe.
-  setCaretOffset(editor, raw.endsWith("}}") ? raw.length - 2 : raw.length);
-  updateQueryAutocomplete(editor, blockId);
-  // El chip es una acción gráfica: el foco pasa al buscador del menú.
-  queryAutocompleteSearch?.focus();
 }
 
 function ensureBlockCreatedAt(node: BlockNode): void {
@@ -8913,14 +8679,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       renderMarkdownText(editor, content, false);
       syncBlockTableAlignment(editor, row);
       hideWikilinkAutocompleteForEditor(editor);
-      if (queryAutocompleteState?.editor === editor) {
-        // El foco puede pasar al buscador del propio menú: no cerrarlo.
-        window.setTimeout(() => {
-          if (queryAutocompleteState?.editor !== editor) return;
-          if (queryAutocompleteMenu?.contains(document.activeElement)) return;
-          hideQueryAutocomplete();
-        }, 0);
-      }
+      handleQueryAutocompleteEditorBlur(editor);
       if (slashMenuState?.editor === editor) hideSlashMenu();
     });
 
@@ -8936,10 +8695,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       if (event.key === "Escape") return;
       if (
         (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-        (isWikilinkAutocompleteOpen() ||
-          (queryAutocompleteState &&
-            queryAutocompleteMenu &&
-            !queryAutocompleteMenu.hidden))
+        (isWikilinkAutocompleteOpen() || isQueryAutocompleteOpen())
       ) {
         return;
       }
@@ -10213,35 +9969,7 @@ function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData =
 
   if (handleSlashMenuKeyDown(e)) return;
 
-  if (queryAutocompleteState?.editor === editor && queryAutocompleteMenu && !queryAutocompleteMenu.hidden) {
-    const options = Array.from(
-      queryAutocompleteMenu.querySelectorAll<HTMLButtonElement>(".wikilink-autocomplete-option")
-    );
-    if (matchesShortcut(e, "escape")) {
-      e.preventDefault();
-      hideQueryAutocomplete();
-      return;
-    }
-    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && options.length > 0) {
-      e.preventDefault();
-      const delta = e.key === "ArrowDown" ? 1 : -1;
-      queryAutocompleteState.selectedIndex =
-        (queryAutocompleteState.selectedIndex + delta + options.length) % options.length;
-      options.forEach((option, index) => {
-        const selected = index === queryAutocompleteState?.selectedIndex;
-        option.classList.toggle("selected", selected);
-        option.setAttribute("aria-selected", String(selected));
-      });
-      options[queryAutocompleteState.selectedIndex].scrollIntoView({ block: "nearest" });
-      return;
-    }
-    if ((e.key === "Enter" || e.key === "Tab") && options.length > 0) {
-      e.preventDefault();
-      const selected = options[queryAutocompleteState.selectedIndex];
-      if (selected.dataset.insert) completeQuerySuggestion(selected.dataset.insert);
-      return;
-    }
-  }
+  if (handleQueryAutocompleteKeyDown(e, editor)) return;
 
   if (handleWikilinkAutocompleteKeyDown(e, editor)) return;
 
