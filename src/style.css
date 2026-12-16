@@ -16441,3 +16441,18 @@ body .history-modal-footer {
 .accent-carousel-arrow:focus-visible {
   background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), transparent);
 }
+
+/* Atajos y gamepad en 2 columnas cuando el panel es ancho. */
+#shortcuts-settings-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 8px 24px;
+  align-items: center;
+}
+.sync-box:has(#gamepad-enabled-checkbox),
+.sync-box:has(#gamepad-btn-again) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 8px 20px;
+  align-items: center;
+}
