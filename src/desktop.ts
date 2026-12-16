@@ -1083,10 +1083,10 @@ const chartFocusHours = document.getElementById("chart-focus-hours") as HTMLElem
 let statsYear = new Date().getFullYear();
 let statsFocusEntries: readonly FocusStatsDay[] = [];
 const pomodoroStore = new PomodoroStore();
-const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTMLInputElement;
-const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLInputElement;
-const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLInputElement;
-const flashcardKeyEasy = document.getElementById("flashcard-key-easy") as HTMLInputElement;
+const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTMLSelectElement;
+const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLSelectElement;
+const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLSelectElement;
+const flashcardKeyEasy = document.getElementById("flashcard-key-easy") as HTMLSelectElement;
 const flashcardHeatmapYearSelect = document.getElementById("flashcard-heatmap-year-setting") as HTMLSelectElement;
 const flashcardHeatmapGrid = document.getElementById("flashcard-heatmap-grid") as HTMLDivElement;
 const flashcardHeatmapTotal = document.getElementById("flashcard-heatmap-total") as HTMLElement;
@@ -1791,17 +1791,47 @@ function initThemeAndTypography() {
   pomodoroSoundInput.checked = pomodoroSoundEnabled;
   pomodoroCountUpInput.checked = pomodoroCountUp;
 
-  const [keyAgain, keyHard, keyGood, keyEasy] = normalizeRatingKeys([
+  // Teclas como desplegables: una sola tecla por opción.
+  // `event.key` de una sola tecla: dígitos, letras y puntuación (Shift ya
+  // produce el carácter, p. ej. "!"); los modificadores solos no son válidos.
+  const RATING_KEY_CHOICES = [
+    ..."1234567890abcdefghijklmnopqrstuvwxyz",
+    ..."!@#$%^&*()-_=+[]{};:'\",.<>/?.|~`",
+  ];
+  const ratingKeySelects = [
+    flashcardKeyAgain,
+    flashcardKeyHard,
+    flashcardKeyGood,
+    flashcardKeyEasy,
+  ];
+  ratingKeySelects.forEach((select) => {
+    select.replaceChildren(
+      ...RATING_KEY_CHOICES.map((key) => {
+        const option = document.createElement("option");
+        option.value = key;
+        option.textContent = key.toUpperCase();
+        return option;
+      })
+    );
+  });
+  const ratingKeys = normalizeRatingKeys([
     localStorage.getItem("sinnotas-flashcard-key-again"),
     localStorage.getItem("sinnotas-flashcard-key-hard"),
     localStorage.getItem("sinnotas-flashcard-key-good"),
     localStorage.getItem("sinnotas-flashcard-key-easy"),
   ]);
-  flashcardKeyAgain.value = keyAgain;
-  flashcardKeyHard.value = keyHard;
-  flashcardKeyGood.value = keyGood;
-  flashcardKeyEasy.value = keyEasy;
-
+  ratingKeys.forEach((key, index) => {
+    const select = ratingKeySelects[index];
+    // Un valor guardado fuera de la lista (p. ej. una tecla de puntuación) se conserva.
+    if (![...select.options].some((option) => option.value === key)) {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = key.toUpperCase();
+      select.prepend(option);
+    }
+    select.value = key;
+  });
+  ratingKeySelects.forEach((select) => migrateSelect(select));
 }
 
 const FALLBACK_SYSTEM_FONTS = [
