@@ -16226,8 +16226,8 @@ body .history-modal-footer {
 #app .all-pages-table :is(th, td),
 #app .all-pages-table :is(th, td) :is(span, div, button, a, strong, small, em, b, i) {
   font-family: inherit;
-  /* 15 % menos que el tamaño base del sistema. */
-  font-size: 0.85rem;
+  /* 15 % menos que el tamaño base del sistema, +5 % de ajuste fino. */
+  font-size: calc(0.85rem * 1.05);
   font-style: normal;
 }
 
@@ -16263,7 +16263,7 @@ body .history-modal-footer {
    de la sección; las propiedades dejan de ir en mayúsculas. */
 #app #view-all-pages .all-pages-toolbar,
 #app #view-all-pages .all-pages-toolbar * {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * 1.05);
 }
 #app .all-pages-table thead th {
   text-transform: none;
