@@ -34,7 +34,7 @@ describe("cardMiniEditorRows", () => {
       ["b-img", 1],
     ]);
     expect(rows[0].text).not.toContain("card-s::");
-    expect(rows[4]).toMatchObject({ isImage: true, text: "🖼 Mapa" });
+    expect(rows[4]).toMatchObject({ isImage: true, text: "Mapa" });
   });
 
   it("puede excluir la raíz cuando los campos se editan por separado", () => {
@@ -121,7 +121,7 @@ describe("createCardMiniEditorTextarea", () => {
   });
 
   it("marca las filas de imagen como solo lectura", () => {
-    const row = { id: "b-img", depth: 1, text: "🖼 Mapa", isImage: true };
+    const row = { id: "b-img", depth: 1, text: "Mapa", isImage: true };
     expect(createCardMiniEditorTextarea(row, "Bullet 2").readOnly).toBe(true);
   });
 
