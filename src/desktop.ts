@@ -193,6 +193,16 @@ import {
 import { validatePageTitle } from "./store/page-title";
 import { configureAboutPanel, showAboutPanel } from "./settings/about-panel";
 import { configureSavedPanel, refreshSavedPanel } from "./settings/saved-panel";
+import {
+  FOCUS_SETTINGS_SECTION_KEY,
+  configureFocusPanel,
+  getStatsYear,
+  renderFocusStatistics,
+  setFocusStatsEntries,
+  setFocusTotalMinutes,
+  switchFocusSettingsSection,
+  type FocusSettingsSection,
+} from "./settings/focus-panel";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
   filterPagesForReview,
@@ -418,12 +428,6 @@ import {
   assignOcclusionGroupIds,
 } from "./editor/image-occlusion";
 import { renderMathToHtml } from "./editor/math";
-import {
-  buildReviewAnalyticsFromStats,
-  statsReferenceForYear,
-} from "./views/review-analytics";
-import { buildFocusAnalytics } from "./views/focus-analytics";
-import { renderStatsChart } from "./views/stats-chart";
 import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
 import { SurfaceSplash } from "./surface-splash";
 import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
@@ -442,7 +446,6 @@ import {
   progressMaintenanceBackend,
   repairProgressProblems,
 } from "./store/progress-maintenance";
-import type { FocusStatsDay } from "./editor/pomodoro-stats";
 import type { LogDeleteScope } from "./store/log-scope";
 import { currentLanguage, initializeLocalization, onLanguageChange, translate } from "./i18n";
 import { getBinding, matchesShortcut } from "./shortcuts";
@@ -1059,25 +1062,6 @@ const headbarPomodoroGlow = document.getElementById("headbar-pomodoro-glow") as 
 let headbarGlowTimer: number | null = null;
 
 // Estadísticas: se alimenta de los diarios del año visible en el paginador.
-const focusTotalMinutesEl = document.getElementById("focus-total-minutes") as HTMLElement | null;
-const statsYearLabel = document.getElementById("stats-year-label") as HTMLElement | null;
-const statsYearPrev = document.getElementById("stats-year-prev") as HTMLButtonElement | null;
-const statsYearNext = document.getElementById("stats-year-next") as HTMLButtonElement | null;
-const statReviewsTotal = document.getElementById("stat-reviews-total") as HTMLElement | null;
-const statStreakCurrent = document.getElementById("stat-streak-current") as HTMLElement | null;
-const statStreakLongest = document.getElementById("stat-streak-longest") as HTMLElement | null;
-const statActiveDays = document.getElementById("stat-active-days") as HTMLElement | null;
-const statFocusTotal = document.getElementById("stat-focus-total") as HTMLElement | null;
-const statFocusMonth = document.getElementById("stat-focus-month") as HTMLElement | null;
-const statFocusWeek = document.getElementById("stat-focus-week") as HTMLElement | null;
-const statFocusSessions = document.getElementById("stat-focus-sessions") as HTMLElement | null;
-const chartReviewWeekdays = document.getElementById("chart-review-weekdays") as HTMLElement | null;
-const chartReviewMonths = document.getElementById("chart-review-months") as HTMLElement | null;
-const chartReviewHours = document.getElementById("chart-review-hours") as HTMLElement | null;
-const chartFocusMonths = document.getElementById("chart-focus-months") as HTMLElement | null;
-const chartFocusHours = document.getElementById("chart-focus-hours") as HTMLElement | null;
-let statsYear = new Date().getFullYear();
-let statsFocusEntries: readonly FocusStatsDay[] = [];
 const pomodoroStore = new PomodoroStore();
 const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTMLSelectElement;
 const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLSelectElement;
@@ -2168,9 +2152,7 @@ function initTypographySettings(): void {
 
 
 type FlashcardSettingsSection = "general" | "review" | "pomodoro";
-type FocusSettingsSection = "pomodoro" | "statistics";
 const FLASHCARD_SETTINGS_SECTION_KEY = "sinnotas-flashcard-settings-section";
-const FOCUS_SETTINGS_SECTION_KEY = "sinnotas-focus-settings-section";
 
 function isFlashcardSettingsSection(value: unknown): value is FlashcardSettingsSection {
   return value === "general" || value === "review" || value === "pomodoro";
@@ -2213,48 +2195,6 @@ settingsDropdownMenu
 
 switchFlashcardSettingsSection(readFlashcardSettingsSection(), false);
 
-function readFocusSettingsSection(): FocusSettingsSection {
-  const stored = localStorage.getItem(FOCUS_SETTINGS_SECTION_KEY);
-  return stored === "statistics" ? "statistics" : "pomodoro";
-}
-
-function switchFocusSettingsSection(
-  section: FocusSettingsSection,
-  persist = true
-): void {
-  settingsDropdownMenu
-    .querySelectorAll<HTMLButtonElement>("[data-focus-settings-section]")
-    .forEach((tab) => {
-      const selected = tab.dataset.focusSettingsSection === section;
-      tab.classList.toggle("active", selected);
-      tab.setAttribute("aria-selected", String(selected));
-    });
-  settingsDropdownMenu
-    .querySelectorAll<HTMLElement>("[data-focus-settings-content]")
-    .forEach((panel) => {
-      const selected = panel.dataset.focusSettingsContent === section;
-      panel.hidden = !selected;
-      panel.classList.toggle("active", selected);
-    });
-  if (persist) localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, section);
-  if (section === "statistics") {
-    void loadStatsYear(statsYear);
-  }
-}
-
-settingsDropdownMenu
-  .querySelectorAll<HTMLButtonElement>("[data-focus-settings-section]")
-  .forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const section = tab.dataset.focusSettingsSection;
-      if (section === "pomodoro" || section === "statistics") {
-        switchFocusSettingsSection(section);
-      }
-    });
-  });
-
-switchFocusSettingsSection(readFocusSettingsSection(), false);
-
 /** Abre Ajustes directamente en la subsección de Flashcards indicada. */
 function openFlashcardSettings(section: FlashcardSettingsSection = "general"): void {
   switchSettingsTab("flashcards");
@@ -2269,68 +2209,14 @@ function openFocusSettings(section: FocusSettingsSection = "pomodoro"): void {
   openSettingsOverlay();
 }
 
-/** Carga los diarios del año visible sin reemplazar los contadores en memoria. */
-async function loadStatsYear(year: number): Promise<void> {
-  try {
+configureFocusPanel({
+  getSettingsMenu: () => settingsDropdownMenu,
+  getReviewCounters: () => reviewProgress.getStatsCounters(),
+  loadFocusDays: async (year) => {
     await pomodoroStore.load();
-    statsFocusEntries = pomodoroStore
-      .getStats()
-      .days
-      .filter((day) => day.date.startsWith(`${year}-`));
-  } catch (error) {
-    console.warn("No se pudieron leer las estadísticas de enfoque:", error);
-    statsFocusEntries = [];
-  }
-  renderFocusStatistics();
-}
-
-statsYearPrev?.addEventListener("click", () => {
-  statsYear = Math.max(2000, statsYear - 1);
-  void loadStatsYear(statsYear);
+    return pomodoroStore.getStats().days.filter((day) => day.date.startsWith(`${year}-`));
+  },
 });
-statsYearNext?.addEventListener("click", () => {
-  statsYear = Math.min(new Date().getFullYear(), statsYear + 1);
-  void loadStatsYear(statsYear);
-});
-
-function renderFocusStatistics(): void {
-  const reviewCounters = reviewProgress
-    .getStatsCounters()
-    .filter((day) => day.date.startsWith(`${statsYear}-`));
-  const reference = statsReferenceForYear(statsYear);
-  const review = buildReviewAnalyticsFromStats(reviewCounters, reference, statsYear);
-  const focus = buildFocusAnalytics(statsFocusEntries, statsReferenceForYear(statsYear));
-  if (statsYearLabel) statsYearLabel.textContent = String(statsYear);
-  if (statReviewsTotal) statReviewsTotal.textContent = String(review.totalReviews);
-  if (statStreakCurrent) statStreakCurrent.textContent = String(review.currentStreak);
-  if (statStreakLongest) statStreakLongest.textContent = String(review.longestStreak);
-  if (statActiveDays) statActiveDays.textContent = String(review.activeDays30);
-  if (statFocusTotal) statFocusTotal.textContent = String(Math.floor(focus.totalSeconds / 60));
-  if (statFocusMonth) statFocusMonth.textContent = String(focus.minutesThisMonth);
-  if (statFocusWeek) statFocusWeek.textContent = String(focus.minutesThisWeek);
-  if (statFocusSessions) statFocusSessions.textContent = String(focus.sessions);
-  if (focusTotalMinutesEl) {
-    focusTotalMinutesEl.textContent = String(Math.floor(focus.totalSeconds / 60));
-  }
-
-  const weekdays = ["D", "L", "M", "X", "J", "V", "S"];
-  const monthLabels = Array.from({ length: 12 }, (_value, index) =>
-    new Intl.DateTimeFormat(currentLanguage(), { month: "short" }).format(new Date(statsYear, index, 1))
-  );
-  const bucketHours = (values: number[]) =>
-    Array.from({ length: 6 }, (_value, index) =>
-      values.slice(index * 4, index * 4 + 4).reduce((sum, value) => sum + value, 0)
-    );
-  const hourLabels = Array.from(
-    { length: 6 },
-    (_value, index) => `${String(index * 4).padStart(2, "0")}–${String(index * 4 + 3).padStart(2, "0")}`
-  );
-  renderStatsChart(chartReviewWeekdays, review.weekdayCounts, weekdays, (value) => String(value));
-  renderStatsChart(chartReviewMonths, review.monthCounts, monthLabels, (value) => String(value));
-  renderStatsChart(chartReviewHours, bucketHours(review.hourCounts), hourLabels, (value) => String(value));
-  renderStatsChart(chartFocusMonths, focus.monthMinutes, monthLabels, (value) => `${Math.round(value)}m`);
-  renderStatsChart(chartFocusHours, bucketHours(focus.hourMinutes), hourLabels, (value) => `${Math.round(value)}m`);
-}
 
 function switchSettingsTab(tabName: string): void {
   settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-settings-tab]").forEach((tab) => {
@@ -4634,9 +4520,9 @@ btnClearFocusLog.addEventListener("click", async () => {
   if (!scope) return;
   try {
     await pomodoroStore.clearFocusScope(scope, new Date().getFullYear());
-    statsFocusEntries = scope === "all"
+    setFocusStatsEntries(scope === "all"
       ? []
-      : pomodoroStore.getStats().days.filter((day) => day.date.startsWith(`${statsYear}-`));
+      : pomodoroStore.getStats().days.filter((day) => day.date.startsWith(`${getStatsYear()}-`)));
     renderFocusStatistics();
     showToast(translate("Logs de enfoque borrados."));
   } catch (error) {
@@ -13281,9 +13167,7 @@ async function startPomodoro(): Promise<void> {
       flashcardProgressStats.totalFocusSeconds += 1;
       pomodoroFocusCommit.add(1);
 
-      if (focusTotalMinutesEl) {
-        focusTotalMinutesEl.textContent = String(Math.floor(flashcardProgressStats.totalFocusSeconds / 60));
-      }
+      setFocusTotalMinutes(flashcardProgressStats.totalFocusSeconds);
       // F10: en `on-complete` el espejo legacy se escribe una sola vez al
       // completar; en `continuous` se mantiene la cadencia de 15 ticks.
       if (!commitOnComplete && flashcardProgressStats.focusSeconds % 15 === 0) {
