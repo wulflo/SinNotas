@@ -14,6 +14,7 @@ import { TaskMenuController } from "./task-menu";
 import { MobileRibbons } from "./ribbons";
 import { SidebarSheets } from "./sidebar-sheets";
 import { FsrsSheet } from "./fsrs-sheet";
+import { OcclusionEditorController } from "./occlusion-controller";
 import { UpdateSettingsView } from "./update-settings";
 import { CardEditorSheet } from "./card-editor-sheet";
 import { checkForUpdates, installAvailableUpdate } from "../services/updater";
@@ -55,7 +56,6 @@ import {
   isAndroidRuntime,
   requireElement,
   RATING_BUTTONS,
-  cloneOcclusionRegion,
   clonePages,
   errorMessage,
   sameStringArray,
@@ -87,13 +87,8 @@ import { buildPomodoroBeads } from "../views/pomodoro-beads";
 import { pomodoroRemainingSeconds, type PomodoroState } from "../editor/pomodoro-state";
 import {
   appendOcclusionMasks,
-  assignOcclusionGroupIds,
-  parseOcclusionMode,
-  replaceImageOcclusionsInContent,
   selectOcclusionMasks,
-  setOcclusionModeInContent,
 } from "../editor/image-occlusion";
-import { MobileOcclusionEditor } from "./occlusion-editor";
 import { isRemoteImageSource, resolveAllowedRemoteImageUrl } from "../editor/url-safety";
 import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
 import { sanitizeHtml } from "../editor/markdown";
@@ -216,11 +211,6 @@ interface SkippedEntry {
   reason: string;
 }
 
-interface OcclusionEditingContext {
-  cardId: string;
-  pageId: string;
-  blockId: string;
-}
 
 
 
@@ -273,8 +263,6 @@ class MobileReviewApp {
   private focusStatsYear = new Date().getFullYear();
 
   private pages: PageData[] = [];
-  private occlusionEditing: OcclusionEditingContext | null = null;
-  private mobileOcclusionEditor: MobileOcclusionEditor | null = null;
   private pageEditingId: string | null = null;
   private journalCalendarMonth: Date = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   private notesSearch = "";
@@ -4120,108 +4108,39 @@ class MobileReviewApp {
   }
 
 
+  private occlusionControllerInstance: OcclusionEditorController | null = null;
+
+  private occlusionController(): OcclusionEditorController {
+    return (this.occlusionControllerInstance ??= new OcclusionEditorController({
+      getPages: () => this.pages,
+      savePage: (page) => this.vault.savePage(page, true),
+      captureHistory: (page) => this.history.capture(page.id, page.blocks, page.title),
+      isRevealed: () => this.manager.isRevealed(),
+      refreshCard: (cardId, revealed) =>
+        this.manager.refreshCard(this.pages, cardId, "new-first", revealed),
+      clearDueRecheck: () => this.clearDueRecheck(),
+      render: () => this.render(),
+      setBusy: (busy) => this.setBusy(busy),
+      showToast: (message) => this.showToast(message),
+      syncOverlayState: () => this.syncOverlayState(),
+      getEditorHost: () => this.refs.occlusionHost,
+      getEditorContainer: () => this.refs.occlusionEditor,
+      getSaveButton: () => this.refs.saveOcclusion,
+      findReviewTarget: (card) => this.findReviewTarget(card),
+      resolveImageUrl: (source) => this.resolveImageUrl(source),
+    }));
+  }
+
   private openOcclusionEditor(card: Flashcard): void {
-    if (!card.imageOcclusion) {
-      this.showToast(translate("Esta tarjeta de imagen no tiene una oclusión editable."));
-      return;
-    }
-    const target = this.findReviewTarget(card);
-    if (!target) {
-      this.showToast(translate("No se encontró el bloque de la tarjeta."));
-      return;
-    }
-    const { page } = target;
-
-    const sourceRegions = card.occlusionAllRegions?.length
-      ? card.occlusionAllRegions
-      : card.imageOcclusions?.length
-        ? card.imageOcclusions
-        : [card.imageOcclusion];
-    const regions = sourceRegions.map(cloneOcclusionRegion);
-    const mode = parseOcclusionMode(target.block.content);
-    const source = card.imageSource || card.imageOcclusion.source;
-
-    // Contexto para guardar (idéntico al flujo de escritorio, sin región única).
-    this.occlusionEditing = {
-      cardId: card.id,
-      pageId: page.id,
-      blockId: card.blockId,
-    };
-
-    // Limpia una instancia previa si existía.
-    this.mobileOcclusionEditor?.destroy();
-    this.mobileOcclusionEditor = null;
-
-    this.refs.occlusionHost.replaceChildren();
-    this.refs.occlusionEditor.hidden = false;
-    this.syncOverlayState();
-
-    this.mobileOcclusionEditor = new MobileOcclusionEditor(this.refs.occlusionHost, {
-      regions,
-      mode,
-      source,
-      resolveImageUrl: (imageSource) => this.resolveImageUrl(imageSource),
-      onSave: () => { void this.saveOcclusionEditor(); },
-      onCancel: () => this.closeOcclusionEditor(),
-      onError: (message) => this.showToast(message),
-    });
+    this.occlusionController().open(card);
   }
 
   private async saveOcclusionEditor(): Promise<void> {
-    const context = this.occlusionEditing;
-    const editor = this.mobileOcclusionEditor;
-    if (!context || !editor) return;
-    const page = this.pages.find((candidate) => candidate.id === context.pageId);
-    if (!page) {
-      this.showToast(translate("La nota ya no está disponible."));
-      return;
-    }
-    const location = findNodeLocation(page.blocks, context.blockId);
-    if (!location) {
-      this.showToast(translate("No se encontró el bloque de la tarjeta."));
-      return;
-    }
-
-    const block = location.parentList[location.index];
-    const previousContent = block.content;
-    const regionsToSave = assignOcclusionGroupIds(editor.getRegions().map(cloneOcclusionRegion));
-    const withRegions = replaceImageOcclusionsInContent(block.content, regionsToSave);
-    const updatedContent = setOcclusionModeInContent(withRegions, editor.getMode());
-    if (updatedContent === block.content) {
-      this.closeOcclusionEditor();
-      this.showToast(translate("La oclusión no cambió."));
-      return;
-    }
-    block.content = updatedContent;
-
-    this.refs.saveOcclusion.disabled = true;
-    this.setBusy(true);
-    try {
-      await this.vault.savePage(page, true);
-      this.history.capture(page.id, page.blocks, page.title);
-      const revealed = this.manager.isRevealed();
-      this.clearDueRecheck();
-      this.manager.refreshCard(this.pages, context.cardId, "new-first", revealed);
-      this.closeOcclusionEditor();
-      this.render();
-      this.showToast(translate("Oclusión guardada. Propiedades y nota intactas."));
-    } catch (error) {
-      block.content = previousContent;
-      console.error("No se pudo guardar la oclusión:", error);
-      this.showToast(translate("No se pudo guardar la oclusión. Revisa los permisos de la bóveda."));
-    } finally {
-      this.refs.saveOcclusion.disabled = false;
-      this.setBusy(false);
-    }
+    await this.occlusionController().save();
   }
 
   private closeOcclusionEditor(): void {
-    this.mobileOcclusionEditor?.destroy();
-    this.mobileOcclusionEditor = null;
-    this.occlusionEditing = null;
-    this.refs.occlusionEditor.hidden = true;
-    this.refs.occlusionHost.replaceChildren();
-    this.syncOverlayState();
+    this.occlusionController().close();
   }
 
   private clearDueRecheck(): void {
