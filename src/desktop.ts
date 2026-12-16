@@ -204,6 +204,7 @@ import {
   type FocusSettingsSection,
 } from "./settings/focus-panel";
 import { configureUpdatesPanel, initUpdateSettings } from "./settings/updates-panel";
+import { configureMaintenancePanel } from "./settings/maintenance-panel";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
   filterPagesForReview,
@@ -442,11 +443,6 @@ import {
   readFocusSaveMode,
   shouldCommitFocusOnComplete,
 } from "./store/pomodoro";
-import {
-  detectProgressProblems,
-  progressMaintenanceBackend,
-  repairProgressProblems,
-} from "./store/progress-maintenance";
 import type { LogDeleteScope } from "./store/log-scope";
 import { currentLanguage, initializeLocalization, onLanguageChange, translate } from "./i18n";
 import { getBinding, matchesShortcut } from "./shortcuts";
@@ -1116,11 +1112,6 @@ const btnClearFsrsProperties = document.getElementById("btn-clear-fsrs-propertie
 const fsrsClearStatus = document.getElementById("fsrs-clear-status") as HTMLElement;
 const btnClearAllFlashcards = document.getElementById("btn-clear-all-flashcards") as HTMLButtonElement;
 const clearAllFlashcardsStatus = document.getElementById("clear-all-flashcards-status") as HTMLParagraphElement;
-const btnDeleteAllSnapshots = document.getElementById("btn-delete-all-snapshots") as HTMLButtonElement;
-const btnDetectProgressCorruption = document.getElementById("btn-detect-progress-corruption") as HTMLButtonElement;
-const btnRepairProgressCorruption = document.getElementById("btn-repair-progress-corruption") as HTMLButtonElement;
-const progressMaintenanceStatus = document.getElementById("progress-maintenance-status") as HTMLParagraphElement;
-const btnReloadApp = document.getElementById("btn-reload-app") as HTMLButtonElement;
 const languageSelect = document.getElementById("interface-language") as HTMLSelectElement;
 const flashcardReviewOrderSelect = document.getElementById("flashcard-review-order") as HTMLSelectElement;
 const flashcardFSRSRetention = document.getElementById("flashcard-fsrs-retention") as HTMLInputElement;
@@ -4356,89 +4347,6 @@ btnClearCache.addEventListener("click", async () => {
   }
 });
 
-btnDeleteAllSnapshots.addEventListener("click", async () => {
-  if (!isTauri()) {
-    showToast(translate("Los snapshots solo están disponibles en la aplicación de escritorio."));
-    return;
-  }
-  const confirmed = await confirmAction(
-    "Se borrarán todas las versiones guardadas de todas las notas en .sinnotas/chronos/. Las notas originales no se tocarán. ¿Continuar?",
-    "Borrar todos"
-  );
-  if (!confirmed) return;
-
-  btnDeleteAllSnapshots.disabled = true;
-  try {
-    await invoke<number>("delete_all_snapshots");
-    showToast(translate("Todos los snapshots fueron eliminados."));
-    await refreshSavedPanel();
-    if (currentPage?.path) {
-      await refreshSnapshotState();
-      await refreshHistorySnapshots();
-    }
-  } catch (error) {
-    console.error("No se pudieron borrar todos los snapshots:", error);
-    showToast(translate("No se pudieron borrar los snapshots."));
-  } finally {
-    btnDeleteAllSnapshots.disabled = false;
-  }
-});
-
-function reportProgressMaintenance(corrupt: number, repaired: number): void {
-  if (corrupt === 0 && repaired === 0) {
-    progressMaintenanceStatus.textContent = translate("Sin archivos corruptos.");
-  } else if (repaired > 0) {
-    progressMaintenanceStatus.textContent = `${translate("Archivos regenerados:")} ${repaired}`;
-  } else {
-    progressMaintenanceStatus.textContent = `${translate("Archivos corruptos:")} ${corrupt}`;
-  }
-}
-
-btnDetectProgressCorruption.addEventListener("click", async () => {
-  btnDetectProgressCorruption.disabled = true;
-  try {
-    const problems = await detectProgressProblems(progressMaintenanceBackend(vault.getActiveRootPath() ?? null));
-    const corrupt = problems.filter((problem) => problem.status === "corrupt").length;
-    reportProgressMaintenance(corrupt, 0);
-    showToast(corrupt === 0
-      ? translate("Sin archivos corruptos.")
-      : `${translate("Archivos corruptos:")} ${corrupt}`);
-  } catch (error) {
-    console.error("No se pudo detectar corrupción de progreso:", error);
-    showToast(translate("No se pudo completar la detección."));
-  } finally {
-    btnDetectProgressCorruption.disabled = false;
-  }
-});
-
-btnRepairProgressCorruption.addEventListener("click", async () => {
-  const confirmed = await confirmAction(
-    translate("La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos."),
-    translate("Regenerar archivos de progreso")
-  );
-  if (!confirmed) return;
-  btnRepairProgressCorruption.disabled = true;
-  try {
-    const report = await repairProgressProblems(progressMaintenanceBackend(vault.getActiveRootPath() ?? null));
-    if (report.errors.length > 0) console.error("Errores al regenerar progreso:", report.errors);
-    await reviewProgress.load(true);
-    await pomodoroStore.load(true);
-    renderFocusStatistics();
-    renderFlashcardHeatmap();
-    reportProgressMaintenance(report.corrupt.length, report.repaired.length);
-    showToast(report.errors.length > 0
-      ? translate("No se pudo completar la regeneración.")
-      : report.repaired.length === 0
-        ? translate("Sin archivos corruptos.")
-        : `${translate("Archivos regenerados:")} ${report.repaired.length}`);
-  } catch (error) {
-    console.error("No se pudo regenerar el progreso:", error);
-    showToast(translate("No se pudo completar la regeneración."));
-  } finally {
-    btnRepairProgressCorruption.disabled = false;
-  }
-});
-
 btnAddBullet.addEventListener("click", () => {
   const flatBlocks = getAllBlocksFlat(currentPage.blocks);
   const lastBlock = flatBlocks[flatBlocks.length - 1];
@@ -4885,14 +4793,27 @@ btnClearAllFlashcards.addEventListener("click", async () => {
   }
 });
 
-btnReloadApp.addEventListener("click", async () => {
-  const confirmed = await confirmAction(
-    "La interfaz se recargará. Las notas guardadas no se modificarán.",
-    "Recargar"
-  );
-  if (!confirmed) return;
-
-  window.location.reload();
+configureMaintenancePanel({
+  isTauri,
+  confirmAction,
+  invoke,
+  getActiveRootPath: () => vault.getActiveRootPath() ?? null,
+  getCurrentPagePath: () => currentPage?.path ?? null,
+  refreshSavedPanel,
+  refreshSnapshotState: async () => {
+    await refreshSnapshotState();
+  },
+  refreshHistorySnapshots,
+  reloadReviewProgress: async () => {
+    await reviewProgress.load(true);
+  },
+  loadPomodoroStore: async () => {
+    await pomodoroStore.load(true);
+  },
+  renderFocusStatistics,
+  renderFlashcardHeatmap,
+  reloadApp: () => window.location.reload(),
+  showToast,
 });
 
 configureUpdatesPanel({
