@@ -466,6 +466,23 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
     const target = event.target instanceof Element ? event.target : null;
     // Un ítem se selecciona (Shift = rango) para envolverlo en una plantilla.
     const item = target?.closest<HTMLElement>("[data-eqitem]");
+    const slot = target?.closest<HTMLElement>("[data-eqslot]");
+    // Hueco anidado dentro de un ítem (fracción, raíz…): gana el hueco más
+    // interno. Si no, el cuadrado vacío de un denominador seleccionaba la
+    // plantilla que lo contiene en vez del propio hueco.
+    if (slot && (!item || item.contains(slot))) {
+      const slotId = slot.dataset.eqslot;
+      if (!slotId) return;
+      canvas.focus({ preventScroll: true });
+      applyHistory(
+        commitEquation(history, {
+          ...history.present,
+          activeSlotId: slotId,
+          selection: undefined,
+        })
+      );
+      return;
+    }
     if (item?.dataset.eqitem) {
       canvas.focus({ preventScroll: true });
       applyHistory(commitEquation(
@@ -474,16 +491,6 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
       ));
       return;
     }
-    const slot = target?.closest<HTMLElement>("[data-eqslot]");
-    const slotId = slot?.dataset.eqslot;
-    if (!slotId) return;
-    // El foco sale del campo LaTeX para que lo tecleado vaya al hueco.
-    canvas.focus({ preventScroll: true });
-    applyHistory(commitEquation(history, {
-      ...history.present,
-      activeSlotId: slotId,
-      selection: undefined,
-    }));
   });
 
   searchInput.addEventListener("input", () => {
