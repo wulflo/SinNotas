@@ -1027,6 +1027,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/views/flashcard-explorer-table.ts` | `EXPLORER_MENU_ICONS`, `ExplorerTableHost`, `createFlashcardExplorerRow`, `hideExplorerContextMenu`, `installExplorerMenuDismissal`, `openExplorerMenuAt` |
 | `src/views/flashcard-filter-editor.ts` | `FlashcardFilterEditor`, `FlashcardFilterEditorOptions` |
 | `src/views/journal-calendar.ts` | `JOURNAL_WEEKDAY_KEYS`, `JournalCalendarDay`, `buildJournalCalendarDays`, `journalMonthLabel` |
+| `src/views/flashcard-scope-picker.ts` | `FLASHCARD_PAGES_PER_PAGE`, `FlashcardScopePicker`, `FlashcardScopePickerHost`, `FlashcardScopePickerOptions`, `configureFlashcardScopePicker`, `createFlashcardScopePicker` |
 | `src/views/note-find-bar.ts` | `NoteFindHost`, `initNoteFindBar` |
 | `src/views/omnibar-sections.ts` | `OMNIBAR_ICONS`, `OmnibarSectionKind`, `ensureOmnibarSection`, `omnibarIcon` |
 | `src/views/omnibar.ts` | `OmnibarController`, `OmnibarHost`, `initOmnibar` |
