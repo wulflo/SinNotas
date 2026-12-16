@@ -16290,3 +16290,15 @@ body .history-modal-footer {
 .bib-star.is-filled .status-icon svg {
   fill: currentColor;
 }
+
+/* Tareas: contador y botón de alta con el color de su subsección, no el acento
+   global. */
+#app #view-kanban .kanban-column-header .badge-tag {
+  background: color-mix(in srgb, var(--kanban-accent) 20%, transparent) !important;
+  color: var(--kanban-accent) !important;
+}
+#app #view-kanban .kanban-column .kanban-add-task {
+  border-color: color-mix(in srgb, var(--kanban-accent) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--kanban-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  color: var(--kanban-accent) !important;
+}

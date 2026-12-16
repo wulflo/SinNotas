@@ -19,6 +19,7 @@ import { renderNotesList as renderNotesListView } from "./notes-list";
 import { createNewPageNote as createNewPageNoteView, renameCurrentPage as renameCurrentPageView } from "./page-actions";
 import { MobileRibbons } from "./ribbons";
 import { CardImagePreview } from "./card-image-preview";
+import { MobilePageHistory } from "./page-history";
 import {
   applyReviewSnapshot as applyReviewSnapshotView,
   locateReviewBlock as locateReviewBlockView,
@@ -95,7 +96,7 @@ import {
 } from "../store/pomodoro";
 import { loadFlashcardsFromIndex } from "../views/flashcard-index-loader";
 import { pomodoroRemainingSeconds, type PomodoroState } from "../editor/pomodoro-state";
-import { DocumentHistory, type DocumentHistoryEntry } from "../editor/history";
+import type { DocumentHistoryEntry } from "../editor/history";
 import { sanitizeHtml } from "../editor/markdown";
 import {
   findNodeLocation,
@@ -215,10 +216,8 @@ interface SkippedEntry {
 class MobileReviewApp {
   private readonly manager = new FlashcardsManager();
   private readonly vault = new VaultStore();
-  private readonly history = new DocumentHistory();
   private readonly reviewProgress = new ReviewProgressStore();
   private readonly pomodoroStore = new PomodoroStore();
-  private readonly historySeeded = new Set<string>();
   private readonly pageImageSizes = new Map<string, { width: number; height: number }>();
   private lastHistoryPageId: string | null = null;
   private lastHistoryCardId: string | null = null;
@@ -1292,8 +1291,7 @@ class MobileReviewApp {
       savePage: (page) => this.vault.savePage(page, true),
       tauri: isTauri(),
     });
-    this.history.clearAll();
-    this.historySeeded.clear();
+    this.pageHistory().clearAll();
     // Los mazos viven en la bóveda: cargarlos antes de aplicar el filtro. Si es
     // el primer arranque tras actualizar, la selección antigua se migra a un
     // mazo "Selección anterior" y queda activa.
@@ -1753,8 +1751,7 @@ class MobileReviewApp {
     } catch (error) {
       block.content = previousContent;
       this.clearDueRecheck();
-      this.history.clearPage(page.id);
-      this.history.seed(page.id, page.blocks, page.title);
+      this.pageHistory().resetPage(page);
       this.manager.scanVault(this.pages, "new-first");
       const refreshed = this.manager.refreshCard(this.pages, card.id, "new-first", true);
       if (!refreshed) this.manager.scanVault(this.pages, "new-first");
@@ -1773,6 +1770,27 @@ class MobileReviewApp {
       this.setBusy(false);
       this.updateHistoryButtons();
     }
+  }
+
+  private pageHistoryController: MobilePageHistory | null = null;
+
+  private pageHistory(): MobilePageHistory {
+    return (this.pageHistoryController ??= new MobilePageHistory({
+      getPages: () => this.pages,
+      getCurrentCardPageTitle: () => this.manager.getCurrentCard()?.pageTitle ?? null,
+      isBusy: () => this.busy,
+      isHistoryActionInFlight: () => this.historyActionInFlight,
+      setHistoryActionInFlight: (value) => {
+        this.historyActionInFlight = value;
+      },
+      canUndoReview: () => this.reviewProgress.canUndo(this.reviewProgress.getDeviceId()),
+      canRedoReview: () => this.reviewProgress.canRedo(this.reviewProgress.getDeviceId()),
+      undoReview: () => this.undoLastReview(),
+      redoReview: () => this.redoLastReview(),
+      getUndoButton: () => this.refs.undoButton,
+      getRedoButton: () => this.refs.redoButton,
+      applyHistoryEntry: (page, entry, message) => this.applyHistoryEntry(page, entry, message),
+    }));
   }
 
   private cardEditorSheetInstance: CardEditorSheet | null = null;
@@ -2288,7 +2306,7 @@ class MobileReviewApp {
     this.setBusy(true);
     try {
       await this.vault.savePage(page, true);
-      this.history.capture(page.id, page.blocks, page.title);
+      this.pageHistory().capture(page);
       const revealed = this.manager.isRevealed();
       this.clearDueRecheck();
       this.manager.refreshCard(this.pages, cardId, "new-first", revealed);
@@ -2307,42 +2325,12 @@ class MobileReviewApp {
   }
 
   private seedHistoryFor(page: PageData): void {
-    if (this.historySeeded.has(page.id)) return;
-    this.history.seed(page.id, page.blocks, page.title);
-    this.historySeeded.add(page.id);
+    this.pageHistory().seed(page);
   }
 
-  /** Página de la tarjeta visible; es la que reciben los botones deshacer/rehacer. */
-  private currentHistoryPage(): PageData | null {
-    const card = this.manager.getCurrentCard();
-    if (!card) return null;
-    return this.pages.find((page) => page.title === card.pageTitle) ?? null;
-  }
 
   private updateHistoryButtons(): void {
-    const page = this.currentHistoryPage();
-    const canUndoReview = this.reviewProgress.canUndo(this.reviewProgress.getDeviceId());
-    const canRedoReview = this.reviewProgress.canRedo(this.reviewProgress.getDeviceId());
-    this.refs.undoButton.disabled =
-      this.busy ||
-      this.historyActionInFlight ||
-      (!canUndoReview && (!page || !this.history.canUndo(page.id)));
-    this.refs.redoButton.disabled =
-      this.busy ||
-      this.historyActionInFlight ||
-      (!canRedoReview && (!page || !this.history.canRedo(page.id)));
-    this.refs.undoButton.title = canUndoReview
-      ? "Deshacer último repaso"
-      : "Deshacer cambio";
-    this.refs.undoButton.setAttribute(
-      "aria-label",
-      canUndoReview ? "Deshacer último repaso" : "Deshacer cambio"
-    );
-    this.refs.redoButton.title = canRedoReview ? "Rehacer repaso" : "Rehacer cambio";
-    this.refs.redoButton.setAttribute(
-      "aria-label",
-      canRedoReview ? "Rehacer repaso" : "Rehacer cambio"
-    );
+    this.pageHistory().updateButtons();
   }
 
   private locateReviewBlock(
@@ -2361,45 +2349,17 @@ class MobileReviewApp {
       savePage: (page) => this.vault.savePage(page, true),
       showToast: (message) => this.showToast(message),
       resetHistory: (page) => {
-        this.history.clearPage(page.id);
-        this.history.seed(page.id, page.blocks, page.title);
-        this.historySeeded.add(page.id);
+        this.pageHistory().resetPage(page);
       },
     });
   }
 
   private async undo(): Promise<void> {
-    if (this.busy || this.historyActionInFlight) return;
-    this.historyActionInFlight = true;
-    this.updateHistoryButtons();
-    try {
-      if (await this.undoLastReview()) return;
-      const page = this.currentHistoryPage();
-      if (!page) return;
-      const entry = this.history.undo(page.id, page.blocks, page.title);
-      if (!entry) return;
-      await this.applyHistoryEntry(page, entry, "Cambio deshecho.");
-    } finally {
-      this.historyActionInFlight = false;
-      this.updateHistoryButtons();
-    }
+    await this.pageHistory().undo();
   }
 
   private async redo(): Promise<void> {
-    if (this.busy || this.historyActionInFlight) return;
-    this.historyActionInFlight = true;
-    this.updateHistoryButtons();
-    try {
-      if (await this.redoLastReview()) return;
-      const page = this.currentHistoryPage();
-      if (!page) return;
-      const entry = this.history.redo(page.id, page.blocks, page.title);
-      if (!entry) return;
-      await this.applyHistoryEntry(page, entry, "Cambio rehecho.");
-    } finally {
-      this.historyActionInFlight = false;
-      this.updateHistoryButtons();
-    }
+    await this.pageHistory().redo();
   }
 
   private async undoLastReview(): Promise<boolean> {
@@ -2512,7 +2472,7 @@ class MobileReviewApp {
     this.setBusy(true);
     try {
       await this.vault.savePage(page, true);
-      this.history.markApplied(page.id, page.blocks, page.title);
+      this.pageHistory().markApplied(page);
       this.clearDueRecheck();
       if (cardId) {
         this.manager.refreshCard(this.pages, cardId, "new-first", revealed);
@@ -2526,8 +2486,7 @@ class MobileReviewApp {
       page.title = previousTitle;
       // El guardado falló: se descarta el historial de esta nota para no dejar
       // pilas de deshacer/rehacer desincronizadas con el contenido real.
-      this.history.clearPage(page.id);
-      this.history.seed(page.id, page.blocks, page.title);
+      this.pageHistory().resetPage(page);
       console.error("No se pudo restaurar el historial de la nota:", error);
       this.showToast(translate("No se pudo guardar el cambio en la bóveda."));
     } finally {
@@ -3596,7 +3555,7 @@ class MobileReviewApp {
     return (this.occlusionControllerInstance ??= new OcclusionEditorController({
       getPages: () => this.pages,
       savePage: (page) => this.vault.savePage(page, true),
-      captureHistory: (page) => this.history.capture(page.id, page.blocks, page.title),
+      captureHistory: (page) => this.pageHistory().capture(page),
       isRevealed: () => this.manager.isRevealed(),
       refreshCard: (cardId, revealed) =>
         this.manager.refreshCard(this.pages, cardId, "new-first", revealed),
@@ -3704,12 +3663,11 @@ class MobileReviewApp {
     this.refs.leech.hidden = true;
     this.refs.parent.hidden = true;
     this.refs.parent.textContent = "";
-    const historyPage = this.currentHistoryPage();
+    const historyPage = this.pageHistory().currentPage();
     const currentCard = this.manager.getCurrentCard();
     if (historyPage) {
       if (this.lastHistoryPageId !== historyPage.id || this.lastHistoryCardId !== (currentCard?.id || null)) {
-        this.history.clearPage(historyPage.id);
-        this.historySeeded.delete(historyPage.id);
+        this.pageHistory().clearPage(historyPage.id);
         this.lastHistoryPageId = historyPage.id;
         this.lastHistoryCardId = currentCard?.id || null;
       }
