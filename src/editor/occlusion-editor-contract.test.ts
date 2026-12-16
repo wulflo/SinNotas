@@ -12,7 +12,10 @@ describe("paridad de editores de oclusión (desktop / review)", () => {
       desktopHtml: read("index.html"),
       desktopTs: read("src/desktop.ts"),
       desktopCss: read("src/style.css"),
-      mobileTs: read("src/mobile/review-app.ts") + read("src/mobile/occlusion-editor.ts"),
+      mobileTs:
+        read("src/mobile/review-app.ts") +
+        read("src/mobile/occlusion-editor.ts") +
+        read("src/mobile/occlusion-controller.ts"),
       mobileCss: read("src/mobile/mobile.css"),
     });
 
