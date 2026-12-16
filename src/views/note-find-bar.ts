@@ -160,6 +160,15 @@ export function initNoteFindBar(host: NoteFindHost): NoteFindController {
 
   const replace = (all: boolean): void => {
     if (!bar || bar.hidden || !replaceInput) return;
+    // Si hay una búsqueda pendiente del debounce, se resuelve antes de reemplazar
+    // para no usar coincidencias de la consulta anterior.
+    if (input && input.value !== query) {
+      if (debounce !== null) {
+        window.clearTimeout(debounce);
+        debounce = null;
+      }
+      run(true);
+    }
     if (matches.length === 0) return;
     const replacement = replaceInput.value;
     const targets = all ? [...matches] : matches[index] ? [matches[index]] : [];
@@ -185,10 +194,11 @@ export function initNoteFindBar(host: NoteFindHost): NoteFindController {
   const open = (): void => {
     if (!bar || !input || !host.isAvailable()) return;
     if (!bar.hidden) {
-      // Ya estaba abierta: no sustituir el foco previo por el propio input.
+      // Ya estaba abierta: no sustituir el foco previo por el propio input y
+      // conservar la coincidencia actual en vez de saltar a la primera.
       input.focus();
       input.select();
-      run(true);
+      run(false);
       return;
     }
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -225,6 +235,8 @@ export function initNoteFindBar(host: NoteFindHost): NoteFindController {
     matches = [];
     index = -1;
     query = "";
+    // Deja el contador y los botones de reemplazo en su estado real al cerrar.
+    updateCount();
 
     if (restoreFocus) {
       const target =

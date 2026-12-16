@@ -348,6 +348,6 @@ describe("initNoteFindBar", () => {
     controller.close(false);
     input.value = "";
     controller.refresh();
-    expect(countText()).toBe("1/1"); // cerrada: no re-ejecuta
+    expect(countText()).toBe("0/0"); // cerrada: no re-ejecuta y el contador se limpia
   });
 });
