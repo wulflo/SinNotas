@@ -901,6 +901,8 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `content-editable.ts`, `content-editable.test.ts` | Serialización Markdown del DOM y caret: `serializeEditorNode/Content`, `getCaretOffset`, `getRenderedCaretOffset`, `setCaretOffset`, `setVisibleBlockContent`, `createTextRange`, `selectEditorRange`. |
 | `local-date.ts`, `local-date.test.ts` | `localDateKey(date?)`: fecha local `YYYY-MM-DD` compartida por Desktop y Mobile. |
 | `markdown-table.ts`, `markdown-table.test.ts` | Formato del texto de una celda de tabla: `TableFormatAction` (bold, italic, underline, strike, code, clear, cloze) y `formatTableCellValue(value, format, start, end)` acotado al contenido; cloze envuelve en `==` y garantiza `#card`. |
+| `table-toolbar.ts`, `table-toolbar.test.ts` | Barra de herramientas de la tabla Markdown: `TableToolbarHost` y `createTableToolbar(table, host)` con botones agrupados de insertar/mover/borrar fila y columna. |
+| `table-cells.ts`, `table-cells.test.ts` | Edición de celdas de tabla: `configureTableCells(host)`, `selectTableCell`, `applyTableEditToBlockTable`, `formatSelectedTableCell`, `saveTableChanges` e `installTableInteraction` (arrastre de filas/columnas). |
 | `occlusion-editor-contract.test.ts` | Prueba del contrato de capacidades del editor de oclusión compartido entre Desktop y Mobile (`OCCLUSION_EDITOR_FEATURES`). |
 
 ### UI
@@ -1018,6 +1020,8 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/views/omnibar.ts` | `OmnibarController`, `OmnibarHost`, `initOmnibar` |
 | `src/views/reference-pane.ts` | `ReferencePaneController`, `ReferencePaneHost`, `ReferencePaneOptions` |
 | `src/views/snapshot-state.ts` | `SnapshotFormParse`, `SnapshotFormValues`, `describeSnapshotState`, `parseSnapshotFormValues` |
+| `src/views/table-cells.ts` | `TableCellsHost`, `activeTableCell`, `applyTableEditToBlockTable`, `configureTableCells`, `focusTableCell`, `formatSelectedTableCell`, `installTableInteraction`, `saveTableChanges`, `selectTableCell`, `selectedTableCellInfo`, `updateSelectedTableCell` |
+| `src/views/table-toolbar.ts` | `TableToolbarHost`, `createTableToolbar` |
 | `src/views/task-due.ts` | `TaskDueTint`, `formatTaskDueDate`, `localDayStart`, `parseTaskDueDateValue`, `taskDueTint`, `taskDueUrgency` |
 
 Métodos de superficie citados: `buildRibbons()` (review-app, monta `MobileRibbons`) y `renderGroup()` (render recursivo privado de `FlashcardFilterEditor`).

@@ -164,6 +164,14 @@ import {
   showSidebarContextMenu,
 } from "./ui/context-menus";
 import { getTableContextMenu as getTableContextMenuUi } from "./ui/table-context-menu";
+import { createTableToolbar } from "./views/table-toolbar";
+import {
+  applyTableEditToBlockTable,
+  configureTableCells,
+  formatSelectedTableCell,
+  installTableInteraction,
+  selectTableCell,
+} from "./views/table-cells";
 import { statusIcon } from "./ui/status-icons";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
 import {
@@ -384,10 +392,7 @@ import {
   type NoteScrollNavController,
 } from "./editor/note-scroll-nav";
 import {
-  formatTableCellValue,
   type TableFormatAction,
-  editMarkdownTableCell,
-  editMarkdownTable,
   findMarkdownTableRanges,
   type MarkdownTableModel,
   type TableEditAction,
@@ -577,9 +582,6 @@ let tableContextMenuState: {
   rowIndex: number;
   colIndex: number;
 } | null = null;
-
-let draggedRow: HTMLTableRowElement | null = null;
-let draggedColIndex: number | null = null;
 
 function executeQuery(queryText: string, limit = 10): QueryResult[] {
   return runQuery(vault.getPages(), queryText, limit);
@@ -6106,12 +6108,13 @@ function ImageBlock(source: string, alt: string, blockId: string): HTMLImageElem
   return image;
 }
 
-/** Última celda enfocada de cada tabla: el toolbar conserva el foco al
- * pulsarlo, así que sin este registro las acciones siempre caerían en la
- * primera. Se indexa por `blockId` (string estable) y no por el elemento
- * `<table>` del DOM, porque `renderMarkdownText()` recrea toda la tabla
- * tras cada edición y un `WeakMap<DOM, DOM>` perdería la referencia. */
-const lastFocusedTableInfo = new Map<string, { tableIndex: number; rowIndex: number; colIndex: number }>();
+configureTableCells({
+  getCurrentPage: () => currentPage,
+  getContextPage,
+  findPageForBlock,
+  savePage: (page) => vault.savePage(page),
+  renderMarkdownText: (editor, content) => renderMarkdownText(editor, content),
+});
 
 // El toolbar de la tabla solo aparece mientras una de sus celdas está
 // seleccionada. Un clic fuera limpia la selección y lo oculta de nuevo.
@@ -6172,30 +6175,7 @@ function createEditorTableCell(
   cell.className = "table-cell";
   cell.contentEditable = "true";
   cell.dataset.colIndex = String(colIndex);
-  const rememberCell = () => {
-    const table = cell.closest<HTMLTableElement>("table.markdown-block-table");
-    const blockItem = cell.closest<HTMLElement>(".block-item");
-    const blockId = blockItem?.dataset.id;
-    if (!table || !blockId) return;
-    const allRows = Array.from(table.querySelectorAll<HTMLTableRowElement>("tr"));
-    const rowIndex = allRows.indexOf(cell.parentElement as HTMLTableRowElement);
-    const colIndex = Number(cell.dataset.colIndex || "0");
-    lastFocusedTableInfo.set(blockId, {
-      tableIndex: Number(table.dataset.tableIndex || "0"),
-      rowIndex,
-      colIndex,
-    });
-    // Selección explícita de la celda: basta con clicarla, sin seleccionar texto.
-    table.querySelectorAll<HTMLTableCellElement>(".table-cell.is-selected").forEach((other) => {
-      if (other !== cell) other.classList.remove("is-selected");
-    });
-    cell.classList.add("is-selected");
-    const wrapper = table.closest<HTMLElement>(".markdown-table-wrapper");
-    document.querySelectorAll<HTMLElement>(".markdown-table-wrapper.is-cell-selected").forEach((other) => {
-      if (other !== wrapper) other.classList.remove("is-cell-selected");
-    });
-    wrapper?.classList.add("is-cell-selected");
-  };
+  const rememberCell = () => selectTableCell(cell);
   cell.addEventListener("mousedown", rememberCell);
   cell.addEventListener("focus", rememberCell);
   if (alignment) {
@@ -6240,218 +6220,11 @@ function buildEditorTable(table: MarkdownTableModel, tableIndex: number): HTMLTa
   return element;
 }
 
-function createTableToolbar(table: HTMLTableElement): HTMLDivElement {
-  const toolbar = document.createElement("div");
-  toolbar.className = "table-toolbar";
-  toolbar.dataset.editorUi = "true";
-  toolbar.contentEditable = "false";
-  toolbar.setAttribute("role", "toolbar");
-  toolbar.setAttribute("aria-label", "Editar tabla");
-
-  // Agrupados por contexto (insertar / mover / borrar), como recomiendan las
-  // guías de Tiptap y Lexical: los controles se agrupan con separadores y
-  // nunca tapan la tabla que se está editando.
-  // Etiquetas cortas (iniciales) para que los 8 controles quepan en una fila;
-  // el título/aria-label conserva la descripción completa y accesible.
-  const actions: Array<{ action: TableEditAction; label: string; title: string; group: string }> = [
-    { action: "add-row-below", label: "+F", title: "Añadir fila debajo", group: "add" },
-    { action: "add-col-right", label: "+C", title: "Añadir columna a la derecha", group: "add" },
-    { action: "move-row-up", label: "↑F", title: "Mover fila arriba", group: "move" },
-    { action: "move-row-down", label: "↓F", title: "Mover fila abajo", group: "move" },
-    { action: "move-col-left", label: "←C", title: "Mover columna a la izquierda", group: "move" },
-    { action: "move-col-right", label: "C→", title: "Mover columna a la derecha", group: "move" },
-    { action: "delete-row", label: "−F", title: "Eliminar fila", group: "delete" },
-    { action: "delete-col", label: "−C", title: "Eliminar columna", group: "delete" },
-  ];
-
-  let previousGroup: string | null = null;
-  for (const { action, label, title, group } of actions) {
-    if (previousGroup !== null && previousGroup !== group) {
-      const separator = document.createElement("span");
-      separator.className = "table-toolbar-separator";
-      separator.setAttribute("aria-hidden", "true");
-      toolbar.appendChild(separator);
-    }
-    previousGroup = group;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "table-toolbar-button";
-    button.textContent = label;
-    button.title = title;
-    button.setAttribute("aria-label", title);
-    button.addEventListener("mousedown", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    button.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      applyTableEditToBlockTable(table, action);
-    });
-    toolbar.appendChild(button);
-  }
-  return toolbar;
-}
-
-function activeTableCell(table: HTMLTableElement): HTMLTableCellElement | null {
-  const focused = document.activeElement;
-  if (focused instanceof HTMLTableCellElement && table.contains(focused)) return focused;
-  // Si no hay foco directo, recuperar la última celda por blockId (sobrevive a
-  // que renderMarkdownText recree el DOM de la tabla tras cada edición).
-  const blockItem = table.closest<HTMLElement>(".block-item");
-  const blockId = blockItem?.dataset.id;
-  if (blockId && lastFocusedTableInfo.has(blockId)) {
-    const { rowIndex, colIndex } = lastFocusedTableInfo.get(blockId)!;
-    const allRows = Array.from(table.querySelectorAll<HTMLTableRowElement>("tr"));
-    const row = allRows[rowIndex];
-    if (row) {
-      const cells = row.querySelectorAll<HTMLTableCellElement>(".table-cell");
-      return cells[colIndex] ?? null;
-    }
-  }
-  return table.querySelector<HTMLTableCellElement>(".table-cell");
-}
-
-function applyTableEditToBlockTable(table: HTMLTableElement, action: TableEditAction): void {
-  const editor = table.closest<HTMLElement>(".block-editor");
-  if (!editor) return;
-  const blockItem = editor.closest<HTMLElement>(".block-item");
-  const blockId = blockItem?.dataset.id;
-  const location = blockId ? findNodeLocation(currentPage.blocks, blockId) : null;
-  if (!location) return;
-
-  const content = serializeEditorContent(editor);
-  const tableIndex = Number(table.dataset.tableIndex || "0");
-  const cells = table.querySelectorAll<HTMLTableCellElement>(".table-cell");
-  const active = activeTableCell(table);
-  const allRows = Array.from(table.querySelectorAll<HTMLTableRowElement>("tr"));
-  const rowIndex = active?.parentElement
-    ? allRows.indexOf(active.parentElement as HTMLTableRowElement)
-    : 0;
-  const colIndex = active ? Number(active.dataset.colIndex || "0") : 0;
-
-  const next = editMarkdownTable(content, tableIndex, action, rowIndex, colIndex);
-  if (next === content || cells.length === 0) return;
-
-  const node = location.parentList[location.index];
-  setVisibleBlockContent(node, next);
-  void vault.savePage(currentPage);
-  renderMarkdownText(editor, next);
-
-  let targetRow = rowIndex;
-  let targetCol = colIndex;
-  if (action === "add-row-above") targetRow = rowIndex <= 0 ? 1 : rowIndex;
-  else if (action === "add-row-below") targetRow = rowIndex + 1;
-  else if (action === "delete-row") targetRow = Math.max(1, rowIndex);
-  else if (action === "add-col-left") targetCol = colIndex;
-  else if (action === "add-col-right") targetCol = colIndex + 1;
-  else if (action === "delete-col") targetCol = Math.max(0, colIndex);
-  else if (action === "move-row-up") targetRow = Math.max(1, rowIndex - 1);
-  else if (action === "move-row-down") targetRow = rowIndex + 1;
-  else if (action === "move-col-left") targetCol = Math.max(0, colIndex - 1);
-  else if (action === "move-col-right") targetCol = colIndex + 1;
-
-  const nextTable = editor.querySelectorAll<HTMLTableElement>("table.markdown-block-table")[tableIndex];
-  const nextRows = nextTable ? Array.from(nextTable.querySelectorAll<HTMLTableRowElement>("tr")) : [];
-  const nextCell =
-    nextRows[Math.min(targetRow, nextRows.length - 1)]?.querySelectorAll<HTMLTableCellElement>(".table-cell")[
-      Math.min(targetCol, Math.max(0, (nextRows[0]?.querySelectorAll(".table-cell").length || 1) - 1))
-    ] ?? null;
-  if (nextCell) {
-    nextCell.classList.add("is-selected");
-    nextCell.closest<HTMLElement>(".markdown-table-wrapper")?.classList.add("is-cell-selected");
-    nextCell.focus();
-    try {
-      const range = document.createRange();
-      range.selectNodeContents(nextCell);
-      range.collapse(false);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    } catch {
-      // Ignorar errores de selección en navegadores antiguos.
-    }
-  }
-}
-
-/** Celda seleccionada de un bloque; sobrevive a que renderMarkdownText recree el DOM. */
-function selectedTableCellInfo(
-  blockId: string
-): { editor: HTMLElement; tableIndex: number; rowIndex: number; colIndex: number } | null {
-  const info = lastFocusedTableInfo.get(blockId);
-  if (!info) return null;
-  const editor = Array.from(document.querySelectorAll<HTMLElement>(".block-editor")).find(
-    (candidate) => candidate.closest<HTMLElement>(".block-item")?.dataset.id === blockId
-  );
-  if (!editor) return null;
-  const tables = editor.querySelectorAll<HTMLTableElement>("table.markdown-block-table");
-  const tableIndex = Math.min(info.tableIndex, Math.max(0, tables.length - 1));
-  const rows = Array.from(tables[tableIndex]?.querySelectorAll<HTMLTableRowElement>("tr") ?? []);
-  const cell = rows[info.rowIndex]?.querySelectorAll<HTMLTableCellElement>(".table-cell")[info.colIndex];
-  if (!cell) return null;
-  return { editor, tableIndex, rowIndex: info.rowIndex, colIndex: info.colIndex };
-}
-
-function focusTableCell(
-  editor: HTMLElement,
-  tableIndex: number,
-  rowIndex: number,
-  colIndex: number
-): void {
-  const table = editor.querySelectorAll<HTMLTableElement>("table.markdown-block-table")[tableIndex];
-  const rows = Array.from(table?.querySelectorAll<HTMLTableRowElement>("tr") ?? []);
-  const cell = rows[rowIndex]?.querySelectorAll<HTMLTableCellElement>(".table-cell")[colIndex];
-  if (!cell) return;
-  cell.classList.add("is-selected");
-  cell.closest<HTMLElement>(".markdown-table-wrapper")?.classList.add("is-cell-selected");
-  cell.focus({ preventScroll: true });
-  try {
-    const range = document.createRange();
-    range.selectNodeContents(cell);
-    range.collapse(false);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-  } catch {
-    // Ignorar errores de selección en navegadores antiguos.
-  }
-}
-
-/** Aplica una edición solo a la celda seleccionada del bloque indicado. */
-function updateSelectedTableCell(blockId: string, edit: (value: string) => string): boolean {
-  const selected = selectedTableCellInfo(blockId);
-  if (!selected) return false;
-  const page = getContextPage();
-  const location = findNodeLocation(page.blocks, blockId);
-  if (!location) return false;
-  const node = location.parentList[location.index];
-  const content = getVisibleBlockContent(node.content);
-  const next = editMarkdownTableCell(
-    content,
-    selected.tableIndex,
-    selected.rowIndex,
-    selected.colIndex,
-    edit
-  );
-  if (next === content) return true;
-  setVisibleBlockContent(node, next);
-  void vault.savePage(page);
-  renderMarkdownText(selected.editor, next);
-  focusTableCell(selected.editor, selected.tableIndex, selected.rowIndex, selected.colIndex);
-  return true;
-}
-
-
-function formatSelectedTableCell(
-  blockId: string,
-  format: TableFormatAction,
-  start: number,
-  end: number
-): boolean {
-  return updateSelectedTableCell(blockId, (value) =>
-    formatTableCellValue(value, format, start, end)
-  );
-}
+const tableToolbarHost = {
+  onAction: (action: TableEditAction, table: HTMLTableElement): void => {
+    applyTableEditToBlockTable(table, action);
+  },
+};
 
 function renderMarkdownText(
   editor: HTMLElement,
@@ -6473,7 +6246,7 @@ function renderMarkdownText(
       const table = buildEditorTable(range.model, tableIndex);
       const wrapper = document.createElement("div");
       wrapper.className = "markdown-table-wrapper";
-      wrapper.append(createTableToolbar(table), table);
+      wrapper.append(createTableToolbar(table, tableToolbarHost), table);
       fragment.appendChild(wrapper);
       currentPos = range.index + range.length;
     });
@@ -8813,64 +8586,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       }
     });
 
-    editor.addEventListener("mousedown", (event) => {
-      const rowHandle = event.target instanceof HTMLElement
-        ? event.target.closest<HTMLTableRowElement>(".table-row")
-        : null;
-      // Calcular el desplazamiento respecto a la fila/celda, no al nodo interno
-      // que recibió el evento: si el clic cae sobre un <strong>/<span> dentro de
-      // la celda, event.offsetX se mide desde ese nodo y el "asa" no responde.
-      if (rowHandle && event.clientX - rowHandle.getBoundingClientRect().left < 12) {
-        const row = rowHandle;
-        draggedRow = row;
-        row.style.opacity = "0.5";
-        event.preventDefault();
-      }
-
-      const colHandle = event.target instanceof HTMLElement
-        ? event.target.closest<HTMLTableCellElement>(".table-cell")
-        : null;
-      if (colHandle && event.clientY - colHandle.getBoundingClientRect().top < 12) {
-        draggedColIndex = parseInt(colHandle.dataset.colIndex || "0");
-        event.preventDefault();
-      }
-    });
-
-    editor.addEventListener("mouseup", (event) => {
-      if (draggedRow) {
-        const targetRow = event.target instanceof HTMLElement
-          ? event.target.closest<HTMLElement>(".table-row")
-          : null;
-        if (targetRow && targetRow !== draggedRow) {
-          const table = draggedRow.closest<HTMLTableElement>(".markdown-block-table");
-          if (table) {
-            const fromIndex = parseInt(draggedRow.dataset.rowIndex || "0");
-            const toIndex = parseInt(targetRow.dataset.rowIndex || "0");
-            moveTableRow(table, fromIndex, toIndex);
-            saveTableChanges(editor);
-          }
-        }
-        draggedRow.style.opacity = "1";
-        draggedRow = null;
-      }
-
-      if (draggedColIndex !== null) {
-        const targetCell = event.target instanceof HTMLElement
-          ? event.target.closest<HTMLTableCellElement>(".table-cell")
-          : null;
-        if (targetCell) {
-          const table = targetCell.closest<HTMLTableElement>(".markdown-block-table");
-          if (table) {
-            const toIndex = parseInt(targetCell.dataset.colIndex || "0");
-            if (toIndex !== draggedColIndex) {
-              moveTableColumn(table, draggedColIndex, toIndex);
-              saveTableChanges(editor);
-            }
-          }
-        }
-        draggedColIndex = null;
-      }
-    });
+    installTableInteraction(editor);
 
     editor.addEventListener("keydown", (event: KeyboardEvent) => {
       handleEditorKeyDown(event, node.id, page, editor);
@@ -11739,87 +11455,6 @@ function handleTableAction(
   // Las acciones sobre filas/columnas se aplican al Markdown para mantener una
   // única fuente de verdad (y para que las alineaciones no se pierdan).
   applyTableEditToBlockTable(table, action as TableEditAction);
-}
-
-function moveTableRow(table: HTMLTableElement, fromIndex: number, toIndex: number) {
-  const tbody = table.querySelector("tbody");
-  if (!tbody) return;
-
-  const rows = Array.from(tbody.querySelectorAll<HTMLTableRowElement>("tr"));
-  const fromRow = rows[fromIndex - 1];
-  const toRow = rows[toIndex - 1];
-  if (!fromRow || !toRow || fromRow === toRow) return;
-
-  if (toIndex < fromIndex) {
-    tbody.insertBefore(fromRow, toRow);
-  } else {
-    tbody.insertBefore(fromRow, toRow.nextSibling);
-  }
-
-  updateTableRowIndices(table);
-}
-
-function moveTableColumn(table: HTMLTableElement, fromIndex: number, toIndex: number) {
-  const allRows = Array.from(table.querySelectorAll("tr"));
-
-  allRows.forEach(row => {
-    const cells = Array.from(row.querySelectorAll("th, td"));
-    if (fromIndex >= cells.length || toIndex >= cells.length) return;
-
-    const cell = cells[fromIndex];
-    if (toIndex < fromIndex) {
-      row.insertBefore(cell, cells[toIndex]);
-    } else {
-      row.insertBefore(cell, cells[toIndex + 1]);
-    }
-  });
-
-  updateTableColIndices(table);
-}
-
-function updateTableRowIndices(table: HTMLTableElement) {
-  const thead = table.querySelector("thead");
-  const tbody = table.querySelector("tbody");
-
-  if (thead) {
-    const headerRow = thead.querySelector("tr");
-    if (headerRow) headerRow.dataset.rowIndex = "0";
-  }
-
-  if (tbody) {
-    Array.from(tbody.querySelectorAll("tr")).forEach((row, index) => {
-      row.dataset.rowIndex = String(index + 1);
-    });
-  }
-}
-
-function updateTableColIndices(table: HTMLTableElement) {
-  const allRows = Array.from(table.querySelectorAll("tr"));
-
-  allRows.forEach(row => {
-    const cells = Array.from(row.querySelectorAll<HTMLElement>("th, td"));
-    cells.forEach((cell, index) => {
-      cell.dataset.colIndex = String(index);
-    });
-  });
-}
-
-function saveTableChanges(editor: HTMLElement) {
-  const blockItem = editor.closest<HTMLElement>(".block-item");
-  if (!blockItem) return;
-
-  const blockId = blockItem.dataset.id;
-  if (!blockId) return;
-
-  const page = findPageForBlock(blockId);
-  if (!page) return;
-  const location = findNodeLocation(page.blocks, blockId);
-  if (!location) return;
-
-  const content = serializeEditorContent(editor);
-  setVisibleBlockContent(location.parentList[location.index], content);
-
-  void vault.savePage(page);
 }
 
 configureContextMenus({
