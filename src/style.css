@@ -16221,3 +16221,11 @@ body .history-modal-footer {
 #app .journal-calendar {
   background: color-mix(in srgb, var(--ls-accent) 8%, var(--ls-bg-primary));
 }
+
+/* Todas las celdas de la tabla con la misma tipografía base del sistema. */
+#app .all-pages-table :is(th, td),
+#app .all-pages-table :is(th, td) :is(span, div, button, a, strong, small, em, b, i) {
+  font-family: inherit;
+  font-size: 1rem;
+  font-style: normal;
+}
