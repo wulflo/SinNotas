@@ -13,6 +13,7 @@ import {
 import { TaskMenuController } from "./task-menu";
 import { MobileRibbons } from "./ribbons";
 import { SidebarSheets } from "./sidebar-sheets";
+import { FsrsSheet } from "./fsrs-sheet";
 import { UpdateSettingsView } from "./update-settings";
 import { CardEditorSheet } from "./card-editor-sheet";
 import { checkForUpdates, installAvailableUpdate } from "../services/updater";
@@ -61,10 +62,9 @@ import {
 } from "./review-helpers";
 import { join } from "@tauri-apps/api/path";
 import "katex/dist/katex.min.css";
-import { defaultFSRSParams, type FSRSRating } from "../editor/fsrs";
+import type { FSRSRating } from "../editor/fsrs";
 import {
   buildFSRSParametersFromForm,
-  formatLearningSteps,
   loadFSRSParameters,
   saveFSRSParameters,
 } from "../editor/fsrs-settings";
@@ -976,7 +976,7 @@ class MobileReviewApp {
       } else if (action === "save-fsrs") {
         this.saveFSRSSettings();
       } else if (action === "fsrs-defaults") {
-        this.restoreFSRSDefaults();
+        this.fsrsSheet().restoreDefaults();
       } else if (action === "clear-review-log") {
         void this.clearReviewLog();
       } else if (action === "detect-progress") {
@@ -1095,12 +1095,12 @@ class MobileReviewApp {
     migrateSelect(this.refs.fsrsRecalcAction);
     migrateSelect(this.refs.fsrsAnchor);
     this.refs.fsrsRecalcAction.addEventListener("change", () => {
-      this.updateFSRSRecalcControls();
+      this.fsrsSheet().updateRecalcControls();
     });
     this.refs.fsrsDeckSelect.addEventListener("change", () => {
       // No reconstruir el selector aquí: eso lo devolvería al mazo activo y
       // impediría elegir otro. Solo se refrescan los campos del mazo elegido.
-      this.refreshFSRSFields();
+      this.fsrsSheet().refreshFields();
     });
     this.refs.decksSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.decksSheet) this.closeDecks();
@@ -3922,57 +3922,43 @@ class MobileReviewApp {
   }
 
   /** Rellena el selector de mazo de la hoja FSRS con los mazos existentes. */
-  private renderFSRSDeckSelect(): void {
-    const select = this.refs.fsrsDeckSelect;
-    const decks = [...this.deckFile.decks].sort(
-      (left, right) => left.name.localeCompare(right.name, "es", { sensitivity: "base" })
-    );
-    select.replaceChildren();
-    const none = document.createElement("option");
-    none.value = "";
-    none.textContent = "Todas las notas (mazo Todos)";
-    select.appendChild(none);
-    for (const deck of decks) {
-      const option = document.createElement("option");
-      option.value = deck.id;
-      option.textContent = deck.name;
-      select.appendChild(option);
-    }
-    select.value = this.activeDeckId ?? "";
-    syncCustomSelect(select);
-  }
 
-  private renderFSRSSettings(): void {
-    this.renderFSRSDeckSelect();
-    this.refreshFSRSFields();
-  }
 
-  private refreshFSRSFields(): void {
-    const selected = this.selectedFSRSDeck();
-    const parameters = selected ? deckFSRSSettings(selected) : this.globalFSRSSettings;
-    this.refs.fsrsRetention.value = String(parameters.requestRetention);
-    this.refs.fsrsRetentionValue.value = `${Math.round(parameters.requestRetention * 100)}%`;
-    this.refs.fsrsMaximumInterval.value = String(parameters.maximumInterval);
-    this.refs.fsrsLearningSteps.value = formatLearningSteps(parameters.learningSteps);
-    this.refs.fsrsRelearningSteps.value = formatLearningSteps(parameters.relearningSteps);
-    this.refs.fsrsWeights.value = parameters.w.join(", ");
-    this.refs.fsrsStatus.textContent = parameters.legacyWeights
-      ? translate("Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.")
-      : "";
-  }
 
   /** El ancla solo se muestra al reprogramar; el resto no la usa. */
-  private updateFSRSRecalcControls(): void {
-    this.refs.fsrsAnchorField.hidden =
-      this.refs.fsrsRecalcAction.value !== "reschedule";
+
+  private fsrsSheetInstance: FsrsSheet | null = null;
+
+  private fsrsSheet(): FsrsSheet {
+    return (this.fsrsSheetInstance ??= new FsrsSheet(
+      {
+        deckSelect: this.refs.fsrsDeckSelect,
+        retention: this.refs.fsrsRetention,
+        retentionValue: this.refs.fsrsRetentionValue,
+        maximumInterval: this.refs.fsrsMaximumInterval,
+        learningSteps: this.refs.fsrsLearningSteps,
+        relearningSteps: this.refs.fsrsRelearningSteps,
+        weights: this.refs.fsrsWeights,
+        status: this.refs.fsrsStatus,
+        anchorField: this.refs.fsrsAnchorField,
+        recalcAction: this.refs.fsrsRecalcAction,
+      },
+      {
+        getDecks: () => this.deckFile.decks,
+        getActiveDeckId: () => this.activeDeckId,
+        getGlobalSettings: () => this.globalFSRSSettings,
+        getSelectedDeck: () => this.selectedFSRSDeck(),
+        save: (useDefaults) => void this.saveFSRSSettings(useDefaults),
+      }
+    ));
   }
 
   private openFSRSSettings(): void {
     if (this.busy) return;
     this.refs.fsrsStatus.textContent = "";
-    this.renderFSRSSettings();
+    this.fsrsSheet().render();
     this.refs.fsrsRecalcStatus.textContent = "";
-    this.updateFSRSRecalcControls();
+    this.fsrsSheet().updateRecalcControls();
     this.sidebarSheets().mount(this.refs.fsrsSheet, translate("Retención"), "retention");
     window.setTimeout(() => this.refs.fsrsRetention.focus(), 30);
   }
@@ -4023,7 +4009,7 @@ class MobileReviewApp {
         saveFSRSParameters(localStorage, parameters);
         this.manager.setFSRSParameters(parameters);
       }
-      this.renderFSRSSettings();
+      this.fsrsSheet().render();
       this.refs.fsrsStatus.textContent = translate("Configuración FSRS guardada.");
       this.render();
     } catch (error) {
@@ -4133,17 +4119,6 @@ class MobileReviewApp {
     }
   }
 
-  private restoreFSRSDefaults(): void {
-    this.refs.fsrsRetention.value = String(defaultFSRSParams.requestRetention);
-    this.refs.fsrsRetentionValue.value = `${Math.round(
-      defaultFSRSParams.requestRetention * 100
-    )}%`;
-    this.refs.fsrsMaximumInterval.value = String(defaultFSRSParams.maximumInterval);
-    this.refs.fsrsLearningSteps.value = formatLearningSteps(defaultFSRSParams.learningSteps);
-    this.refs.fsrsRelearningSteps.value = formatLearningSteps(defaultFSRSParams.relearningSteps);
-    this.refs.fsrsWeights.value = defaultFSRSParams.w.join(", ");
-    this.saveFSRSSettings(true);
-  }
 
   private openOcclusionEditor(card: Flashcard): void {
     if (!card.imageOcclusion) {
