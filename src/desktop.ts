@@ -137,6 +137,16 @@ import { exportPageAsPlainText as exportPageAsPlainTextView } from "./services/p
 import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
+import {
+  configureWikilinkAutocomplete,
+  ensureWikilinkTitleIndex,
+  handleWikilinkAutocompleteKeyDown,
+  handleWikilinkAutocompleteOutsidePointerDown,
+  hideWikilinkAutocomplete,
+  hideWikilinkAutocompleteForEditor,
+  isWikilinkAutocompleteOpen,
+  updateWikilinkAutocomplete,
+} from "./views/wikilink-autocomplete";
 import { PageExportMenu } from "./ui/page-export-menu";
 import { syncNativeScrollbarTheme } from "./ui/native-scrollbar";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
@@ -6709,189 +6719,24 @@ function wikilinksMatchEditor(editor: HTMLElement, content: string): boolean {
   return expected.length === rendered.length && expected.every((title, index) => title === rendered[index]);
 }
 
-interface WikilinkAutocompleteState {
-  editor: HTMLElement;
-  blockId: string;
-  linkStart: number;
-  cursorEnd: number;
-  query: string;
-  selectedIndex: number;
-}
-
-let wikilinkAutocompleteMenu: HTMLDivElement | null = null;
-let wikilinkAutocompleteState: WikilinkAutocompleteState | null = null;
-
-function getWikilinkAutocompleteMenu(): HTMLDivElement {
-  if (wikilinkAutocompleteMenu) return wikilinkAutocompleteMenu;
-  wikilinkAutocompleteMenu = document.createElement("div");
-  wikilinkAutocompleteMenu.className = "wikilink-autocomplete";
-  wikilinkAutocompleteMenu.setAttribute("role", "listbox");
-  wikilinkAutocompleteMenu.hidden = true;
-  document.body.appendChild(wikilinkAutocompleteMenu);
-  return wikilinkAutocompleteMenu;
-}
-
-function hideWikilinkAutocomplete(): void {
-  if (wikilinkAutocompleteMenu) wikilinkAutocompleteMenu.hidden = true;
-  wikilinkAutocompleteState = null;
-}
-
-/** Entrada del índice de títulos de `[[…]]`: título canónico + su forma en
- * minúsculas (sin recalcular por tecla). */
-interface WikilinkTitleEntry {
-  title: string;
-  lower: string;
-}
-
-let wikilinkTitleIndex: WikilinkTitleEntry[] | null = null;
-let wikilinkTitleIndexStructural = -1;
-
-/**
- * Índice pre-ordenado de títulos para el autocompletado (3.3). Se reconstruye
- * solo cuando la versión ESTRUCTURAL del vault cambia (crear/borrar/renombrar
- * o volcado por deltas); las ediciones de contenido no lo tocan y la
- * comparación por tecla es O(1) antes del propio filtrado.
- * El array queda ordenado por título: los primeros 8 matches del recorrido
- * salen en el mismo orden que daba el `.sort()` anterior.
- */
-function ensureWikilinkTitleIndex(): WikilinkTitleEntry[] {
-  const structural = vault.getMutationVersion();
-  if (wikilinkTitleIndex && wikilinkTitleIndexStructural === structural) {
-    return wikilinkTitleIndex;
-  }
-  wikilinkTitleIndex = vault
-    .getPages()
-    .map((page) => ({ title: page.title, lower: page.title.toLocaleLowerCase() }))
-    .sort((left, right) => left.title.localeCompare(right.title));
-  wikilinkTitleIndexStructural = structural;
-  return wikilinkTitleIndex;
-}
-
-function updateWikilinkAutocomplete(editor: HTMLElement, blockId: string): void {
-  const content = serializeEditorContent(editor);
-  const cursorEnd = getCaretOffset(editor);
-  const linkStart = content.lastIndexOf("[[", cursorEnd - 1);
-  if (
-    linkStart < 0 ||
-    content.slice(linkStart, cursorEnd).includes("]]") ||
-    content.indexOf("]]", linkStart + 2) >= cursorEnd
-  ) {
-    if (wikilinkAutocompleteState?.editor === editor) hideWikilinkAutocomplete();
-    return;
-  }
-  const query = content.slice(linkStart + 2, cursorEnd);
-  if (/[\r\n\]]/.test(query)) {
-    hideWikilinkAutocomplete();
-    return;
-  }
-
-  const selection = window.getSelection();
-  const caretRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-  if (!caretRange || !editor.contains(caretRange.startContainer)) return;
-  caretRange.collapse(false);
-  const caretRect = caretRange.getBoundingClientRect();
-  const menu = getWikilinkAutocompleteMenu();
-  // 3.3: el filtrado usa el índice PRE-ordenado y PRE-en-minúsculas de
-  // títulos (regenerado cuando la bóveda cambia estructuralmente, no en cada
-  // tecla: con 14k notas el sort por `localeCompare` por tecla era supersticioso).
-  const index = ensureWikilinkTitleIndex();
-  const lowerQuery = query.toLocaleLowerCase();
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  const matchingPages: string[] = [];
-  let exactMatch = false;
-  for (const entry of index) {
-    if (!exactMatch && entry.lower === normalizedQuery) exactMatch = true;
-    if (entry.lower.includes(lowerQuery) && matchingPages.length < 8) {
-      matchingPages.push(entry.title);
-    }
-  }
-  const entries: Array<{ title: string; create: boolean }> = [];
-  if (query.trim() && !exactMatch) entries.push({ title: query.trim(), create: true });
-  matchingPages.forEach((title) => entries.push({ title, create: false }));
-
-  wikilinkAutocompleteState = {
-    editor,
-    blockId,
-    linkStart,
-    cursorEnd,
-    query,
-    selectedIndex: 0,
-  };
-  menu.replaceChildren();
-  if (entries.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "wikilink-autocomplete-empty";
-    empty.textContent = translate("No hay notas coincidentes.");
-    menu.appendChild(empty);
-  } else {
-    entries.forEach((entry, index) => {
-      const option = document.createElement("button");
-      option.type = "button";
-      option.className = `wikilink-autocomplete-option${index === 0 ? " selected" : ""}`;
-      option.setAttribute("role", "option");
-      option.setAttribute("aria-selected", String(index === 0));
-      option.dataset.index = String(index);
-      option.dataset.title = entry.title;
-      option.dataset.create = String(entry.create);
-      option.textContent = entry.create
-        ? `＋ ${translate("Crear nota")} "${entry.title}"`
-        : `📄 ${entry.title}`;
-      option.addEventListener("pointerdown", (event) => event.preventDefault());
-      option.addEventListener("click", () => {
-        void completeWikilink(entry.title, entry.create);
-      });
-      menu.appendChild(option);
-    });
-  }
-
-  menu.hidden = false;
-  const left = Math.max(8, Math.min(caretRect.left, window.innerWidth - 320));
-  const top = Math.min(caretRect.bottom + 4, window.innerHeight - menu.offsetHeight - 8);
-  menu.style.left = `${left}px`;
-  menu.style.top = `${Math.max(8, top)}px`;
-}
-
-async function completeWikilink(title: string, create: boolean): Promise<void> {
-  const state = wikilinkAutocompleteState;
-  if (!state) return;
-  const safeTitle = title.trim().replace(/[\[\]\r\n]/g, "");
-  if (!safeTitle) return;
-  let page = vault.getPageByTitle(safeTitle);
-  if (!page && create) {
-    page = vault.createPage(safeTitle);
-    renderSidebar();
-  }
-  if (!page) return;
-
-  const targetPage = findPageForBlock(state.blockId);
-  const location = targetPage ? findNodeLocation(targetPage.blocks, state.blockId) : null;
-  if (!targetPage || !location) {
-    hideWikilinkAutocomplete();
-    return;
-  }
-  const content = serializeEditorContent(state.editor);
-  const replacement = `[[${page.title}]]`;
-  const nextContent = content.slice(0, state.linkStart) + replacement + content.slice(state.cursorEnd);
-  setVisibleBlockContent(location.parentList[location.index], nextContent);
-  const nextCaret = state.linkStart + replacement.length;
-  hideWikilinkAutocomplete();
-  cursorState = { blockId: state.blockId, offset: nextCaret };
-  try {
-    await vault.savePage(targetPage);
-    renderBlocksTree();
-  } catch (error) {
-    console.error("No se pudo guardar el Wikilink en la nota:", error);
-    showToast("No se pudo guardar el Wikilink.");
-  }
-}
+configureWikilinkAutocomplete({
+  getPages: () => vault.getPages(),
+  getMutationVersion: () => vault.getMutationVersion(),
+  getPageByTitle: (title) => vault.getPageByTitle(title),
+  createPage: (title) => vault.createPage(title),
+  savePage: (page) => vault.savePage(page),
+  serializeEditorContent,
+  getCaretOffset,
+  findPageForBlock,
+  findNodeLocation,
+  setVisibleBlockContent,
+  setCursorState: (cursor) => { cursorState = cursor; },
+  renderBlocksTree,
+  renderSidebar,
+});
 
 document.addEventListener("pointerdown", (event) => {
-  if (wikilinkAutocompleteMenu && !wikilinkAutocompleteMenu.hidden) {
-    if (event.target instanceof Node && !wikilinkAutocompleteMenu.contains(event.target) &&
-      !(event.target instanceof Element && event.target.closest(".block-editor"))) {
-      hideWikilinkAutocomplete();
-    }
-  }
+  handleWikilinkAutocompleteOutsidePointerDown(event.target);
   if (queryAutocompleteMenu && !queryAutocompleteMenu.hidden) {
     if (event.target instanceof Node && !queryAutocompleteMenu.contains(event.target) &&
       !(event.target instanceof Element && event.target.closest(".block-editor"))) {
@@ -9067,7 +8912,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       // renderizarse siempre (wikilinks inclusive).
       renderMarkdownText(editor, content, false);
       syncBlockTableAlignment(editor, row);
-      if (wikilinkAutocompleteState?.editor === editor) hideWikilinkAutocomplete();
+      hideWikilinkAutocompleteForEditor(editor);
       if (queryAutocompleteState?.editor === editor) {
         // El foco puede pasar al buscador del propio menú: no cerrarlo.
         window.setTimeout(() => {
@@ -9091,9 +8936,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       if (event.key === "Escape") return;
       if (
         (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-        ((wikilinkAutocompleteState &&
-          wikilinkAutocompleteMenu &&
-          !wikilinkAutocompleteMenu.hidden) ||
+        (isWikilinkAutocompleteOpen() ||
           (queryAutocompleteState &&
             queryAutocompleteMenu &&
             !queryAutocompleteMenu.hidden))
@@ -10400,37 +10243,7 @@ function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData =
     }
   }
 
-  if (wikilinkAutocompleteState?.editor === editor && wikilinkAutocompleteMenu && !wikilinkAutocompleteMenu.hidden) {
-    const options = Array.from(
-      wikilinkAutocompleteMenu.querySelectorAll<HTMLButtonElement>(".wikilink-autocomplete-option")
-    );
-    if (matchesShortcut(e, "escape")) {
-      e.preventDefault();
-      hideWikilinkAutocomplete();
-      return;
-    }
-    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && options.length > 0) {
-      e.preventDefault();
-      const delta = e.key === "ArrowDown" ? 1 : -1;
-      wikilinkAutocompleteState.selectedIndex =
-        (wikilinkAutocompleteState.selectedIndex + delta + options.length) % options.length;
-      options.forEach((option, index) => {
-        const selected = index === wikilinkAutocompleteState?.selectedIndex;
-        option.classList.toggle("selected", selected);
-        option.setAttribute("aria-selected", String(selected));
-      });
-      options[wikilinkAutocompleteState.selectedIndex].scrollIntoView({ block: "nearest" });
-      return;
-    }
-    if (e.key === "Enter" && options.length > 0) {
-      e.preventDefault();
-      const selected = options[wikilinkAutocompleteState.selectedIndex];
-      if (selected.dataset.title) {
-        void completeWikilink(selected.dataset.title, selected.dataset.create === "true");
-      }
-      return;
-    }
-  }
+  if (handleWikilinkAutocompleteKeyDown(e, editor)) return;
 
   const offset = getCaretOffset(editor);
   const textLen = serializeEditorContent(editor).length;
@@ -17162,7 +16975,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
     return;
   }
 
-  if (matchesShortcut(e, "escape") && wikilinkAutocompleteMenu && !wikilinkAutocompleteMenu.hidden) {
+  if (matchesShortcut(e, "escape") && isWikilinkAutocompleteOpen()) {
     hideWikilinkAutocomplete();
   }
   if (matchesShortcut(e, "escape") && slashMenu && !slashMenu.hidden) {
