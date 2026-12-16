@@ -73,6 +73,7 @@ export interface FlashcardDecksPanelHost {
   getPageByTitle(title: string): PageData | undefined;
   invalidateChasquiIndex(): void;
   getReviewOrder(): FlashcardReviewOrder;
+  setReviewOrder(order: FlashcardReviewOrder): void;
 }
 
 let host: FlashcardDecksPanelHost | null = null;
@@ -1407,4 +1408,18 @@ export function configureFlashcardDecksPanel(next: FlashcardDecksPanelHost): voi
   if (flashcardActiveDeckSelect) migrateSelect(flashcardActiveDeckSelect);
   if (flashcardPagesSort) migrateSelect(flashcardPagesSort);
   if (flashcardDeckSwitcher) migrateSelect(flashcardDeckSwitcher);
+
+  const reviewOrderSelect = document.getElementById("flashcard-review-order") as HTMLSelectElement | null;
+  if (reviewOrderSelect) {
+    reviewOrderSelect.value = getHost().getReviewOrder();
+    reviewOrderSelect.addEventListener("change", () => {
+      const value = reviewOrderSelect.value;
+      if (value !== "new-first" && value !== "reviews-first" && value !== "mixed") return;
+      getHost().setReviewOrder(value);
+      localStorage.setItem("sinnotas-flashcard-review-order", value);
+      if (getHost().isFlashcardsView()) getHost().startFlashcardsSession();
+      showToast(translate("Orden de repaso actualizado."));
+    });
+    migrateSelect(reviewOrderSelect);
+  }
 }

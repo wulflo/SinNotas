@@ -152,6 +152,7 @@ import {
   configureFlashcardScopePicker,
 } from "./views/flashcard-scope-picker";
 import { configureRatingKeysPanel, getRatingKeys, initRatingKeys } from "./settings/rating-keys-panel";
+import { configurePomodoroPanel } from "./settings/pomodoro-panel";
 import { validatePageTitle } from "./store/page-title";
 import { configureAboutPanel, showAboutPanel } from "./settings/about-panel";
 import { configureSavedPanel, refreshSavedPanel } from "./settings/saved-panel";
@@ -205,7 +206,7 @@ import {
   setFontSize,
   syncAccentLabel,
 } from "./settings/appearance-panel";
-import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
+import { readPomodoroSettings } from "./store/pomodoro-settings";
 import {
   defaultFlashcardProgressStats,
   normalizeFlashcardProgressStats,
@@ -394,10 +395,7 @@ import { pomodoroHeadbarState } from "./views/pomodoro-headbar";
 import { formatPomodoroClock, pomodoroRemainingSeconds, type PomodoroState } from "./editor/pomodoro-state";
 import {
   FocusCommitTracker,
-  FOCUS_SAVE_MODE_STORAGE_KEY,
-  normalizeFocusSaveMode,
   PomodoroStore,
-  readFocusSaveMode,
   shouldCommitFocusOnComplete,
 } from "./store/pomodoro";
 import type { LogDeleteScope } from "./store/log-scope";
@@ -838,15 +836,6 @@ const pomodoroFocusButton = document.getElementById("btn-pomodoro-focus") as HTM
 const pomodoroReset = document.getElementById("btn-pomodoro-reset") as HTMLButtonElement;
 const pomodoroShortBreak = document.getElementById("btn-pomodoro-short-break") as HTMLButtonElement | null;
 const pomodoroLongBreak = document.getElementById("btn-pomodoro-long-break") as HTMLButtonElement | null;
-const pomodoroGlowInput = document.getElementById("pomodoro-glow") as HTMLInputElement | null;
-const pomodoroFocusDurationInput = document.getElementById("pomodoro-focus-duration") as HTMLSelectElement;
-const pomodoroBreakDurationInput = document.getElementById("pomodoro-break-duration") as HTMLSelectElement;
-const pomodoroLongBreakDurationInput = document.getElementById("pomodoro-long-break-duration") as HTMLSelectElement;
-const pomodoroSessionsBeforeLongBreakInput = document.getElementById("pomodoro-sessions-before-long-break") as HTMLSelectElement;
-const pomodoroCountUpInput = document.getElementById("pomodoro-count-up") as HTMLInputElement;
-const pomodoroFocusSaveModeInput = document.getElementById("pomodoro-focus-save-mode") as HTMLSelectElement;
-const pomodoroShowHeadbarInput = document.getElementById("pomodoro-show-headbar") as HTMLInputElement;
-const pomodoroSoundInput = document.getElementById("pomodoro-sound") as HTMLInputElement;
 const pomodoroClockValue = document.getElementById("pomodoro-clock-value") as HTMLSpanElement;
 const headbarPomodoro = document.getElementById("headbar-pomodoro") as HTMLDivElement;
 // El propio reloj es el botón de iniciar/pausar.
@@ -885,7 +874,6 @@ function setFlashcardLoading(loading: boolean): void {
 const btnDeletePage = document.getElementById("btn-delete-page") as HTMLButtonElement;
 const btnPageHistory = document.getElementById("btn-page-history") as HTMLButtonElement;
 const languageSelect = document.getElementById("interface-language") as HTMLSelectElement;
-const flashcardReviewOrderSelect = document.getElementById("flashcard-review-order") as HTMLSelectElement;
 const flashcardTextSizeInput = document.getElementById("flashcard-text-size") as HTMLInputElement | null;
 const flashcardTextSizeValue = document.getElementById("flashcard-text-size-value") as HTMLOutputElement | null;
 const cardFontDecreaseButton = document.getElementById("btn-card-font-decrease") as HTMLButtonElement | null;
@@ -1371,23 +1359,6 @@ async function confirmAction(message: string, acceptLabel: string): Promise<bool
 }
 
 /* ==================== THEME & TYPOGRAPHY MANAGEMENT ==================== */
-function setupPomodoroSelect(
-  select: HTMLSelectElement,
-  values: number[],
-  suffix: string,
-  selectedValue: number
-): void {
-  select.innerHTML = "";
-  const allValues = values.includes(selectedValue) ? values : [...values, selectedValue].sort((a, b) => a - b);
-  allValues.forEach((value) => {
-    const option = document.createElement("option");
-    option.value = String(value);
-    option.textContent = `${value}${suffix}`;
-    select.appendChild(option);
-  });
-  select.value = String(selectedValue);
-  syncCustomSelect(select);
-}
 
 function initThemeAndTypography() {
   initAppearanceSettings();
@@ -1400,15 +1371,36 @@ function initThemeAndTypography() {
   pomodoroHeadbarVisible = localStorage.getItem("sinnotas-pomodoro-headbar") !== "false";
   pomodoroSoundEnabled = localStorage.getItem("sinnotas-pomodoro-sound") !== "false";
   pomodoroCountUp = localStorage.getItem("sinnotas-pomodoro-count-up") === "true";
-  pomodoroFocusSaveModeInput.value = readFocusSaveMode();
-  syncCustomSelect(pomodoroFocusSaveModeInput);
-  setupPomodoroSelect(pomodoroFocusDurationInput, [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 90, 120], " min", pomodoroFocusMinutes);
-  setupPomodoroSelect(pomodoroBreakDurationInput, [1, 3, 5, 10, 15, 20, 30, 45, 60], " min", pomodoroBreakMinutes);
-  setupPomodoroSelect(pomodoroLongBreakDurationInput, [5, 10, 15, 20, 25, 30, 45, 60, 90, 120], " min", pomodoroLongBreakMinutes);
-  setupPomodoroSelect(pomodoroSessionsBeforeLongBreakInput, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "", pomodoroSessionsBeforeLongBreak);
-  pomodoroShowHeadbarInput.checked = pomodoroHeadbarVisible;
-  pomodoroSoundInput.checked = pomodoroSoundEnabled;
-  pomodoroCountUpInput.checked = pomodoroCountUp;
+
+  configurePomodoroPanel({
+    getSettings: () => ({
+      focusMinutes: pomodoroFocusMinutes,
+      breakMinutes: pomodoroBreakMinutes,
+      longBreakMinutes: pomodoroLongBreakMinutes,
+      sessionsBeforeLongBreak: pomodoroSessionsBeforeLongBreak,
+      headbarVisible: pomodoroHeadbarVisible,
+      soundEnabled: pomodoroSoundEnabled,
+      countUp: pomodoroCountUp,
+      glowEnabled: pomodoroGlowEnabled,
+    }),
+    applySettings: (changes) => {
+      if (changes.focusMinutes !== undefined) pomodoroFocusMinutes = changes.focusMinutes;
+      if (changes.breakMinutes !== undefined) pomodoroBreakMinutes = changes.breakMinutes;
+      if (changes.longBreakMinutes !== undefined) pomodoroLongBreakMinutes = changes.longBreakMinutes;
+      if (changes.sessionsBeforeLongBreak !== undefined) pomodoroSessionsBeforeLongBreak = changes.sessionsBeforeLongBreak;
+      if (changes.headbarVisible !== undefined) pomodoroHeadbarVisible = changes.headbarVisible;
+      if (changes.soundEnabled !== undefined) pomodoroSoundEnabled = changes.soundEnabled;
+      if (changes.countUp !== undefined) pomodoroCountUp = changes.countUp;
+      if (changes.glowEnabled !== undefined) pomodoroGlowEnabled = changes.glowEnabled;
+    },
+    syncIdleDuration: () => {
+      void syncIdlePomodoroDuration();
+    },
+    renderPomodoro: () => renderPomodoro(),
+    ensureAudio: () => {
+      void pomodoroAudio();
+    },
+  });
 
   configureRatingKeysPanel();
   initRatingKeys();
@@ -1560,16 +1552,6 @@ switchSettingsTab(
     : "appearance"
 );
 
-// Flashcard settings
-flashcardReviewOrderSelect.value = flashcardReviewOrder;
-flashcardReviewOrderSelect.addEventListener("change", () => {
-  const value = flashcardReviewOrderSelect.value;
-  if (value !== "new-first" && value !== "reviews-first" && value !== "mixed") return;
-  flashcardReviewOrder = value;
-  localStorage.setItem("sinnotas-flashcard-review-order", value);
-  if (currentView === "flashcards") startFlashcardsSession();
-  showToast(translate("Orden de repaso actualizado."));
-});
 
 // Tamaño de texto de la tarjeta: 0.8em (mínimo) a 3em (máximo), 1em por defecto.
 function syncFlashcardSizeControls(): void {
@@ -1657,6 +1639,9 @@ configureFlashcardDecksPanel({
   getPageByTitle: (title) => vault.getPageByTitle(title),
   invalidateChasquiIndex: () => invalidateChasquiIndex(),
   getReviewOrder: () => flashcardReviewOrder,
+  setReviewOrder: (order) => {
+    flashcardReviewOrder = order;
+  },
 });
 
 configurePageScopePanel({
@@ -1713,67 +1698,6 @@ configureGamepadPanel({
   findScrollableAncestor,
 });
 
-pomodoroFocusDurationInput.addEventListener("change", () => {
-  const value = writePomodoroSetting(localStorage, "focus", pomodoroFocusDurationInput.value);
-  pomodoroFocusMinutes = value;
-  pomodoroFocusDurationInput.value = String(value);
-  void syncIdlePomodoroDuration();
-});
-
-pomodoroBreakDurationInput.addEventListener("change", () => {
-  const value = writePomodoroSetting(localStorage, "break", pomodoroBreakDurationInput.value);
-  pomodoroBreakMinutes = value;
-  pomodoroBreakDurationInput.value = String(value);
-  void syncIdlePomodoroDuration();
-});
-
-pomodoroLongBreakDurationInput.addEventListener("change", () => {
-  const value = writePomodoroSetting(localStorage, "longBreak", pomodoroLongBreakDurationInput.value);
-  pomodoroLongBreakMinutes = value;
-  pomodoroLongBreakDurationInput.value = String(value);
-  void syncIdlePomodoroDuration();
-});
-
-pomodoroSessionsBeforeLongBreakInput.addEventListener("change", () => {
-  const value = writePomodoroSetting(
-    localStorage,
-    "sessions",
-    pomodoroSessionsBeforeLongBreakInput.value
-  );
-  pomodoroSessionsBeforeLongBreak = value;
-  pomodoroSessionsBeforeLongBreakInput.value = String(value);
-});
-
-pomodoroShowHeadbarInput.addEventListener("change", () => {
-  pomodoroHeadbarVisible = pomodoroShowHeadbarInput.checked;
-  localStorage.setItem("sinnotas-pomodoro-headbar", String(pomodoroHeadbarVisible));
-  renderPomodoro();
-});
-
-pomodoroSoundInput.addEventListener("change", () => {
-  pomodoroSoundEnabled = pomodoroSoundInput.checked;
-  localStorage.setItem("sinnotas-pomodoro-sound", String(pomodoroSoundEnabled));
-  if (pomodoroGlowInput) {
-    pomodoroGlowEnabled = pomodoroGlowInput.checked;
-    localStorage.setItem("sinnotas-pomodoro-glow", String(pomodoroGlowEnabled));
-  }
-  // Crear/reanudar el contexto dentro del gesto del usuario evita que el
-  // primer aviso quede bloqueado por la política de autoplay del WebView.
-  if (pomodoroSoundEnabled) void pomodoroAudio();
-});
-
-pomodoroCountUpInput.addEventListener("change", () => {
-  pomodoroCountUp = pomodoroCountUpInput.checked;
-  localStorage.setItem("sinnotas-pomodoro-count-up", String(pomodoroCountUp));
-  renderPomodoro();
-});
-
-pomodoroFocusSaveModeInput.addEventListener("change", () => {
-  const mode = normalizeFocusSaveMode(pomodoroFocusSaveModeInput.value);
-  pomodoroFocusSaveModeInput.value = mode;
-  localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, mode);
-  syncCustomSelect(pomodoroFocusSaveModeInput);
-});
 
 btnAddBullet.addEventListener("click", () => {
   const flatBlocks = getAllBlocksFlat(currentPage.blocks);
@@ -10746,7 +10670,6 @@ function updateFlashcardUI() {
 onLanguageChange(() => {
   renderSidebar();
   renderFlashcardRecalcControls();
-  syncCustomSelect(pomodoroFocusSaveModeInput);
   updatePdfEditorSplitButton();
   if (currentView === "flashcards") {
     renderFlashcardExplorer();
@@ -12705,14 +12628,8 @@ function schedulePrewarmHiddenViews(): void {
 function migrateDesktopSelects(): void {
   migrateSelect(languageSelect);
   migrateSelect(systemFontSelect);
-  migrateSelect(flashcardReviewOrderSelect);
   migrateSelect(imageOcclusionShapeSelect);
   migrateSelect(imageOcclusionModeSelect);
-  migrateSelect(pomodoroFocusSaveModeInput);
-  migrateSelect(pomodoroFocusDurationInput);
-  migrateSelect(pomodoroBreakDurationInput);
-  migrateSelect(pomodoroLongBreakDurationInput);
-  migrateSelect(pomodoroSessionsBeforeLongBreakInput);
   if (appDialogScope) migrateSelect(appDialogScope);
 }
 
