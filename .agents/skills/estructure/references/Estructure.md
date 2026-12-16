@@ -1005,6 +1005,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/settings/about-panel.ts` | `AboutPanelHost`, `configureAboutPanel`, `showAboutPanel` |
 | `src/settings/appearance-panel.ts` | `AppearancePanelHost`, `configureAppearancePanel`, `ensureSystemFontsLoaded`, `getFontSize`, `initAppearanceSettings`, `refreshFontSizeControls`, `setFontSize`, `syncAccentLabel` |
 | `src/settings/focus-panel.ts` | `FOCUS_SETTINGS_SECTION_KEY`, `FocusPanelHost`, `FocusSettingsSection`, `configureFocusPanel`, `getStatsYear`, `loadStatsYear`, `readFocusSettingsSection`, `renderFocusStatistics`, `setFocusStatsEntries`, `setFocusTotalMinutes`, `switchFocusSettingsSection` |
+| `src/settings/flashcard-cleanup-panel.ts` | `FlashcardCleanupPanelHost`, `configureFlashcardCleanupPanel` |
 | `src/settings/gamepad-panel.ts` | `GamepadPanelHost`, `configureGamepadPanel` |
 | `src/settings/fsrs-panel.ts` | `FsrsPanelHost`, `configureFsrsPanel`, `renderFSRSDeckSelect`, `renderFSRSSettings`, `renderFlashcardRecalcControls` |
 | `src/settings/maintenance-panel.ts` | `MaintenancePanelHost`, `configureMaintenancePanel` |

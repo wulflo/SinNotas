@@ -180,7 +180,6 @@ import {
 } from "./ui/display-menu";
 import {
   configureFlashcardScopePicker,
-  createFlashcardScopePicker,
   FLASHCARD_PAGES_PER_PAGE,
 } from "./views/flashcard-scope-picker";
 import { configureRatingKeysPanel, getRatingKeys, initRatingKeys } from "./settings/rating-keys-panel";
@@ -199,6 +198,7 @@ import {
 } from "./settings/focus-panel";
 import { configureUpdatesPanel, initUpdateSettings } from "./settings/updates-panel";
 import { configureMaintenancePanel } from "./settings/maintenance-panel";
+import { configureFlashcardCleanupPanel } from "./settings/flashcard-cleanup-panel";
 import { configureGamepadPanel } from "./settings/gamepad-panel";
 import { configureFsrsPanel, renderFSRSDeckSelect, renderFSRSSettings, renderFlashcardRecalcControls } from "./settings/fsrs-panel";
 import {
@@ -347,7 +347,6 @@ import { resolveCardTargetIds } from "./editor/flashcard-target";
 import { FSRSRating, type FSRSParameters } from "./editor/fsrs";
 import { loadFSRSParameters } from "./editor/fsrs-settings";
 import {
-  runFlashcardMaintenance,
 } from "./views/flashcard-maintenance";
 import { renderMarkdownToHtml, sanitizeHtml, stripCardTag, stripSystemProperties } from "./editor/markdown";
 import {
@@ -1027,14 +1026,6 @@ function setFlashcardLoading(loading: boolean): void {
 }
 const btnDeletePage = document.getElementById("btn-delete-page") as HTMLButtonElement;
 const btnPageHistory = document.getElementById("btn-page-history") as HTMLButtonElement;
-const flashcardClearTargetSelect = document.getElementById("flashcard-clear-target") as HTMLSelectElement;
-const flashcardClearPickerRow = document.getElementById("flashcard-clear-picker-row") as HTMLElement;
-const fsrsClearTargetSelect = document.getElementById("fsrs-clear-target") as HTMLSelectElement;
-const fsrsClearCardRow = document.getElementById("fsrs-clear-card-row") as HTMLElement;
-const btnClearFsrsProperties = document.getElementById("btn-clear-fsrs-properties") as HTMLButtonElement;
-const fsrsClearStatus = document.getElementById("fsrs-clear-status") as HTMLElement;
-const btnClearAllFlashcards = document.getElementById("btn-clear-all-flashcards") as HTMLButtonElement;
-const clearAllFlashcardsStatus = document.getElementById("clear-all-flashcards-status") as HTMLParagraphElement;
 const languageSelect = document.getElementById("interface-language") as HTMLSelectElement;
 const flashcardReviewOrderSelect = document.getElementById("flashcard-review-order") as HTMLSelectElement;
 const flashcardPagesContainer = document.getElementById("flashcard-pages-container") as HTMLDivElement;
@@ -3126,173 +3117,29 @@ configureFlashcardScopePicker({
   }),
 });
 
-const fsrsClearPicker = createFlashcardScopePicker({
-  listId: "fsrs-clear-picker-list",
-  searchId: "fsrs-clear-search",
-  paginationId: "fsrs-clear-pagination",
-  prevId: "fsrs-clear-prev",
-  nextId: "fsrs-clear-next",
-  infoId: "fsrs-clear-page-info",
-  statusId: "fsrs-clear-selection-status",
-  emptyStatus: "Ninguna nota seleccionada. Marca notas o mazos para borrar sus propiedades FSRS.",
-});
 
-function renderFsrsClearPicker(): void {
-  fsrsClearPicker.render();
-}
-
-const flashcardClearPicker = createFlashcardScopePicker({
-  listId: "flashcard-clear-picker-list",
-  searchId: "flashcard-clear-search",
-  paginationId: "flashcard-clear-pagination",
-  prevId: "flashcard-clear-prev",
-  nextId: "flashcard-clear-next",
-  infoId: "flashcard-clear-page-info",
-  statusId: "flashcard-clear-selection-status",
-  emptyStatus: "Ninguna nota seleccionada. Marca notas o mazos para quitar sus marcadores de flashcard.",
-});
-
-flashcardClearTargetSelect?.addEventListener("change", () => {
-  const selected = flashcardClearTargetSelect.value === "selected";
-  flashcardClearPickerRow.hidden = !selected;
-  if (selected) flashcardClearPicker.render();
-  syncCustomSelect(flashcardClearTargetSelect);
-});
-
-fsrsClearTargetSelect.addEventListener("change", () => {
-  fsrsClearCardRow.hidden = fsrsClearTargetSelect.value !== "one";
-  if (fsrsClearTargetSelect.value === "one") renderFsrsClearPicker();
-  syncCustomSelect(fsrsClearTargetSelect);
-});
-
-btnClearFsrsProperties.addEventListener("click", async () => {
-  const all = fsrsClearTargetSelect.value !== "one";
-  let selectedCards: Flashcard[] | undefined;
-  if (!all) {
-    selectedCards = flashcardsManager.getAllCards().filter((card) =>
-      fsrsClearPicker.selectedTitles.has(card.pageTitle)
-    );
-    if (selectedCards.length === 0) {
-      fsrsClearStatus.textContent = translate(
-        "No hay tarjetas detectadas en las notas seleccionadas."
-      );
-      return;
-    }
-  }
-  const target = all
-    ? translate("todas las tarjetas")
-    : `${selectedCards?.length ?? 0} ${translate("tarjeta(s) de las notas seleccionadas")}`;
-  const confirmed = await confirmAction(
-    `Se borrarán las propiedades FSRS de ${target}. Las tarjetas volverán a ser nuevas; el texto no se modifica. El proceso se hace por lotes. ¿Continuar?`,
-    "Borrar propiedades FSRS"
-  );
-  if (!confirmed) return;
-
-  btnClearFsrsProperties.disabled = true;
-  fsrsClearStatus.textContent = translate("Procesando...");
-  try {
-    const result = await runFlashcardMaintenance({
-      action: "reset",
-      parameters: flashcardsManager.getFSRSParameters(),
-      resolveDeckParameters: pageDeckFSRSSettings,
-      pages: vault.getPages(),
-      manager: flashcardsManager,
-      cards: selectedCards,
-      // propagateError: el informe debe contar solo páginas realmente escritas.
-      savePage: (page) => vault.savePage(page, true),
-      // F6.4: reset FSRS purga del ring esas tarjetas; no toca stats.
-      purgeCards: (ids) => reviewProgress.purgeCards(ids),
-      onProgress: (progress) => {
-        fsrsClearStatus.textContent = `${translate("Tarjetas procesadas:")} ${progress.processed}/${progress.total} · ${progress.updatedCards} ${translate("actualizadas")}`;
-      },
-    });
-    if (result.cancelled) {
-      fsrsClearStatus.textContent = translate("Recálculo cancelado.");
-      return;
-    }
-    if (result.updatedCards > 0) {
-      invalidateChasquiIndex();
-      clearFlashcardDueRecheck();
-      flashcardsManager.scanVault(vault.getPages(), flashcardReviewOrder);
-      if (currentView === "flashcards") startFlashcardsSession();
-      renderFlashcardExplorer();
-    }
-    fsrsClearStatus.textContent = `${translate("Propiedades FSRS borradas de")} ${result.updatedCards} ${translate("tarjeta(s).")}`;
-    showToast(fsrsClearStatus.textContent);
-  } catch (error) {
-    console.error("No se pudieron borrar las propiedades FSRS:", error);
-    fsrsClearStatus.textContent = translate("No se pudieron actualizar las propiedades de las tarjetas.");
-  } finally {
-    btnClearFsrsProperties.disabled = false;
-  }
-});
-
-btnClearAllFlashcards.addEventListener("click", async () => {
-  const bySelection = flashcardClearTargetSelect?.value === "selected";
-  const selected = bySelection ? flashcardClearPicker.selectedTitles : null;
-  if (bySelection && (!selected || selected.size === 0)) {
-    clearAllFlashcardsStatus.textContent = translate(
-      "Selecciona al menos una nota o un mazo antes de quitar los marcadores."
-    );
-    return;
-  }
-  const targetText = bySelection
-    ? `${selected?.size ?? 0} ${translate("notas seleccionadas")}`
-    : translate("todas las notas del vault");
-  const confirmed = await confirmAction(
-    `Se quitarán los marcadores de flashcards de ${targetText} (#card, resaltados ==…==, cloze, separadores :: y datos de repaso). El contenido y la jerarquía de los bullets se conservarán. ¿Continuar?`,
-    "Eliminar flashcards"
-  );
-  if (!confirmed) return;
-
-  const pages = vault.getPages().filter(
-    (page) => !selected || selected.has(page.title)
-  );
-  let removed = 0;
-  pages.forEach((page) => {
-    getAllBlocksFlat(page.blocks).forEach((block) => {
-      if (!isFlashcardBlockContent(block.content)) return;
-      const next = removeFlashcardMarkers(block.content);
-      if (next === block.content) return;
-      block.content = next;
-      removed += 1;
-    });
-  });
-
-  if (removed === 0) {
-    clearAllFlashcardsStatus.textContent = bySelection
-      ? "No se encontraron flashcards en las notas seleccionadas."
-      : "No se encontraron flashcards en el vault.";
-    showToast(clearAllFlashcardsStatus.textContent);
-    return;
-  }
-
-  btnClearAllFlashcards.disabled = true;
-  clearAllFlashcardsStatus.textContent = "Guardando notas…";
-  try {
-    await Promise.all(pages.map((page) => vault.savePage(page)));
-    if (currentPage) {
-      currentPage = vault.getPageByTitle(currentPage.title) || currentPage;
-      renderEditor();
-    }
-    flashcardLoader.invalidate();
-    renderSidebar();
-    if (flashcardExplorerActive) {
-      renderFlashcardExplorer();
-    } else if (currentView === "flashcards") {
-      // invalidate() no notifica al manager: la sesión ya abierta seguía con
-      // las tarjetas borradas y permitía calificarlas sin guardar nada.
-      startFlashcardsSession();
-    }
-    clearAllFlashcardsStatus.textContent = `Se quitaron los marcadores de ${removed} flashcard(s).`;
-    showToast(`Flashcards eliminadas: ${removed}.`);
-  } catch (error) {
-    console.error("No se pudieron guardar las notas tras eliminar las flashcards:", error);
-    clearAllFlashcardsStatus.textContent = "No se pudieron guardar todos los cambios.";
-    showToast("No se pudieron guardar todos los cambios. Revisa la consola.");
-  } finally {
-    btnClearAllFlashcards.disabled = false;
-  }
+configureFlashcardCleanupPanel({
+  getPages: () => vault.getPages(),
+  getManager: () => flashcardsManager,
+  getCurrentPage: () => currentPage,
+  setCurrentPage: (page) => {
+    currentPage = page;
+  },
+  savePage: (page) => vault.savePage(page, true),
+  renderEditor: () => renderEditor(),
+  renderSidebar: () => renderSidebar(),
+  renderFlashcardExplorer: () => renderFlashcardExplorer(),
+  isExplorerActive: () => flashcardExplorerActive,
+  isFlashcardsView: () => currentView === "flashcards",
+  startFlashcardsSession: () => startFlashcardsSession(),
+  clearDueRecheck: () => clearFlashcardDueRecheck(),
+  invalidateChasquiIndex: () => invalidateChasquiIndex(),
+  invalidateLoader: () => flashcardLoader.invalidate(),
+  purgeCards: (ids) => reviewProgress.purgeCards(ids),
+  pageDeckFSRSSettings,
+  getReviewOrder: () => flashcardReviewOrder,
+  confirmAction,
+  showToast,
 });
 
 configureMaintenancePanel({
@@ -14160,8 +14007,6 @@ function migrateDesktopSelects(): void {
   migrateSelect(flashcardPagesSort);
   migrateSelect(flashcardActiveDeckSelect);
   migrateSelect(flashcardDeckSwitcher);
-  migrateSelect(fsrsClearTargetSelect);
-  migrateSelect(flashcardClearTargetSelect);
   migrateSelect(imageOcclusionShapeSelect);
   migrateSelect(imageOcclusionModeSelect);
   migrateSelect(pomodoroFocusSaveModeInput);
