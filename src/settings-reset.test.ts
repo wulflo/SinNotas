@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const shortcutsUi = readFileSync(`${root}src/settings/shortcuts-ui.ts`, "utf8");
-const desktop = readFileSync(`${root}src/desktop.ts`, "utf8");
+const appearance = readFileSync(`${root}src/settings/appearance-panel.ts`, "utf8");
 const css = readFileSync(`${root}src/style.css`, "utf8");
 
 describe("botones de restaurar en Ajustes", () => {
@@ -15,14 +15,14 @@ describe("botones de restaurar en Ajustes", () => {
   });
 
   it("el botón de tamaños se muestra solo si hay valores no predeterminados", () => {
-    expect(desktop).toMatch(/function syncResetTypographyVisibility/);
-    expect(desktop).toMatch(/DEFAULT_FONT_SIZES\[key\]/);
-    expect(desktop).toMatch(/btnResetTypography\.hidden = !/);
+    expect(appearance).toMatch(/function syncResetTypographyVisibility/);
+    expect(appearance).toMatch(/DEFAULT_FONT_SIZES\[key\]/);
+    expect(appearance).toMatch(/btnResetTypography\.hidden = !/);
   });
 
   it("cada tamaño modificado tiene su propio botón de restaurar", () => {
-    expect(desktop).toMatch(/data-font-size-reset/);
-    expect(desktop).toMatch(/button\.hidden = currentFontSizes\[key\] === DEFAULT_FONT_SIZES\[key\]/);
+    expect(appearance).toMatch(/data-font-size-reset/);
+    expect(appearance).toMatch(/button\.hidden = currentFontSizes\[key\] === DEFAULT_FONT_SIZES\[key\]/);
     expect(css).toMatch(/\.font-size-reset\s*\{[^}]*border:\s*1px solid color-mix/m);
   });
 });
