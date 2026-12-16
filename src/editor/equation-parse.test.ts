@@ -42,3 +42,15 @@ describe("parseEquationLatex", () => {
     expect(serializeEquation(parsed.state)).toContain("\\frac{a}");
   });
 });
+
+describe("marcas de hueco vacío", () => {
+  it("\\square no se queda como símbolo al parsear", () => {
+    const parsed = parseEquationLatex(String.raw`\frac{\square}{\square}`);
+    const template = parsed.state.root.items[0];
+    expect(template.kind).toBe("template");
+    if (template.kind !== "template") return;
+    expect(template.slots).toHaveLength(2);
+    const symbols = template.slots.flatMap((slot) => slot.items);
+    expect(symbols).toEqual([]);
+  });
+});

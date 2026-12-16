@@ -314,9 +314,23 @@ class Parser {
 }
 
 /** Convierte LaTeX en el modelo gráfico (mejor esfuerzo, sin perder texto). */
+/**
+ * `\square` es la marca de hueco vacío que usa la serialización: al parsear no
+ * debe quedar como símbolo, o al partir un hueco aparecería una casilla de más.
+ */
+function stripEmptySlotMarkers(slot: EquationSlot): void {
+  slot.items = slot.items.filter(
+    (item) => !(item.kind === "symbol" && item.latex.replace(/\\/g, "") === "square")
+  );
+  for (const item of slot.items) {
+    if (item.kind === "template") item.slots.forEach(stripEmptySlotMarkers);
+  }
+}
+
 export function parseEquationLatex(latex: string): ParsedEquation {
   const parser = new Parser(latex.trim());
   const root = parser.parseSequence(() => false);
+  stripEmptySlotMarkers(root);
   return {
     state: { root, activeSlotId: root.id },
     complete: parser.complete,
