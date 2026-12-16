@@ -158,6 +158,7 @@ import {
 import { PageExportMenu } from "./ui/page-export-menu";
 import { syncNativeScrollbarTheme } from "./ui/native-scrollbar";
 import { positionContextMenu } from "./ui/context-menu";
+import { getTableContextMenu as getTableContextMenuUi } from "./ui/table-context-menu";
 import { statusIcon } from "./ui/status-icons";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
 import {
@@ -11756,77 +11757,12 @@ async function promptNewKanbanTask(status: KanbanStatus): Promise<void> {
 /* ==================== BLOCK CONTEXT MENU ==================== */
 
 function getTableContextMenu(): HTMLDivElement {
-  if (tableContextMenu) return tableContextMenu;
-  tableContextMenu = document.createElement("div");
-  tableContextMenu.className = "custom-context-menu table-context-menu";
-  tableContextMenu.innerHTML = `
-    <div class="menu-item" data-action="add-row-above">
-      <span>Añadir fila arriba</span>
-    </div>
-    <div class="menu-item" data-action="add-row-below">
-      <span>Añadir fila abajo</span>
-    </div>
-    <div class="menu-item" data-action="delete-row">
-      <span>Eliminar fila</span>
-    </div>
-    <div class="menu-divider"></div>
-    <div class="menu-item" data-action="add-col-left">
-      <span>Añadir columna izquierda</span>
-    </div>
-    <div class="menu-item" data-action="add-col-right">
-      <span>Añadir columna derecha</span>
-    </div>
-    <div class="menu-item" data-action="delete-col">
-      <span>Eliminar columna</span>
-    </div>
-    <div class="menu-divider"></div>
-    <div class="menu-item" data-action="move-row-up">
-      <span>Mover fila arriba</span>
-    </div>
-    <div class="menu-item" data-action="move-row-down">
-      <span>Mover fila abajo</span>
-    </div>
-    <div class="menu-item" data-action="move-col-left">
-      <span>Mover columna izquierda</span>
-    </div>
-    <div class="menu-item" data-action="move-col-right">
-      <span>Mover columna derecha</span>
-    </div>
-    <div class="menu-divider"></div>
-    <div class="menu-item" data-action="fmt:bold">
-      <span>Negrita</span>
-    </div>
-    <div class="menu-item" data-action="fmt:italic">
-      <span>Cursiva</span>
-    </div>
-    <div class="menu-item" data-action="fmt:underline">
-      <span>Subrayado</span>
-    </div>
-    <div class="menu-item" data-action="fmt:strike">
-      <span>Tachado</span>
-    </div>
-    <div class="menu-item" data-action="fmt:code">
-      <span>Código</span>
-    </div>
-    <div class="menu-item" data-action="fmt:cloze">
-      <span>Cloze</span>
-    </div>
-    <div class="menu-item" data-action="fmt:clear">
-      <span>Quitar formato</span>
-    </div>
-  `;
-  document.body.appendChild(tableContextMenu);
-
-  tableContextMenu.querySelectorAll<HTMLDivElement>(".menu-item").forEach(item => {
-    item.addEventListener("click", () => {
-      const action = item.dataset.action;
-      if (action && tableContextMenuState) {
-        handleTableAction(action, tableContextMenuState);
-      }
+  tableContextMenu ??= getTableContextMenuUi({
+    onAction: (action) => {
+      if (tableContextMenuState) handleTableAction(action, tableContextMenuState);
       hideAllContextMenus();
-    });
+    },
   });
-
   return tableContextMenu;
 }
 
