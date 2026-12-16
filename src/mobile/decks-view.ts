@@ -1,14 +1,26 @@
 /**
- * Piezas puras/DOM del editor de mazos de Mobile: etiqueta de estadísticas y
- * tarjeta de mazo. Extraídas de `review-app.ts`.
+ * Editor de mazos de Mobile: piezas puras/DOM (etiqueta de estadísticas,
+ * tarjeta de mazo, fila del árbol de notas) y el controlador `DeckEditor`
+ * (formulario, borrador de selección, validación, guardado y borrado).
+ * Extraído de `review-app.ts`.
  */
 import { translate } from "../i18n";
 import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
 import {
+  addFlashcardDeck,
+  deleteFlashcardDeck,
+  findFlashcardDeck,
+  mergeFlashcardDeckSelection,
   normalizeFlashcardDeckName,
+  resolveFlashcardDeckPageTitles,
+  updateFlashcardDeck,
   validateFlashcardDeckName,
   type FlashcardDeck,
+  type FlashcardDeckFile,
 } from "../store/flashcard-decks";
+import { FlashcardDeckRepository } from "../store/flashcard-deck-storage";
+import type { VaultStore } from "../store/vault";
+import type { PageData } from "../types";
 import {
   collectDeckPageTitles,
   getDeckSelectionState,
@@ -310,4 +322,345 @@ export function notesDraftFromDeck(
 /** Borrador con todas las notas seleccionadas. */
 export function notesDraftAllSelected(available: readonly string[]): Map<string, boolean> {
   return new Map(available.map((title) => [title, true]));
+}
+
+/* ==================== EDITOR DE MAZOS ==================== */
+
+/** Formulario del editor de mazos (hoja de notas). */
+export interface DeckEditorRefs {
+  notesSheet: HTMLElement;
+  notesTitle: HTMLElement;
+  deckNameInput: HTMLInputElement;
+  deckNameError: HTMLElement;
+  applyNotesButton: HTMLButtonElement;
+  notesSearchInput: HTMLInputElement;
+}
+
+/**
+ * Host del editor: la app aporta el formulario, el archivo de mazos, el
+ * repositorio, la bóveda y las operaciones de refresco del repaso.
+ */
+export interface DeckEditorHost {
+  refs: DeckEditorRefs;
+  vault: Pick<VaultStore, "getActiveRootPath">;
+  deckRepository: FlashcardDeckRepository;
+  manager: Pick<FlashcardsManager, "getPagesWithCards">;
+  getDeckFile(): FlashcardDeckFile;
+  setDeckFile(file: FlashcardDeckFile): void;
+  getPages(): PageData[];
+  getActiveDeckId(): string | null;
+  setActiveDeckId(id: string | null): void;
+  isBusy(): boolean;
+  translate(text: string): string;
+  toast(message: string): void;
+  /**
+   * Confirmación de borrado en dos pasos: la primera llamada deja el mazo
+   * pendiente (la lista pinta «Confirmar») y devuelve `false`; la segunda
+   * limpia el pendiente y devuelve `true`.
+   */
+  confirmDelete(deckId: string): boolean;
+  /** Pinta las notas del mazo (paginadas). */
+  renderNotesList(options?: { resetScroll?: boolean }): void;
+  openDecks(): void;
+  closeDecks(): void;
+  /** Pinta la lista de mazos con el borrado pendiente de confirmar. */
+  renderDecksList(): void;
+  /** Aplica al repaso el mazo activo (o todas las notas). */
+  applyActiveDeckFilter(): void;
+  updateDeckIndicators(): void;
+  render(): void;
+  syncOverlayState(): void;
+}
+
+/**
+ * Estado y operaciones del editor de mazos de Mobile: apertura del formulario,
+ * borrador de selección de notas, validación del nombre, guardado con rollback
+ * del archivo si falla y borrado en dos pasos («Eliminar» → «Confirmar»).
+ */
+export class DeckEditor {
+  private deckEditorId: string | null = null;
+  private deckEditorIsNew = false;
+  /** ¿El usuario ya escribió en el nombre? Evita el error de campo vacío al abrir un mazo nuevo. */
+  private deckNameTouched = false;
+  private notesDraft = new Map<string, boolean>();
+  private notesSearch = "";
+  private notesPage = 1;
+  private notesTotalPages = 1;
+  private notesRenderToken = 0;
+  private readonly notesCollapsed = new Set<string>();
+
+  constructor(private readonly host: DeckEditorHost) {}
+
+  /* ---------- Apertura y cierre ---------- */
+
+  openDeckEditor(deckId: string): void {
+    const deck = findFlashcardDeck(this.host.getDeckFile(), deckId);
+    if (!deck) return;
+    const pages = this.host.manager.getPagesWithCards();
+    this.notesDraft = notesDraftFromDeck(deck.pageTitles, pages);
+    this.deckEditorId = deck.id;
+    this.deckEditorIsNew = false;
+    this.deckNameTouched = true;
+    this.notesSearch = "";
+    this.notesPage = 1;
+    this.host.refs.notesSearchInput.value = "";
+    this.host.refs.notesTitle.textContent = this.host.translate("Editar mazo");
+    this.host.refs.deckNameInput.value = deck.name;
+    this.host.refs.deckNameError.textContent = "";
+    this.host.refs.applyNotesButton.textContent = this.host.translate("Guardar mazo");
+    this.host.renderNotesList({ resetScroll: true });
+    this.validateDeckEditorName();
+    this.host.closeDecks();
+    this.host.refs.notesSheet.hidden = false;
+    this.host.syncOverlayState();
+  }
+
+  openNewDeckEditor(): void {
+    const pages = this.host.manager.getPagesWithCards();
+    this.notesDraft = notesDraftAllSelected(pages);
+    this.deckEditorId = null;
+    this.deckEditorIsNew = true;
+    this.deckNameTouched = false;
+    this.notesSearch = "";
+    this.notesPage = 1;
+    this.host.refs.notesSearchInput.value = "";
+    this.host.refs.notesTitle.textContent = this.host.translate("Nuevo mazo");
+    this.host.refs.deckNameInput.value = "";
+    this.host.refs.deckNameError.textContent = "";
+    this.host.refs.applyNotesButton.textContent = this.host.translate("Crear mazo");
+    this.host.renderNotesList({ resetScroll: true });
+    this.validateDeckEditorName();
+    this.host.closeDecks();
+    this.host.refs.notesSheet.hidden = false;
+    this.host.syncOverlayState();
+  }
+
+  closeNotes(): void {
+    // Invalida los lotes de render pendientes si se cierra a mitad de página.
+    this.notesRenderToken++;
+    // Si el cierre viene del editor de mazos, volver a la sección de Mazos
+    // (antes caía en Repaso porque la sección se había desmontado).
+    const wasDeckEditor = this.deckEditorIsNew || this.deckEditorId !== null;
+    this.deckEditorId = null;
+    this.deckEditorIsNew = false;
+    this.host.refs.notesSheet.hidden = true;
+    this.host.syncOverlayState();
+    if (wasDeckEditor) this.host.openDecks();
+  }
+
+  /* ---------- Nombre ---------- */
+
+  markNameTouched(): void {
+    this.deckNameTouched = true;
+  }
+
+  /** Valida el nombre en el formulario; pinta el error y deshabilita guardar. */
+  validateDeckEditorName(): string | null {
+    const result = validateDeckEditorName({
+      value: this.host.refs.deckNameInput.value,
+      decks: this.host.getDeckFile().decks,
+      editingId: this.deckEditorIsNew ? undefined : this.deckEditorId ?? undefined,
+      isNew: this.deckEditorIsNew,
+      touched: this.deckNameTouched,
+    });
+    this.host.refs.deckNameError.textContent =
+      result.showError && result.error ? this.host.translate(result.error) : "";
+    this.host.refs.applyNotesButton.disabled = Boolean(result.error);
+    return result.error;
+  }
+
+  /* ---------- Borrador de notas ---------- */
+
+  setSearch(value: string): void {
+    this.notesSearch = value;
+    // La búsqueda redefine la lista visible: volver a la primera página.
+    this.notesPage = 1;
+  }
+
+  getSearch(): string {
+    return this.notesSearch;
+  }
+
+  isCollapsed(id: string): boolean {
+    return this.notesCollapsed.has(id);
+  }
+
+  toggleCollapsed(id: string): void {
+    if (this.notesCollapsed.has(id)) this.notesCollapsed.delete(id);
+    else this.notesCollapsed.add(id);
+  }
+
+  isDraftSelected(title: string): boolean {
+    return this.notesDraft.get(title) ?? false;
+  }
+
+  getNotesPage(): number {
+    return this.notesPage;
+  }
+
+  setNotesPagination(current: number, total: number): void {
+    this.notesPage = current;
+    this.notesTotalPages = total;
+  }
+
+  /** Cambia de página si es posible; devuelve si hay que repintar. */
+  changeNotesPage(delta: 1 | -1): boolean {
+    const next = this.notesPage + delta;
+    if (next < 1 || next > this.notesTotalPages) return false;
+    this.notesPage = next;
+    return true;
+  }
+
+  nextNotesRenderToken(): number {
+    return ++this.notesRenderToken;
+  }
+
+  isNotesRenderToken(token: number): boolean {
+    return token === this.notesRenderToken;
+  }
+
+  setAllNotesSelected(selected: boolean): void {
+    applyAllNotesSelection(this.notesDraft, this.host.manager.getPagesWithCards(), selected);
+    this.host.renderNotesList();
+  }
+
+  /** Marca un mazo completo, incluidos todos sus mazos y notas hijas. */
+  setDeckSelected(node: DeckNode, selected: boolean): void {
+    applyDeckSelection(this.notesDraft, node, selected);
+    this.host.renderNotesList();
+  }
+
+  /* ---------- Guardar y borrar ---------- */
+
+  async saveDeckFromEditor(): Promise<void> {
+    if (this.host.isBusy() || this.host.refs.notesSheet.hidden) return;
+    const name = normalizeFlashcardDeckName(this.host.refs.deckNameInput.value);
+    this.deckNameTouched = true;
+    const error = this.validateDeckEditorName();
+    if (error) {
+      this.host.refs.deckNameError.textContent = this.host.translate(error);
+      return;
+    }
+
+    const pages = this.host.manager.getPagesWithCards();
+    const selected = pages.filter((title) => this.notesDraft.get(title) ?? false);
+    const previousDeck = this.deckEditorIsNew
+      ? null
+      : findFlashcardDeck(this.host.getDeckFile(), this.deckEditorId);
+    const existingTitles = this.host.getPages().map((page) => page.title);
+    // Conservar notas del mazo que siguen existiendo pero no aparecen en el
+    // editor porque ahora no tienen tarjetas.
+    const pageTitles = previousDeck
+      ? mergeFlashcardDeckSelection(
+          selected,
+          resolveFlashcardDeckPageTitles(previousDeck, existingTitles),
+          existingTitles,
+          pages
+        )
+      : selected;
+    const previousFile = this.host.getDeckFile();
+    let target: FlashcardDeck;
+    if (this.deckEditorIsNew) {
+      const added = addFlashcardDeck(this.host.getDeckFile(), name, pageTitles);
+      this.host.setDeckFile(added.file);
+      target = added.deck;
+    } else if (this.deckEditorId) {
+      this.host.setDeckFile(
+        updateFlashcardDeck(this.host.getDeckFile(), this.deckEditorId, {
+          name,
+          pageTitles,
+        })
+      );
+      target =
+        findFlashcardDeck(this.host.getDeckFile(), this.deckEditorId) ??
+        this.host.getDeckFile().decks[this.host.getDeckFile().decks.length - 1];
+    } else {
+      return;
+    }
+
+    try {
+      this.host.setDeckFile(
+        await this.host.deckRepository.save(
+          this.host.vault.getActiveRootPath(),
+          this.host.getDeckFile()
+        )
+      );
+    } catch (saveError) {
+      this.host.setDeckFile(previousFile);
+      this.host.toast(
+        saveError instanceof Error
+          ? saveError.message
+          : "No se pudo guardar el mazo."
+      );
+      return;
+    }
+
+    const saved =
+      findFlashcardDeck(this.host.getDeckFile(), target.id) ??
+      this.host.getDeckFile().decks.find(
+        (deck) =>
+          normalizeDeckTitle(deck.name).toLowerCase() ===
+          normalizeDeckTitle(name).toLowerCase()
+      );
+    if (!saved) {
+      this.host.toast(this.host.translate("No se pudo guardar el mazo."));
+      return;
+    }
+
+    // Guardar un mazo lo deja activo: es la forma más directa de repasarlo.
+    this.host.setActiveDeckId(saved.id);
+    this.host.deckRepository.setActiveDeckId(this.host.vault.getActiveRootPath(), saved.id);
+    this.host.applyActiveDeckFilter();
+    this.deckEditorId = saved.id;
+    this.deckEditorIsNew = false;
+    this.closeNotes();
+    this.host.render();
+    this.host.toast(`Mazo «${saved.name}» guardado`);
+  }
+
+  async deleteDeck(deckId: string): Promise<void> {
+    const deck = findFlashcardDeck(this.host.getDeckFile(), deckId);
+    if (!deck) return;
+    if (!this.host.confirmDelete(deckId)) {
+      this.host.toast(this.host.translate("Pulsa «Confirmar» para eliminar el mazo."));
+      return;
+    }
+
+    const previousFile = this.host.getDeckFile();
+    const wasActive = this.host.getActiveDeckId() === deckId;
+    this.host.setDeckFile(deleteFlashcardDeck(this.host.getDeckFile(), deckId));
+    if (wasActive) {
+      this.host.setActiveDeckId(null);
+      this.host.deckRepository.setActiveDeckId(this.host.vault.getActiveRootPath(), null);
+    }
+    try {
+      this.host.setDeckFile(
+        await this.host.deckRepository.save(
+          this.host.vault.getActiveRootPath(),
+          this.host.getDeckFile()
+        )
+      );
+    } catch (saveError) {
+      this.host.setDeckFile(previousFile);
+      if (wasActive) {
+        this.host.setActiveDeckId(deckId);
+        this.host.deckRepository.setActiveDeckId(this.host.vault.getActiveRootPath(), deckId);
+      }
+      this.host.renderDecksList();
+      this.host.toast(
+        saveError instanceof Error
+          ? saveError.message
+          : "No se pudo eliminar el mazo."
+      );
+      return;
+    }
+
+    if (wasActive) {
+      this.host.applyActiveDeckFilter();
+      this.host.render();
+    }
+    this.host.renderDecksList();
+    this.host.updateDeckIndicators();
+    this.host.toast(`Mazo «${deck.name}» eliminado`);
+  }
 }

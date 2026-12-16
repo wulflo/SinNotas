@@ -51,13 +51,9 @@ import {
 } from "./maintenance";
 import {
   allDeckStats,
-  validateDeckEditorName as validateDeckEditorNameView,
   appendDeckRow as appendDeckRowView,
-  applyAllNotesSelection,
-  applyDeckSelection,
   createDeckCard,
-  notesDraftAllSelected,
-  notesDraftFromDeck,
+  DeckEditor,
   renderDecksList as renderDecksListView,
   updateDeckIndicators as updateDeckIndicatorsView,
 } from "./decks-view";
@@ -129,14 +125,10 @@ import {
 } from "../store/review-progress";
 import { purgeLegacyReviewLogsOnce } from "../store/legacy-review-purge";
 import {
-  addFlashcardDeck,
-  deleteFlashcardDeck,
   deckFSRSSettings,
   deckFSRSSettingsForPage,
   emptyFlashcardDeckFile,
   findFlashcardDeck,
-  mergeFlashcardDeckSelection,
-  normalizeFlashcardDeckName,
   resolveFlashcardDeckPageTitles,
   updateFlashcardDeck,
   type FlashcardDeck,
@@ -275,21 +267,12 @@ class MobileReviewApp {
   private pages: PageData[] = [];
   private pageEditingId: string | null = null;
   private journalCalendarMonth: Date = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  private notesSearch = "";
-  private notesDraft = new Map<string, boolean>();
-  private notesCollapsed = new Set<string>();
-  private notesCurrentPage = 1;
-  private notesTotalPages = 1;
-  private notesRenderToken = 0;
   private readonly deckRepository = new FlashcardDeckRepository();
   private deckFile: FlashcardDeckFile = emptyFlashcardDeckFile();
   private activeDeckId: string | null = null;
   /** Ajustes globales FSRS para las sesiones sin mazo (mazo «Todos»). */
   private globalFSRSSettings: FSRSParameters = loadFSRSParameters(localStorage);
-  private deckEditorId: string | null = null;
-  private deckEditorIsNew = false;
-  /** ¿El usuario ya escribió en el nombre? Evita el error de campo vacío al abrir un mazo nuevo. */
-  private deckNameTouched = false;
+  /** Mazo pendiente de confirmar borrado en la lista de mazos. */
   private pendingDeckDeleteId: string | null = null;
   private deckLoadToken = 0;
   private toastTimer: number | null = null;
@@ -989,25 +972,23 @@ class MobileReviewApp {
       } else if (action === "close-decks") {
         this.closeDecks();
       } else if (action === "new-deck") {
-        this.openNewDeckEditor();
+        this.deckEditor().openNewDeckEditor();
       } else if (action === "close-notes") {
-        this.closeNotes();
+        this.deckEditor().closeNotes();
       } else if (action === "notes-all") {
-        this.setAllNotesSelected(true);
+        this.deckEditor().setAllNotesSelected(true);
       } else if (action === "notes-none") {
-        this.setAllNotesSelected(false);
+        this.deckEditor().setAllNotesSelected(false);
       } else if (action === "notes-prev") {
-        if (this.notesCurrentPage > 1) {
-          this.notesCurrentPage--;
+        if (this.deckEditor().changeNotesPage(-1)) {
           this.renderNotesList({ resetScroll: true });
         }
       } else if (action === "notes-next") {
-        if (this.notesCurrentPage < this.notesTotalPages) {
-          this.notesCurrentPage++;
+        if (this.deckEditor().changeNotesPage(1)) {
           this.renderNotesList({ resetScroll: true });
         }
       } else if (action === "apply-notes") {
-        void this.saveDeckFromEditor();
+        void this.deckEditor().saveDeckFromEditor();
       } else if (action === "set-theme") {
         const option = target.dataset.themeOption;
         if (option === "light" || option === "dark") {
@@ -1084,7 +1065,7 @@ class MobileReviewApp {
       if (this.sidebarExpanded) this.closeSidebar(true);
     });
     this.refs.notesSheet.addEventListener("click", (event) => {
-      if (event.target === this.refs.notesSheet) this.closeNotes();
+      if (event.target === this.refs.notesSheet) this.deckEditor().closeNotes();
     });
     this.refs.fsrsSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.fsrsSheet) this.closeFSRSSettings();
@@ -1109,12 +1090,12 @@ class MobileReviewApp {
       const deckId = target.dataset.deckId ?? null;
       const action = target.dataset.deckAction;
       if (action === "activate") void this.activateDeck(deckId);
-      else if (action === "edit" && deckId) this.openDeckEditor(deckId);
-      else if (action === "delete" && deckId) void this.deleteDeck(deckId);
+      else if (action === "edit" && deckId) this.deckEditor().openDeckEditor(deckId);
+      else if (action === "delete" && deckId) void this.deckEditor().deleteDeck(deckId);
     });
     this.refs.deckNameInput.addEventListener("input", () => {
-      this.deckNameTouched = true;
-      this.validateDeckEditorName();
+      this.deckEditor().markNameTouched();
+      this.deckEditor().validateDeckEditorName();
     });
     this.refs.fontSizeInput.addEventListener("input", () => {
       const size = writeFontSize("ui", Number(this.refs.fontSizeInput.value));
@@ -1130,9 +1111,8 @@ class MobileReviewApp {
       if (event.target === this.refs.occlusionEditor) this.closeOcclusionEditor();
     });
     this.refs.notesSearchInput.addEventListener("input", () => {
-      this.notesSearch = this.refs.notesSearchInput.value;
-      // La búsqueda redefine la lista visible: volver a la primera página.
-      this.notesCurrentPage = 1;
+      // La búsqueda redefine la lista visible: vuelve a la primera página.
+      this.deckEditor().setSearch(this.refs.notesSearchInput.value);
       this.renderNotesList({ resetScroll: true });
     });
 
@@ -1165,7 +1145,7 @@ class MobileReviewApp {
         return;
       }
       if (!this.refs.notesSheet.hidden) {
-        if (event.key === "Escape") this.closeNotes();
+        if (event.key === "Escape") this.deckEditor().closeNotes();
         return;
       }
       if (!this.refs.editor.hidden) {
@@ -1599,6 +1579,20 @@ class MobileReviewApp {
     return createDeckCard({ deck, stats, active, pendingDeleteId: this.pendingDeckDeleteId });
   }
 
+  /**
+   * Confirmación en dos pasos del borrado: el primer toque deja el mazo
+   * pendiente (la tarjeta pasa a «Confirmar»); el segundo lo confirma.
+   */
+  private confirmDeckDelete(deckId: string): boolean {
+    if (this.pendingDeckDeleteId !== deckId) {
+      this.pendingDeckDeleteId = deckId;
+      this.renderDecksList();
+      return false;
+    }
+    this.pendingDeckDeleteId = null;
+    return true;
+  }
+
   private renderDecksList(): void {
     renderDecksListView({
       container: this.refs.decksList,
@@ -1621,214 +1615,47 @@ class MobileReviewApp {
 
   /* ==================== MAZOS: EDITOR DE NOTAS ==================== */
 
-  private openDeckEditor(deckId: string): void {
-    const deck = findFlashcardDeck(this.deckFile, deckId);
-    if (!deck) return;
-    const pages = this.manager.getPagesWithCards();
-    this.notesDraft = notesDraftFromDeck(deck.pageTitles, pages);
-    this.deckEditorId = deck.id;
-    this.deckEditorIsNew = false;
-    this.deckNameTouched = true;
-    this.notesSearch = "";
-    this.notesCurrentPage = 1;
-    this.refs.notesSearchInput.value = "";
-    this.refs.notesTitle.textContent = translate("Editar mazo");
-    this.refs.deckNameInput.value = deck.name;
-    this.refs.deckNameError.textContent = "";
-    this.refs.applyNotesButton.textContent = translate("Guardar mazo");
-    this.renderNotesList({ resetScroll: true });
-    this.validateDeckEditorName();
-    this.sidebarSheets().unmount(this.refs.decksSheet);
-    this.refs.notesSheet.hidden = false;
-    this.syncOverlayState();
-  }
+  private deckEditorInstance: DeckEditor | null = null;
 
-  private openNewDeckEditor(): void {
-    const pages = this.manager.getPagesWithCards();
-    this.notesDraft = notesDraftAllSelected(pages);
-    this.deckEditorId = null;
-    this.deckEditorIsNew = true;
-    this.deckNameTouched = false;
-    this.notesSearch = "";
-    this.notesCurrentPage = 1;
-    this.refs.notesSearchInput.value = "";
-    this.refs.notesTitle.textContent = translate("Nuevo mazo");
-    this.refs.deckNameInput.value = "";
-    this.refs.deckNameError.textContent = "";
-    this.refs.applyNotesButton.textContent = translate("Crear mazo");
-    this.renderNotesList({ resetScroll: true });
-    this.validateDeckEditorName();
-    this.sidebarSheets().unmount(this.refs.decksSheet);
-    this.refs.notesSheet.hidden = false;
-    this.syncOverlayState();
-  }
-
-  private validateDeckEditorName(): string | null {
-    const result = validateDeckEditorNameView({
-      value: this.refs.deckNameInput.value,
-      decks: this.deckFile.decks,
-      editingId: this.deckEditorIsNew ? undefined : this.deckEditorId ?? undefined,
-      isNew: this.deckEditorIsNew,
-      touched: this.deckNameTouched,
-    });
-    this.refs.deckNameError.textContent =
-      result.showError && result.error ? translate(result.error) : "";
-    this.refs.applyNotesButton.disabled = Boolean(result.error);
-    return result.error;
-  }
-
-  private closeNotes(): void {
-    // Invalida los lotes de render pendientes si se cierra a mitad de página.
-    this.notesRenderToken++;
-    // Si el cierre viene del editor de mazos, volver a la sección de Mazos
-    // (antes caía en Repaso porque la sección se había desmontado).
-    const wasDeckEditor = this.deckEditorIsNew || this.deckEditorId !== null;
-    this.deckEditorId = null;
-    this.deckEditorIsNew = false;
-    this.refs.notesSheet.hidden = true;
-    this.syncOverlayState();
-    if (wasDeckEditor) this.openDecks();
-  }
-
-  private async saveDeckFromEditor(): Promise<void> {
-    if (this.busy || this.refs.notesSheet.hidden) return;
-    const name = normalizeFlashcardDeckName(this.refs.deckNameInput.value);
-    this.deckNameTouched = true;
-    const error = this.validateDeckEditorName();
-    if (error) {
-      this.refs.deckNameError.textContent = translate(error);
-      return;
-    }
-
-    const pages = this.manager.getPagesWithCards();
-    const selected = pages.filter((title) => this.notesDraft.get(title) ?? false);
-    const previousDeck = this.deckEditorIsNew
-      ? null
-      : findFlashcardDeck(this.deckFile, this.deckEditorId);
-    const existingTitles = this.pages.map((page) => page.title);
-    // Conservar notas del mazo que siguen existiendo pero no aparecen en el
-    // editor porque ahora no tienen tarjetas.
-    const pageTitles = previousDeck
-      ? mergeFlashcardDeckSelection(
-          selected,
-          resolveFlashcardDeckPageTitles(previousDeck, existingTitles),
-          existingTitles,
-          pages
-        )
-      : selected;
-    const previousFile = this.deckFile;
-    let target: FlashcardDeck;
-    if (this.deckEditorIsNew) {
-      const added = addFlashcardDeck(this.deckFile, name, pageTitles);
-      this.deckFile = added.file;
-      target = added.deck;
-    } else if (this.deckEditorId) {
-      this.deckFile = updateFlashcardDeck(this.deckFile, this.deckEditorId, {
-        name,
-        pageTitles,
-      });
-      target =
-        findFlashcardDeck(this.deckFile, this.deckEditorId) ??
-        this.deckFile.decks[this.deckFile.decks.length - 1];
-    } else {
-      return;
-    }
-
-    try {
-      this.deckFile = await this.deckRepository.save(
-        this.vault.getActiveRootPath(),
-        this.deckFile
-      );
-    } catch (saveError) {
-      this.deckFile = previousFile;
-      this.showToast(
-        saveError instanceof Error
-          ? saveError.message
-          : "No se pudo guardar el mazo."
-      );
-      return;
-    }
-
-    const saved =
-      findFlashcardDeck(this.deckFile, target.id) ??
-      this.deckFile.decks.find(
-        (deck) => normalizeDeckTitle(deck.name).toLowerCase() === normalizeDeckTitle(name).toLowerCase()
-      );
-    if (!saved) {
-      this.showToast(translate("No se pudo guardar el mazo."));
-      return;
-    }
-
-    // Guardar un mazo lo deja activo: es la forma más directa de repasarlo.
-    this.activeDeckId = saved.id;
-    this.deckRepository.setActiveDeckId(this.vault.getActiveRootPath(), saved.id);
-    this.applyActiveDeckFilter();
-    this.deckEditorId = saved.id;
-    this.deckEditorIsNew = false;
-    this.closeNotes();
-    this.render();
-    this.showToast(`Mazo «${saved.name}» guardado`);
-  }
-
-  private async deleteDeck(deckId: string): Promise<void> {
-    const deck = findFlashcardDeck(this.deckFile, deckId);
-    if (!deck) return;
-    if (this.pendingDeckDeleteId !== deckId) {
-      this.pendingDeckDeleteId = deckId;
-      this.renderDecksList();
-      this.showToast(translate("Pulsa «Confirmar» para eliminar el mazo."));
-      return;
-    }
-    this.pendingDeckDeleteId = null;
-
-    const previousFile = this.deckFile;
-    const wasActive = this.activeDeckId === deckId;
-    this.deckFile = deleteFlashcardDeck(this.deckFile, deckId);
-    if (wasActive) {
-      this.activeDeckId = null;
-      this.deckRepository.setActiveDeckId(this.vault.getActiveRootPath(), null);
-    }
-    try {
-      this.deckFile = await this.deckRepository.save(
-        this.vault.getActiveRootPath(),
-        this.deckFile
-      );
-    } catch (saveError) {
-      this.deckFile = previousFile;
-      if (wasActive) {
-        this.activeDeckId = deckId;
-        this.deckRepository.setActiveDeckId(this.vault.getActiveRootPath(), deckId);
-      }
-      this.renderDecksList();
-      this.showToast(
-        saveError instanceof Error
-          ? saveError.message
-          : "No se pudo eliminar el mazo."
-      );
-      return;
-    }
-
-    if (wasActive) {
-      this.applyActiveDeckFilter();
-      this.render();
-    }
-    this.renderDecksList();
-    this.updateDeckIndicators();
-    this.showToast(`Mazo «${deck.name}» eliminado`);
-  }
-
-  private setAllNotesSelected(selected: boolean): void {
-    applyAllNotesSelection(this.notesDraft, this.manager.getPagesWithCards(), selected);
-    this.renderNotesList();
-  }
-
-  /** Marca un mazo completo, incluidos todos sus mazos y notas hijas. */
-  private setDeckSelected(node: DeckNode, selected: boolean): void {
-    applyDeckSelection(this.notesDraft, node, selected);
-    this.renderNotesList();
+  private deckEditor(): DeckEditor {
+    return (this.deckEditorInstance ??= new DeckEditor({
+      refs: {
+        notesSheet: this.refs.notesSheet,
+        notesTitle: this.refs.notesTitle,
+        deckNameInput: this.refs.deckNameInput,
+        deckNameError: this.refs.deckNameError,
+        applyNotesButton: this.refs.applyNotesButton,
+        notesSearchInput: this.refs.notesSearchInput,
+      },
+      vault: this.vault,
+      deckRepository: this.deckRepository,
+      manager: this.manager,
+      getDeckFile: () => this.deckFile,
+      setDeckFile: (file) => {
+        this.deckFile = file;
+      },
+      getPages: () => this.pages,
+      getActiveDeckId: () => this.activeDeckId,
+      setActiveDeckId: (id) => {
+        this.activeDeckId = id;
+      },
+      isBusy: () => this.busy,
+      translate: (text) => translate(text),
+      toast: (message) => this.showToast(message),
+      confirmDelete: (deckId) => this.confirmDeckDelete(deckId),
+      renderNotesList: (options) => this.renderNotesList(options),
+      openDecks: () => this.openDecks(),
+      closeDecks: () => this.closeDecks(),
+      renderDecksList: () => this.renderDecksList(),
+      applyActiveDeckFilter: () => this.applyActiveDeckFilter(),
+      updateDeckIndicators: () => this.updateDeckIndicators(),
+      render: () => this.render(),
+      syncOverlayState: () => this.syncOverlayState(),
+    }));
   }
 
   private renderNotesList(options: { resetScroll?: boolean } = {}): void {
+    const editor = this.deckEditor();
     renderNotesListView(
       {
         getNotesList: () => this.refs.notesList,
@@ -1840,31 +1667,26 @@ class MobileReviewApp {
         }),
         getPagesWithCards: () => this.manager.getPagesWithCards(),
         getCardCount: (title) => this.manager.getCardCountForPage(title),
-        getSearch: () => this.notesSearch,
-        isCollapsed: (id) => this.notesCollapsed.has(id),
-        getRequestedPage: () => this.notesCurrentPage,
-        setPagination: (current, total) => {
-          this.notesCurrentPage = current;
-          this.notesTotalPages = total;
-        },
+        getSearch: () => editor.getSearch(),
+        isCollapsed: (id) => editor.isCollapsed(id),
+        getRequestedPage: () => editor.getNotesPage(),
+        setPagination: (current, total) => editor.setNotesPagination(current, total),
         appendRow: (node, depth, matched) => this.appendDeckRow(node, depth, matched),
-        nextRenderToken: () => ++this.notesRenderToken,
-        isCurrentToken: (token) => token === this.notesRenderToken,
+        nextRenderToken: () => editor.nextNotesRenderToken(),
+        isCurrentToken: (token) => editor.isNotesRenderToken(token),
       },
       options
     );
   }
 
   private appendDeckRow(node: DeckNode, depth: number, matchedBySearch: boolean): void {
+    const editor = this.deckEditor();
     appendDeckRowView(node, depth, matchedBySearch, {
       getNotesList: () => this.refs.notesList,
-      isCollapsed: (id) => this.notesCollapsed.has(id),
-      toggleCollapsed: (id) => {
-        if (this.notesCollapsed.has(id)) this.notesCollapsed.delete(id);
-        else this.notesCollapsed.add(id);
-      },
-      isDraftSelected: (title) => this.notesDraft.get(title) ?? false,
-      setDeckSelected: (target, selected) => this.setDeckSelected(target, selected),
+      isCollapsed: (id) => editor.isCollapsed(id),
+      toggleCollapsed: (id) => editor.toggleCollapsed(id),
+      isDraftSelected: (title) => editor.isDraftSelected(title),
+      setDeckSelected: (target, selected) => editor.setDeckSelected(target, selected),
       rerender: () => this.renderNotesList(),
       translate,
     });

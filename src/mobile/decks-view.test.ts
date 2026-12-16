@@ -1,17 +1,25 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
-import type { FlashcardDeck } from "../store/flashcard-decks";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  emptyFlashcardDeckFile,
+  type FlashcardDeck,
+  type FlashcardDeckFile,
+} from "../store/flashcard-decks";
+import { FlashcardDeckRepository } from "../store/flashcard-deck-storage";
+import type { PageData } from "../types";
 import type { FlashcardPageStats } from "../views/flashcards-manager";
 import {
   appendDeckRow,
   applyAllNotesSelection,
   applyDeckSelection,
   createDeckCard,
+  DeckEditor,
   deckStatsLabel,
   notesDraftAllSelected,
   notesDraftFromDeck,
   renderDecksList,
   validateDeckEditorName,
+  type DeckEditorHost,
   type DeckRowHost,
   updateDeckIndicators,
 } from "./decks-view";
@@ -254,5 +262,262 @@ describe("borradores de selección de notas", () => {
   it("el borrador nuevo selecciona todo", () => {
     const draft = notesDraftAllSelected(["A", "B"]);
     expect([...draft.values()]).toEqual([true, true]);
+  });
+});
+
+describe("DeckEditor", () => {
+  const ROOT = "test-vault";
+
+  function storedDeck(overrides: Partial<FlashcardDeck> = {}): FlashcardDeck {
+    return {
+      id: "deck-1",
+      name: "Vocabulario",
+      pageTitles: [],
+      createdAt: 1,
+      updatedAt: 1,
+      ...overrides,
+    };
+  }
+
+  function deckFileWith(decks: FlashcardDeck[]): FlashcardDeckFile {
+    return { ...emptyFlashcardDeckFile(), decks };
+  }
+
+  function fixture(overrides: Partial<DeckEditorHost> = {}) {
+    const refs = {
+      notesSheet: document.createElement("div"),
+      notesTitle: document.createElement("h2"),
+      deckNameInput: document.createElement("input"),
+      deckNameError: document.createElement("p"),
+      applyNotesButton: document.createElement("button"),
+      notesSearchInput: document.createElement("input"),
+    };
+    refs.notesSheet.hidden = true;
+    document.body.append(refs.notesSheet);
+
+    const deckRepository = new FlashcardDeckRepository();
+    let deckFile: FlashcardDeckFile = emptyFlashcardDeckFile();
+    let activeDeckId: string | null = null;
+    let pendingDeckDeleteId: string | null = null;
+    const calls = {
+      toast: vi.fn(),
+      renderNotesList: vi.fn(),
+      openDecks: vi.fn(),
+      closeDecks: vi.fn(),
+      renderDecksList: vi.fn(),
+      applyActiveDeckFilter: vi.fn(),
+      updateDeckIndicators: vi.fn(),
+      render: vi.fn(),
+      syncOverlayState: vi.fn(),
+    };
+    const host: DeckEditorHost = {
+      refs,
+      vault: { getActiveRootPath: () => ROOT },
+      deckRepository,
+      manager: { getPagesWithCards: () => ["Nota A", "Nota B"] },
+      getDeckFile: () => deckFile,
+      setDeckFile: (file) => {
+        deckFile = file;
+      },
+      getPages: () =>
+        ["Nota A", "Nota B", "Nota C"].map((title) => ({ title }) as PageData),
+      getActiveDeckId: () => activeDeckId,
+      setActiveDeckId: (id) => {
+        activeDeckId = id;
+      },
+      isBusy: () => false,
+      translate: (text) => text,
+      toast: calls.toast,
+      confirmDelete: (deckId) => {
+        if (pendingDeckDeleteId !== deckId) {
+          pendingDeckDeleteId = deckId;
+          calls.renderDecksList();
+          return false;
+        }
+        pendingDeckDeleteId = null;
+        return true;
+      },
+      renderNotesList: calls.renderNotesList,
+      openDecks: calls.openDecks,
+      closeDecks: calls.closeDecks,
+      renderDecksList: calls.renderDecksList,
+      applyActiveDeckFilter: calls.applyActiveDeckFilter,
+      updateDeckIndicators: calls.updateDeckIndicators,
+      render: calls.render,
+      syncOverlayState: calls.syncOverlayState,
+      ...overrides,
+    };
+    const editor = new DeckEditor(host);
+    return {
+      refs,
+      host,
+      editor,
+      calls,
+      getDeckFile: () => deckFile,
+      setDeckFile: (file: FlashcardDeckFile) => {
+        deckFile = file;
+      },
+      getActiveDeckId: () => activeDeckId,
+      setActiveDeckId: (id: string | null) => {
+        activeDeckId = id;
+      },
+    };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("abre un mazo existente con su nombre y sus notas marcadas", () => {
+    const { editor, refs, setDeckFile } = fixture();
+    setDeckFile(
+      deckFileWith([storedDeck({ id: "d1", name: "Vocabulario", pageTitles: ["Nota A"] })])
+    );
+    editor.openDeckEditor("d1");
+    expect(refs.notesTitle.textContent).toBe("Editar mazo");
+    expect(refs.deckNameInput.value).toBe("Vocabulario");
+    expect(refs.applyNotesButton.textContent).toBe("Guardar mazo");
+    expect(refs.notesSheet.hidden).toBe(false);
+    expect(editor.isDraftSelected("Nota A")).toBe(true);
+    expect(editor.isDraftSelected("Nota B")).toBe(false);
+  });
+
+  it("abre un mazo nuevo con todas las notas y el nombre sin validar", () => {
+    const { editor, refs } = fixture();
+    editor.openNewDeckEditor();
+    expect(refs.notesTitle.textContent).toBe("Nuevo mazo");
+    expect(refs.deckNameInput.value).toBe("");
+    expect(refs.deckNameError.textContent).toBe("");
+    expect(editor.isDraftSelected("Nota A")).toBe(true);
+    expect(editor.isDraftSelected("Nota B")).toBe(true);
+    // Sin nombre no se puede crear, pero el error no se muestra aún.
+    expect(refs.applyNotesButton.disabled).toBe(true);
+  });
+
+  it("valida el nombre y habilita guardar cuando es válido", () => {
+    const { editor, refs } = fixture();
+    editor.openNewDeckEditor();
+    refs.deckNameInput.value = "Vocabulario";
+    editor.markNameTouched();
+    expect(editor.validateDeckEditorName()).toBeNull();
+    expect(refs.applyNotesButton.disabled).toBe(false);
+  });
+
+  it("guarda un mazo nuevo, lo deja activo y cierra el editor", async () => {
+    const { editor, refs, calls, getDeckFile, getActiveDeckId, host } = fixture();
+    editor.openNewDeckEditor();
+    refs.deckNameInput.value = "Vocabulario";
+    editor.markNameTouched();
+
+    await editor.saveDeckFromEditor();
+
+    const file = getDeckFile();
+    expect(file.decks).toHaveLength(1);
+    expect(file.decks[0].name).toBe("Vocabulario");
+    expect([...file.decks[0].pageTitles].sort()).toEqual(["Nota A", "Nota B"]);
+    expect(getActiveDeckId()).toBe(file.decks[0].id);
+    expect(host.deckRepository.getActiveDeckId(ROOT)).toBe(file.decks[0].id);
+    expect(refs.notesSheet.hidden).toBe(true);
+    expect(calls.applyActiveDeckFilter).toHaveBeenCalledTimes(1);
+    expect(calls.render).toHaveBeenCalledTimes(1);
+    expect(calls.openDecks).toHaveBeenCalledTimes(1);
+    expect(calls.toast).toHaveBeenCalledWith("Mazo «Vocabulario» guardado");
+  });
+
+  it("si falla el guardado conserva el archivo y avisa", async () => {
+    const { editor, refs, calls, getDeckFile, host } = fixture();
+    editor.openNewDeckEditor();
+    refs.deckNameInput.value = "Vocabulario";
+    editor.markNameTouched();
+    const before = getDeckFile();
+    vi.spyOn(host.deckRepository, "save").mockRejectedValueOnce(new Error("disco lleno"));
+
+    await editor.saveDeckFromEditor();
+
+    expect(getDeckFile()).toBe(before);
+    expect(calls.toast).toHaveBeenCalledWith("disco lleno");
+    expect(calls.applyActiveDeckFilter).not.toHaveBeenCalled();
+  });
+
+  it("borra un mazo en dos pasos y limpia el mazo activo", async () => {
+    const { editor, calls, getDeckFile, getActiveDeckId, setDeckFile, setActiveDeckId, host } =
+      fixture();
+    setDeckFile(deckFileWith([storedDeck({ id: "d1" })]));
+    setActiveDeckId("d1");
+
+    await editor.deleteDeck("d1");
+    expect(getDeckFile().decks).toHaveLength(1);
+    expect(calls.renderDecksList).toHaveBeenCalled();
+    expect(calls.toast).toHaveBeenCalledWith("Pulsa «Confirmar» para eliminar el mazo.");
+
+    await editor.deleteDeck("d1");
+    expect(getDeckFile().decks).toHaveLength(0);
+    expect(getActiveDeckId()).toBeNull();
+    expect(host.deckRepository.getActiveDeckId(ROOT)).toBeNull();
+    expect(calls.applyActiveDeckFilter).toHaveBeenCalledTimes(1);
+    expect(calls.updateDeckIndicators).toHaveBeenCalledTimes(1);
+    expect(calls.toast).toHaveBeenCalledWith("Mazo «Vocabulario» eliminado");
+  });
+
+  it("si falla el borrado restaura el archivo y el mazo activo", async () => {
+    const { editor, calls, getDeckFile, getActiveDeckId, setDeckFile, setActiveDeckId, host } =
+      fixture();
+    const file = deckFileWith([storedDeck({ id: "d1" })]);
+    setDeckFile(file);
+    setActiveDeckId("d1");
+
+    await editor.deleteDeck("d1");
+    vi.spyOn(host.deckRepository, "save").mockRejectedValueOnce(new Error("sin permiso"));
+    await editor.deleteDeck("d1");
+
+    expect(getDeckFile()).toBe(file);
+    expect(getActiveDeckId()).toBe("d1");
+    expect(host.deckRepository.getActiveDeckId(ROOT)).toBe("d1");
+    expect(calls.toast).toHaveBeenCalledWith("sin permiso");
+  });
+
+  it("cierra el editor y vuelve a Mazos solo si estaba editando un mazo", () => {
+    const { editor, calls } = fixture();
+    editor.closeNotes();
+    expect(calls.openDecks).not.toHaveBeenCalled();
+
+    editor.openNewDeckEditor();
+    editor.closeNotes();
+    expect(calls.openDecks).toHaveBeenCalledTimes(1);
+  });
+
+  it("marca todas las notas o un mazo completo en el borrador", () => {
+    const { editor, calls } = fixture();
+    const node: DeckNode = {
+      id: "n-1",
+      name: "Vocabulario",
+      path: ["Vocabulario"],
+      pageTitles: ["Nota A"],
+      cardCount: 1,
+      totalCardCount: 1,
+      totalPageCount: 1,
+      children: [],
+    };
+    editor.openNewDeckEditor();
+    editor.setAllNotesSelected(false);
+    expect(editor.isDraftSelected("Nota A")).toBe(false);
+    editor.setDeckSelected(node, true);
+    expect(editor.isDraftSelected("Nota A")).toBe(true);
+    expect(calls.renderNotesList).toHaveBeenCalled();
+  });
+
+  it("la búsqueda vuelve a la primera página y la paginación respeta límites", () => {
+    const { editor } = fixture();
+    editor.openNewDeckEditor();
+    editor.setNotesPagination(2, 3);
+    editor.setSearch("voc");
+    expect(editor.getSearch()).toBe("voc");
+    expect(editor.getNotesPage()).toBe(1);
+    editor.setNotesPagination(2, 3);
+    expect(editor.changeNotesPage(1)).toBe(true);
+    expect(editor.getNotesPage()).toBe(3);
+    expect(editor.changeNotesPage(1)).toBe(false);
+    expect(editor.changeNotesPage(-1)).toBe(true);
+    expect(editor.getNotesPage()).toBe(2);
   });
 });
