@@ -157,6 +157,7 @@ import {
 } from "./views/query-autocomplete";
 import { PageExportMenu } from "./ui/page-export-menu";
 import { syncNativeScrollbarTheme } from "./ui/native-scrollbar";
+import { positionContextMenu } from "./ui/context-menu";
 import { statusIcon } from "./ui/status-icons";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
 import {
@@ -11753,14 +11754,6 @@ async function promptNewKanbanTask(status: KanbanStatus): Promise<void> {
 }
 
 /* ==================== BLOCK CONTEXT MENU ==================== */
-function positionContextMenu(menu: HTMLElement, x: number, y: number): void {
-  const menuWidth = menu.offsetWidth;
-  const menuHeight = menu.offsetHeight;
-  const clampedX = Math.max(10, Math.min(x, window.innerWidth - menuWidth - 10));
-  const clampedY = Math.max(10, Math.min(y, window.innerHeight - menuHeight - 10));
-  menu.style.left = `${clampedX}px`;
-  menu.style.top = `${clampedY}px`;
-}
 
 function getTableContextMenu(): HTMLDivElement {
   if (tableContextMenu) return tableContextMenu;
