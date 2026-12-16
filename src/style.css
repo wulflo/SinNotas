@@ -16456,3 +16456,10 @@ body .history-modal-footer {
   gap: 8px 20px;
   align-items: center;
 }
+.sync-box:has(#gamepad-btn-show-answer),
+.sync-box:has(#flashcard-key-again) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 8px 20px;
+  align-items: center;
+}
