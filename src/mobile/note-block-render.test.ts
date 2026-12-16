@@ -11,15 +11,16 @@ import type { PageData } from "../types";
 
 const css = readFileSync(join(process.cwd(), "src/mobile/mobile.css"), "utf8");
 const mobileApp = readFileSync(join(process.cwd(), "src/mobile/review-app.ts"), "utf8");
+const pageBlocksApp = readFileSync(join(process.cwd(), "src/mobile/page-blocks.ts"), "utf8");
 const pageEditorStart = mobileApp.indexOf('<div class="mobile-editor-scrim" data-page-sheet');
 const pageEditorMarkup = mobileApp.slice(
   pageEditorStart,
   // Hasta el siguiente scrim, sin depender de qué hoja venga después.
   mobileApp.indexOf('<div class="mobile-editor-scrim"', pageEditorStart + 1)
 );
-const addBlockAfterBlock = mobileApp.slice(
-  mobileApp.indexOf("private async addBlockAfterBlock"),
-  mobileApp.indexOf("private renderNoteBlockTree")
+const addBlockAfterBlock = pageBlocksApp.slice(
+  pageBlocksApp.indexOf("export async function addBlockAfterBlock"),
+  pageBlocksApp.indexOf("export function renderNoteBlockTree")
 );
 
 describe("editor de nota Mobile: preparación del bloque", () => {
@@ -156,9 +157,8 @@ describe("editor de nota Mobile: estilos propios", () => {
   });
 
   it("no pinta la guía de sangría en la lista raíz del editor", () => {
-    const renderTree = mobileApp.slice(
-      mobileApp.indexOf("private renderNoteBlockTree"),
-      mobileApp.indexOf("private openPageEditor")
+    const renderTree = pageBlocksApp.slice(
+      pageBlocksApp.indexOf("export function renderNoteBlockTree")
     );
     expect(renderTree).toMatch(/list\.classList\.add\("blocks-tree"\)/);
     expect(renderTree).toMatch(/if \(depth > 0\) list\.classList\.add\("block-children"\)/);
@@ -166,22 +166,22 @@ describe("editor de nota Mobile: estilos propios", () => {
   });
 
   it("guarda los cambios del bullet mediante el debounce del vault", () => {
-    expect(mobileApp).toMatch(
-      /textarea\.addEventListener\("input", \(\) => \{\s*replaceMobileNoteBlockText\(block, textarea\.value\);\s*this\.vault\.scheduleSavePage\(page\);/m
+    expect(pageBlocksApp).toMatch(
+      /textarea\.addEventListener\("input", \(\) => \{\s*replaceMobileNoteBlockText\(block, textarea\.value\);\s*h\.scheduleSavePage\(page\);/m
     );
   });
 
   it("preserva el scroll y evita el auto-scroll al enfocar un bullet tras Enter", () => {
     expect(addBlockAfterBlock).toMatch(
-      /const scrollTop = this\.refs\.pageBlocks\.scrollTop;\s*this\.openPageEditor\(page\);\s*this\.refs\.pageBlocks\.scrollTop = scrollTop;/m
+      /const scrollTop = container\.scrollTop;\s*h\.openPageEditor\(page\);\s*container\.scrollTop = scrollTop;/m
     );
-    expect(mobileApp).toMatch(/autoGrow\(\);\s*textarea\.focus\(\{ preventScroll: true \}\);/m);
+    expect(pageBlocksApp).toMatch(/autoGrow\(\);\s*textarea\.focus\(\{ preventScroll: true \}\);/m);
   });
 
   it("reutiliza las dimensiones de imágenes cargadas al volver a renderizar el bullet", () => {
     expect(mobileApp).toMatch(
       /private readonly pageImageSizes = new Map<string, \{ width: number; height: number \}>\(\);/m
     );
-    expect(mobileApp).toMatch(/image\.width = knownSize\.width;\s*image\.height = knownSize\.height;/m);
+    expect(pageBlocksApp).toMatch(/image\.width = knownSize\.width;\s*image\.height = knownSize\.height;/m);
   });
 });

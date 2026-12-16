@@ -992,6 +992,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/mobile/notes-list.ts` | `NotesListHost`, `NotesListPagination`, `renderNotesList` |
 | `src/mobile/occlusion-controller.ts` | `OcclusionContext`, `OcclusionEditorController`, `OcclusionHost` |
 | `src/mobile/page-actions.ts` | `CreatePageHost`, `RenamePageHost` |
+| `src/mobile/page-blocks.ts` | `PageBlocksHost`, `addBlockAfterBlock`, `configurePageBlocks`, `renderNoteBlock`, `renderNoteBlockTree` |
 | `src/mobile/page-editor-sheet.ts` | `PageEditorHost`, `PageEditorRefs` |
 | `src/mobile/pomodoro-panel.ts` | `PomodoroPanelHost`, `renderPomodoroPanel` |
 | `src/mobile/ribbons.ts` | `RibbonProgress` |

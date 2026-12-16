@@ -100,15 +100,12 @@ import type { DocumentHistoryEntry } from "../editor/history";
 import { sanitizeHtml } from "../editor/markdown";
 import {
   findNodeLocation,
-  indentBlock,
-  insertBlockAfter,
-  outdentBlock,
 } from "../editor/tree-engine";
 import {
-  parseMobileNoteBlock,
-  renderNoteBlockHtml,
-  replaceMobileNoteBlockText,
-} from "./note-block-render";
+  configurePageBlocks,
+  renderNoteBlockTree,
+  type PageBlocksHost,
+} from "./page-blocks";
 import { isReviewActionBlockedByBusy } from "./review-actions";
 import { isSafVaultRoot, VaultStore } from "../store/vault";
 import { localizedSeedPages } from "../store/seed-vault-i18n";
@@ -796,6 +793,7 @@ class MobileReviewApp {
     };
     this.buildRibbons();
     this.refreshDrawerTones();
+    configurePageBlocks(this.pageBlocksHost());
   }
 
   public mount(): void {
@@ -1973,248 +1971,6 @@ class MobileReviewApp {
     });
   }
 
-  /** Renderiza un bullet (rendered + raw + live-preview) y sus hijos anidados. */
-  private renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
-    const wrapper = document.createElement("div");
-    wrapper.className = "block-item mobile-page-block";
-    wrapper.dataset.id = block.id;
-    wrapper.dataset.blockId = block.id;
-
-    const row = document.createElement("div");
-    row.className = "block-row";
-
-    // viñeta + sangria
-    const handle = document.createElement("div");
-    handle.className = "block-bullet-handle";
-    const bullet = document.createElement("div");
-    bullet.className = `block-bullet bullet-dot${block.children?.length && block.collapsed ? " has-collapsed-children" : ""}`;
-    handle.appendChild(bullet);
-    row.appendChild(handle);
-
-    const rendered = document.createElement("div");
-    rendered.className = "mobile-page-block-render block-editor-rendered markdown-rendered";
-    const parts = parseMobileNoteBlock(block);
-    const rememberImageSizes = (): void => {
-      rendered.querySelectorAll<HTMLImageElement>("img[data-image-source]").forEach((image) => {
-        if (image.naturalWidth && image.naturalHeight) {
-          this.pageImageSizes.set(image.dataset.imageSource || "", {
-            width: image.naturalWidth,
-            height: image.naturalHeight,
-          });
-        }
-      });
-    };
-    const resolveImagesIn = (rootEl: HTMLElement): void => {
-      rootEl.querySelectorAll<HTMLImageElement>("img").forEach((image) => {
-        const source = image.dataset.imageSource || image.getAttribute("src") || undefined;
-        const knownSize = source ? this.pageImageSizes.get(source) : undefined;
-        if (knownSize) {
-          image.width = knownSize.width;
-          image.height = knownSize.height;
-        }
-        image.addEventListener("load", () => {
-          if (!image.naturalWidth || !image.naturalHeight) return;
-          this.pageImageSizes.set(source || "", {
-            width: image.naturalWidth,
-            height: image.naturalHeight,
-          });
-          image.width = image.naturalWidth;
-          image.height = image.naturalHeight;
-        }, { once: true });
-        image.addEventListener("error", () => image.classList.add("image-block-failed"), { once: true });
-        void this.resolveImageUrl(source).then(
-          (url) => {
-            if (!image.isConnected) return;
-            if (url) image.src = url;
-            else image.classList.add("image-block-failed");
-          },
-          (error: unknown) => {
-            console.error("No se pudo resolver la imagen de la nota:", source, error);
-            if (image.isConnected) image.classList.add("image-block-failed");
-          }
-        );
-      });
-    };
-    // Un único draw() para el render inicial y para el blur del raw: así una
-    // imagen no vuelve a convertirse en `![…](…)` literal al salir de editar.
-    const draw = (text: string): void => {
-      rememberImageSizes();
-      const current = parseMobileNoteBlock({
-        content: text,
-        type: block.type,
-        imageAlt: block.imageAlt,
-      });
-      rendered.replaceChildren();
-      if (current.image) {
-        const img = document.createElement("img");
-        img.className = "mobile-page-image block-image-node max-w-full h-auto";
-        img.alt = current.image.alt || block.imageAlt || translate("Imagen");
-        img.dataset.imageSource = current.image.source;
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.draggable = false;
-        rendered.appendChild(img);
-        if (current.image.text) {
-          const textEl = document.createElement("div");
-          textEl.className = "block-image-preview-text";
-          textEl.innerHTML = sanitizeHtml(renderNoteBlockHtml(current.image.text, this.pages));
-          rendered.appendChild(textEl);
-        }
-      } else {
-        rendered.innerHTML = sanitizeHtml(renderNoteBlockHtml(current.visible, this.pages));
-        if (!current.visible.trim()) rendered.dataset.placeholder = translate("Escribe algo...");
-        else delete rendered.dataset.placeholder;
-      }
-      resolveImagesIn(rendered);
-    };
-    draw(parts.raw);
-    rendered.title = translate("Pulsar para editar este bloque");
-
-    // LIVE PREVIEW por bullet: rendered por defecto; activo raw; los demás renderizados; blur→render.
-    rendered.hidden = false;
-
-    const textarea = document.createElement("textarea");
-    textarea.className = "mobile-page-block-input block-editor-raw";
-    textarea.rows = Math.max(2, parts.visible.split("\n").length);
-    textarea.value = parts.visible;
-    textarea.hidden = true;
-    textarea.spellcheck = false;
-    textarea.placeholder = translate("Escribe algo...");
-
-    const reRender = (): void => draw(textarea.value);
-    rendered.addEventListener("click", (event) => {
-      if (event.target instanceof Element && event.target.closest("[data-query-page-title]")) return;
-      rendered.hidden = true;
-      textarea.hidden = false;
-      autoGrow();
-      textarea.focus({ preventScroll: true });
-    });
-    rendered.addEventListener("click", (event) => {
-      if (!(event.target instanceof Element)) return;
-      const link = event.target.closest<HTMLElement>("[data-query-page-title]");
-      if (!link) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const targetPage = this.pages.find((candidate) => candidate.title === link.dataset.queryPageTitle);
-      if (targetPage) this.openPageEditor(targetPage);
-    });
-    // `<textarea>` trunca scrolleando; auto-grow (scrollHeight) para NO truncar en raw.
-    const autoGrow = (): void => {
-      textarea.style.height = "auto";
-      textarea.style.height = `${textarea.scrollHeight}px`;
-    };
-    textarea.style.overflowY = "hidden";
-    textarea.addEventListener("input", () => {
-      replaceMobileNoteBlockText(block, textarea.value);
-      this.vault.scheduleSavePage(page);
-      autoGrow();
-    });
-    autoGrow();
-    // Atajos de formato, indentación y Enter conservan el modelo del outliner Desktop.
-    textarea.addEventListener("keydown", (event) => {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-        const format = ({
-          b: "bold",
-          i: "italic",
-          u: "underline",
-          s: "strike",
-        } as const)[event.key.toLowerCase() as "b" | "i" | "u" | "s"];
-        if (format) {
-          event.preventDefault();
-          this.applyPageFormat(textarea, format);
-          return;
-        }
-      }
-
-      if (event.key === "Tab") {
-        event.preventDefault();
-        const caretStart = textarea.selectionStart ?? textarea.value.length;
-        const caretEnd = textarea.selectionEnd ?? caretStart;
-        replaceMobileNoteBlockText(block, textarea.value);
-        const nextTree = event.shiftKey
-          ? outdentBlock(page.blocks, block.id)
-          : indentBlock(page.blocks, block.id);
-        if (!nextTree) return;
-        page.blocks = nextTree;
-        this.vault.scheduleSavePage(page);
-        const scrollTop = this.refs.pageBlocks.scrollTop;
-        this.openPageEditor(page);
-        this.refs.pageBlocks.scrollTop = scrollTop;
-        const target = Array.from(this.refs.pageBlocks.querySelectorAll<HTMLElement>("[data-block-id]"))
-          .find((element) => element.dataset.blockId === block.id);
-        target?.querySelector<HTMLElement>(".block-editor-rendered")?.click();
-        const nextTextarea = target?.querySelector<HTMLTextAreaElement>("textarea:not([hidden])");
-        nextTextarea?.setSelectionRange(caretStart, caretEnd);
-        return;
-      }
-
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        const start = textarea.selectionStart ?? textarea.value.length;
-        const end = textarea.selectionEnd ?? start;
-        void this.addBlockAfterBlock(
-          page,
-          block.id,
-          textarea.value.slice(0, start),
-          textarea.value.slice(end)
-        );
-      }
-    });
-    textarea.addEventListener("blur", () => { reRender(); rendered.hidden = false; textarea.hidden = true; });
-
-    row.append(rendered, textarea);
-    wrapper.appendChild(row);
-
-    // hijos: <ul> anidado con sangria
-    if (block.children?.length && !block.collapsed) {
-      const childList = document.createElement("ul");
-      childList.className = "block-children";
-      this.renderNoteBlockTree(childList, block.children, page, 1);
-      wrapper.appendChild(childList);
-    }
-    return wrapper;
-  }
-
-  /** Enter divide en el caret, inserta el resto en el siguiente bullet y persiste. */
-  private async addBlockAfterBlock(
-    page: PageData,
-    blockId: string,
-    currentValue: string,
-    nextValue: string
-  ): Promise<void> {
-    const loc = findNodeLocation(page.blocks, blockId);
-    if (loc) replaceMobileNoteBlockText(loc.parentList[loc.index], currentValue);
-    const result = insertBlockAfter(page.blocks, blockId, nextValue);
-    if (!result) return;
-    page.blocks = result.newTree;
-    try {
-      await this.vault.savePage(page);
-      this.pages = this.vault.getPages();
-    } catch (error) { console.error("No se pudo añadir el bullet:", error); }
-    const focusId = result.newBlockId;
-    const scrollTop = this.refs.pageBlocks.scrollTop;
-    this.openPageEditor(page);
-    this.refs.pageBlocks.scrollTop = scrollTop;
-    const freshBlock = Array.from(this.refs.pageBlocks.querySelectorAll<HTMLElement>("[data-block-id]"))
-      .find((element) => element.dataset.blockId === focusId);
-    freshBlock?.querySelector<HTMLElement>(".block-editor-rendered")?.click();
-    freshBlock?.querySelector<HTMLTextAreaElement>("textarea:not([hidden])")?.setSelectionRange(0, 0);
-  }
-
-  /** Renderiza bullets anidados `<ul class="block-children">` (un solo `<ul>` por nivel). */
-  private renderNoteBlockTree(container: HTMLElement, blocks: BlockNode[], page: PageData, depth: number): void {
-    // `renderNoteBlock` ya crea el `<ul>` de los hijos: reutilizar el contenedor
-    // evita la doble anidación que desplazaba la sangría en Mobile.
-    const list = container.tagName === "UL" ? container : document.createElement("ul");
-    list.classList.add("blocks-tree");
-    // La guía de sangría (`border-left` de `.block-children`) solo pertenece a
-    // listas anidadas: en la raíz dibujaba una línea sin ningún bullet.
-    if (depth > 0) list.classList.add("block-children");
-    for (const block of blocks) list.appendChild(this.renderNoteBlock(block, page));
-    if (list.children.length === 0) return;
-    if (list !== container) container.appendChild(list);
-  }
-
   private openPageEditor(page: PageData): void {
     if (this.pageEditingId !== page.id) this.pageImageSizes.clear();
     openPageEditorView(
@@ -2245,11 +2001,28 @@ class MobileReviewApp {
         this.pageEditingId = id;
       },
       clearImageSizes: () => this.pageImageSizes.clear(),
-      renderBlocks: (container, page) => this.renderNoteBlockTree(container, page.blocks, page, 0),
+      renderBlocks: (container, page) => renderNoteBlockTree(container, page.blocks, page, 0),
       rename: () => this.renameCurrentPage(),
       flush: () => this.vault.flushPendingFileOperations(),
       refreshSection: () => this.refreshCurrentSection(),
       syncOverlayState: () => this.syncOverlayState(),
+    };
+  }
+
+  private pageBlocksHost(): PageBlocksHost {
+    return {
+      getPages: () => this.pages,
+      setPages: (pages) => {
+        this.pages = pages;
+      },
+      scheduleSavePage: (page) => this.vault.scheduleSavePage(page),
+      savePage: (page) => this.vault.savePage(page),
+      getPageBlocksContainer: () => this.refs.pageBlocks,
+      openPageEditor: (page) => this.openPageEditor(page),
+      applyPageFormat: (textarea, format) => this.applyPageFormat(textarea, format),
+      getImageSize: (source) => this.pageImageSizes.get(source),
+      setImageSize: (source, size) => this.pageImageSizes.set(source, size),
+      resolveImageUrl: (source) => this.resolveImageUrl(source),
     };
   }
 

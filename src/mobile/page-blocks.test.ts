@@ -1,0 +1,70 @@
+// @vitest-environment happy-dom
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BlockNode, PageData } from "../types";
+import {
+  addBlockAfterBlock,
+  configurePageBlocks,
+  renderNoteBlock,
+  renderNoteBlockTree,
+  type PageBlocksHost,
+} from "./page-blocks";
+
+function page(blocks: BlockNode[] = []): PageData {
+  return { id: "p1", title: "Nota", path: "", blocks };
+}
+
+function block(id: string, content: string, children: BlockNode[] = []): BlockNode {
+  return { id, type: "text", content, children } as BlockNode;
+}
+
+const host = {
+  getPages: vi.fn(() => [] as PageData[]),
+  setPages: vi.fn(),
+  scheduleSavePage: vi.fn(),
+  savePage: vi.fn(async () => {}),
+  getPageBlocksContainer: vi.fn(() => document.body),
+  openPageEditor: vi.fn(),
+  applyPageFormat: vi.fn(),
+  getImageSize: vi.fn(() => undefined),
+  setImageSize: vi.fn(),
+  resolveImageUrl: vi.fn(async () => null),
+};
+
+beforeAll(() => {
+  configurePageBlocks(host as unknown as PageBlocksHost);
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  document.body.replaceChildren();
+});
+
+describe("editor de nota Mobile: árbol de bullets", () => {
+  it("en la raíz no dibuja la guía de sangría y sí en los hijos", () => {
+    const root = document.createElement("div");
+    renderNoteBlockTree(root, [block("b1", "Hola")], page(), 0);
+    const rootList = root.querySelector("ul.blocks-tree")!;
+    expect(rootList.classList.contains("block-children")).toBe(false);
+
+    const nested = document.createElement("ul");
+    renderNoteBlockTree(nested, [block("b2", "Hijo")], page(), 1);
+    expect(nested.classList.contains("block-children")).toBe(true);
+  });
+
+  it("renderiza un bullet editable y programa el guardado al escribir", () => {
+    const wrapper = renderNoteBlock(block("b1", "Hola mundo"), page());
+    expect(wrapper.dataset.blockId).toBe("b1");
+    const textarea = wrapper.querySelector<HTMLTextAreaElement>("textarea")!;
+    textarea.value = "Hola mundo!";
+    textarea.dispatchEvent(new Event("input"));
+    expect(host.scheduleSavePage).toHaveBeenCalled();
+  });
+
+  it("divide con Enter: inserta el resto en el siguiente bullet y guarda", async () => {
+    const current = page([block("b1", "Hola mundo")]);
+    await addBlockAfterBlock(current, "b1", "Hola", " mundo");
+    expect(current.blocks).toHaveLength(2);
+    expect(host.savePage).toHaveBeenCalledWith(current);
+    expect(host.openPageEditor).toHaveBeenCalledWith(current);
+  });
+});
