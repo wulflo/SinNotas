@@ -7,11 +7,21 @@
  * refrescos de vistas.
  */
 import { translate } from "../i18n";
+import type { BlockNode, PageData } from "../types";
+import { splitBlockProperties } from "../editor/flashcard-markers";
+import { writePinnedToFrontmatter } from "../store/pinned-frontmatter";
 import {
   detectProgressProblems,
   progressMaintenanceBackend,
   repairProgressProblems,
 } from "../store/progress-maintenance";
+
+interface UnusedAttachmentsReport {
+  scanned: number;
+  removed: string[];
+  kept: number;
+  failed: string[];
+}
 
 export interface MaintenancePanelHost {
   isTauri(): boolean;
@@ -28,6 +38,13 @@ export interface MaintenancePanelHost {
   renderFlashcardHeatmap(): void;
   reloadApp(): void;
   showToast(message: string): void;
+  getPages(): PageData[];
+  getCurrentPage(): PageData;
+  setCurrentPage(page: PageData): void;
+  savePage(page: PageData): Promise<void>;
+  renderEditor(): void;
+  renderSidebar(): void;
+  flushPendingFileOperations(): Promise<void>;
 }
 
 let host: MaintenancePanelHost | null = null;
@@ -37,6 +54,22 @@ let btnDetectProgressCorruption: HTMLButtonElement | null = null;
 let btnRepairProgressCorruption: HTMLButtonElement | null = null;
 let progressMaintenanceStatus: HTMLElement | null = null;
 let btnReloadApp: HTMLButtonElement | null = null;
+let btnClearBulletProperties: HTMLButtonElement | null = null;
+let btnCleanUnusedAttachments: HTMLButtonElement | null = null;
+let unusedAttachmentsStatus: HTMLElement | null = null;
+let btnClearCache: HTMLButtonElement | null = null;
+
+/** Quita las propiedades de todos los bullets y las cuenta. */
+function clearBlockProperties(blocks: BlockNode[]): number {
+  let removed = 0;
+  blocks.forEach((block) => {
+    const { text, properties } = splitBlockProperties(block.content);
+    removed += properties.length;
+    block.content = text;
+    removed += clearBlockProperties(block.children);
+  });
+  return removed;
+}
 
 function getHost(): MaintenancePanelHost {
   if (!host) throw new Error("maintenance-panel: falta configureMaintenancePanel()");
@@ -50,6 +83,10 @@ export function configureMaintenancePanel(next: MaintenancePanelHost): void {
   btnRepairProgressCorruption = document.getElementById("btn-repair-progress-corruption") as HTMLButtonElement | null;
   progressMaintenanceStatus = document.getElementById("progress-maintenance-status") as HTMLElement | null;
   btnReloadApp = document.getElementById("btn-reload-app") as HTMLButtonElement | null;
+  btnClearBulletProperties = document.getElementById("btn-clear-bullet-properties") as HTMLButtonElement | null;
+  btnCleanUnusedAttachments = document.getElementById("btn-clean-unused-attachments") as HTMLButtonElement | null;
+  unusedAttachmentsStatus = document.getElementById("unused-attachments-status") as HTMLElement | null;
+  btnClearCache = document.getElementById("btn-clear-cache") as HTMLButtonElement | null;
   wireMaintenanceActions();
 }
 
@@ -147,5 +184,109 @@ function wireMaintenanceActions(): void {
     );
     if (!confirmed) return;
     h.reloadApp();
+  });
+
+  btnClearBulletProperties?.addEventListener("click", async () => {
+    const confirmed = await h.confirmAction(
+      "Se eliminarán las propiedades de todos los bullets y el Frontmatter de las páginas del vault activo. El texto de las notas y sus archivos se conservarán. ¿Continuar?",
+      "Borrar propiedades"
+    );
+    if (!confirmed) return;
+
+    const pages = h.getPages();
+    let removedProperties = 0;
+    pages.forEach((page) => {
+      removedProperties += clearBlockProperties(page.blocks);
+      // El estado de fijadas no es una propiedad del usuario: se conserva aunque
+      // se borre el resto del frontmatter para no perderlo al reiniciar.
+      const pinnedFrontmatter = writePinnedToFrontmatter([], page.pinned, page.pinnedAt);
+      removedProperties += (page.frontmatter?.length || 0) - pinnedFrontmatter.length;
+      page.frontmatter = pinnedFrontmatter;
+    });
+
+    try {
+      await Promise.all(pages.map((page) => h.savePage(page)));
+      const currentPage = h.getCurrentPage();
+      if (currentPage) {
+        h.setCurrentPage(h.getPages().find((page) => page.title === currentPage.title) || currentPage);
+        h.renderEditor();
+      }
+      h.renderSidebar();
+      h.showToast(`Se borraron ${removedProperties} propiedad(es) del vault.`);
+    } catch (error) {
+      console.error("No se pudieron guardar todas las notas tras borrar sus propiedades:", error);
+      h.showToast("No se pudieron guardar todas las notas. Revisa la consola y el estado del vault.");
+    }
+  });
+
+  btnCleanUnusedAttachments?.addEventListener("click", async () => {
+    if (!h.isTauri()) {
+      h.showToast("La limpieza de adjuntos requiere la aplicación de escritorio.");
+      return;
+    }
+
+    const confirmed = await h.confirmAction(
+      "Se revisarán todas las notas y se eliminarán de assets las imágenes que no estén referenciadas en ninguna página. Esta acción no se puede deshacer. ¿Continuar?",
+      "Eliminar imágenes"
+    );
+    if (!confirmed) return;
+
+    if (btnCleanUnusedAttachments) btnCleanUnusedAttachments.disabled = true;
+    if (unusedAttachmentsStatus) unusedAttachmentsStatus.textContent = "Guardando notas antes de revisar los adjuntos…";
+    try {
+      await Promise.all(h.getPages().map((page) => h.savePage(page)));
+      await h.flushPendingFileOperations();
+      if (unusedAttachmentsStatus) unusedAttachmentsStatus.textContent = "Buscando imágenes no usadas…";
+      const report = await h.invoke<UnusedAttachmentsReport>("delete_unused_attachments");
+      const removedCount = report.removed.length;
+      let message: string;
+      if (report.scanned === 0) {
+        message = "No se encontraron imágenes en la carpeta assets.";
+      } else if (removedCount === 0) {
+        message = `No hay imágenes sin usar: las ${report.scanned} imágenes de assets están referenciadas.`;
+      } else {
+        message = `Se eliminaron ${removedCount} de ${report.scanned} imágenes sin usar. Se conservaron ${report.kept}.`;
+      }
+      if (report.failed.length > 0) {
+        message += ` No se pudieron borrar ${report.failed.length} archivo(s).`;
+        console.error("No se pudieron eliminar algunos adjuntos:", report.failed);
+      }
+      if (unusedAttachmentsStatus) unusedAttachmentsStatus.textContent = message;
+      h.showToast(removedCount > 0
+        ? `Limpieza completada: ${removedCount} imagen(es) eliminada(s).`
+        : "No había imágenes sin usar en assets.");
+    } catch (error) {
+      console.error("No se pudieron eliminar los adjuntos sin usar:", error);
+      if (unusedAttachmentsStatus) unusedAttachmentsStatus.textContent = "No se pudo completar la limpieza de adjuntos.";
+      h.showToast("No se pudieron eliminar los adjuntos sin usar. Revisa la consola.");
+    } finally {
+      if (btnCleanUnusedAttachments) btnCleanUnusedAttachments.disabled = false;
+    }
+  });
+
+  btnClearCache?.addEventListener("click", async () => {
+    const confirmed = await h.confirmAction(
+      "Se borrarán los cachés web temporales y los datos de sesión de esta aplicación. Las notas, archivos y preferencias guardadas se conservarán.",
+      "Borrar caché"
+    );
+    if (!confirmed) return;
+
+    try {
+      let deletedCount = 0;
+      if ("caches" in window) {
+        const cacheNames = await window.caches.keys();
+        const deletedCaches = await Promise.all(
+          cacheNames.map((cacheName) => window.caches.delete(cacheName))
+        );
+        deletedCount = deletedCaches.filter(Boolean).length;
+      }
+      sessionStorage.clear();
+      h.showToast(
+        `Caché temporal borrada${"caches" in window ? ` (${deletedCount} caché(s))` : ""}.`
+      );
+    } catch (error) {
+      console.error("No se pudo borrar la caché temporal:", error);
+      h.showToast("No se pudo borrar toda la caché temporal. Revisa la consola para más detalles.");
+    }
   });
 }

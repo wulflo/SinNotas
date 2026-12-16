@@ -475,13 +475,6 @@ interface RegisteredVault {
   lastOpenedAt: number;
 }
 
-interface UnusedAttachmentsReport {
-  scanned: number;
-  removed: string[];
-  kept: number;
-  failed: string[];
-}
-
 const VAULT_REGISTRY_KEY = "sinnotas-vault-registry-v1";
 let registeredVaults: RegisteredVault[] = loadVaultRegistry();
 let isVaultSwitching = false;
@@ -1038,10 +1031,6 @@ function setFlashcardLoading(loading: boolean): void {
 }
 const btnDeletePage = document.getElementById("btn-delete-page") as HTMLButtonElement;
 const btnPageHistory = document.getElementById("btn-page-history") as HTMLButtonElement;
-const btnClearBulletProperties = document.getElementById("btn-clear-bullet-properties") as HTMLButtonElement;
-const btnCleanUnusedAttachments = document.getElementById("btn-clean-unused-attachments") as HTMLButtonElement;
-const unusedAttachmentsStatus = document.getElementById("unused-attachments-status") as HTMLParagraphElement;
-const btnClearCache = document.getElementById("btn-clear-cache") as HTMLButtonElement;
 const flashcardClearTargetSelect = document.getElementById("flashcard-clear-target") as HTMLSelectElement;
 const flashcardClearPickerRow = document.getElementById("flashcard-clear-picker-row") as HTMLElement;
 const fsrsClearTargetSelect = document.getElementById("fsrs-clear-target") as HTMLSelectElement;
@@ -3132,17 +3121,6 @@ pomodoroFocusSaveModeInput.addEventListener("change", () => {
   syncCustomSelect(pomodoroFocusSaveModeInput);
 });
 
-function clearBlockProperties(blocks: BlockNode[]): number {
-  let removed = 0;
-  blocks.forEach((block) => {
-    const { text, properties } = splitBlockProperties(block.content);
-    removed += properties.length;
-    block.content = text;
-    removed += clearBlockProperties(block.children);
-  });
-  return removed;
-}
-
 [flashcardKeyAgain, flashcardKeyHard, flashcardKeyGood, flashcardKeyEasy].forEach((input) => {
   input.addEventListener("change", () => {
     const keys = normalizeRatingKeys([
@@ -3156,109 +3134,6 @@ function clearBlockProperties(blocks: BlockNode[]): number {
       localStorage.setItem(`sinnotas-${field.id}`, keys[index]);
     });
   });
-});
-
-btnClearBulletProperties.addEventListener("click", async () => {
-  const confirmed = await confirmAction(
-    "Se eliminarán las propiedades de todos los bullets y el Frontmatter de las páginas del vault activo. El texto de las notas y sus archivos se conservarán. ¿Continuar?",
-    "Borrar propiedades"
-  );
-  if (!confirmed) return;
-
-  const pages = vault.getPages();
-  let removedProperties = 0;
-  pages.forEach((page) => {
-    removedProperties += clearBlockProperties(page.blocks);
-    // El estado de fijadas no es una propiedad del usuario: se conserva aunque
-    // se borre el resto del frontmatter para no perderlo al reiniciar.
-    const pinnedFrontmatter = writePinnedToFrontmatter([], page.pinned, page.pinnedAt);
-    removedProperties += (page.frontmatter?.length || 0) - pinnedFrontmatter.length;
-    page.frontmatter = pinnedFrontmatter;
-  });
-
-  try {
-    await Promise.all(pages.map((page) => vault.savePage(page)));
-    if (currentPage) {
-      currentPage = vault.getPageByTitle(currentPage.title) || currentPage;
-      renderEditor();
-    }
-    renderSidebar();
-    showToast(`Se borraron ${removedProperties} propiedad(es) del vault.`);
-  } catch (error) {
-    console.error("No se pudieron guardar todas las notas tras borrar sus propiedades:", error);
-    showToast("No se pudieron guardar todas las notas. Revisa la consola y el estado del vault.");
-  }
-});
-
-btnCleanUnusedAttachments.addEventListener("click", async () => {
-  if (!isTauri()) {
-    showToast("La limpieza de adjuntos requiere la aplicación de escritorio.");
-    return;
-  }
-
-  const confirmed = await confirmAction(
-    "Se revisarán todas las notas y se eliminarán de assets las imágenes que no estén referenciadas en ninguna página. Esta acción no se puede deshacer. ¿Continuar?",
-    "Eliminar imágenes"
-  );
-  if (!confirmed) return;
-
-  btnCleanUnusedAttachments.disabled = true;
-  unusedAttachmentsStatus.textContent = "Guardando notas antes de revisar los adjuntos…";
-  try {
-    await Promise.all(vault.getPages().map((page) => vault.savePage(page)));
-    await vault.flushPendingFileOperations();
-    unusedAttachmentsStatus.textContent = "Buscando imágenes no usadas…";
-    const report = await invoke<UnusedAttachmentsReport>("delete_unused_attachments");
-    const removedCount = report.removed.length;
-    let message: string;
-    if (report.scanned === 0) {
-      message = "No se encontraron imágenes en la carpeta assets.";
-    } else if (removedCount === 0) {
-      message = `No hay imágenes sin usar: las ${report.scanned} imágenes de assets están referenciadas.`;
-    } else {
-      message = `Se eliminaron ${removedCount} de ${report.scanned} imágenes sin usar. Se conservaron ${report.kept}.`;
-    }
-    if (report.failed.length > 0) {
-      message += ` No se pudieron borrar ${report.failed.length} archivo(s).`;
-      console.error("No se pudieron eliminar algunos adjuntos:", report.failed);
-    }
-    unusedAttachmentsStatus.textContent = message;
-    showToast(removedCount > 0
-      ? `Limpieza completada: ${removedCount} imagen(es) eliminada(s).`
-      : "No había imágenes sin usar en assets.");
-  } catch (error) {
-    console.error("No se pudieron eliminar los adjuntos sin usar:", error);
-    unusedAttachmentsStatus.textContent = "No se pudo completar la limpieza de adjuntos.";
-    showToast("No se pudieron eliminar los adjuntos sin usar. Revisa la consola.");
-  } finally {
-    btnCleanUnusedAttachments.disabled = false;
-  }
-});
-
-btnClearCache.addEventListener("click", async () => {
-  const confirmed = await confirmAction(
-    "Se borrarán los cachés web temporales y los datos de sesión de esta aplicación. Las notas, archivos y preferencias guardadas se conservarán.",
-    "Borrar caché"
-  );
-  if (!confirmed) return;
-
-  try {
-    let deletedCount = 0;
-    if ("caches" in window) {
-      const cacheNames = await window.caches.keys();
-      const deletedCaches = await Promise.all(
-        cacheNames.map((cacheName) => window.caches.delete(cacheName))
-      );
-      deletedCount = deletedCaches.filter(Boolean).length;
-    }
-    sessionStorage.clear();
-    showToast(
-      `Caché temporal borrada${"caches" in window ? ` (${deletedCount} caché(s))` : ""}.`
-    );
-  } catch (error) {
-    console.error("No se pudo borrar la caché temporal:", error);
-    showToast("No se pudo borrar toda la caché temporal. Revisa la consola para más detalles.");
-  }
 });
 
 btnAddBullet.addEventListener("click", () => {
@@ -3499,6 +3374,15 @@ configureMaintenancePanel({
   renderFlashcardHeatmap,
   reloadApp: () => window.location.reload(),
   showToast,
+  getPages: () => vault.getPages(),
+  getCurrentPage: () => currentPage,
+  setCurrentPage: (page) => {
+    currentPage = page;
+  },
+  savePage: (page) => vault.savePage(page),
+  renderEditor: () => renderEditor(),
+  renderSidebar: () => renderSidebar(),
+  flushPendingFileOperations: () => vault.flushPendingFileOperations(),
 });
 
 configureUpdatesPanel({
