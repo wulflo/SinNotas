@@ -366,12 +366,16 @@
               </div>
 
               <section class="settings-tab-panel active" role="tabpanel" data-settings-panel="appearance">
+                <div class="appearance-grid">
+                <div class="appearance-block">
                 <div class="settings-section-title">Ancho de página</div>
                 <label class="page-width-control" for="page-width-slider">
                   <input id="page-width-slider" type="range" min="50" max="100" step="5" value="100" />
                   <output id="page-width-value" for="page-width-slider">100 %</output>
                 </label>
+                </div>
 
+                <div class="appearance-block">
                 <div class="settings-section-title">Idioma de la interfaz</div>
                 <label class="settings-language-control" for="interface-language">
                   <span>Idioma de la interfaz</span>
@@ -382,7 +386,9 @@
                     <option value="zh">中文</option>
                   </select>
                 </label>
+                </div>
 
+                <div class="appearance-block">
                 <div class="settings-section-title">Tema Visual</div>
                 <div class="settings-row">
                   <span>Modo Oscuro / Claro</span>
@@ -396,10 +402,12 @@
                     </span>
                   </button>
                 </div>
+                </div>
 
+                <div class="appearance-block">
                 <div class="settings-section-title">Color de interfaz</div>
                 <div class="accent-selector" role="group" aria-label="Color de interfaz">
-                  <button class="accent-carousel-arrow" id="accent-prev" type="button" aria-label="Color anterior" title="Color anterior">‹</button>
+                  <button class="accent-carousel-arrow" id="accent-prev" type="button" aria-label="Color anterior" title="Color anterior"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg></button>
                   <button class="accent-option" type="button" data-accent-option="blue" aria-label="Azul" title="Azul"></button>
                   <button class="accent-option" type="button" data-accent-option="green" aria-label="Verde" title="Verde"></button>
                   <button class="accent-option" type="button" data-accent-option="violet" aria-label="Violeta" title="Violeta"></button>
@@ -411,8 +419,10 @@
                   <button class="accent-option" type="button" data-accent-option="orange" aria-label="Naranja" title="Naranja"></button>
                   <button class="accent-option" type="button" data-accent-option="fuchsia" aria-label="Fucsia" title="Fucsia"></button>
                   <button class="accent-option" type="button" data-accent-option="gray" aria-label="Gris" title="Gris"></button>
-                  <button class="accent-carousel-arrow" id="accent-next" type="button" aria-label="Color siguiente" title="Color siguiente">›</button>
+                  <button class="accent-carousel-arrow" id="accent-next" type="button" aria-label="Color siguiente" title="Color siguiente"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg></button>
                   <span class="accent-carousel-label" id="accent-carousel-label" aria-live="polite"></span>
+                </div>
+                </div>
                 </div>
 
                 <div class="settings-section-title">Tipografía del Editor</div>

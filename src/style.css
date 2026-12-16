@@ -16391,3 +16391,36 @@ body .history-modal-footer {
   outline: none !important;
   box-shadow: none !important;
 }
+
+
+/* Ajustes › Apariencia en 2 columnas: Ancho/Idioma | Tema/Color. */
+.appearance-grid {
+  display: grid;
+  /* Aire entre columnas y filas. */
+  gap: 28px 56px;
+}
+.appearance-block .settings-section-title {
+  margin-bottom: 10px;
+}
+@media (min-width: 720px) {
+  .appearance-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    /* Rellena por columnas: los dos primeros a la izquierda. */
+    grid-auto-flow: column;
+  }
+}
+.appearance-block {
+  min-width: 0;
+}
+
+/* Flechas del carrusel de acento centradas y sin resplandor en la muestra. */
+.accent-carousel-arrow {
+  font-size: 0;
+}
+.accent-carousel-arrow svg {
+  display: block;
+}
+.accent-selector .accent-option.active::after {
+  box-shadow: none;
+}
