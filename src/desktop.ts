@@ -183,6 +183,7 @@ import {
   createFlashcardScopePicker,
   FLASHCARD_PAGES_PER_PAGE,
 } from "./views/flashcard-scope-picker";
+import { configureRatingKeysPanel, getRatingKeys, initRatingKeys } from "./settings/rating-keys-panel";
 import { validatePageTitle } from "./store/page-title";
 import { configureAboutPanel, showAboutPanel } from "./settings/about-panel";
 import { configureSavedPanel, refreshSavedPanel } from "./settings/saved-panel";
@@ -428,7 +429,6 @@ import {
   refreshShortcutModalBindings,
   renderShortcutSettings,
 } from "./settings/shortcuts-ui";
-import { normalizeRatingKeys } from "./editor/rating-keys";
 import {
   checkForUpdates,
   detectInstallKind,
@@ -1000,10 +1000,6 @@ let headbarGlowTimer: number | null = null;
 
 // Estadísticas: se alimenta de los diarios del año visible en el paginador.
 const pomodoroStore = new PomodoroStore();
-const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTMLSelectElement;
-const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLSelectElement;
-const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLSelectElement;
-const flashcardKeyEasy = document.getElementById("flashcard-key-easy") as HTMLSelectElement;
 const pageExportToggle = document.getElementById("btn-open-page-export") as HTMLButtonElement;
 const pageExportDropdown = document.getElementById("page-export-dropdown") as HTMLDivElement;
 const btnOpenCurrentWithApp = document.getElementById("btn-open-current-with-app") as HTMLButtonElement | null;
@@ -1586,47 +1582,8 @@ function initThemeAndTypography() {
   pomodoroSoundInput.checked = pomodoroSoundEnabled;
   pomodoroCountUpInput.checked = pomodoroCountUp;
 
-  // Teclas como desplegables: una sola tecla por opción.
-  // `event.key` de una sola tecla: dígitos, letras y puntuación (Shift ya
-  // produce el carácter, p. ej. "!"); los modificadores solos no son válidos.
-  const RATING_KEY_CHOICES = [
-    ..."1234567890abcdefghijklmnopqrstuvwxyz",
-    ..."!@#$%^&*()-_=+[]{};:'\",.<>/?.|~`",
-  ];
-  const ratingKeySelects = [
-    flashcardKeyAgain,
-    flashcardKeyHard,
-    flashcardKeyGood,
-    flashcardKeyEasy,
-  ];
-  ratingKeySelects.forEach((select) => {
-    select.replaceChildren(
-      ...RATING_KEY_CHOICES.map((key) => {
-        const option = document.createElement("option");
-        option.value = key;
-        option.textContent = key.toUpperCase();
-        return option;
-      })
-    );
-  });
-  const ratingKeys = normalizeRatingKeys([
-    localStorage.getItem("sinnotas-flashcard-key-again"),
-    localStorage.getItem("sinnotas-flashcard-key-hard"),
-    localStorage.getItem("sinnotas-flashcard-key-good"),
-    localStorage.getItem("sinnotas-flashcard-key-easy"),
-  ]);
-  ratingKeys.forEach((key, index) => {
-    const select = ratingKeySelects[index];
-    // Un valor guardado fuera de la lista (p. ej. una tecla de puntuación) se conserva.
-    if (![...select.options].some((option) => option.value === key)) {
-      const option = document.createElement("option");
-      option.value = key;
-      option.textContent = key.toUpperCase();
-      select.prepend(option);
-    }
-    select.value = key;
-  });
-  ratingKeySelects.forEach((select) => migrateSelect(select));
+  configureRatingKeysPanel();
+  initRatingKeys();
 }
 
 
@@ -3119,21 +3076,6 @@ pomodoroFocusSaveModeInput.addEventListener("change", () => {
   pomodoroFocusSaveModeInput.value = mode;
   localStorage.setItem(FOCUS_SAVE_MODE_STORAGE_KEY, mode);
   syncCustomSelect(pomodoroFocusSaveModeInput);
-});
-
-[flashcardKeyAgain, flashcardKeyHard, flashcardKeyGood, flashcardKeyEasy].forEach((input) => {
-  input.addEventListener("change", () => {
-    const keys = normalizeRatingKeys([
-      flashcardKeyAgain.value,
-      flashcardKeyHard.value,
-      flashcardKeyGood.value,
-      flashcardKeyEasy.value,
-    ]);
-    [flashcardKeyAgain, flashcardKeyHard, flashcardKeyGood, flashcardKeyEasy].forEach((field, index) => {
-      field.value = keys[index];
-      localStorage.setItem(`sinnotas-${field.id}`, keys[index]);
-    });
-  });
 });
 
 btnAddBullet.addEventListener("click", () => {
@@ -13799,12 +13741,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
       return;
     }
     if (flashcardsManager.isRevealed()) {
-      const [keyAgain, keyHard, keyGood, keyEasy] = normalizeRatingKeys([
-        flashcardKeyAgain.value,
-        flashcardKeyHard.value,
-        flashcardKeyGood.value,
-        flashcardKeyEasy.value,
-      ]);
+      const [keyAgain, keyHard, keyGood, keyEasy] = getRatingKeys();
       const pressed = e.key.toLowerCase();
 
       if (pressed === keyAgain) applyFSRSRating(1);
