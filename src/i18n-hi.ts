@@ -12,6 +12,9 @@ import { part8 } from "./i18n-hi.part8";
  * Se mantiene aparte de `i18n.ts` para poder revisarlo por bloques.
  */
 export const hindiBySpanish: Record<string, string> = {
+  "Entrantes": "आने वाले लिंक",
+  "Salientes": "जाने वाले लिंक",
+  "Actualización": "अपडेट",
   "Buscar": "खोजें",
   "Desplazamiento horizontal": "क्षैतिज स्क्रॉल",
   "Buscar…": "खोजें…",

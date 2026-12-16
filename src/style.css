@@ -16238,3 +16238,23 @@ body .history-modal-footer {
   min-width: 44px;
   max-width: 44px;
 }
+
+/* Acciones y «+» quedan fijos a la derecha cuando la tabla desborda. */
+.all-pages-table :is(th, td)[data-col="actions"] {
+  position: sticky;
+  right: 44px;
+  z-index: 2;
+  background: var(--ls-bg-primary);
+}
+.all-pages-table th[data-col="add-column"] {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--ls-bg-primary);
+}
+
+/* Una sola marca: la casilla propia del Listado no hereda el check global
+   (se pintaban dos). */
+#app :is(#view-all-pages, #view-kanban) input[type="checkbox"]::after {
+  content: none;
+}

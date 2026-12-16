@@ -12,6 +12,9 @@ import { part8 } from "./i18n-ko.part8";
  * inglés. Se mantiene aparte de `i18n.ts` para poder revisarlo por bloques.
  */
 export const koreanBySpanish: Record<string, string> = {
+  "Entrantes": "들어오는 링크",
+  "Salientes": "나가는 링크",
+  "Actualización": "업데이트",
   "Buscar": "검색",
   "Desplazamiento horizontal": "가로 스크롤",
   "Buscar…": "검색…",
