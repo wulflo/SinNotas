@@ -3,8 +3,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const app = readFileSync(fileURLToPath(new URL("./review-app.ts", import.meta.url)), "utf8");
+const pageEditorSheet = readFileSync(
+  fileURLToPath(new URL("./page-editor-sheet.ts", import.meta.url)),
+  "utf8"
+);
 const sync = app.match(/private async syncFromDiskIfIdle\(\): Promise<void> \{[\s\S]*?\n  \}/)?.[0] ?? "";
-const closePageEditor = app.match(/private closePageEditor\(\): void \{[\s\S]*?\n  \}/)?.[0] ?? "";
 const saveEditor = app.match(/private async saveEditor\(\): Promise<void> \{[\s\S]*?\n  \}/)?.[0] ?? "";
 
 describe("Mobile: sincronización desde disco al volver a la app", () => {
@@ -24,7 +27,9 @@ describe("Mobile: sincronización desde disco al volver a la app", () => {
   });
 
   it("al cerrar el editor de nota se escriben los cambios diferidos", () => {
-    expect(closePageEditor).toContain("flushPendingFileOperations()");
+    // El cierre vive en el módulo; review-app conecta el flush real del vault.
+    expect(app).toContain("flush: () => this.vault.flushPendingFileOperations()");
+    expect(pageEditorSheet).toContain("void host.flush();");
   });
 
   it("el guardado explícito propaga errores antes de cerrar el editor", () => {
