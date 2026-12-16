@@ -5,6 +5,7 @@
  * Extraído de `review-app.ts`.
  */
 import { translate } from "../i18n";
+import { statusIcon } from "../ui/status-icons";
 import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
 import {
   addFlashcardDeck,
@@ -147,7 +148,7 @@ export function appendDeckRow(
     toggle.className = "mobile-deck-toggle";
     toggle.setAttribute("aria-label", host.translate(collapsed ? "Expandir mazo" : "Contraer mazo"));
     toggle.setAttribute("aria-expanded", String(!collapsed));
-    toggle.textContent = collapsed ? "▸" : "▾";
+    toggle.appendChild(statusIcon(collapsed ? "chevronRight" : "chevronDown"));
     toggle.addEventListener("click", () => {
       host.toggleCollapsed(node.id);
       host.rerender();

@@ -1,3 +1,4 @@
+import { statusIcon } from "../ui/status-icons";
 /**
  * Hoja de edición de tarjeta de Mobile: abre el minieditor de la tarjeta
  * actual, mantiene la copia de trabajo y la vuelca antes de guardar.
@@ -150,7 +151,7 @@ export class CardEditorSheet {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "mobile-icon-button";
-          button.textContent = direction === "in" ? "↳" : "↰";
+          button.appendChild(statusIcon(direction === "in" ? "indentIn" : "indentOut"));
           button.title = translate(direction === "in" ? "Indentar" : "Desindentar");
           button.setAttribute("aria-label", button.title);
           button.addEventListener("click", () => {

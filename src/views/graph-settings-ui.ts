@@ -8,6 +8,7 @@ import {
   type GraphSettings,
 } from "./graph-settings";
 import { translate } from "../i18n";
+import { statusIcon } from "../ui/status-icons";
 import { showToast } from "../ui/toast";
 
 /** Único estado de desktop.ts que necesita el panel del grafo. */
@@ -249,7 +250,7 @@ function renderGraphColorRules(): void {
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "font-option-btn";
-    remove.textContent = "✕";
+    remove.appendChild(statusIcon("close"));
     remove.title = "Eliminar grupo";
     remove.setAttribute("aria-label", `Eliminar grupo ${rule.name}`);
     remove.addEventListener("click", () => {

@@ -1,3 +1,4 @@
+import { statusIcon } from "../ui/status-icons";
 import type { BlockNode, Flashcard, PageData } from "../types";
 import type { FlashcardReviewOrder } from "../views/flashcards-manager";
 import { FlashcardsManager } from "../views/flashcards-manager";
@@ -109,7 +110,7 @@ function renderCardEditorRows(block: BlockNode, includeRoot: boolean): void {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "btn-icon";
-        button.textContent = direction === "in" ? "↳" : "↰";
+        button.appendChild(statusIcon(direction === "in" ? "indentIn" : "indentOut"));
         button.title = translate(direction === "in" ? "Indentar" : "Desindentar");
         button.setAttribute("aria-label", button.title);
         button.addEventListener("click", () => {

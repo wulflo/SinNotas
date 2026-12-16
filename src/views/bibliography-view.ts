@@ -523,7 +523,9 @@ export class BibliographyView {
     const renderStars = (rating: number): void => {
       ratingRow.replaceChildren();
       for (let value = 1; value <= 5; value += 1) {
-        const star = el("button", "bib-star", value <= rating ? "★" : "☆");
+        const star = el("button", "bib-star");
+    star.classList.toggle("is-filled", value <= rating);
+    star.appendChild(statusIcon("star"));
         star.type = "button";
         star.setAttribute("aria-label", `${translate("Valoración")} ${value}`);
         star.classList.toggle("active", value <= rating);
@@ -674,7 +676,8 @@ export class BibliographyView {
     this.detail.meta.textContent = metaText(updated) || " ";
     this.detail.ratingRow.querySelectorAll<HTMLButtonElement>(".bib-star").forEach((star, index) => {
       const active = index < updated.rating;
-      star.textContent = active ? "★" : "☆";
+      star.classList.toggle("is-filled", active);
+      star.replaceChildren(statusIcon("star"));
       star.classList.toggle("active", active);
     });
     this.renderNotes(updated, this.detail.notesList);

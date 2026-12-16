@@ -1,3 +1,4 @@
+import { statusIcon } from "../ui/status-icons";
 import type { PageData, ViewType } from "../types";
 import { migrateSelect, syncCustomSelect } from "./custom-select";
 import { currentLanguage, translate } from "../i18n";
@@ -832,7 +833,11 @@ function syncAllPagesSortHeaders(): void {
     const indicator = th.querySelector<HTMLElement>(".sort-indicator");
     if (indicator) {
       const rank = priority(th.dataset.sortKey || "");
-      indicator.textContent = !active ? "" : `${direction === "asc" ? "▲" : "▼"}${rank > 0 ? rank + 1 : ""}`;
+      indicator.replaceChildren();
+    if (active) {
+      indicator.appendChild(statusIcon(direction === "asc" ? "chevronUp" : "chevronDown"));
+      if (rank > 0) indicator.appendChild(document.createTextNode(String(rank + 1)));
+    }
     }
   });
 }

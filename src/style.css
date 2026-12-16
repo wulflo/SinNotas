@@ -16281,3 +16281,12 @@ body .history-modal-footer {
 #app #view-graph #btn-toggle-graph-settings {
   color: var(--md-on-primary) !important;
 }
+
+
+/* Estrella de valoración: contorno en reposo, rellena de acento al marcar. */
+.bib-star .status-icon svg {
+  fill: none;
+}
+.bib-star.is-filled .status-icon svg {
+  fill: currentColor;
+}
