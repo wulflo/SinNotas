@@ -56,6 +56,8 @@ import {
   applyAllNotesSelection,
   applyDeckSelection,
   createDeckCard,
+  notesDraftAllSelected,
+  notesDraftFromDeck,
   renderDecksList as renderDecksListView,
   updateDeckIndicators as updateDeckIndicatorsView,
 } from "./decks-view";
@@ -1623,15 +1625,7 @@ class MobileReviewApp {
     const deck = findFlashcardDeck(this.deckFile, deckId);
     if (!deck) return;
     const pages = this.manager.getPagesWithCards();
-    const selectedKeys = new Set(
-      deck.pageTitles.map((title) => normalizeDeckTitle(title).toLowerCase())
-    );
-    this.notesDraft = new Map(
-      pages.map((title) => [
-        title,
-        selectedKeys.has(normalizeDeckTitle(title).toLowerCase()),
-      ])
-    );
+    this.notesDraft = notesDraftFromDeck(deck.pageTitles, pages);
     this.deckEditorId = deck.id;
     this.deckEditorIsNew = false;
     this.deckNameTouched = true;
@@ -1651,7 +1645,7 @@ class MobileReviewApp {
 
   private openNewDeckEditor(): void {
     const pages = this.manager.getPagesWithCards();
-    this.notesDraft = new Map(pages.map((title) => [title, true]));
+    this.notesDraft = notesDraftAllSelected(pages);
     this.deckEditorId = null;
     this.deckEditorIsNew = true;
     this.deckNameTouched = false;

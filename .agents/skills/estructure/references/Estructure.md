@@ -5,6 +5,8 @@
 > comando Rust o clave de almacenamiento exactos.
 >
 > **Versión del código indexada:** 0.8.0 (`package.json`). **Reconstruido:** 2026-12-14.
+> **Actualizado:** 2026-12-15: consolidación de `desktop.ts` / `review-app.ts` en módulos
+> (ver «Consolidación 2026-12-15» al final).
 > **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,
 > wrappers y helpers JSON legacy de tests; ver §13.2, §13.3 y §18); módulo compartido
 > de la imagen semilla (`services/seed-image.ts`, ver §3.4, §3.5, §12 y §18),
@@ -898,6 +900,8 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | :--- | :--- |
 | `content-editable.ts`, `content-editable.test.ts` | Serialización Markdown del DOM y caret: `serializeEditorNode/Content`, `getCaretOffset`, `getRenderedCaretOffset`, `setCaretOffset`, `setVisibleBlockContent`, `createTextRange`, `selectEditorRange`. |
 | `local-date.ts`, `local-date.test.ts` | `localDateKey(date?)`: fecha local `YYYY-MM-DD` compartida por Desktop y Mobile. |
+| `markdown-table.ts`, `markdown-table.test.ts` | Formato del texto de una celda de tabla: `TableFormatAction` (bold, italic, underline, strike, code, clear, cloze) y `formatTableCellValue(value, format, start, end)` acotado al contenido; cloze envuelve en `==` y garantiza `#card`. |
+| `occlusion-editor-contract.test.ts` | Prueba del contrato de capacidades del editor de oclusión compartido entre Desktop y Mobile (`OCCLUSION_EDITOR_FEATURES`). |
 
 ### UI
 
@@ -905,6 +909,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | :--- | :--- |
 | `ui/display-menu.ts`, `display-menu.test.ts` | `openDisplayMenu`, `closeDisplayMenu`, `motionDuration`, `replayAnimation`, `MENU_CLOSE_MS`/`OVERLAY_CLOSE_MS`. |
 | `ui/context-submenu.ts`, `context-submenu.test.ts` | Submenús de los menús contextuales: abrir/cerrar, posicionar y cablear hover/clic/teclado. |
+| `ui/native-scrollbar.ts`, `native-scrollbar.test.ts` | Barra de scroll nativa teñida con el acento actual: `syncNativeScrollbarTheme()` agrupa la invocación en un frame y llama `set_native_scrollbar_style` solo en Tauri (el CSS sigue funcionando si GTK rechaza el color). |
 
 ### Stores
 
@@ -938,9 +943,21 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 
 | Archivo | Responsabilidad |
 | :--- | :--- |
+| `mobile/appearance.ts`, `appearance.test.ts` | Tema, acento y tamaño de texto de Mobile: `MobileAppearance` aplica y persiste las preferencias (`MobileTheme`, `AppearanceElements`, `AppearanceHost`); `systemTheme()` resuelve claro/oscuro y `drawerTone()` deriva los tonos del cajón lateral. |
+| `mobile/fsrs-sheet.ts`, `fsrs-sheet.test.ts` | Hoja FSRS de Mobile: `FsrsSheet` pinta el selector de mazo (`renderDeckSelect`) y los campos de parámetros/recálculo sobre `FsrsSheetElements`; `FsrsSheetHost` guarda. El guardado sigue en la app. |
+| `mobile/learning-mode.ts`, `learning-mode.test.ts` | Modo aprendizaje: `applyLearningMode(active, host)` alterna la vista y `LearningModeHost` aporta el repintado; la preferencia vive en `sinnotas-learning-mode`. |
+| `mobile/maintenance-recalc.ts`, `maintenance-recalc.test.ts` | Recálculo masivo de propiedades FSRS desde Ajustes Mobile: `applyFlashcardMaintenance(host)` confirma con `MaintenanceConfirmOptions` y delega el lote en `runFlashcardMaintenance`; `MaintenanceRecalcHost` aporta páginas, mazos y guardado. |
+| `mobile/notes-list.ts`, `notes-list.test.ts` | Lista de notas de un mazo: `renderNotesList(host)` pinta el árbol filtrado por lotes; `NotesListPagination` y `NotesListHost` aportan búsqueda, plegado, página y token de render. |
+| `mobile/occlusion-controller.ts` | Apertura, guardado y cierre del editor de oclusiones de Mobile: `OcclusionEditorController` con `OcclusionContext` (tarjeta/página/bloque) y `OcclusionHost` (historial, guardado, refresco de tarjeta). |
+| `mobile/page-actions.ts`, `page-actions.test.ts` | Acciones de página de Mobile: renombrar la nota abierta (`renameCurrentPage`, `RenamePageHost`) y crear una nueva (`createNewPageNote`, `CreatePageHost`). |
+| `mobile/page-editor-sheet.ts`, `page-editor-sheet.test.ts` | Apertura y cierre de la hoja del editor de página: `openPageEditor`/`closePageEditor` sobre `PageEditorRefs` y `PageEditorHost` (renombrar en blur/Enter, pintar bloques, volcar escrituras pendientes). |
+| `mobile/pomodoro-panel.ts`, `pomodoro-panel.test.ts` | Panel del Pomodoro: `renderPomodoroPanel(panel, host)` pinta reloj, controles, duraciones y preferencias; `PomodoroPanelHost` conecta con el estado y los ajustes. |
+| `mobile/settings-editor.ts` | Markup de la hoja de Ajustes de Mobile: `settingsEditorTemplate()` cuyos ids y `data-*` son el contrato que `review-app.ts` consulta en `refs`. |
+| `mobile/sidebar-chrome.ts`, `sidebar-chrome.test.ts` | Estado visual de la navegación lateral: `syncSidebarActive`, `isSidebarOverlay()` (overlay en pantallas estrechas) y `setSidebarLabel()` (etiqueta accesible y tooltip de la marca). |
+| `mobile/sidebar-sheets.ts`, `sidebar-sheets.test.ts` | Montaje de hojas como sección de la sidebar: `SidebarSheets` mueve el editor al cuerpo, lo devuelve a su scrim y aparca las hojas montadas antes de vaciar; `SidebarSheetsRefs`/`SidebarSheetsHost`. |
 | `mobile/ribbons.ts`, `ribbons.test.ts` | `MobileRibbons`: construcción y teñido de la cinta del ribbon. |
 | `mobile/task-menu.ts`, `task-menu.test.ts` | `TaskMenuController`: menú de una tarea (estado, editar texto, borrar). |
-| `mobile/tasks-view.ts`, `tasks-view.test.ts` | Etiqueta/ciclo de estado, tarjeta de tarea y tamaño de página. |
+| `mobile/tasks-view.ts`, `tasks-view.test.ts` | Etiqueta/ciclo de estado, tarjeta de tarea y tamaño de página; `cycleTaskStatus(host)` cicla el chip de la sección (`renderTaskChip`, `TaskChipHost`). |
 
 ### Resto de la consolidación
 
@@ -957,14 +974,27 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | Archivo | Símbolos exportados |
 | :--- | :--- |
 | `src/editor/fsrs-settings.ts` | `parseFSRSWeights` |
+| `src/editor/markdown-table.ts` | `TableFormatAction`, `formatTableCellValue` |
 | `src/i18n.ts` | `INTERFACE_LANGUAGE_OPTIONS`, `LANGUAGE_AUTO_LABEL` |
+| `src/mobile/appearance.ts` | `AppearanceElements`, `AppearanceHost`, `MobileAppearance`, `MobileTheme`, `drawerTone`, `systemTheme` |
 | `src/mobile/clean-tasks.ts` | `CleanTasksHost` |
-| `src/mobile/decks-view.ts` | `DeckCardOptions`, `DeckRowHost`, `allDeckStats`, `appendDeckRow`, `createDeckCard`, `deckStatsLabel` |
+| `src/mobile/decks-view.ts` | `DeckCardOptions`, `DeckNameInput`, `DeckNameResult`, `DeckRowHost`, `DecksListOptions`, `allDeckStats`, `appendDeckRow`, `createDeckCard`, `deckStatsLabel`, `renderDecksList`, `validateDeckEditorName` |
+| `src/mobile/fsrs-sheet.ts` | `FsrsSheet`, `FsrsSheetElements`, `FsrsSheetHost` |
+| `src/mobile/learning-mode.ts` | `LearningModeHost`, `applyLearningMode` |
+| `src/mobile/maintenance-recalc.ts` | `MaintenanceConfirmOptions`, `MaintenanceRecalcHost`, `applyFlashcardMaintenance` |
 | `src/mobile/maintenance.ts` | `MobileMaintenanceHost`, `clearReviewLog`, `repairProgressCorruption` |
 | `src/mobile/new-task-form.ts` | `NewTaskFormHost`, `openNewTaskForm` |
+| `src/mobile/notes-list.ts` | `NotesListHost`, `NotesListPagination`, `renderNotesList` |
+| `src/mobile/occlusion-controller.ts` | `OcclusionContext`, `OcclusionEditorController`, `OcclusionHost` |
+| `src/mobile/page-actions.ts` | `CreatePageHost`, `RenamePageHost` |
+| `src/mobile/page-editor-sheet.ts` | `PageEditorHost`, `PageEditorRefs` |
+| `src/mobile/pomodoro-panel.ts` | `PomodoroPanelHost`, `renderPomodoroPanel` |
 | `src/mobile/ribbons.ts` | `RibbonProgress` |
+| `src/mobile/settings-editor.ts` | `settingsEditorTemplate` |
+| `src/mobile/sidebar-chrome.ts` | `isSidebarOverlay`, `setSidebarLabel` |
+| `src/mobile/sidebar-sheets.ts` | `SidebarSheets`, `SidebarSheetsHost`, `SidebarSheetsRefs` |
 | `src/mobile/task-menu.ts` | `TaskMenuHost` |
-| `src/mobile/tasks-view.ts` | `TaskCardOptions`, `createTaskCard`, `nextTaskStatus`, `taskStatusLabel` |
+| `src/mobile/tasks-view.ts` | `TaskCardOptions`, `TaskChipHost`, `createTaskCard`, `cycleTaskStatus`, `nextTaskStatus`, `renderTaskChip`, `taskStatusLabel` |
 | `src/services/page-export.ts` | `PageExportHost` |
 | `src/store/appearance-preference.ts` | `ACCENT_STORAGE_KEY`, `DEFAULT_ACCENT`, `PreferenceStorage`, `THEME_STORAGE_KEY`, `ThemePreference`, `readAccentPreference`, `readThemePreference`, `writeAccentPreference`, `writeThemePreference` |
 | `src/store/flashcard-page-filter.ts` | `FLASHCARD_PAGES_STORAGE_KEY`, `PageFilterStorage`, `readFlashcardPageFilter`, `writeFlashcardPageFilter` |
@@ -972,6 +1002,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/store/page-title.ts` | `PageTitleCandidate` |
 | `src/store/pomodoro-settings.ts` | `POMODORO_SETTING_KEYS`, `POMODORO_SETTING_LIMITS`, `PomodoroSettingField`, `PomodoroSettingsStorage`, `normalizePomodoroSetting` |
 | `src/ui/context-submenu.ts` | `closeAllContextSubmenus`, `closeContextSubmenu`, `initializeContextSubmenus`, `openContextSubmenu` |
+| `src/ui/native-scrollbar.ts` | `syncNativeScrollbarTheme` |
 | `src/views/flashcard-explorer-actions.ts` | `ExplorerActionsHost`, `setCardsSuspended` |
 | `src/views/flashcard-explorer-format.ts` | `flashcardTypeLabel` |
 | `src/views/flashcard-explorer-state.ts` | `FLASHCARD_EXPLORER_DIRECTION_STORAGE_KEY`, `FLASHCARD_EXPLORER_SORT_STORAGE_KEY`, `FlashcardExplorerStorage`, `persistFlashcardExplorerSort`, `readFlashcardExplorerSort` |

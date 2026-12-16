@@ -8,6 +8,8 @@ import {
   applyDeckSelection,
   createDeckCard,
   deckStatsLabel,
+  notesDraftAllSelected,
+  notesDraftFromDeck,
   renderDecksList,
   validateDeckEditorName,
   type DeckRowHost,
@@ -239,5 +241,18 @@ describe("validateDeckEditorName", () => {
       validateDeckEditorName({ value: "Vocabulario", decks, editingId: "d1", isNew: false, touched: true })
         .error
     ).toBeNull();
+  });
+});
+
+describe("borradores de selección de notas", () => {
+  it("marca las notas del mazo sin distinguir mayúsculas", () => {
+    const draft = notesDraftFromDeck(["Nota A"], ["nota a", "Nota B"]);
+    expect(draft.get("nota a")).toBe(true);
+    expect(draft.get("Nota B")).toBe(false);
+  });
+
+  it("el borrador nuevo selecciona todo", () => {
+    const draft = notesDraftAllSelected(["A", "B"]);
+    expect([...draft.values()]).toEqual([true, true]);
   });
 });

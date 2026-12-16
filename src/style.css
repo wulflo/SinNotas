@@ -14494,9 +14494,6 @@ input[type="checkbox"]:disabled {
 /* Fila de propiedades: clave al ancho de su contenido, valor flexible y una
    sola acción. El tipo se infiere del valor (texto o casilla), sin botón que
    pueda destruir la propiedad. */
-#page-properties-container .property-row {
-  grid-template-columns: max-content minmax(0, 1fr) auto;
-}
 #page-properties-container .property-row input.property-row-key {
   width: auto;
   min-width: 6ch;
@@ -14506,9 +14503,6 @@ input[type="checkbox"]:disabled {
 
 /* Valor también fit-content: el input mide lo que su texto (con mínimos y
  * tope), en vez de estirarse por toda la fila. */
-#page-properties-container .property-row {
-  grid-template-columns: max-content max-content auto;
-}
 #page-properties-container .property-row-value-wrap {
   width: max-content;
   min-width: 8ch;
@@ -14526,10 +14520,6 @@ input[type="checkbox"]:disabled {
 }
 
 /* La fila no se estira: así la × queda pegada al valor, no al borde derecho. */
-#page-properties-container .property-row {
-  width: max-content;
-  max-width: 100%;
-}
 
 /* Panel de propiedades como un solo bloque: contenedor con borde fuerte y sin
  * fondo; los campos bajan su opacidad de fondo para no competir. */
@@ -14550,6 +14540,7 @@ input[type="checkbox"]:disabled {
 /* Retoque del panel de propiedades: filas compactas que no se estiran, con
    realce sutil al pasar o al enfocar, y el botón de alta a todo el ancho. */
 #page-properties-container .property-row {
+  grid-template-columns: max-content max-content auto;
   width: max-content;
   max-width: 100%;
   align-items: center;
@@ -14649,10 +14640,6 @@ input[type="checkbox"]:disabled {
   font-size: calc(22px * var(--ls-font-scale, 1));
 }
 /* Todos los huecos son clicables; el resaltado va solo en el activo. */
-.equation-canvas [data-eqslot] {
-  border-radius: 4px;
-  cursor: pointer;
-}
 .equation-canvas-actions {
   display: flex;
   justify-content: flex-end;
@@ -15295,10 +15282,6 @@ input[type="checkbox"]:disabled {
 #app .journal-calendar-day.is-today {
   outline: none;
   background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
-}
-#app .journals-list-meta {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 
@@ -15976,7 +15959,6 @@ input[type="checkbox"]:disabled {
    Doble id para ganar a la capa de tema sin depender del orden. */
 #settings-overlay #settings-dropdown-menu > .settings-tabs {
   border: 0 !important;
-  border-right: 1px solid var(--ls-border-color) !important;
   border-radius: 0 !important;
   background: transparent !important;
 }
@@ -16005,14 +15987,6 @@ input[type="checkbox"]:disabled {
    relleno: el contenedor ya es oscuro y el acento pesaba de más. */
 :root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon,
 :root:not([data-theme="light"]) #app .flashcard-size-button {
-  background: color-mix(in srgb, var(--ls-accent) 15%, var(--ls-bg-primary));
-}
-:root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon:hover,
-:root:not([data-theme="light"]) #app .flashcard-size-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-primary));
-}
-:root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon,
-:root:not([data-theme="light"]) #app .flashcard-size-button {
   background: color-mix(in srgb, var(--ls-accent) 18%, var(--ls-bg-primary));
 }
 :root:not([data-theme="light"]) #app .flashcard-card-tools .btn-icon:hover,
@@ -16021,10 +15995,6 @@ input[type="checkbox"]:disabled {
 }
 
 /* Línea lateral de Ajustes con más saturación, como el divisor del ribbon. */
-#settings-overlay #settings-dropdown-menu > .settings-tabs {
-  border-right: 1px solid
-    color-mix(in srgb, var(--ls-accent) 55%, var(--ls-border-color)) !important;
-}
 
 /* PNB en el mosaico de mazos: superficies de acento, sin borde discontinuo. */
 #settings-overlay .flashcard-deck-tile {
@@ -16037,7 +16007,6 @@ input[type="checkbox"]:disabled {
 }
 #settings-overlay .flashcard-deck-tile-new {
   border: 0 !important;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
   color: var(--ls-accent) !important;
 }
 #settings-overlay .flashcard-deck-tile-new:hover {
@@ -16555,9 +16524,6 @@ body .history-modal-footer {
   .kanban-column-header .badge-tag
 ) {
   color: var(--pnb-text) !important;
-}
-#app .bib-filter-tab.active {
-  color: color-mix(in srgb, var(--ls-accent) 40%, var(--ls-text-title)) !important;
 }
 #app .reference-pane-count {
   color: var(--pnb-text) !important;

@@ -3,7 +3,7 @@
  * tarjeta de mazo. Extraídas de `review-app.ts`.
  */
 import { translate } from "../i18n";
-import { DECK_SEPARATOR } from "../deck-title";
+import { DECK_SEPARATOR, normalizeDeckTitle } from "../deck-title";
 import {
   normalizeFlashcardDeckName,
   validateFlashcardDeckName,
@@ -294,4 +294,20 @@ export function validateDeckEditorName(input: DeckNameInput): DeckNameResult {
   );
   const pristineNewName = input.isNew && !input.touched && !name;
   return { name, error, showError: Boolean(error) && !pristineNewName };
+}
+
+/** Borrador de selección de notas a partir de las notas del mazo. */
+export function notesDraftFromDeck(
+  pageTitles: readonly string[],
+  available: readonly string[]
+): Map<string, boolean> {
+  const selected = new Set(pageTitles.map((title) => normalizeDeckTitle(title).toLowerCase()));
+  return new Map(
+    available.map((title) => [title, selected.has(normalizeDeckTitle(title).toLowerCase())])
+  );
+}
+
+/** Borrador con todas las notas seleccionadas. */
+export function notesDraftAllSelected(available: readonly string[]): Map<string, boolean> {
+  return new Map(available.map((title) => [title, true]));
 }
