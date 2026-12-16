@@ -909,6 +909,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | :--- | :--- |
 | `ui/display-menu.ts`, `display-menu.test.ts` | `openDisplayMenu`, `closeDisplayMenu`, `motionDuration`, `replayAnimation`, `MENU_CLOSE_MS`/`OVERLAY_CLOSE_MS`. |
 | `ui/context-submenu.ts`, `context-submenu.test.ts` | Submenús de los menús contextuales: abrir/cerrar, posicionar y cablear hover/clic/teclado. |
+| `ui/context-menus.ts`, `context-menus.test.ts` | Menús contextuales del editor (texto, bullet y sidebar): `configureContextMenus(host)`, `showBlockContextMenu`, `showBulletContextMenu`, `showSidebarContextMenu`, `hideAllContextMenus`, `closeTextAndBulletContextMenus`; incluye las acciones `ctx-*` (formato, estructura, tarea, flashcard, oclusión, copiar/pegar). |
 | `ui/native-scrollbar.ts`, `native-scrollbar.test.ts` | Barra de scroll nativa teñida con el acento actual: `syncNativeScrollbarTheme()` agrupa la invocación en un frame y llama `set_native_scrollbar_style` solo en Tauri (el CSS sigue funcionando si GTK rechaza el color). |
 
 ### Stores
@@ -1004,6 +1005,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/store/page-title.ts` | `PageTitleCandidate` |
 | `src/store/pomodoro-settings.ts` | `POMODORO_SETTING_KEYS`, `POMODORO_SETTING_LIMITS`, `PomodoroSettingField`, `PomodoroSettingsStorage`, `normalizePomodoroSetting` |
 | `src/ui/context-submenu.ts` | `closeAllContextSubmenus`, `closeContextSubmenu`, `initializeContextSubmenus`, `openContextSubmenu` |
+| `src/ui/context-menus.ts` | `ContextMenusHost`, `closeTextAndBulletContextMenus`, `configureContextMenus`, `hideAllContextMenus`, `showBlockContextMenu`, `showBulletContextMenu`, `showSidebarContextMenu` |
 | `src/ui/native-scrollbar.ts` | `syncNativeScrollbarTheme` |
 | `src/views/flashcard-explorer-actions.ts` | `ExplorerActionsHost`, `setCardsSuspended` |
 | `src/views/flashcard-explorer-format.ts` | `flashcardTypeLabel` |

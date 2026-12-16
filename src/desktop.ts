@@ -29,13 +29,9 @@ import {
   indentBlock,
   outdentBlock,
   deleteOrMergeBlock,
-  moveBlockUp,
-  moveBlockDown,
   removeBlock,
   insertImageBlockAfter,
   toggleTaskStatus,
-  applyFormatting,
-  clearFormatting,
   toggleCollapse,
   getFlatVisibleBlocks,
   findNodeLocation,
@@ -158,6 +154,15 @@ import {
 import { PageExportMenu } from "./ui/page-export-menu";
 import { syncNativeScrollbarTheme } from "./ui/native-scrollbar";
 import { positionContextMenu } from "./ui/context-menu";
+import {
+  closeTextAndBulletContextMenus,
+  configureContextMenus,
+  hideAllContextMenus,
+  openEquationEditorFromContext,
+  showBlockContextMenu,
+  showBulletContextMenu,
+  showSidebarContextMenu,
+} from "./ui/context-menus";
 import { getTableContextMenu as getTableContextMenuUi } from "./ui/table-context-menu";
 import { statusIcon } from "./ui/status-icons";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
@@ -173,15 +178,10 @@ import {
 } from "./views/flashcard-explorer-table";
 import {
   OVERLAY_CLOSE_MS,
-  closeDisplayMenu,
   motionDuration,
   openDisplayMenu,
   replayAnimation,
 } from "./ui/display-menu";
-import {
-  closeAllContextSubmenus,
-  initializeContextSubmenus,
-} from "./ui/context-submenu";
 import { validatePageTitle } from "./store/page-title";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
@@ -238,8 +238,6 @@ import {
   renderAllPagesView,
   resetAllPagesPage,
 } from "./views/all-pages-view";
-import { openEquationEditor } from "./views/equation-editor";
-import { findEquationAtCaret, insertEquationText } from "./editor/equation-text";
 import { editableAllPagesYaml, normalizeAllPagesYaml, pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
 import {
   checkboxValue,
@@ -975,12 +973,6 @@ function setHeadbarTitle(title: string): void {
 }
 const completionProgress = document.getElementById("completion-progress") as HTMLDivElement;
 const btnAddBullet = document.getElementById("btn-add-bullet") as HTMLButtonElement;
-const contextMenu = document.getElementById("custom-context-menu") as HTMLDivElement;
-const bulletContextMenu = document.getElementById("bullet-context-menu") as HTMLDivElement;
-const contextTextSelection = document.getElementById("context-text-selection") as HTMLDivElement;
-const ctxIndentBtn = document.getElementById("ctx-indent") as HTMLButtonElement | null;
-const ctxOutdentBtn = document.getElementById("ctx-outdent") as HTMLButtonElement | null;
-const sidebarContextMenu = document.getElementById("sidebar-context-menu") as HTMLDivElement;
 const btnToggleSidebar = document.getElementById("btn-toggle-sidebar") as HTMLButtonElement;
 const btnToggleSidebarCorner = document.getElementById("btn-toggle-sidebar-corner") as HTMLButtonElement;
 const btnWindowMinimize = document.getElementById("btn-window-minimize") as HTMLButtonElement | null;
@@ -994,7 +986,6 @@ const btnCloseVaultManager = document.getElementById("btn-close-vault-manager") 
 const btnAddVault = document.getElementById("btn-add-vault") as HTMLButtonElement;
 const vaultManagerStatus = document.getElementById("vault-manager-status") as HTMLSpanElement;
 const imageFileInput = document.getElementById("image-file-input") as HTMLInputElement;
-const contextImageOcclusion = document.getElementById("ctx-image-occlusion") as HTMLDivElement;
 const appDialogOverlay = document.getElementById("app-dialog-overlay") as HTMLDivElement;
 const appDialogForm = document.getElementById("app-dialog-form") as HTMLFormElement;
 const appDialogTitle = document.getElementById("app-dialog-title") as HTMLHeadingElement;
@@ -9690,62 +9681,6 @@ document.addEventListener("paste", (event: ClipboardEvent) => {
   void pasteBulletClipboard(anchorId, text);
 });
 
-document.getElementById("ctx-insert-image")?.addEventListener("click", () => {
-  const blockId = contextTargetBlockId;
-  if (!blockId) return;
-  imageInsertTargetBlockId = blockId;
-  imageInsertOpensOcclusion = false;
-  hideAllContextMenus();
-  imageFileInput.click();
-});
-
-function openEquationEditorFromContext(): void {
-  const blockId = contextTargetBlockId;
-  if (!blockId) return;
-  const page = getContextPage();
-  const location = findNodeLocation(page.blocks, blockId);
-  if (!location) return;
-  const visible = getVisibleBlockContent(location.parentList[location.index].content);
-  const { start, end } = contextSelectionRange;
-  const caret = Math.min(Math.max(start, end), visible.length);
-  // Si el cursor está dentro de una ecuación existente, se edita y se reemplaza.
-  const existing = findEquationAtCaret(visible, caret);
-  const rangeStart = existing ? existing.start : Math.min(start, end);
-  const rangeEnd = existing ? existing.end : Math.max(start, end);
-  hideAllContextMenus();
-  openEquationEditor({
-    initialLatex: existing?.latex,
-    initialMode: existing?.mode,
-    onInsert: (latex, mode) => {
-      const current = findNodeLocation(page.blocks, blockId);
-      if (!current) return;
-      const node = current.parentList[current.index];
-      const result = insertEquationText(
-        getVisibleBlockContent(node.content),
-        rangeStart,
-        rangeEnd,
-        latex,
-        mode
-      );
-      setVisibleBlockContent(node, result.text);
-      // `vault.onBeforeSave` registra el estado previo: un solo paso de undo.
-      void vault.savePage(page);
-      renderBlocksTree();
-      const editor = [...document.querySelectorAll<HTMLElement>(".block-item")]
-        .find((item) => item.dataset.id === blockId)
-        ?.querySelector<HTMLElement>(".block-editor");
-      if (!editor) return;
-      editor.focus({ preventScroll: true });
-      setCaretOffset(editor, result.caret);
-      cursorState = { blockId, offset: result.caret };
-    },
-  });
-}
-
-document
-  .getElementById("ctx-text-equation")
-  ?.addEventListener("click", openEquationEditorFromContext);
-
 imageFileInput.addEventListener("change", () => {
   const file = imageFileInput.files?.[0];
   const blockId = imageInsertTargetBlockId;
@@ -11775,9 +11710,7 @@ function showTableContextMenu(table: HTMLTableElement, cell: HTMLTableCellElemen
   tableContextMenuState = { table, targetCell: cell, rowIndex, colIndex };
 
   runModalBoundary("el menú contextual de tabla", hideAllContextMenus, () => {
-    closeDisplayMenu(contextMenu);
-    closeDisplayMenu(bulletContextMenu);
-    closeDisplayMenu(sidebarContextMenu);
+    closeTextAndBulletContextMenus();
     openDisplayMenu(menu, "block");
     positionContextMenu(menu, x, y);
   });
@@ -11889,145 +11822,66 @@ function saveTableChanges(editor: HTMLElement) {
   void vault.savePage(page);
 }
 
-function showBlockContextMenu(x: number, y: number) {
-  runModalBoundary("el menú contextual", hideAllContextMenus, () => {
-    closeDisplayMenu(bulletContextMenu);
-    closeDisplayMenu(sidebarContextMenu);
-    if (tableContextMenu) closeDisplayMenu(tableContextMenu);
-    contextMenu.classList.remove("submenus-left");
-    closeAllContextSubmenus(contextMenu);
-    contextTextSelection.hidden = getSelectedContextText() === null;
-    // Con bullets seleccionados (pero sin selección de texto) ofrecer copiar el
-    // subtree, igual que hace el menú del icono de bullet.
-    const copyBullets = document.getElementById("ctx-copy-bullets");
-    if (copyBullets) copyBullets.hidden = selectedBulletIds.length === 0 || getSelectedContextText() !== null;
-    const copyBulletsLabel = document.getElementById("ctx-copy-bullets-label");
-    if (copyBulletsLabel) {
-      copyBulletsLabel.textContent = translate(
-        "Copiar bullets"
-      );
-    }
-    contextImageOcclusion.hidden = contextImageSource === null;
-    const title = contextMenu.querySelector<HTMLElement>(".context-menu-title");
-    if (title) title.textContent = translate(contextImageSource === null ? "Texto" : "Imagen");
-    openDisplayMenu(contextMenu, "flex");
-    positionContextMenu(contextMenu, x, y);
-  });
-}
-
-function showBulletContextMenu(x: number, y: number) {
-  runModalBoundary("el menú contextual", hideAllContextMenus, () => {
-    closeDisplayMenu(contextMenu);
-    closeDisplayMenu(sidebarContextMenu);
-    if (tableContextMenu) closeDisplayMenu(tableContextMenu);
-    bulletContextMenu.classList.remove("submenus-left");
-    closeAllContextSubmenus(bulletContextMenu);
-    contextTextSelection.hidden = true;
-    contextImageOcclusion.hidden = true;
-    contextSelectionRange = { start: 0, end: 0 };
-    const hasMultipleBullets = selectedBulletIds.length > 1;
-    const copyLabel = document.getElementById("ctx-copy-label");
-    const cutLabel = document.getElementById("ctx-cut-label");
-    const deleteLabel = document.getElementById("ctx-delete-label");
-    if (copyLabel) copyLabel.textContent = translate(hasMultipleBullets ? "Copiar bullets" : "Copiar bullet");
-    if (cutLabel) cutLabel.textContent = translate(hasMultipleBullets ? "Cortar bullets seleccionados" : "Cortar bullet");
-    if (deleteLabel) deleteLabel.textContent = translate(hasMultipleBullets ? "Borrar bullets seleccionados" : "Borrar bullet");
-    const dueItem = document.getElementById("ctx-due-date");
-    const dueValue = document.getElementById("ctx-due-date-value");
-    if (dueItem) {
-      const location = contextTargetBlockId
-        ? findNodeLocation(getContextPage().blocks, contextTargetBlockId)
-        : null;
-      const content = location ? location.parentList[location.index].content : "";
-      const dueDate = location ? KanbanManager.parseTaskDueDate(content) : undefined;
-      const isTask = /^(?:TODO|LATER|DOING|NOW|DONE)\s+/i.test(
-        splitBlockProperties(content).text.trimStart()
-      );
-      dueItem.hidden = !isTask && !dueDate;
-      if (dueValue) {
-        dueValue.textContent = dueDate ? formatTaskDueDate(dueDate) : "";
-        dueValue.hidden = !dueDate;
-      }
-    }
-    openDisplayMenu(bulletContextMenu, "flex");
-    positionContextMenu(bulletContextMenu, x, y);
-  });
-}
-
-function showSidebarContextMenu(x: number, y: number, pageId: string, pageTitle: string) {
-  runModalBoundary("el menú contextual", hideAllContextMenus, () => {
-    hideAllContextMenus();
+configureContextMenus({
+  getTargetBlockId: () => contextTargetBlockId,
+  getContextPage,
+  getSelectionRange: () => contextSelectionRange,
+  setSelectionRange: (range) => {
+    contextSelectionRange = range;
+  },
+  getImageSource: () => contextImageSource,
+  getSelectedBulletIds: () => selectedBulletIds,
+  getSelectedContextText,
+  getCurrentPage: () => currentPage,
+  onMenusHidden: () => {
+    contextTargetBlockId = null;
+    contextTargetPage = null;
+    contextImageSource = null;
+    tableContextMenuState = null;
+  },
+  getTableContextMenu: () => tableContextMenu,
+  savePage: (page) => vault.savePage(page),
+  renderBlocks: () => renderBlocksTree(),
+  captureHistory: (page, previousTree) => documentHistory.capture(page.id, previousTree, page.title),
+  parseTaskDueDate: (content) => KanbanManager.parseTaskDueDate(content),
+  promptTaskDueDate: (pageTitle, blockId, dueDate) => promptTaskDueDate({ pageTitle, blockId, dueDate }),
+  applyHeading,
+  applyBlockColor,
+  setBlockProperty,
+  ensureBlockCreatedAt,
+  deleteFlashcardsInSelection: () => deleteFlashcardsInSelection(),
+  serializeBlockSubtree,
+  copySelectedBullets: () => {
+    void copySelectedBullets();
+  },
+  deleteSelectedBullets: (page) => deleteSelectedBullets(page),
+  pasteBulletClipboard: (blockId, payload, page) => pasteBulletClipboard(blockId, payload, page),
+  pasteNativeClipboardImage: (blockId, force, page) => pasteNativeClipboardImage(blockId, force, page),
+  openImagePicker: (blockId) => {
+    imageInsertTargetBlockId = blockId;
+    imageInsertOpensOcclusion = false;
+    imageFileInput.click();
+  },
+  openImageOcclusionEditor,
+  getBlockEditor: (blockId) => [...document.querySelectorAll<HTMLElement>(".block-item")]
+    .find((item) => item.dataset.id === blockId)
+    ?.querySelector<HTMLElement>(".block-editor") ?? null,
+  setCaret: (editor, offset) => setCaretOffset(editor, offset),
+  setCursorState: (blockId, offset) => {
+    cursorState = { blockId, offset };
+  },
+  writeClipboardText,
+  readClipboardText,
+  isTauri,
+  sanitizePastedHtmlToMarkdown,
+  getPageById: (pageId) => vault.getPages().find((item) => item.id === pageId),
+  setSidebarContextPage: (pageId, pageTitle) => {
     sidebarContextPageId = pageId;
     sidebarContextPageTitle = pageTitle;
-
-    // Etiqueta dinámica de fijar/desfijar según el estado actual de la página.
-    const page = vault.getPages().find((item) => item.id === pageId);
-    const pinLabel = document.getElementById("sctx-pin-label");
-    if (pinLabel) {
-      pinLabel.textContent = translate(page?.pinned ? "Desfijar nota" : "Fijar nota");
-    }
-
-    // Abrir con la app del sistema solo en la aplicación de escritorio. Se usa
-    // display en vez de `hidden`: el CSS de .menu-item puede anularlo.
-    const openSystemItem = document.getElementById("sctx-open-system");
-    if (openSystemItem) openSystemItem.style.display = isTauri() ? "" : "none";
-
-    openDisplayMenu(sidebarContextMenu, "flex");
-    // Medir el menú ya visible para el anclaje; las constantes quedan como
-    // respaldo si la medida no está disponible (display 0).
-    const menuWidth = sidebarContextMenu.offsetWidth > 0 ? sidebarContextMenu.offsetWidth : 200;
-    const menuHeight = sidebarContextMenu.offsetHeight > 0 ? sidebarContextMenu.offsetHeight : 186;
-    const clampedX = Math.min(x, window.innerWidth - menuWidth - 10);
-    const clampedY = Math.min(y, window.innerHeight - menuHeight - 10);
-
-    sidebarContextMenu.style.left = `${clampedX}px`;
-    sidebarContextMenu.style.top = `${clampedY}px`;
-  });
-}
-
-function hideAllContextMenus() {
-  closeDisplayMenu(contextMenu);
-  closeDisplayMenu(bulletContextMenu);
-  closeDisplayMenu(sidebarContextMenu);
-  if (tableContextMenu) closeDisplayMenu(tableContextMenu);
-  closeAllContextSubmenus();
-  contextMenu.classList.remove("submenus-left");
-  bulletContextMenu.classList.remove("submenus-left");
-  contextTextSelection.hidden = true;
-  const copyBullets = document.getElementById("ctx-copy-bullets");
-  if (copyBullets) copyBullets.hidden = true;
-  contextTargetBlockId = null;
-  contextTargetPage = null;
-  contextImageSource = null;
-  contextImageOcclusion.hidden = true;
-  tableContextMenuState = null;
-}
-
-window.addEventListener("click", (e) => {
-  if (
-    !contextMenu.contains(e.target as Node) &&
-    !bulletContextMenu.contains(e.target as Node) &&
-    !sidebarContextMenu.contains(e.target as Node) &&
-    !(tableContextMenu && tableContextMenu.contains(e.target as Node))
-  ) {
-    hideAllContextMenus();
-  }
+  },
+  showToast,
+  runModalBoundary,
 });
-
-const closeMenuOnAction = (event: MouseEvent) => {
-  if (
-    event.target instanceof Element &&
-    event.target.closest(".menu-item, .fmt-btn") &&
-    !event.target.closest(".context-submenu-trigger")
-  ) {
-    hideAllContextMenus();
-  }
-};
-contextMenu.addEventListener("click", closeMenuOnAction);
-bulletContextMenu.addEventListener("click", closeMenuOnAction);
-sidebarContextMenu.addEventListener("click", closeMenuOnAction);
-initializeContextSubmenus(contextMenu);
-initializeContextSubmenus(bulletContextMenu);
 
 /* El menú contextual de Navegación (Atrás/Adelante/Recargar) se eliminó: los
  * botones de la cabecera siguen haciendo lo mismo. Solo se suprime el menú
@@ -12051,474 +11905,8 @@ document.addEventListener("contextmenu", (event) => {
   hideAllContextMenus();
 });
 
-async function copyOrCutContextSelection(cut: boolean): Promise<void> {
-  const blockId = contextTargetBlockId;
-  const selectedText = getSelectedContextText();
-  if (!blockId || selectedText === null) return;
-  const page = getContextPage();
-
-  try {
-    await writeClipboardText(selectedText);
-  } catch (error) {
-    console.error("No se pudo copiar la selección al portapapeles:", error);
-    showToast("No se pudo acceder al portapapeles.");
-    hideAllContextMenus();
-    return;
-  }
-
-  if (cut) {
-    const location = findNodeLocation(page.blocks, blockId);
-    if (location) {
-      const block = location.parentList[location.index];
-      const content = getVisibleBlockContent(block.content);
-      const { start, end } = contextSelectionRange;
-      setVisibleBlockContent(block, content.slice(0, start) + content.slice(end));
-      await vault.savePage(page);
-      renderBlocksTree();
-    }
-  }
-  hideAllContextMenus();
-}
-
-function deleteContextSelection(): void {
-  const blockId = contextTargetBlockId;
-  if (!blockId || getSelectedContextText() === null) return;
-  const page = getContextPage();
-  const location = findNodeLocation(page.blocks, blockId);
-  if (location) {
-    const block = location.parentList[location.index];
-    const content = getVisibleBlockContent(block.content);
-    const { start, end } = contextSelectionRange;
-    setVisibleBlockContent(block, content.slice(0, start) + content.slice(end));
-    void vault.savePage(page);
-    renderBlocksTree();
-  }
-  hideAllContextMenus();
-}
-
-document.getElementById("ctx-text-copy")?.addEventListener("click", () => {
-  void copyOrCutContextSelection(false);
-});
-document.getElementById("ctx-copy-bullets")?.addEventListener("click", () => {
-  void copySelectedBullets();
-  hideAllContextMenus();
-});
-document.getElementById("ctx-text-cut")?.addEventListener("click", () => {
-  void copyOrCutContextSelection(true);
-});
-document.getElementById("ctx-text-delete")?.addEventListener("click", deleteContextSelection);
-ctxIndentBtn?.addEventListener("click", () => {
-  if (!currentPage) return;
-  const ids = selectedBulletIds.length ? selectedBulletIds : (contextTargetBlockId ? [contextTargetBlockId] : []);
-  if (ids.length === 0) return;
-  const previousTree = currentPage.blocks;
-  const newTree = indentBlocks(previousTree, new Set(ids));
-  if (!newTree) return;
-  currentPage.blocks = newTree;
-  documentHistory.capture(currentPage.id, previousTree, currentPage.title);
-  vault.savePage(currentPage);
-  renderBlocksTree();
-  contextMenu.classList.remove("visible");
-});
-ctxOutdentBtn?.addEventListener("click", () => {
-  if (!currentPage) return;
-  const ids = selectedBulletIds.length ? selectedBulletIds : (contextTargetBlockId ? [contextTargetBlockId] : []);
-  if (ids.length === 0) return;
-  const previousTree = currentPage.blocks;
-  const newTree = outdentBlocks(previousTree, new Set(ids));
-  if (!newTree) return;
-  currentPage.blocks = newTree;
-  documentHistory.capture(currentPage.id, previousTree, currentPage.title);
-  vault.savePage(currentPage);
-  renderBlocksTree();
-  contextMenu.classList.remove("visible");
-});
-document.getElementById("ctx-text-paste")?.addEventListener("click", () => {
-  void pasteContextSelection(true);
-});
-document.getElementById("ctx-text-paste-plain")?.addEventListener("click", () => {
-  void pasteContextSelection(false);
-});
-
-/**
- * Lee el portapapeles para el menú (fuera del evento paste no hay
- * clipboardData): en el navegador se intenta la lectura rica de la Clipboard
- * API (con límite de tiempo); en Tauri se omite porque navigator.clipboard.read()
- * pide permiso al WebView2 en Windows y ese permiso no es necesario: el plugin
- * clipboard-manager ya está autorizado en capabilities/default.json. El
- * pegado con formato rico por teclado sigue usando event.clipboardData.
- */
-async function readClipboardForPaste(): Promise<{ text: string; html: string } | null> {
-  try {
-    const clipboard = navigator.clipboard;
-    if (!isTauri() && clipboard?.read) {
-      const richRead = (async (): Promise<{ text: string; html: string } | null> => {
-        const items = await clipboard.read();
-        let text = "";
-        let html = "";
-        for (const item of items) {
-          if (item.types.includes("text/plain")) {
-            text = await (await item.getType("text/plain")).text();
-          }
-          if (item.types.includes("text/html")) {
-            html = await (await item.getType("text/html")).text();
-          }
-        }
-        return { text, html };
-      })();
-      const rich = await Promise.race([
-        richRead.catch(() => null),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
-      ]);
-      if (rich && (rich.text || rich.html)) return rich;
-    }
-  } catch {
-    // Sin permiso o API no disponible: sigue el respaldo de solo texto.
-  }
-  try {
-    if (isTauri()) {
-      const text = await readClipboardText();
-      return { text, html: "" };
-    }
-    if (navigator.clipboard?.readText) {
-      return { text: await navigator.clipboard.readText(), html: "" };
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-/**
- * Pegado desde el menú contextual. Con formato: el HTML del portapapeles se
- * convierte con lista blanca a Markdown y las listas de bullets usan el
- * flujo de reconstrucción jerárquica del editor. Sin formato: solo el
- * text/plain crudo. En ambos casos el resultado vive en el modelo Markdown,
- * nunca HTML del portapapeles inyectado directo al DOM.
- */
-async function pasteContextSelection(withFormat: boolean): Promise<void> {
-  const blockId = contextTargetBlockId;
-  hideAllContextMenus();
-  if (!blockId) return;
-  const page = getContextPage();
-  const location = findNodeLocation(page.blocks, blockId);
-  if (!location) return;
-  const block = location.parentList[location.index];
-  // En un bloque de imagen el pegado vive en su propio flujo auditado; aquí
-  // el pegado de texto no debe tocar el contenido de imagen.
-  if (block.type === "image") return;
-
-  // En Tauri, usar el mismo camino que Ctrl+V: el plugin readImage ya tiene
-  // permiso concedido (clipboard-manager:allow-read-image) y no dispara el
-  // diálogo de permisos del WebView. force=true evita el debounce del pegado
-  // por teclado; si no hay imagen, readImage falla en silencio y se continúa
-  // con la ruta de texto de abajo.
-  if (isTauri() && await pasteNativeClipboardImage(blockId, true, page)) return;
-
-  const content = getVisibleBlockContent(block.content);
-  const clipboard = await readClipboardForPaste();
-  const payload = clipboard ? (withFormat
-    ? (clipboard.html ? sanitizePastedHtmlToMarkdown(clipboard.html) || clipboard.text : clipboard.text)
-    : clipboard.text) : "";
-  if (!payload.trim()) {
-    if (!clipboard) showToast(translate("No se pudo acceder al portapapeles."));
-    return;
-  }
-
-  if (withFormat && /^\s*(?:[-*+]|\d+\.)\s+/m.test(payload)) {
-    await pasteBulletClipboard(blockId, payload, page);
-    return;
-  }
-
-  const { start, end } = contextSelectionRange;
-  const caret = Math.min(end, content.length);
-  setVisibleBlockContent(block, content.slice(0, start) + payload + content.slice(caret));
-  await vault.savePage(page);
-  renderBlocksTree();
-}
-
-// Format toolbar in context menu
-contextMenu.querySelectorAll<HTMLButtonElement>(".fmt-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (!contextTargetBlockId) return;
-    const page = getContextPage();
-    const fmt = btn.dataset.fmt as "bold" | "italic" | "underline" | "strike" | "code";
-    const loc = findNodeLocation(page.blocks, contextTargetBlockId);
-    if (loc) {
-      const node = loc.parentList[loc.index];
-      setVisibleBlockContent(node, applyFormatting(
-        getVisibleBlockContent(node.content),
-        fmt,
-        contextSelectionRange.start,
-        contextSelectionRange.end
-      ));
-      vault.savePage(page);
-      renderBlocksTree();
-    }
-    hideAllContextMenus();
-  });
-});
-
 // Cloze Deletion Context Action
-document.getElementById("ctx-cloze")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  const loc = findNodeLocation(page.blocks, contextTargetBlockId);
-  if (loc) {
-    const node = loc.parentList[loc.index];
-    const { start, end } = contextSelectionRange;
-    const text = getVisibleBlockContent(node.content);
-    if (end > start && end <= text.length) {
-      const selected = text.slice(start, end);
-      setVisibleBlockContent(node, text.slice(0, start) + `==${selected}==` + text.slice(end));
-    } else {
-      setVisibleBlockContent(node, `==${text}==`);
-    }
-    // El propio `==...==` ya genera tarjeta; no añadir `#card` si el bloque ya
-    // era una tarjeta (p. ej. con `::`) para no cambiar su huella.
-    if (!isFlashcardBlockContent(node.content)) {
-      setVisibleBlockContent(node, `${getVisibleBlockContent(node.content)} #card`);
-    }
-    ensureBlockCreatedAt(node);
-    vault.savePage(page);
-    renderBlocksTree();
-  }
-  hideAllContextMenus();
-});
-
-// Convert to Flashcard
-document.getElementById("ctx-flashcard")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  const loc = findNodeLocation(page.blocks, contextTargetBlockId);
-  if (loc) {
-    const node = loc.parentList[loc.index];
-    // Misma regla que el atajo: `::`, cloze y oclusiones ya son tarjetas y
-    // añadir `#card` cambiaría la pregunta y la huella del diario.
-    if (isFlashcardBlockContent(node.content)) {
-      showToast(translate("El bloque principal ya es una tarjeta o está vacío."));
-    } else {
-      const text = getVisibleBlockContent(node.content);
-      setVisibleBlockContent(node, `${text} #card`);
-      ensureBlockCreatedAt(node);
-      vault.savePage(page);
-      renderBlocksTree();
-    }
-  }
-  hideAllContextMenus();
-});
-
-// Quita los marcadores de flashcard conservando el contenido del bullet.
-document.getElementById("ctx-remove-flashcard")?.addEventListener("click", () => {
-  if (
-    selectedBulletIds.length > 1 &&
-    contextTargetBlockId &&
-    selectedBulletIds.includes(contextTargetBlockId)
-  ) {
-    deleteFlashcardsInSelection();
-    hideAllContextMenus();
-    return;
-  }
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  const loc = findNodeLocation(page.blocks, contextTargetBlockId);
-  if (loc) {
-    const node = loc.parentList[loc.index];
-    const next = isFlashcardBlockContent(node.content)
-      ? removeFlashcardMarkers(node.content)
-      : node.content;
-    if (next === node.content) {
-      showToast("Este bullet no es una flashcard.");
-    } else {
-      node.content = next;
-      void vault.savePage(page);
-      renderBlocksTree();
-      showToast(translate("Flashcard eliminada; el contenido se conservó."));
-    }
-  }
-  hideAllContextMenus();
-});
-
 // Toggle Task
-document.getElementById("ctx-task")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  const loc = findNodeLocation(page.blocks, contextTargetBlockId);
-  if (loc) {
-    const node = loc.parentList[loc.index];
-    node.content = toggleTaskStatus(node.content);
-    vault.savePage(page);
-    renderBlocksTree();
-  }
-  hideAllContextMenus();
-});
-
-// Task due date
-document.getElementById("ctx-due-date")?.addEventListener("click", () => {
-  const blockId = contextTargetBlockId;
-  if (!blockId) return;
-  const page = getContextPage();
-  const location = findNodeLocation(page.blocks, blockId);
-  if (!location) return;
-  const dueDate = KanbanManager.parseTaskDueDate(location.parentList[location.index].content);
-  const pageTitle = page.title;
-  hideAllContextMenus();
-  void promptTaskDueDate({ pageTitle, blockId, dueDate });
-});
-
-contextMenu.querySelectorAll<HTMLButtonElement>("[data-heading]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const level = Number(button.dataset.heading);
-    if (contextTargetBlockId && level >= 1 && level <= 6) applyHeading(contextTargetBlockId, level);
-  });
-});
-
-contextMenu.querySelectorAll<HTMLButtonElement>(".context-color-swatch[data-color]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const color = button.dataset.color;
-    const mode = contextMenu.querySelector<HTMLInputElement>('input[name="context-color-mode"]:checked')?.value;
-    if (contextTargetBlockId && color && (mode === "text" || mode === "background")) {
-      applyBlockColor(contextTargetBlockId, color, mode);
-    }
-  });
-});
-
-document.getElementById("ctx-clear-color")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  setBlockProperty(contextTargetBlockId, "color", null, page);
-  setBlockProperty(contextTargetBlockId, "background-color", null, page);
-  void vault.savePage(page);
-  renderBlocksTree();
-  hideAllContextMenus();
-});
-
-// Clear inline formatting (bold, italic, underline, strike, code, cloze)
-document.getElementById("ctx-clear-format")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  const targets = selectedBulletIds.length > 1 && selectedBulletIds.includes(contextTargetBlockId)
-    ? selectedBulletIds
-    : [contextTargetBlockId];
-  targets.forEach((targetId) => {
-    const loc = findNodeLocation(page.blocks, targetId);
-    if (!loc) return;
-    const node = loc.parentList[loc.index];
-    const isMulti = targets.length > 1;
-    const range = isMulti ? { start: 0, end: 0 } : contextSelectionRange;
-    setVisibleBlockContent(node, clearFormatting(
-      getVisibleBlockContent(node.content),
-      range.start,
-      range.end
-    ));
-    // «Limpiar formato» también quita el encabezado: es una propiedad del
-    // bloque, no formato inline, y antes sobrevivía a esta acción.
-    setBlockProperty(targetId, "heading", null, page);
-  });
-  vault.savePage(page);
-  renderBlocksTree();
-  hideAllContextMenus();
-});
-
-document.getElementById("ctx-clear-heading")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  applyHeading(contextTargetBlockId, null);
-});
-
-// Move Up
-document.getElementById("ctx-move-up")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  const updated = moveBlockUp(page.blocks, contextTargetBlockId);
-  if (updated) {
-    page.blocks = updated;
-    vault.savePage(page);
-    renderBlocksTree();
-  }
-  hideAllContextMenus();
-});
-
-// Move Down
-document.getElementById("ctx-move-down")?.addEventListener("click", () => {
-  if (!contextTargetBlockId) return;
-  const page = getContextPage();
-  const updated = moveBlockDown(page.blocks, contextTargetBlockId);
-  if (updated) {
-    page.blocks = updated;
-    vault.savePage(page);
-    renderBlocksTree();
-  }
-  hideAllContextMenus();
-});
-
-async function copyOrCutContextTarget(cut: boolean): Promise<void> {
-  const blockId = contextTargetBlockId;
-  if (!blockId) return;
-  const page = getContextPage();
-  if (selectedBulletIds.length > 1) {
-    try {
-      const roots = getSelectedBlockRoots(page.blocks, new Set(selectedBulletIds));
-      const markdown = roots.map((root) => serializeBlockSubtree(root)).join("\n");
-      await writeClipboardText(markdown);
-      if (cut) await deleteSelectedBullets(page);
-      else showToast("Bullets seleccionados copiados.");
-    } catch (error) {
-      console.error("No se pudieron copiar los bullets seleccionados:", error);
-      showToast("No se pudieron copiar los bullets seleccionados.");
-    }
-    hideAllContextMenus();
-    return;
-  }
-  const location = findNodeLocation(page.blocks, blockId);
-  if (!location) {
-    hideAllContextMenus();
-    return;
-  }
-  const block = location.parentList[location.index];
-
-  try {
-    await writeClipboardText(serializeBlockSubtree(block));
-  } catch (error) {
-    console.error("No se pudo copiar el contenido al portapapeles:", error);
-    showToast("No se pudo acceder al portapapeles.");
-    hideAllContextMenus();
-    return;
-  }
-
-  if (cut) {
-    page.blocks = removeBlock(page.blocks, blockId);
-    void vault.savePage(page);
-    renderBlocksTree();
-  }
-  hideAllContextMenus();
-}
-
-document.getElementById("ctx-copy")?.addEventListener("click", () => {
-  void copyOrCutContextTarget(false);
-});
-document.getElementById("ctx-cut")?.addEventListener("click", () => {
-  void copyOrCutContextTarget(true);
-});
-
-document.getElementById("ctx-delete")?.addEventListener("click", () => {
-  const page = getContextPage();
-  if (selectedBulletIds.length > 1) {
-    void deleteSelectedBullets(page);
-    hideAllContextMenus();
-    return;
-  }
-  if (!contextTargetBlockId) return;
-  const location = findNodeLocation(page.blocks, contextTargetBlockId);
-  if (!location) {
-    hideAllContextMenus();
-    return;
-  }
-  page.blocks = removeBlock(page.blocks, contextTargetBlockId);
-  vault.savePage(page);
-  renderBlocksTree();
-  hideAllContextMenus();
-});
-
 /** Ajusta la imagen al viewport sin agrandarla: el stage mide lo que mide la
  * imagen y las máscaras porcentuales siguen coincidiendo con lo dibujado. */
 function fitOcclusionImageToViewport(): void {
@@ -13499,13 +12887,6 @@ for (const type of ["pointercancel", "lostpointercapture"] as const) {
     renderImageOcclusionEditor();
   });
 }
-
-document.getElementById("ctx-image-occlusion")?.addEventListener("click", () => {
-  const targetBlockId = contextTargetBlockId;
-  const source = contextImageSource;
-  hideAllContextMenus();
-  if (targetBlockId && source) openImageOcclusionEditor(targetBlockId, source);
-});
 
 imageOcclusionOverlay.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
