@@ -16181,7 +16181,7 @@ body .history-modal-footer {
 /* Ajustes del panel de productividad: solo icono, sin fondo en reposo. */
 #app #view-productivity .focus-panel-settings {
   border: 0;
-  background: transparent !important;
+  background: transparent;
   color: var(--ls-accent);
   box-shadow: none;
 }
@@ -16208,8 +16208,8 @@ body .history-modal-footer {
 #view-graph #btn-toggle-graph-settings:hover,
 #view-graph #btn-toggle-graph-settings.active {
   border: 0;
-  background: var(--ls-accent) !important;
-  color: var(--md-on-primary) !important;
+  background: var(--ls-accent);
+  color: var(--md-on-primary);
 }
 #view-graph #btn-toggle-graph-settings svg {
   color: inherit;
@@ -16277,4 +16277,7 @@ body .history-modal-footer {
 #app #view-all-pages .all-pages-toolbar {
   margin-top: 10px;
   margin-bottom: 10px;
+}
+#app #view-graph #btn-toggle-graph-settings {
+  color: var(--md-on-primary) !important;
 }
