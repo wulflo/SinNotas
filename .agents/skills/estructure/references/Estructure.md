@@ -1001,6 +1001,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/mobile/task-menu.ts` | `TaskMenuHost` |
 | `src/mobile/tasks-view.ts` | `TaskCardOptions`, `TaskChipHost`, `createTaskCard`, `cycleTaskStatus`, `nextTaskStatus`, `renderTaskChip`, `taskStatusLabel` |
 | `src/services/page-export.ts` | `PageExportHost` |
+| `src/settings/about-panel.ts` | `AboutPanelHost`, `configureAboutPanel`, `showAboutPanel` |
 | `src/store/appearance-preference.ts` | `ACCENT_STORAGE_KEY`, `DEFAULT_ACCENT`, `PreferenceStorage`, `THEME_STORAGE_KEY`, `ThemePreference`, `readAccentPreference`, `readThemePreference`, `writeAccentPreference`, `writeThemePreference` |
 | `src/store/flashcard-page-filter.ts` | `FLASHCARD_PAGES_STORAGE_KEY`, `PageFilterStorage`, `readFlashcardPageFilter`, `writeFlashcardPageFilter` |
 | `src/store/flashcard-progress.ts` | `defaultFlashcardProgressStats`, `normalizeFlashcardProgressStats` |

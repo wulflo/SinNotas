@@ -191,6 +191,7 @@ import {
   replayAnimation,
 } from "./ui/display-menu";
 import { validatePageTitle } from "./store/page-title";
+import { configureAboutPanel, showAboutPanel } from "./settings/about-panel";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
   filterPagesForReview,
@@ -442,7 +443,6 @@ import {
 } from "./store/progress-maintenance";
 import type { FocusStatsDay } from "./editor/pomodoro-stats";
 import type { LogDeleteScope } from "./store/log-scope";
-import packageInfo from "../package.json";
 import { currentLanguage, initializeLocalization, onLanguageChange, translate } from "./i18n";
 import { getBinding, matchesShortcut } from "./shortcuts";
 import {
@@ -2360,9 +2360,7 @@ function switchSettingsTab(tabName: string): void {
     renderFocusStatistics();
   }
   if (tabName === "about") {
-    // El overlay se desmonta al arrancar: hay que resolver el nodo al abrirlo.
-    const versionEl = document.getElementById("about-version");
-    if (versionEl) versionEl.textContent = packageInfo.version;
+    showAboutPanel();
   }
   if (tabName === "saved") {
     void refreshActiveSnapshotNotesList();
@@ -2379,6 +2377,9 @@ settingsDropdownMenu.querySelectorAll<HTMLButtonElement>("[data-settings-tab]").
   tab.addEventListener("click", () => {
     if (tab.dataset.settingsTab) switchSettingsTab(tab.dataset.settingsTab);
   });
+});
+configureAboutPanel({
+  getVersionElement: () => document.getElementById("about-version"),
 });
 
 const settingsTabNames = ["appearance", "flashcards", "focus", "saved", "shortcuts", "advanced", "about"];
