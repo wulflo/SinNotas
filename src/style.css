@@ -16153,3 +16153,10 @@ body .history-modal-footer {
 .reference-block-image .status-icon {
   color: var(--ls-accent);
 }
+
+/* Pestaña activa del carrusel de paneles: relleno de acento y icono de
+   contraste. Una regla posterior la dejaba transparente con icono blanco. */
+#app .sidebar-panel-tab.active {
+  background: var(--ls-accent) !important;
+  color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
+}
