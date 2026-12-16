@@ -14,6 +14,7 @@ import {
   setVisibleBlockContent,
 } from "../editor/content-editable";
 import { splitBlockProperties } from "../editor/flashcard-markers";
+import { statusIcon } from "../ui/status-icons";
 import { renderMarkdownToHtml, sanitizeHtml } from "../editor/markdown";
 import {
   deleteOrMergeBlock,
@@ -191,7 +192,10 @@ export function renderReferenceBlocks(
     if (node.type === "image") {
       const image = document.createElement("div");
       image.className = "reference-block-image";
-      image.textContent = `🖼 ${node.imageAlt?.trim() || "Imagen"}`;
+      image.replaceChildren(
+        statusIcon("image"),
+        document.createTextNode(` ${node.imageAlt?.trim() || "Imagen"}`)
+      );
       wrapper.appendChild(image);
     } else {
       const content = document.createElement("div");

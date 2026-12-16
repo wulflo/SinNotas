@@ -157,6 +157,7 @@ import {
 } from "./views/query-autocomplete";
 import { PageExportMenu } from "./ui/page-export-menu";
 import { syncNativeScrollbarTheme } from "./ui/native-scrollbar";
+import { statusIcon } from "./ui/status-icons";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
 import {
   deleteFlashcards,
@@ -11451,7 +11452,7 @@ function createKanbanCard(task: KanbanTask): HTMLElement {
   if (task.dueDate) {
     const dueLabel = formatTaskDueDate(task.dueDate);
     const editLabel = translate("Editar fecha de vencimiento");
-    dueButton.innerText = `📅 ${dueLabel}`;
+    dueButton.replaceChildren(statusIcon("calendar"), document.createTextNode(` ${dueLabel}`));
     dueButton.title = `${editLabel}: ${dueLabel}`;
     dueButton.setAttribute("aria-label", `${editLabel}: ${dueLabel}`);
     if (task.status === "done") {
@@ -11468,7 +11469,7 @@ function createKanbanCard(task: KanbanTask): HTMLElement {
   } else {
     const assignLabel = translate("Asignar fecha de vencimiento");
     dueButton.classList.add("is-empty");
-    dueButton.innerText = "📅";
+    dueButton.replaceChildren(statusIcon("calendar"));
     dueButton.title = assignLabel;
     dueButton.setAttribute("aria-label", assignLabel);
   }
@@ -11479,13 +11480,13 @@ function createKanbanCard(task: KanbanTask): HTMLElement {
     const durationText = formatDuration(elapsed);
     const durationBadge = document.createElement("span");
     durationBadge.className = "kanban-duration-badge";
-    durationBadge.innerText = `⏱️ ${durationText}`;
+    durationBadge.replaceChildren(statusIcon("timer"), document.createTextNode(` ${durationText}`));
     footer.appendChild(durationBadge);
   } else if (task.status === "done" && task.doingDurationSeconds) {
     const durationText = formatDuration(task.doingDurationSeconds);
     const durationBadge = document.createElement("span");
     durationBadge.className = "kanban-duration-badge";
-    durationBadge.innerText = `✅ ${durationText}`;
+    durationBadge.replaceChildren(statusIcon("check"), document.createTextNode(` ${durationText}`));
     footer.appendChild(durationBadge);
   }
 
@@ -15121,7 +15122,7 @@ function updateFlashcardUI() {
     scheduleFlashcardDueRecheck();
     renderCardProgress(`0`, flashcardsManager.getUniqueCardCount(), flashcardsManager.getUniqueCardCount());
     cardTypePill.innerText = "FSRS";
-    cardSourceEl.innerText = "🎉 ¡Completado!";
+    cardSourceEl.replaceChildren(statusIcon("celebrate"), document.createTextNode(` ${translate("¡Completado!")}`));
     cardFsrsBadge.innerText = "";
     syncCardParentContext(null);
     cardQuestionEl.innerText = "¡Has completado todas las tarjetas pendientes con FSRS-7!";
@@ -16226,7 +16227,7 @@ function renderVaultManager(): void {
 
     const icon = document.createElement("span");
     icon.className = "vault-manager-icon";
-    icon.textContent = isActive ? "📂" : "📁";
+    icon.replaceChildren(statusIcon("folder"));
 
     const details = document.createElement("span");
     details.className = "vault-manager-details";

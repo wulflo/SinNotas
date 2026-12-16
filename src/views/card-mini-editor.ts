@@ -31,7 +31,7 @@ export function cardMiniEditorRows(
         rows.push({
           id: node.id,
           depth,
-          text: `🖼 ${node.imageAlt?.trim() || "Imagen"}`,
+          text: node.imageAlt?.trim() || "Imagen",
           isImage: true,
         });
       } else {

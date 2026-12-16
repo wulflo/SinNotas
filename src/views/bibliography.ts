@@ -54,11 +54,15 @@ export const BIBLIOGRAPHY_STATUS_LABELS: Record<BibliographyStatus, string> = {
   completed: "Completado",
 };
 
-export const BIBLIOGRAPHY_TYPE_ICONS: Record<BibliographyType, string> = {
-  book: "📖",
-  video: "🎬",
-  article: "📄",
-  webpage: "🌐",
+/** Icono tokenizado de cada tipo de recurso (ver `ui/status-icons`). */
+export const BIBLIOGRAPHY_TYPE_ICON_KINDS: Record<
+  BibliographyType,
+  "book" | "video" | "article" | "globe"
+> = {
+  book: "book",
+  video: "video",
+  article: "article",
+  webpage: "globe",
 };
 
 export interface BibliographyItem {

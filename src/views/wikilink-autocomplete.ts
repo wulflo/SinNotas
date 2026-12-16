@@ -1,3 +1,4 @@
+import { statusIcon } from "../ui/status-icons";
 /**
  * Autocompletado de `[[wikilinks]]` del editor: detecta el token abierto bajo
  * el caret, filtra títulos de la bóveda, pinta el menú y sustituye la
@@ -185,9 +186,14 @@ export function updateWikilinkAutocomplete(editor: HTMLElement, blockId: string)
       option.dataset.index = String(index);
       option.dataset.title = entry.title;
       option.dataset.create = String(entry.create);
-      option.textContent = entry.create
-        ? `＋ ${translate("Crear nota")} "${entry.title}"`
-        : `📄 ${entry.title}`;
+      if (entry.create) {
+        option.append(
+          statusIcon("plus"),
+          document.createTextNode(` ${translate("Crear nota")} "${entry.title}"`)
+        );
+      } else {
+        option.append(statusIcon("file"), document.createTextNode(` ${entry.title}`));
+      }
       option.addEventListener("pointerdown", (event) => event.preventDefault());
       option.addEventListener("click", () => {
         void completeWikilink(entry.title, entry.create);

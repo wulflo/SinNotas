@@ -1,10 +1,11 @@
 import { translate } from "../i18n";
+import { statusIcon } from "../ui/status-icons";
 import type { PageData } from "../types";
 import { migrateSelect, syncCustomSelect } from "./custom-select";
 import {
   BIBLIOGRAPHY_STATUSES,
   BIBLIOGRAPHY_STATUS_LABELS,
-  BIBLIOGRAPHY_TYPE_ICONS,
+  BIBLIOGRAPHY_TYPE_ICON_KINDS,
   BIBLIOGRAPHY_TYPE_LABELS,
   BIBLIOGRAPHY_TYPES,
   bibliographyItemFromPage,
@@ -322,7 +323,7 @@ export class BibliographyView {
     const cover = el("div", "bib-card-cover");
     const typeBadge = el("span", "bib-type-badge");
     typeBadge.append(
-      document.createTextNode(BIBLIOGRAPHY_TYPE_ICONS[item.type]),
+      statusIcon(BIBLIOGRAPHY_TYPE_ICON_KINDS[item.type]),
       document.createTextNode(typeLabel(item.type))
     );
     const statusBadge = el(
@@ -376,7 +377,11 @@ export class BibliographyView {
   private buildCoverPlaceholder(item: BibliographyItem): HTMLElement {
     const placeholder = el("div", "bib-cover-placeholder");
     placeholder.append(
-      el("span", "bib-cover-icon", BIBLIOGRAPHY_TYPE_ICONS[item.type]),
+      (() => {
+        const icon = el("span", "bib-cover-icon");
+        icon.appendChild(statusIcon(BIBLIOGRAPHY_TYPE_ICON_KINDS[item.type]));
+        return icon;
+      })(),
       el("span", "bib-cover-initial", item.page.title.slice(0, 1).toUpperCase())
     );
     return placeholder;

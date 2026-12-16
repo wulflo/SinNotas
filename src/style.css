@@ -16136,3 +16136,20 @@ body .history-modal-footer {
 #shortcuts-modal-overlay kbd {
   color: var(--pnb-text);
 }
+
+/* Iconos de estado: heredan el color del texto (claro/oscuro) y usan el acento
+   cuando son decorativos sin texto propio. */
+.status-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: inherit;
+}
+.status-icon svg {
+  display: block;
+}
+.bib-cover-icon .status-icon,
+.bib-type-badge .status-icon,
+.reference-block-image .status-icon {
+  color: var(--ls-accent);
+}
