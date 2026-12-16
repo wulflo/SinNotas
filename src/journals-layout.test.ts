@@ -13,7 +13,7 @@ describe("lista de diarios", () => {
   });
 
   it("los controles van centrados sin hueco de `space-between`", () => {
-    expect(css).toMatch(/\.journals-list-controls \{[^}]*justify-content:\s*center/m);
+    expect(css).toMatch(/\.journals-list-controls \{[^}]*justify-content:\s*flex-start/m);
     expect(css).not.toMatch(/\.journals-list-controls \{[^}]*justify-content:\s*space-between/m);
   });
 

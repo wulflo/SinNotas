@@ -8829,9 +8829,8 @@ en color accent */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  /* Los dos grupos van juntos y centrados: `space-between` dejaba un hueco
-   * desigual entre el tamaño de página y la paginación. */
-  justify-content: center;
+  /* Alineados con el título y la lista (mismo margen izquierdo). */
+  justify-content: flex-start;
   gap: 24px;
   margin: 12px 0 10px;
   padding: 4px 13px;
@@ -16215,4 +16214,10 @@ body .history-modal-footer {
 #view-graph #btn-toggle-graph-settings svg {
   color: inherit;
   stroke: currentColor;
+}
+
+
+/* El calendario se separa de la sección por superficie teñida, no por borde. */
+#app .journal-calendar {
+  background: color-mix(in srgb, var(--ls-accent) 8%, var(--ls-bg-primary));
 }
