@@ -44,7 +44,7 @@ export function settingsEditorTemplate(): string {
                 </div>
                 <button class="mobile-carousel-arrow" type="button" data-action="theme-next" aria-label="Tema siguiente">${MOBILE_ICONS.arrowRight}</button>
               </div>
-              <p class="mobile-editor-hint mobile-theme-hint">Elige el tema de la app. Se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
+              <p class="mobile-editor-hint mobile-theme-hint">Elige el tema de la app. Se guarda solo en este dispositivo.</p>
             </div>
 
             <div class="mobile-appearance-block">
@@ -61,7 +61,7 @@ export function settingsEditorTemplate(): string {
                 </div>
                 <button class="mobile-carousel-arrow" type="button" data-action="accent-next" aria-label="Color siguiente">${MOBILE_ICONS.arrowRight}</button>
               </div>
-              <p class="mobile-editor-hint">El color se guarda en este dispositivo y se comparte con la versión de escritorio.</p>
+              <p class="mobile-editor-hint">El color se guarda solo en este dispositivo.</p>
             </div>
           </div>
 
