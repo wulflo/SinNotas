@@ -21,7 +21,7 @@ import { renderNotesList as renderNotesListView } from "./notes-list";
 import { createNewPageNote as createNewPageNoteView, renameCurrentPage as renameCurrentPageView } from "./page-actions";
 import { MobileRibbons } from "./ribbons";
 import { SidebarSheets } from "./sidebar-sheets";
-import { FsrsSheet } from "./fsrs-sheet";
+import { FsrsSettingsController } from "./fsrs-sheet";
 import { OcclusionEditorController } from "./occlusion-controller";
 import { applyFlashcardMaintenance as applyFlashcardMaintenanceView } from "./maintenance-recalc";
 import {
@@ -78,11 +78,7 @@ import {
 import { join } from "@tauri-apps/api/path";
 import "katex/dist/katex.min.css";
 import type { FSRSRating } from "../editor/fsrs";
-import {
-  buildFSRSParametersFromForm,
-  loadFSRSParameters,
-  saveFSRSParameters,
-} from "../editor/fsrs-settings";
+import { loadFSRSParameters } from "../editor/fsrs-settings";
 import type { FSRSParameters } from "../editor/fsrs";
 import {
   type FlashcardMaintenanceAction,
@@ -126,11 +122,9 @@ import {
 import { purgeLegacyReviewLogsOnce } from "../store/legacy-review-purge";
 import {
   deckFSRSSettings,
-  deckFSRSSettingsForPage,
   emptyFlashcardDeckFile,
   findFlashcardDeck,
   resolveFlashcardDeckPageTitles,
-  updateFlashcardDeck,
   type FlashcardDeck,
   type FlashcardDeckFile,
 } from "../store/flashcard-decks";
@@ -951,13 +945,13 @@ class MobileReviewApp {
         this.closeSettings();
       } else if (action === "fsrs") {
         this.closeSidebar();
-        this.openFSRSSettings();
+        this.fsrsSettings().open();
       } else if (action === "close-fsrs") {
-        this.closeFSRSSettings();
+        this.fsrsSettings().close();
       } else if (action === "save-fsrs") {
-        this.saveFSRSSettings();
+        void this.fsrsSettings().save();
       } else if (action === "fsrs-defaults") {
-        this.fsrsSheet().restoreDefaults();
+        this.fsrsSettings().restoreDefaults();
       } else if (action === "clear-review-log") {
         void this.clearReviewLog();
       } else if (action === "detect-progress") {
@@ -1068,18 +1062,18 @@ class MobileReviewApp {
       if (event.target === this.refs.notesSheet) this.deckEditor().closeNotes();
     });
     this.refs.fsrsSheet.addEventListener("click", (event) => {
-      if (event.target === this.refs.fsrsSheet) this.closeFSRSSettings();
+      if (event.target === this.refs.fsrsSheet) this.fsrsSettings().close();
     });
     migrateSelect(this.refs.fsrsDeckSelect);
     migrateSelect(this.refs.fsrsRecalcAction);
     migrateSelect(this.refs.fsrsAnchor);
     this.refs.fsrsRecalcAction.addEventListener("change", () => {
-      this.fsrsSheet().updateRecalcControls();
+      this.fsrsSettings().updateRecalcControls();
     });
     this.refs.fsrsDeckSelect.addEventListener("change", () => {
       // No reconstruir el selector aquí: eso lo devolvería al mazo activo y
       // impediría elegir otro. Solo se refrescan los campos del mazo elegido.
-      this.fsrsSheet().refreshFields();
+      this.fsrsSettings().refreshFields();
     });
     this.refs.decksSheet.addEventListener("click", (event) => {
       if (event.target === this.refs.decksSheet) this.closeDecks();
@@ -1127,7 +1121,7 @@ class MobileReviewApp {
       }
       if (event.key === "Escape" && this.root.classList.contains("has-section")) {
         if (this.currentSection === "settings") this.closeSettings();
-        else if (this.currentSection === "retention") this.closeFSRSSettings();
+        else if (this.currentSection === "retention") this.fsrsSettings().close();
         else if (this.currentSection === "decks") this.closeDecks();
         else this.closeSidebarSection();
         return;
@@ -1137,7 +1131,7 @@ class MobileReviewApp {
         return;
       }
       if (!this.refs.fsrsSheet.hidden) {
-        if (event.key === "Escape") this.closeFSRSSettings();
+        if (event.key === "Escape") this.fsrsSettings().close();
         return;
       }
       if (!this.refs.decksSheet.hidden) {
@@ -3154,7 +3148,7 @@ class MobileReviewApp {
     if (name === "retention" || name === "decks" || name === "settings") {
       this.closeSidebarSection();
       this.closeSidebar();
-      if (name === "retention") this.openFSRSSettings();
+      if (name === "retention") this.fsrsSettings().open();
       else if (name === "decks") this.openDecks();
       else this.openSettings();
       return;
@@ -3553,23 +3547,12 @@ class MobileReviewApp {
     this.sidebarSheets().unmount(this.refs.settingsSheet);
   }
 
-  /** Mazo cuyos ajustes se editan en la hoja FSRS. */
-  private selectedFSRSDeck(): FlashcardDeck | null {
-    const id = this.refs.fsrsDeckSelect.value;
-    return id ? findFlashcardDeck(this.deckFile, id) : null;
-  }
+  private fsrsSettingsController: FsrsSettingsController | null = null;
 
-  /** Rellena el selector de mazo de la hoja FSRS con los mazos existentes. */
-
-
-
-  /** El ancla solo se muestra al reprogramar; el resto no la usa. */
-
-  private fsrsSheetInstance: FsrsSheet | null = null;
-
-  private fsrsSheet(): FsrsSheet {
-    return (this.fsrsSheetInstance ??= new FsrsSheet(
-      {
+  private fsrsSettings(): FsrsSettingsController {
+    return (this.fsrsSettingsController ??= new FsrsSettingsController({
+      refs: {
+        sheet: this.refs.fsrsSheet,
         deckSelect: this.refs.fsrsDeckSelect,
         retention: this.refs.fsrsRetention,
         retentionValue: this.refs.fsrsRetentionValue,
@@ -3580,87 +3563,30 @@ class MobileReviewApp {
         status: this.refs.fsrsStatus,
         anchorField: this.refs.fsrsAnchorField,
         recalcAction: this.refs.fsrsRecalcAction,
+        anchor: this.refs.fsrsAnchor,
+        recalcStatus: this.refs.fsrsRecalcStatus,
+        recalcButton: this.refs.fsrsRecalcButton,
       },
-      {
-        getDecks: () => this.deckFile.decks,
-        getActiveDeckId: () => this.activeDeckId,
-        getGlobalSettings: () => this.globalFSRSSettings,
-        getSelectedDeck: () => this.selectedFSRSDeck(),
-        save: (useDefaults) => void this.saveFSRSSettings(useDefaults),
-      }
-    ));
-  }
-
-  private openFSRSSettings(): void {
-    if (this.busy) return;
-    this.refs.fsrsStatus.textContent = "";
-    this.fsrsSheet().render();
-    this.refs.fsrsRecalcStatus.textContent = "";
-    this.fsrsSheet().updateRecalcControls();
-    this.sidebarSheets().mount(this.refs.fsrsSheet, translate("Retención"), "retention");
-    window.setTimeout(() => this.refs.fsrsRetention.focus(), 30);
-  }
-
-  private closeFSRSSettings(): void {
-    this.sidebarSheets().unmount(this.refs.fsrsSheet);
-  }
-
-  private async saveFSRSSettings(useDefaults = false): Promise<void> {
-    const selectedDeck = this.selectedFSRSDeck();
-    const current = selectedDeck
-      ? deckFSRSSettings(selectedDeck)
-      : this.globalFSRSSettings;
-    const parameters = buildFSRSParametersFromForm(current, {
-      retention: this.refs.fsrsRetention.valueAsNumber,
-      maximumInterval: this.refs.fsrsMaximumInterval.value,
-      learningSteps: this.refs.fsrsLearningSteps.value,
-      relearningSteps: this.refs.fsrsRelearningSteps.value,
-      weights: this.refs.fsrsWeights.value,
-      useDefaults,
-    });
-    if (!parameters) {
-      this.refs.fsrsStatus.textContent = translate(
-        "Revisa los pasos y los 34 parámetros numéricos de FSRS."
-      );
-      return;
-    }
-
-    try {
-      if (selectedDeck) {
-        // Los ajustes de recálculo son propios de cada mazo.
-        this.deckFile = updateFlashcardDeck(this.deckFile, selectedDeck.id, {
-          fsrs: parameters,
-        });
-        this.deckFile = await this.deckRepository.save(
-          this.vault.getActiveRootPath(),
-          this.deckFile
-        );
-        if (selectedDeck.id === this.activeDeckId) {
-          this.manager.setFSRSParameters(parameters);
-          const savedDeck = this.activeDeck();
-          if (savedDeck) this.manager.setDailyLimits(deckDailyLimits(savedDeck));
-        }
-      } else {
-        // Sin mazo activo: se repasan todas las notas con los ajustes globales,
-        // persistidos para que sobrevivan al reinicio de la app.
+      vault: this.vault,
+      deckRepository: this.deckRepository,
+      manager: this.manager,
+      getDeckFile: () => this.deckFile,
+      setDeckFile: (file) => {
+        this.deckFile = file;
+      },
+      getActiveDeckId: () => this.activeDeckId,
+      getActiveDeck: () => this.activeDeck(),
+      getGlobalSettings: () => this.globalFSRSSettings,
+      setGlobalSettings: (parameters) => {
         this.globalFSRSSettings = parameters;
-        saveFSRSParameters(localStorage, parameters);
-        this.manager.setFSRSParameters(parameters);
-      }
-      this.fsrsSheet().render();
-      this.refs.fsrsStatus.textContent = translate("Configuración FSRS guardada.");
-      this.render();
-    } catch (error) {
-      console.error("No se pudo guardar la configuración FSRS:", error);
-      this.refs.fsrsStatus.textContent = translate(
-        "No se pudo guardar la configuración FSRS."
-      );
-    }
-  }
-
-  /** Ajustes FSRS de la nota: los del mazo que la contiene (si existe). */
-  private pageDeckFSRSSettings(page: PageData): FSRSParameters | undefined {
-    return deckFSRSSettingsForPage(this.deckFile.decks, page.title);
+      },
+      isBusy: () => this.busy,
+      translate: (text) => translate(text),
+      toast: (message) => this.showToast(message),
+      mountSheet: (sheet, label, name) => this.sidebarSheets().mount(sheet, label, name),
+      unmountSheet: (sheet) => this.sidebarSheets().unmount(sheet),
+      render: () => this.render(),
+    }));
   }
 
   /**
@@ -3685,7 +3611,7 @@ class MobileReviewApp {
       },
       getPages: () => this.pages,
       getManager: () => this.manager,
-      resolveDeckParameters: (page) => this.pageDeckFSRSSettings(page),
+      resolveDeckParameters: (page) => this.fsrsSettings().pageDeckSettings(page),
       savePage: (page) => this.vault.savePage(page, true),
       purgeCards: async (ids) => {
         await this.reviewProgress.purgeCards(ids);
