@@ -16269,3 +16269,12 @@ body .history-modal-footer {
   text-transform: none;
   letter-spacing: normal;
 }
+
+/* Más aire entre el título, la barra de acciones y la tabla. */
+#app #view-all-pages .table-view-header {
+  margin-bottom: 18px;
+}
+#app #view-all-pages .all-pages-toolbar {
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
