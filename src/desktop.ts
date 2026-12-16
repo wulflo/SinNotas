@@ -22,16 +22,10 @@ import { hideAppSplash } from "./splash";
 import {
   insertBlockAfter,
   insertBlocksAfter,
-  enterAtEnd,
   generateId,
-  splitBlock,
-  indentBlock,
-  outdentBlock,
-  deleteOrMergeBlock,
   removeBlock,
   insertImageBlockAfter,
   toggleTaskStatus,
-  getFlatVisibleBlocks,
   findNodeLocation,
   getAllBlocksFlat,
   getHighestSelectedRoot,
@@ -66,7 +60,6 @@ import {
 import { connectedPageTitles } from "./views/graph-neighborhood";
 import {
   configureBacklinksPanel,
-  scheduleRenderBacklinks,
 } from "./views/backlinks-panel";
 import {
   countFlashcardFilterLeaves,
@@ -89,14 +82,12 @@ import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
 import {
   configureWikilinkAutocomplete,
-  handleWikilinkAutocompleteKeyDown,
   handleWikilinkAutocompleteOutsidePointerDown,
   hideWikilinkAutocomplete,
   isWikilinkAutocompleteOpen,
 } from "./views/wikilink-autocomplete";
 import {
   configureQueryAutocomplete,
-  handleQueryAutocompleteKeyDown,
   handleQueryAutocompleteOutsidePointerDown,
 } from "./views/query-autocomplete";
 import { PageExportMenu } from "./ui/page-export-menu";
@@ -141,6 +132,11 @@ import { configureRatingKeysPanel, getRatingKeys, initRatingKeys } from "./setti
 import { configurePomodoroPanel } from "./settings/pomodoro-panel";
 import { configureBlockRender, renderBlockNode, renderMarkdownText } from "./views/block-render";
 import {
+  configureEditorShortcuts,
+  handleEditorKeyDown,
+  renderEditor,
+} from "./views/editor-shortcuts";
+import {
   clearBulletSelection,
   configureBulletSelection,
   copySelectedBullets,
@@ -160,7 +156,6 @@ import {
 import {
   configureSlashMenu,
   getSlashMenuState,
-  handleSlashMenuKeyDown,
   hideSlashMenu,
   isSlashMenuOpen,
 } from "./views/slash-menu";
@@ -259,14 +254,7 @@ import {
   renderAllPagesView,
   resetAllPagesPage,
 } from "./views/all-pages-view";
-import { editableAllPagesYaml, normalizeAllPagesYaml, pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
-import {
-  checkboxValue,
-  isCheckboxChecked,
-  mergePropertyRowsIntoYaml,
-  propertyRowsFromYaml,
-  type PropertyRow,
-} from "./views/property-rows";
+import { pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
 import {
   configureGraphSettingsUi,
   syncGraphSettingsUi,
@@ -4187,6 +4175,42 @@ function syncBlockTableAlignment(editor: HTMLElement, row: HTMLElement): void {
   );
 }
 
+configureEditorShortcuts({
+  getCurrentPage: () => currentPage,
+  setCurrentPage: (page) => {
+    currentPage = page;
+  },
+  ensurePageLoaded: (page) => vault.ensurePageLoaded(page),
+  renderEditor: () => renderEditor(),
+  getCursorState: () => cursorState,
+  setCursorState: (state) => {
+    cursorState = state;
+  },
+  getBlocksContainer: () => blocksContainer,
+  getDocumentHistory: () => documentHistory,
+  getEnterOutdentedBlockId: () => enterOutdentedBlockId,
+  setEnterOutdentedBlockId: (id) => {
+    enterOutdentedBlockId = id;
+  },
+  getLastValidPageTitle: () => lastValidPageTitle,
+  setLastValidPageTitle: (title) => {
+    lastValidPageTitle = title;
+  },
+  getNoteFind: () => noteFind,
+  getNoteScrollNav: () => noteScrollNav,
+  getPagePropertiesContainer: () => pagePropertiesContainer,
+  getPageTitleHeading: () => pageTitleHeading,
+  getReferencePaneController: () => referencePaneController,
+  propertyValueSuggestions: (key, query, limit) => propertyValueSuggestions(key, query, limit),
+  createBasicCardFromSelection: (page) => createBasicCardFromSelection(page),
+  deleteFlashcardsInSelection: (page) => deleteFlashcardsInSelection(page),
+  renderBlocks: () => renderBlocksTree(),
+  setHeadbarTitle: (title) => setHeadbarTitle(title),
+  savePage: (page, propagateError) => vault.savePage(page, propagateError),
+  getPages: () => vault.getPages(),
+  getPageByTitle: (title) => vault.getPageByTitle(title),
+});
+
 configureBlockRender({
   getCurrentPage: () => currentPage,
   setCurrentPage: (page) => {
@@ -5161,569 +5185,6 @@ async function executeSlashCommand(commandId: string): Promise<void> {
   renderBlocksTree();
 }
 
-
-function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData = currentPage, editorElement?: HTMLElement) {
-  const root = editorElement?.closest<HTMLElement>(".blocks-tree") ?? blocksContainer;
-  const editor = editorElement ?? root.querySelector<HTMLElement>(
-    `.block-editor[data-id="${blockId}"]`
-  );
-  if (!editor) return;
-
-  if (e.key !== "Enter" || e.shiftKey) enterOutdentedBlockId = null;
-
-  if (handleSlashMenuKeyDown(e)) return;
-
-  if (handleQueryAutocompleteKeyDown(e, editor)) return;
-
-  if (handleWikilinkAutocompleteKeyDown(e, editor)) return;
-
-  const offset = getCaretOffset(editor);
-  const textLen = serializeEditorContent(editor).length;
-  const hasTextSelection = Boolean(window.getSelection() && !window.getSelection()?.isCollapsed);
-  const hasBulletSelection = getBulletSelection().length > 0;
-
-  // Selección múltiple de bullets: las operaciones de grupo (indentar,
-  // desindentar, borrar) tienen prioridad sobre las de un solo bloque y
-  // funcionan aunque haya una selección de texto nativa residual (creada,
-  // p. ej., por un arrastre real de ratón sobre los bullets).
-  if (getBulletSelection().length > 1) {
-    if (matchesShortcut(e, "indent")) {
-      e.preventDefault();
-      indentSelectedBullets(page);
-      return;
-    }
-    if (matchesShortcut(e, "outdent")) {
-      e.preventDefault();
-      outdentSelectedBullets(page);
-      return;
-    }
-    if (e.key === "ArrowRight" && e.altKey) {
-      e.preventDefault();
-      indentSelectedBullets(page);
-      return;
-    }
-    if (e.key === "ArrowLeft" && e.altKey) {
-      e.preventDefault();
-      outdentSelectedBullets(page);
-      return;
-    }
-    if (matchesShortcut(e, "deleteBullets") || e.key === "Backspace") {
-      e.preventDefault();
-      void deleteSelectedBullets(page);
-      return;
-    }
-  }
-
-  if (hasBulletSelection && !hasTextSelection && matchesShortcut(e, "copyBullets")) {
-    e.preventDefault();
-    void copySelectedBullets(page);
-    return;
-  }
-
-  if (hasBulletSelection && !hasTextSelection && matchesShortcut(e, "cutBullets")) {
-    e.preventDefault();
-    void cutSelectedBullets(page);
-    return;
-  }
-
-  if (hasBulletSelection && !hasTextSelection && (matchesShortcut(e, "deleteBullets") || e.key === "Backspace")) {
-    e.preventDefault();
-    void deleteSelectedBullets(page);
-    return;
-  }
-
-  // Atajos de selección masiva y tarjetas.
-  // Ctrl/Cmd+Shift+A selecciona todos los bullets de la página; Ctrl/Cmd+A
-  // amplía la selección actual a toda la página.
-  if (
-    matchesShortcut(e, "selectAll") ||
-    (!e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "a" && getBulletSelection().length > 0)
-  ) {
-    e.preventDefault();
-    selectAllBullets(page);
-    return;
-  }
-
-  // Crear tarjeta básica desde la selección (o el bullet actual).
-  if (matchesShortcut(e, "createCard")) {
-    e.preventDefault();
-    createBasicCardFromSelection(page);
-    return;
-  }
-
-  // Quitar los marcadores de flashcard de la selección.
-  if (matchesShortcut(e, "removeCards")) {
-    e.preventDefault();
-    deleteFlashcardsInSelection(page);
-    return;
-  }
-
-  const selectUp = matchesShortcut(e, "selectAdjacentUp");
-  const selectDown = matchesShortcut(e, "selectAdjacentDown");
-  if (
-    (selectUp && offset === 0) ||
-    (selectDown && offset >= textLen)
-  ) {
-    const visible = getFlatVisibleBlocks(page.blocks);
-    const currentIndex = visible.findIndex((block) => block.id === blockId);
-    const nextIndex = currentIndex + (selectUp ? -1 : 1);
-    const target = visible[nextIndex];
-    if (target) {
-      e.preventDefault();
-      selectBulletRange(getBulletSelectionAnchorId() || blockId, target.id, false, page);
-      const targetEditor = root.querySelector<HTMLElement>(
-        `.block-editor[data-id="${target.id}"]`
-      );
-      if (targetEditor) {
-        targetEditor.focus();
-        setCaretOffset(
-          targetEditor,
-          selectUp ? serializeEditorContent(targetEditor).length : 0
-        );
-      }
-    }
-    return;
-  }
-
-  if (matchesShortcut(e, "newBullet")) {
-    e.preventDefault();
-    if (offset >= textLen) {
-      // Enter en un bullet vacío: primero lo desindenta un nivel y, en el
-      // Enter siguiente, crea un hermano en ese nivel. Así se puede salir de
-      // una jerarquía sin usar Shift+Tab, como en outliners.
-      const res = enterAtEnd(
-        page.blocks,
-        blockId,
-        enterOutdentedBlockId === blockId
-      );
-      if (res) {
-        page.blocks = res.newTree;
-        enterOutdentedBlockId = res.outdented ? blockId : null;
-        cursorState = res.newBlockId
-          ? { blockId: res.newBlockId, offset: 0 }
-          : { blockId, offset: 0 };
-        vault.savePage(page);
-        renderBlocksTree();
-      }
-    } else {
-      enterOutdentedBlockId = null;
-      const res = splitBlock(page.blocks, blockId, offset);
-      if (res) {
-        page.blocks = res.newTree;
-        cursorState = { blockId: res.newBlockId, offset: 0 };
-        vault.savePage(page);
-        renderBlocksTree();
-      }
-    }
-    return;
-  }
-
-  // 1. Mover a la derecha con Alt + Flecha Derecha
-  if (e.key === "ArrowRight" && e.altKey) {
-    e.preventDefault();
-    const newTree = indentBlock(page.blocks, blockId);
-    if (newTree) {
-      page.blocks = newTree;
-      cursorState = { blockId, offset };
-      vault.savePage(page);
-      renderBlocksTree();
-    }
-    return;
-  }
-
- // 1b. Mover a la izquierda con Alt + Flecha Izquierda (simétrico de Alt+→).
- if (e.key === "ArrowLeft" && e.altKey) {
-   e.preventDefault();
-   const newTree = outdentBlock(page.blocks, blockId);
-   if (newTree) {
-     page.blocks = newTree;
-     cursorState = { blockId, offset };
-     vault.savePage(page);
-     renderBlocksTree();
-   }
-   return;
- }
-
- // 2. Mover a la derecha con TAB simple (evalúa key o code)
-if (matchesShortcut(e, "indent")) {
-  e.preventDefault();
-  const newTree = indentBlock(page.blocks, blockId);
-  if (newTree) {
-    page.blocks = newTree;
-    cursorState = { blockId, offset };
-    vault.savePage(page);
-    renderBlocksTree();
-  }
-  return;
-}
-
-// 3. Mover a la izquierda con Shift + TAB (evalúa key o code)
-if (matchesShortcut(e, "outdent")) {
-  e.preventDefault();
-  const newTree = outdentBlock(page.blocks, blockId);
-  if (newTree) {
-    page.blocks = newTree;
-    cursorState = { blockId, offset };
-    vault.savePage(page);
-    renderBlocksTree();
-  }
-  return;
-}
-
-  if (matchesShortcut(e, "mergePrevious") && offset === 0) {
-    const res = deleteOrMergeBlock(page.blocks, blockId);
-    if (res) {
-      e.preventDefault();
-      page.blocks = res.newTree;
-      cursorState = res.targetFocusId
-        ? { blockId: res.targetFocusId, offset: res.cursorOffset }
-        : null;
-      vault.savePage(page);
-      renderBlocksTree();
-    }
-    return;
-  }
-
-  if (e.key === "ArrowUp" && offset === 0) {
-    const flat = getFlatVisibleBlocks(page.blocks);
-    const idx = flat.findIndex((b) => b.id === blockId);
-    if (idx > 0) {
-      e.preventDefault();
-      const prev = flat[idx - 1];
-      const prevEl = root.querySelector<HTMLElement>(
-        `.block-editor[data-id="${prev.id}"]`
-      );
-      if (prevEl) {
-        prevEl.focus();
-        setCaretOffset(prevEl, serializeEditorContent(prevEl).length);
-      }
-    }
-  } else if (e.key === "ArrowDown" && offset >= textLen) {
-    const flat = getFlatVisibleBlocks(page.blocks);
-    const idx = flat.findIndex((b) => b.id === blockId);
-    if (idx >= 0 && idx < flat.length - 1) {
-      e.preventDefault();
-      const next = flat[idx + 1];
-      const nextEl = root.querySelector<HTMLElement>(
-        `.block-editor[data-id="${next.id}"]`
-      );
-      if (nextEl) {
-        nextEl.focus();
-        setCaretOffset(nextEl, 0);
-      }
-    }
-  }
-}
-
-const pendingEditorHydrations = new Set<string>();
-
-/**
- * FASE 4: el arranque de metadatos y el historial de navegación pueden dejar
- * `currentPage` con `blocksLoaded === false`. `renderEditor` es sincrónico, así
- * que la nota se vería vacía hasta que otra acción forzara un repintado.
- * Rehidratamos en segundo plano y volvemos a pintar cuando llegan los bloques.
- */
-function hydrateEditorPageIfNeeded(): void {
-  if (!isTauri() || currentPage.blocksLoaded !== false) return;
-  const page = currentPage;
-  if (pendingEditorHydrations.has(page.id)) return;
-  pendingEditorHydrations.add(page.id);
-  void vault
-    .ensurePageLoaded(page)
-    .then((loaded) => {
-      // Solo repintar si el usuario sigue en la misma nota y la lectura trajo
-      // los bloques; si falló, no reintentamos en bucle.
-      if (currentPage.id === page.id && loaded.blocksLoaded !== false) {
-        if (currentPage !== loaded) currentPage = loaded;
-        renderEditor();
-      }
-    })
-    .catch((error: unknown) => {
-      console.error("No se pudo rehidratar la nota abierta:", error);
-    })
-    .finally(() => {
-      pendingEditorHydrations.delete(page.id);
-    });
-}
-
-function renderEditor() {
-  hydrateEditorPageIfNeeded();
-  // Establecer la línea base del historial de deshacer para esta nota.
-  documentHistory.seed(currentPage.id, currentPage.blocks, currentPage.title);
-  // No pisar la edición del título que el usuario pueda tener en curso.
-  if (document.activeElement !== pageTitleHeading) {
-    pageTitleHeading.innerText = currentPage.title;
-    lastValidPageTitle = currentPage.title;
-  }
-  setHeadbarTitle(currentPage.title);
-  pagePropertiesContainer.replaceChildren();
-  const frontmatter = currentPage.frontmatter || [];
-  {
-    // El panel está siempre presente: con la nota vacía muestra el editor
-    // listo para añadir la primera propiedad.
-    const properties = document.createElement("details");
-    properties.className = "page-properties";
-    const summary = document.createElement("summary");
-    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    icon.classList.add("page-properties-icon");
-    icon.setAttribute("viewBox", "0 0 24 24");
-    icon.setAttribute("fill", "none");
-    icon.setAttribute("stroke", "currentColor");
-    icon.setAttribute("stroke-width", "1.8");
-    icon.setAttribute("stroke-linecap", "round");
-    icon.setAttribute("aria-hidden", "true");
-    const iconPaths = ["M4 6h5m4 0h7", "M4 12h9m4 0h3", "M4 18h2m4 0h10"];
-    for (const pathData of iconPaths) {
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", pathData);
-      icon.appendChild(path);
-    }
-    for (const [cx, cy] of [[11, 6], [15, 12], [8, 18]] as const) {
-      const knob = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      knob.setAttribute("cx", String(cx));
-      knob.setAttribute("cy", String(cy));
-      knob.setAttribute("r", "1.6");
-      icon.appendChild(knob);
-    }
-    const label = document.createElement("span");
-    label.className = "page-properties-label";
-    label.textContent = translate("Propiedades");
-    summary.append(icon, label);
-    const status = document.createElement("p");
-    status.className = "page-properties-status";
-    status.setAttribute("role", "status");
-    status.setAttribute("aria-live", "polite");
-    status.textContent = translate("Se guarda al salir del campo");
-
-    const rowsContainer = document.createElement("div");
-    rowsContainer.className = "page-properties-rows";
-    let rows: PropertyRow[] = propertyRowsFromYaml(editableAllPagesYaml(frontmatter).split("\n"));
-    let dirty = false;
-
-    const renderRows = (): void => {
-      rowsContainer.replaceChildren();
-      rows.forEach((row, index) => {
-        const rowEl = document.createElement("div");
-        rowEl.className = "property-row";
-        rowEl.dataset.index = String(index);
-
-        const keyInput = document.createElement("input");
-        keyInput.type = "text";
-        keyInput.className = "property-row-key";
-        keyInput.value = row.key;
-        keyInput.placeholder = translate("Propiedad");
-        keyInput.setAttribute("aria-label", translate("Propiedad"));
-        keyInput.addEventListener("input", () => {
-          row.key = keyInput.value;
-          dirty = true;
-        });
-
-        const valueControl = document.createElement("input");
-        const valueSlot = document.createElement("div");
-        valueSlot.className = "property-row-value-wrap";
-        valueSlot.appendChild(valueControl);
-        if (row.type === "checkbox") {
-          valueControl.type = "checkbox";
-          valueControl.className = "property-row-checkbox";
-          valueControl.checked = isCheckboxChecked(row.value);
-          valueControl.setAttribute("aria-label", `${row.key}: ${row.value || "no"}`);
-          valueControl.addEventListener("change", () => {
-            row.value = checkboxValue(valueControl.checked);
-            dirty = true;
-          });
-        } else {
-          valueControl.type = "text";
-          valueControl.className = "property-row-value";
-          valueControl.value = row.value;
-          valueControl.placeholder = translate("Valor");
-          valueControl.setAttribute("aria-label", translate("Valor"));
-          valueControl.setAttribute("role", "combobox");
-          valueControl.setAttribute("aria-autocomplete", "list");
-          valueControl.setAttribute("aria-expanded", "false");
-
-          // Sugerencias de valor: valores ya usados para esa propiedad en la
-          // bóveda, acotadas a 8 y con prefijo primero (búsqueda incremental).
-          const suggestions = document.createElement("div");
-          suggestions.className = "property-row-suggestions";
-          suggestions.setAttribute("role", "listbox");
-          suggestions.hidden = true;
-          valueSlot.appendChild(suggestions);
-          let activeSuggestion = -1;
-          const closeSuggestions = (): void => {
-            suggestions.hidden = true;
-            activeSuggestion = -1;
-            valueControl.setAttribute("aria-expanded", "false");
-          };
-          const renderSuggestions = (): void => {
-            const matches = propertyValueSuggestions(row.key, valueControl.value);
-            suggestions.replaceChildren();
-            activeSuggestion = -1;
-            if (matches.length === 0) {
-              closeSuggestions();
-              return;
-            }
-            matches.forEach((candidate) => {
-              const option = document.createElement("button");
-              option.type = "button";
-              option.className = "property-row-suggestion";
-              option.textContent = candidate;
-              option.setAttribute("role", "option");
-              option.addEventListener("pointerdown", (event) => event.preventDefault());
-              option.addEventListener("click", () => {
-                valueControl.value = candidate;
-                row.value = candidate;
-                dirty = true;
-                closeSuggestions();
-                valueControl.focus();
-              });
-              suggestions.appendChild(option);
-            });
-            suggestions.hidden = false;
-            valueControl.setAttribute("aria-expanded", "true");
-          };
-          valueControl.addEventListener("input", () => {
-            row.value = valueControl.value;
-            dirty = true;
-            renderSuggestions();
-          });
-          valueControl.addEventListener("focus", renderSuggestions);
-          valueControl.addEventListener("blur", () => {
-            // Cierre inmediato: las opciones usan pointerdown+preventDefault,
-            // así que hacer clic en una sugerencia no dispara este blur.
-            closeSuggestions();
-          });
-          valueControl.addEventListener("keydown", (event) => {
-            const options = [
-              ...suggestions.querySelectorAll<HTMLButtonElement>(".property-row-suggestion"),
-            ];
-            if (suggestions.hidden || options.length === 0) {
-              if (event.key === "Escape") closeSuggestions();
-              return;
-            }
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              event.preventDefault();
-              const delta = event.key === "ArrowDown" ? 1 : -1;
-              activeSuggestion = (activeSuggestion + delta + options.length) % options.length;
-              options.forEach((option, index) =>
-                option.classList.toggle("is-active", index === activeSuggestion)
-              );
-              options[activeSuggestion].scrollIntoView({ block: "nearest" });
-            } else if (event.key === "Enter" || event.key === "Tab") {
-              if (activeSuggestion < 0) return;
-              event.preventDefault();
-              options[activeSuggestion].click();
-            } else if (event.key === "Escape") {
-              closeSuggestions();
-            }
-          });
-        }
-
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "property-row-remove";
-        remove.textContent = "×";
-        remove.title = translate("Quitar propiedad");
-        remove.setAttribute("aria-label", `${translate("Quitar propiedad")}: ${row.key || index + 1}`);
-        remove.addEventListener("click", () => {
-          rows.splice(index, 1);
-          dirty = true;
-          renderRows();
-        });
-
-        rowEl.append(keyInput, valueSlot, remove);
-        rowsContainer.appendChild(rowEl);
-      });
-
-      const add = document.createElement("button");
-      add.type = "button";
-      add.className = "property-row-add";
-      add.textContent = `+ ${translate("Añadir propiedad")}`;
-      add.addEventListener("click", () => {
-        rows.push({ key: "", value: "", type: "text" });
-        renderRows();
-        const keys = rowsContainer.querySelectorAll<HTMLInputElement>(".property-row-key");
-        keys[keys.length - 1]?.focus();
-      });
-      rowsContainer.appendChild(add);
-    };
-
-    const saveRows = async (): Promise<void> => {
-      if (!dirty) return;
-      const currentRows = rows.filter((row) => row.key.trim() !== "");
-      let lines: string[];
-      try {
-        lines = normalizeAllPagesYaml(
-          mergePropertyRowsIntoYaml(
-            editableAllPagesYaml(currentPage.frontmatter).split("\n"),
-            currentRows
-          ).join("\n")
-        );
-      } catch (error) {
-        status.classList.add("is-error");
-        status.textContent = `${translate("El YAML no es válido.")} ${
-          error instanceof Error ? error.message : ""
-        }`.trim();
-        return;
-      }
-      dirty = false;
-      status.classList.remove("is-error");
-      status.textContent = translate("Guardando...");
-      const previous = currentPage.frontmatter;
-      currentPage.frontmatter = writePinnedToFrontmatter(
-        lines,
-        currentPage.pinned,
-        currentPage.pinnedAt
-      );
-      try {
-        await vault.savePage(currentPage, true);
-        status.textContent = translate("Propiedades guardadas.");
-      } catch (error) {
-        currentPage.frontmatter = previous;
-        dirty = true;
-        console.error("No se pudieron guardar las propiedades:", error);
-        status.classList.add("is-error");
-        status.textContent = translate("No se pudieron guardar las propiedades YAML.");
-      }
-    };
-
-    rowsContainer.addEventListener("focusout", (event) => {
-      if (event.relatedTarget instanceof Node && rowsContainer.contains(event.relatedTarget)) {
-        return;
-      }
-      void saveRows();
-    });
-    rowsContainer.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        void saveRows();
-      } else if (event.key === "Escape") {
-        rows = propertyRowsFromYaml(editableAllPagesYaml(currentPage.frontmatter).split("\n"));
-        dirty = false;
-        renderRows();
-      }
-    });
-    properties.addEventListener("toggle", () => {
-      // Al abrir con la nota vacía se inserta la primera fila y se enfoca:
-      // el usuario no tiene que buscar ningún botón extra.
-      if (properties.open && rows.length === 0) {
-        rows.push({ key: "", value: "", type: "text" });
-        renderRows();
-        rowsContainer.querySelector<HTMLInputElement>(".property-row-key")?.focus();
-      }
-    });
-
-    renderRows();
-    properties.append(summary, rowsContainer, status);
-    pagePropertiesContainer.appendChild(properties);
-  }
-  renderBlocksTree();
-  scheduleRenderBacklinks();
-  referencePaneController.refreshGraphForCurrentPage();
-  noteScrollNav?.refresh();
-  // Si la barra de búsqueda interna está abierta, sus coincidencias dependen
-  // del contenido de la nota: recalcularlas al abrir otra página (T20).
-  noteFind.refresh();
-}
 
 async function loadPage(title: string): Promise<void> {
   let target = vault.getPageByTitle(title);
