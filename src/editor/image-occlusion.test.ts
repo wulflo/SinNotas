@@ -94,6 +94,15 @@ describe("appendOcclusionMasks", () => {
 
     expect(layer.querySelector("svg")!.getAttribute("viewBox")).toBe("0 0 640 480");
   });
+
+  it("dibuja el contorno de la máscara con un tono del color de la región", () => {
+    const layer = document.createElement("div");
+    appendOcclusionMasks(layer, [{ ...first, color: "#2563eb" }]);
+    const mask = layer.querySelector(".image-occlusion-mask") as SVGElement;
+    expect(mask.style.fill).toBe("#2563eb");
+    expect(mask.style.stroke).toBe("#184099");
+    expect(mask.style.stroke).not.toContain("255");
+  });
 });
 
 describe("updateImageOcclusionInContent", () => {

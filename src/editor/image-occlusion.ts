@@ -304,6 +304,20 @@ export function occlusionRegionsMatch(
  * crece por zoom o por un ajuste de ventana, la capa se estira a la vez y las
  * máscaras —definidas como fracciones— siguen tapando exactamente su zona.
  */
+/**
+ * Oscurece un color hex mezclándolo con negro: el contorno de una máscara
+ * necesita contrastar con su propio relleno.
+ */
+function darkenHexColor(hex: string, amount = 0.35): string | null {
+  if (!/^#[\da-f]{6}$/i.test(hex)) return null;
+  const value = hex.slice(1);
+  const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16));
+  const darkened = channels.map((channel) =>
+    Math.round(channel * (1 - amount)).toString(16).padStart(2, "0")
+  );
+  return `#${darkened.join("")}`;
+}
+
 export function appendOcclusionMasks(
   layer: HTMLElement,
   regions: ImageOcclusionRegion[],
@@ -375,7 +389,11 @@ export function appendOcclusionMasks(
     const centerY = (region.y + region.height / 2) * viewHeight;
     mask.setAttribute("transform", `rotate(${region.rotation || 0} ${centerX} ${centerY})`);
     mask.setAttribute("fill", color);
-    mask.setAttribute("style", `fill:${color}`);
+    // El contorno de la máscara usa el color de la región (un tono más oscuro
+    // para leerse sobre el relleno) en lugar del blanco fijo del CSS. La
+    // máscara de pregunta conserva su estilo y resplandor propios.
+    const stroke = isQuestionTarget ? null : darkenHexColor(color);
+    mask.setAttribute("style", stroke ? `fill:${color};stroke:${stroke}` : `fill:${color}`);
     mask.setAttribute("data-region", JSON.stringify(region));
     svg.appendChild(mask);
 
