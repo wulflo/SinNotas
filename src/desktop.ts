@@ -203,6 +203,7 @@ import {
   switchFocusSettingsSection,
   type FocusSettingsSection,
 } from "./settings/focus-panel";
+import { configureUpdatesPanel, initUpdateSettings } from "./settings/updates-panel";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
   filterPagesForReview,
@@ -462,9 +463,7 @@ import {
   getUpdatePlatform,
   installAvailableUpdate,
   subscribeUpdateState,
-  type UpdateState,
 } from "./services/updater";
-import { formatBytes } from "./services/update-utils";
 import {
   DEFAULT_FONT_SIZES,
   FONT_SIZE_DEFINITIONS,
@@ -1122,19 +1121,6 @@ const btnDetectProgressCorruption = document.getElementById("btn-detect-progress
 const btnRepairProgressCorruption = document.getElementById("btn-repair-progress-corruption") as HTMLButtonElement;
 const progressMaintenanceStatus = document.getElementById("progress-maintenance-status") as HTMLParagraphElement;
 const btnReloadApp = document.getElementById("btn-reload-app") as HTMLButtonElement;
-const updateSettingsSection = document.getElementById("update-settings-section") as HTMLElement | null;
-const updateSettingsHelp = document.getElementById("update-settings-help") as HTMLElement | null;
-const updateCurrentVersion = document.getElementById("update-current-version") as HTMLElement | null;
-const updateAvailableRow = document.getElementById("update-available-row") as HTMLElement | null;
-const updateNewVersion = document.getElementById("update-new-version") as HTMLElement | null;
-const btnCheckUpdates = document.getElementById("btn-check-updates") as HTMLButtonElement | null;
-const btnInstallUpdate = document.getElementById("btn-install-update") as HTMLButtonElement | null;
-const updateProgressWrap = document.getElementById("update-progress-wrap") as HTMLElement | null;
-const updateProgress = document.getElementById("update-progress") as HTMLProgressElement | null;
-const updateProgressLabel = document.getElementById("update-progress-label") as HTMLElement | null;
-const updateStatus = document.getElementById("update-status") as HTMLElement | null;
-const updateNotesWrap = document.getElementById("update-notes-wrap") as HTMLDetailsElement | null;
-const updateNotes = document.getElementById("update-notes") as HTMLElement | null;
 const languageSelect = document.getElementById("interface-language") as HTMLSelectElement;
 const flashcardReviewOrderSelect = document.getElementById("flashcard-review-order") as HTMLSelectElement;
 const flashcardFSRSRetention = document.getElementById("flashcard-fsrs-retention") as HTMLInputElement;
@@ -4909,91 +4895,17 @@ btnReloadApp.addEventListener("click", async () => {
   window.location.reload();
 });
 
-/* ==================== ACTUALIZACIONES ==================== */
-let updateSettingsReady = false;
-
-function renderUpdateState(state: UpdateState): void {
-  if (!updateCurrentVersion || !updateAvailableRow || !updateNewVersion || !btnCheckUpdates ||
-      !btnInstallUpdate || !updateProgressWrap || !updateProgress || !updateProgressLabel ||
-      !updateStatus || !updateNotesWrap || !updateNotes) {
-    return;
-  }
-
-  updateCurrentVersion.textContent = state.currentVersion || "—";
-  updateAvailableRow.hidden = !state.newVersion;
-  updateNewVersion.textContent = state.newVersion ?? "—";
-
-  const busy = state.status === "checking" || state.status === "downloading";
-  btnCheckUpdates.disabled = busy;
-  btnCheckUpdates.textContent = state.status === "checking" ? "Buscando…" : "Buscar actualizaciones";
-  btnInstallUpdate.hidden = state.status !== "available";
-  btnInstallUpdate.disabled = busy;
-  btnInstallUpdate.textContent =
-    getUpdatePlatform() === "android" ? "Descargar APK" : "Descargar e instalar";
-
-  updateStatus.textContent = state.message ?? "";
-  updateStatus.dataset.status = state.status;
-
-  const showProgress =
-    state.status === "downloading" || (state.status === "ready" && state.progress !== null);
-  updateProgressWrap.hidden = !showProgress;
-  if (showProgress) {
-    if (state.progress === null) updateProgress.removeAttribute("value");
-    else updateProgress.value = state.progress;
-    const percent = state.progress === null ? "" : ` · ${Math.round(state.progress * 100)} %`;
-    updateProgressLabel.textContent =
-      state.totalBytes > 0
-        ? `${formatBytes(state.receivedBytes)} / ${formatBytes(state.totalBytes)}${percent}`
-        : `${formatBytes(state.receivedBytes)}${percent}`;
-  }
-
-  updateNotesWrap.hidden = !state.notes;
-  updateNotes.textContent = state.notes;
-}
-
-async function initUpdateSettings(): Promise<void> {
-  if (updateSettingsReady || !updateSettingsSection) return;
-  updateSettingsReady = true;
-
-  void getCurrentVersion().then((version) => {
-    if (updateCurrentVersion && version) updateCurrentVersion.textContent = version;
-  });
-
-  await detectInstallKind();
-
-  // En Android se descarga el APK y el backend lo guarda en
-  // Descargas/SinNotas; la instalación es manual. Esto también cubre el
-  // editor completo abierto desde la APK.
-
-  // Snap, Flatpak y MSIX se actualizan desde la tienda. El actualizador de
-  // Tauri no puede reemplazar esos paquetes (son de solo lectura y no usa la
-  // tienda), así que se ocultan los botones en vez de ofrecer una acción que
-  // fallaría.
-  if (getUpdatePlatform() === "store") {
-    if (updateAvailableRow) updateAvailableRow.hidden = true;
-    if (updateProgressWrap) updateProgressWrap.hidden = true;
-    if (updateNotesWrap) updateNotesWrap.hidden = true;
-    if (btnCheckUpdates) btnCheckUpdates.hidden = true;
-    if (btnInstallUpdate) btnInstallUpdate.hidden = true;
-    const message = getStoreUpdateMessage();
-    if (updateSettingsHelp) updateSettingsHelp.textContent = message;
-    if (updateStatus) updateStatus.textContent = message;
-    return;
-  }
-
-  if (getUpdatePlatform() === "unsupported") {
-    updateSettingsSection.hidden = true;
-    return;
-  }
-
-  subscribeUpdateState(renderUpdateState);
-  btnCheckUpdates?.addEventListener("click", () => {
-    void checkForUpdates();
-  });
-  btnInstallUpdate?.addEventListener("click", () => {
-    void installAvailableUpdate();
-  });
-}
+configureUpdatesPanel({
+  updater: {
+    checkForUpdates,
+    detectInstallKind,
+    getCurrentVersion,
+    getStoreUpdateMessage,
+    getUpdatePlatform,
+    installAvailableUpdate,
+    subscribeUpdateState,
+  },
+});
 
 btnThemeSwitch.addEventListener("click", () => {
   const isLight = document.documentElement.getAttribute("data-theme") === "light";
