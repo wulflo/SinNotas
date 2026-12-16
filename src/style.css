@@ -16258,3 +16258,14 @@ body .history-modal-footer {
 #app :is(#view-all-pages, #view-kanban) input[type="checkbox"]::after {
   content: none;
 }
+
+/* Todas las páginas: todo el texto al tamaño de las celdas salvo el título
+   de la sección; las propiedades dejan de ir en mayúsculas. */
+#app #view-all-pages .all-pages-toolbar,
+#app #view-all-pages .all-pages-toolbar * {
+  font-size: 0.85rem;
+}
+#app .all-pages-table thead th {
+  text-transform: none;
+  letter-spacing: normal;
+}
