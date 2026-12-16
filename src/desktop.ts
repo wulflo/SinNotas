@@ -375,11 +375,14 @@ import {
   type NoteScrollNavController,
 } from "./editor/note-scroll-nav";
 import {
+  formatTableCellValue,
+  type TableFormatAction,
   editMarkdownTableCell,
   editMarkdownTable,
   findMarkdownTableRanges,
   type MarkdownTableModel,
   type TableEditAction,
+
 } from "./editor/markdown-table";
 import {
   appendOcclusionMasks,
@@ -6365,7 +6368,6 @@ function updateSelectedTableCell(blockId: string, edit: (value: string) => strin
   return true;
 }
 
-type TableFormatAction = "bold" | "italic" | "underline" | "strike" | "code" | "clear" | "cloze";
 
 function formatSelectedTableCell(
   blockId: string,
@@ -6373,19 +6375,9 @@ function formatSelectedTableCell(
   start: number,
   end: number
 ): boolean {
-  return updateSelectedTableCell(blockId, (value) => {
-    const from = Math.max(0, Math.min(start, value.length));
-    const to = Math.max(from, Math.min(end, value.length));
-    if (format === "clear") return clearFormatting(value, from, to);
-    if (format === "cloze") {
-      const selectedText = to > from ? value.slice(from, to) : value;
-      const wrapped = to > from
-        ? `${value.slice(0, from)}==${selectedText}==${value.slice(to)}`
-        : `==${value}==`;
-      return wrapped.includes("#card") ? wrapped : `${wrapped} #card`;
-    }
-    return applyFormatting(value, format, from, to);
-  });
+  return updateSelectedTableCell(blockId, (value) =>
+    formatTableCellValue(value, format, start, end)
+  );
 }
 
 function renderMarkdownText(

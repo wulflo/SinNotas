@@ -1,3 +1,5 @@
+import { applyFormatting, clearFormatting } from "./tree-engine";
+
 /**
  * Utilidades puras para tablas Markdown (GitHub Flavored Markdown).
  *
@@ -356,4 +358,37 @@ export function editMarkdownTableCell(
   }
   const updated = serializeMarkdownTable(model);
   return text.slice(0, range.index) + updated + text.slice(range.index + range.length);
+}
+
+export type TableFormatAction =
+  | "bold"
+  | "italic"
+  | "underline"
+  | "strike"
+  | "code"
+  | "clear"
+  | "cloze";
+
+/**
+ * Aplica formato al texto de una celda sobre el rango indicado (acotado al
+ * contenido). El `cloze` envuelve en `==` y garantiza `#card`.
+ */
+export function formatTableCellValue(
+  value: string,
+  format: TableFormatAction,
+  start: number,
+  end: number
+): string {
+  const from = Math.max(0, Math.min(start, value.length));
+  const to = Math.max(from, Math.min(end, value.length));
+  if (format === "clear") return clearFormatting(value, from, to);
+  if (format === "cloze") {
+    const selectedText = to > from ? value.slice(from, to) : value;
+    const wrapped =
+      to > from
+        ? `${value.slice(0, from)}==${selectedText}==${value.slice(to)}`
+        : `==${value}==`;
+    return wrapped.includes("#card") ? wrapped : `${wrapped} #card`;
+  }
+  return applyFormatting(value, format, from, to);
 }

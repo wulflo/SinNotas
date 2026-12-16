@@ -4,7 +4,11 @@
  */
 import { translate } from "../i18n";
 import { DECK_SEPARATOR } from "../deck-title";
-import type { FlashcardDeck } from "../store/flashcard-decks";
+import {
+  normalizeFlashcardDeckName,
+  validateFlashcardDeckName,
+  type FlashcardDeck,
+} from "../store/flashcard-decks";
 import {
   collectDeckPageTitles,
   getDeckSelectionState,
@@ -261,4 +265,33 @@ export function renderDecksList(options: DecksListOptions): void {
     );
     container.appendChild(empty);
   }
+}
+
+export interface DeckNameInput {
+  value: string;
+  decks: readonly FlashcardDeck[];
+  /** Mazo en edición (undefined al crear). */
+  editingId?: string;
+  isNew: boolean;
+  /** El usuario ya tocó el nombre (no ocultar errores). */
+  touched: boolean;
+}
+
+export interface DeckNameResult {
+  name: string;
+  error: string | null;
+  /** Mostrar el error: no ocultar el aviso en un mazo nuevo aún sin nombre. */
+  showError: boolean;
+}
+
+/** Valida el nombre del mazo en el editor de Mobile. */
+export function validateDeckEditorName(input: DeckNameInput): DeckNameResult {
+  const name = normalizeFlashcardDeckName(input.value);
+  const error = validateFlashcardDeckName(
+    name,
+    input.decks,
+    input.isNew ? undefined : input.editingId ?? undefined
+  );
+  const pristineNewName = input.isNew && !input.touched && !name;
+  return { name, error, showError: Boolean(error) && !pristineNewName };
 }

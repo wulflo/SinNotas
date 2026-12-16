@@ -51,6 +51,7 @@ import {
 } from "./maintenance";
 import {
   allDeckStats,
+  validateDeckEditorName as validateDeckEditorNameView,
   appendDeckRow as appendDeckRowView,
   applyAllNotesSelection,
   applyDeckSelection,
@@ -136,7 +137,6 @@ import {
   normalizeFlashcardDeckName,
   resolveFlashcardDeckPageTitles,
   updateFlashcardDeck,
-  validateFlashcardDeckName,
   type FlashcardDeck,
   type FlashcardDeckFile,
 } from "../store/flashcard-decks";
@@ -1670,18 +1670,17 @@ class MobileReviewApp {
   }
 
   private validateDeckEditorName(): string | null {
-    const name = normalizeFlashcardDeckName(this.refs.deckNameInput.value);
-    const error = validateFlashcardDeckName(
-      name,
-      this.deckFile.decks,
-      this.deckEditorIsNew ? undefined : this.deckEditorId ?? undefined
-    );
-    const pristineNewName =
-      this.deckEditorIsNew && !this.deckNameTouched && !name;
+    const result = validateDeckEditorNameView({
+      value: this.refs.deckNameInput.value,
+      decks: this.deckFile.decks,
+      editingId: this.deckEditorIsNew ? undefined : this.deckEditorId ?? undefined,
+      isNew: this.deckEditorIsNew,
+      touched: this.deckNameTouched,
+    });
     this.refs.deckNameError.textContent =
-      error && !pristineNewName ? translate(error) : "";
-    this.refs.applyNotesButton.disabled = Boolean(error);
-    return error;
+      result.showError && result.error ? translate(result.error) : "";
+    this.refs.applyNotesButton.disabled = Boolean(result.error);
+    return result.error;
   }
 
   private closeNotes(): void {

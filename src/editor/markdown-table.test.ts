@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatTableCellValue,
   applyTableEdit,
   editMarkdownTableCell,
   editMarkdownTable,
@@ -7,6 +8,7 @@ import {
   serializeMarkdownTable,
   splitTableRow,
   type MarkdownTableModel,
+
 } from "./markdown-table";
 
 const TABLE = [
@@ -120,5 +122,23 @@ describe("markdown-table", () => {
     expect(findMarkdownTableRanges(header)[0].model.header).toEqual([
       "*Nombre*", "Edad", "Notas",
     ]);
+  });
+});
+
+describe("formatTableCellValue", () => {
+  it("aplica formato al rango seleccionado", () => {
+    expect(formatTableCellValue("hola mundo", "bold", 0, 4)).toContain("**hola**");
+    expect(formatTableCellValue("hola", "clear", 0, 4)).toBe("hola");
+  });
+
+  it("cloze envuelve y garantiza #card", () => {
+    expect(formatTableCellValue("texto", "cloze", 0, 5)).toBe("==texto== #card");
+    expect(formatTableCellValue("a texto b", "cloze", 2, 7)).toBe("a ==texto== b #card");
+    expect(formatTableCellValue("==texto== #card", "cloze", 0, 9)).toContain("#card");
+    expect(formatTableCellValue("==texto== #card", "cloze", 0, 9).match(/#card/g)).toHaveLength(1);
+  });
+
+  it("acota el rango al contenido", () => {
+    expect(() => formatTableCellValue("abc", "italic", -5, 99)).not.toThrow();
   });
 });

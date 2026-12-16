@@ -9,6 +9,7 @@ import {
   createDeckCard,
   deckStatsLabel,
   renderDecksList,
+  validateDeckEditorName,
   type DeckRowHost,
   updateDeckIndicators,
 } from "./decks-view";
@@ -215,5 +216,28 @@ describe("renderDecksList", () => {
     expect(container.querySelector(".mobile-notes-empty")?.textContent).toContain(
       "Todavía no hay mazos"
     );
+  });
+});
+
+describe("validateDeckEditorName", () => {
+  const decks = [deck({ id: "d1", name: "Vocabulario" })];
+
+  it("oculta el error de un mazo nuevo aún sin nombre", () => {
+    expect(
+      validateDeckEditorName({ value: "", decks, isNew: true, touched: false })
+    ).toMatchObject({ error: expect.any(String), showError: false });
+  });
+
+  it("muestra el error de nombre duplicado", () => {
+    const result = validateDeckEditorName({ value: "vocabulario", decks, isNew: true, touched: true });
+    expect(result.error).toBeTruthy();
+    expect(result.showError).toBe(true);
+  });
+
+  it("no marca duplicado el propio mazo editado", () => {
+    expect(
+      validateDeckEditorName({ value: "Vocabulario", decks, editingId: "d1", isNew: false, touched: true })
+        .error
+    ).toBeNull();
   });
 });
