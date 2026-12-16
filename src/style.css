@@ -16226,6 +16226,15 @@ body .history-modal-footer {
 #app .all-pages-table :is(th, td),
 #app .all-pages-table :is(th, td) :is(span, div, button, a, strong, small, em, b, i) {
   font-family: inherit;
-  font-size: 1rem;
+  /* 15 % menos que el tamaño base del sistema. */
+  font-size: 0.85rem;
   font-style: normal;
+}
+
+
+/* La columna «+» no debe deformar Acciones: ancho fijo. */
+#app .all-pages-table .all-pages-add-column-header {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
 }

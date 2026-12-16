@@ -41,8 +41,8 @@ export interface AllPagesColumnDef {
 export const ALL_PAGES_COLUMNS: readonly AllPagesColumnDef[] = [
   { id: "title", label: "Título de Página", type: "text", sortable: true, defaultWidth: 300, minWidth: 48 },
   { id: "tags", label: "Etiquetas", type: "badge", sortable: false, defaultWidth: 120, minWidth: 48 },
-  { id: "incoming", label: "Enlaces entrantes", type: "badge", sortable: false, defaultWidth: 150, minWidth: 48 },
-  { id: "outgoing", label: "Enlaces salientes", type: "badge", sortable: false, defaultWidth: 150, minWidth: 48 },
+  { id: "incoming", label: "Entrantes", type: "badge", sortable: false, defaultWidth: 150, minWidth: 48 },
+  { id: "outgoing", label: "Salientes", type: "badge", sortable: false, defaultWidth: 150, minWidth: 48 },
   { id: "updated", label: "Última Actualización", type: "date", sortable: true, defaultWidth: 165, minWidth: 56 },
   { id: "actions", label: "Acciones", type: "actions", sortable: false, defaultWidth: 96, minWidth: 40 },
 ];

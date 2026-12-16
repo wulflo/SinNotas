@@ -449,8 +449,8 @@ applyAllPagesColumnLayout();
 
 const ALL_PAGES_TOGGLEABLE_COLUMNS = [
   { id: "tags", label: "Etiquetas" },
-  { id: "incoming", label: "Enlaces entrantes" },
-  { id: "outgoing", label: "Enlaces salientes" },
+  { id: "incoming", label: "Entrantes" },
+  { id: "outgoing", label: "Salientes" },
   { id: "updated", label: "Última Actualización" },
   { id: "actions", label: "Acciones" },
 ] as const;
