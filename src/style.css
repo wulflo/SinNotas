@@ -16463,3 +16463,46 @@ body .history-modal-footer {
   gap: 8px 20px;
   align-items: center;
 }
+
+
+/* Checkbox de gamepad junto a su indicador de estado. */
+.gamepad-enable-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Configuración de gamepad: cada celda con la etiqueta arriba y su control
+   debajo, para que las dos columnas queden alineadas. */
+.sync-box:has(#gamepad-enabled-checkbox) .settings-row {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.sync-box:has(#gamepad-enabled-checkbox) .settings-row > * {
+  max-width: 100%;
+}
+
+/* La configuración del mando mezcla checkbox, selector y botón: en una sola
+   columna cada fila queda alineada. El mapeo homogéneo sigue en 2 columnas. */
+.sync-box:has(#gamepad-enabled-checkbox) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sync-box:has(#gamepad-enabled-checkbox) .settings-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Teclas de repaso: el campo va pegado a su etiqueta, no al borde de la celda. */
+.sync-box:has(#flashcard-key-again) .settings-row {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.sync-box:has(#flashcard-key-again) .settings-row input {
+  width: 64px;
+  flex: 0 0 auto;
+}

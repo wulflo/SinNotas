@@ -654,7 +654,10 @@
                   <div class="sync-box">
                     <div class="settings-row">
                       <label for="gamepad-enabled-checkbox">Activar soporte de gamepad</label>
-                      <input type="checkbox" id="gamepad-enabled-checkbox" />
+                      <span class="gamepad-enable-controls">
+                        <input type="checkbox" id="gamepad-enabled-checkbox" />
+                        <span class="sync-status-badge" id="gamepad-status-indicator">Mando desactivado</span>
+                      </span>
                     </div>
                     <div class="settings-row">
                       <label for="gamepad-controller-type">Tipo de mando</label>
@@ -662,7 +665,6 @@
                     </div>
                     <div class="settings-row">
                       <button type="button" class="font-option-btn" id="btn-gamepad-detect">Detectar mando</button>
-                      <span class="sync-status-badge" id="gamepad-status-indicator">Mando desactivado</span>
                     </div>
                   </div>
 
