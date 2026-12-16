@@ -19,6 +19,10 @@ import { renderNotesList as renderNotesListView } from "./notes-list";
 import { createNewPageNote as createNewPageNoteView, renameCurrentPage as renameCurrentPageView } from "./page-actions";
 import { MobileRibbons } from "./ribbons";
 import { CardImagePreview } from "./card-image-preview";
+import {
+  applyReviewSnapshot as applyReviewSnapshotView,
+  locateReviewBlock as locateReviewBlockView,
+} from "./review-snapshot";
 import { SidebarSheets } from "./sidebar-sheets";
 import { FsrsSettingsController } from "./fsrs-sheet";
 import { OcclusionEditorController } from "./occlusion-controller";
@@ -133,10 +137,13 @@ import {
 } from "../editor/leech";
 import { FlashcardDeckRepository } from "../store/flashcard-deck-storage";
 import type { BlockNode, Flashcard, KanbanStatus, KanbanTask, PageData } from "../types";
-import { FlashcardsManager, type FlashcardPageStats } from "../views/flashcards-manager";
+import {
+  FlashcardsManager,
+  type CardScheduleSnapshot,
+  type FlashcardPageStats,
+} from "../views/flashcards-manager";
 import {
   findReviewCardTarget,
-  locateReviewBlock as locateReviewBlockShared,
   reviewCardIdForBlock,
 } from "../views/review-target";
 import {
@@ -2340,47 +2347,25 @@ class MobileReviewApp {
 
   private locateReviewBlock(
     event: ReviewProgressEvent,
-    expected?: import("../views/flashcards-manager").CardScheduleSnapshot
+    expected?: CardScheduleSnapshot
   ): { page: PageData; block: BlockNode } | null {
-    return locateReviewBlockShared(event, this.pages, {
-      findPageByTitle: (title) => this.pages.find((candidate) => candidate.title === title),
-      expected,
-    });
+    return locateReviewBlockView(event, this.pages, expected);
   }
 
   private async applyReviewSnapshot(
     event: ReviewProgressEvent,
     direction: "undo" | "redo"
   ): Promise<boolean> {
-    const expected = direction === "undo" ? event.after : event.before;
-    const next = direction === "undo" ? event.before : event.after;
-    const target = this.locateReviewBlock(event, expected);
-    if (!target) {
-      this.showToast(translate("No se encontró la tarjeta del último repaso."));
-      return false;
-    }
-    const current = FlashcardsManager.readScheduleSnapshot(target.block.content);
-    if (!FlashcardsManager.scheduleSnapshotsEqual(current, expected)) {
-      this.showToast(
-        "La tarjeta cambió en otro dispositivo o nota; no se puede aplicar ese repaso."
-      );
-      return false;
-    }
-
-    const previousContent = target.block.content;
-    target.block.content = FlashcardsManager.applyScheduleSnapshot(target.block.content, next);
-    try {
-      await this.vault.savePage(target.page, true);
-      this.history.clearPage(target.page.id);
-      this.history.seed(target.page.id, target.page.blocks, target.page.title);
-      this.historySeeded.add(target.page.id);
-      return true;
-    } catch (error) {
-      target.block.content = previousContent;
-      console.error("No se pudo guardar el cambio de repaso:", error);
-      this.showToast(translate("No se pudo guardar el cambio de repaso."));
-      return false;
-    }
+    return applyReviewSnapshotView(event, direction, {
+      getPages: () => this.pages,
+      savePage: (page) => this.vault.savePage(page, true),
+      showToast: (message) => this.showToast(message),
+      resetHistory: (page) => {
+        this.history.clearPage(page.id);
+        this.history.seed(page.id, page.blocks, page.title);
+        this.historySeeded.add(page.id);
+      },
+    });
   }
 
   private async undo(): Promise<void> {
