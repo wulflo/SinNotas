@@ -200,6 +200,7 @@ import {
   pageInGlobalScope,
   renderPageScopeList,
 } from "./settings/page-scope-panel";
+import { configureReviewDataPanel } from "./settings/review-data-panel";
 import {
   configureReviewActivityPanel,
   renderFlashcardHeatmap,
@@ -1037,9 +1038,6 @@ const btnClearBulletProperties = document.getElementById("btn-clear-bullet-prope
 const btnCleanUnusedAttachments = document.getElementById("btn-clean-unused-attachments") as HTMLButtonElement;
 const unusedAttachmentsStatus = document.getElementById("unused-attachments-status") as HTMLParagraphElement;
 const btnClearCache = document.getElementById("btn-clear-cache") as HTMLButtonElement;
-const btnClearFlashcardStats = document.getElementById("btn-clear-flashcard-stats") as HTMLButtonElement;
-const btnClearReviewLog = document.getElementById("btn-clear-review-log") as HTMLButtonElement;
-const btnClearFocusLog = document.getElementById("btn-clear-focus-log") as HTMLButtonElement;
 const flashcardClearTargetSelect = document.getElementById("flashcard-clear-target") as HTMLSelectElement;
 const flashcardClearPickerRow = document.getElementById("flashcard-clear-picker-row") as HTMLElement;
 const fsrsClearTargetSelect = document.getElementById("fsrs-clear-target") as HTMLSelectElement;
@@ -3277,64 +3275,19 @@ btnAddBullet.addEventListener("click", () => {
   }
 });
 
-btnClearFlashcardStats.addEventListener("click", async () => {
-  // F6.3: borra solo estadísticas de repaso; no toca ring, FSRS ni Pomodoro.
-  const confirmed = await confirmAction(
-    translate("Se borrarán las estadísticas de repaso. No se borrará el historial (ring de deshacer/rehacer), no se tocará Pomodoro y la programación FSRS de las tarjetas no se modificará. ¿Continuar?"),
-    translate("Borrar estadísticas")
-  );
-  if (!confirmed) return;
-  try {
-    await reviewProgress.clearStats("all", new Date().getFullYear());
-    renderFocusStatistics();
-    renderFlashcardHeatmap();
-    updateReviewHistoryButtons();
 
-    showToast(translate("Estadísticas de repaso borradas."));
-  } catch (error) {
-    console.error("No se pudieron borrar las estadísticas de repaso:", error);
-    showToast(translate("No se pudieron borrar las estadísticas de repaso."));
-  }
-});
-
-btnClearReviewLog.addEventListener("click", async () => {
-  // F6.1: borra stats + ring por ámbito; sin backup; no toca FSRS ni Pomodoro.
-  const scope = await confirmLogDeletion(
-    translate("Se borrará el historial de repasos (.sinnotas/progress/reviews/YYYY/MM.txt y .sinnotas/progress/review-ring.txt), incluidos los registros de otros dispositivos del ámbito elegido. No se puede deshacer. Las propiedades FSRS de las notas no se modifican. No se toca Pomodoro."),
-    translate("Borrar historial de repasos")
-  );
-  if (!scope) return;
-  try {
-    await executeLogDeletion(scope, new Date().getFullYear());
-    // Refresca panel, heatmap, historial y contadores.
-
-    renderFocusStatistics();
-    updateReviewHistoryButtons();
-    renderFlashcardHeatmap();
-    showToast(translate("Historial de repasos borrado."));
-  } catch (error) {
-    console.error("No se pudo borrar el historial de repasos:", error);
-    showToast(translate("No se pudo borrar el historial de repasos."));
-  }
-});
-
-btnClearFocusLog.addEventListener("click", async () => {
-  const scope = await confirmLogDeletion(
-    translate("Se borrará .sinnotas/progress/focus/YYYY/MM.txt del ámbito elegido. No se puede deshacer. No toca las estadísticas de repaso ni la programación FSRS."),
-    translate("Borrar logs de enfoque")
-  );
-  if (!scope) return;
-  try {
-    await pomodoroStore.clearFocusScope(scope, new Date().getFullYear());
-    setFocusStatsEntries(scope === "all"
-      ? []
-      : pomodoroStore.getStats().days.filter((day) => day.date.startsWith(`${getStatsYear()}-`)));
-    renderFocusStatistics();
-    showToast(translate("Logs de enfoque borrados."));
-  } catch (error) {
-    console.error("No se pudieron borrar los logs de enfoque:", error);
-    showToast(translate("No se pudieron borrar los logs de enfoque."));
-  }
+configureReviewDataPanel({
+  confirmAction,
+  confirmLogDeletion,
+  executeLogDeletion,
+  clearReviewStats: () => reviewProgress.clearStats("all", new Date().getFullYear()),
+  clearFocusScope: (scope) => pomodoroStore.clearFocusScope(scope, new Date().getFullYear()),
+  getFocusStatsDays: () => pomodoroStore.getStats().days,
+  setFocusStatsEntries,
+  getStatsYear,
+  renderFocusStatistics,
+  renderFlashcardHeatmap,
+  updateReviewHistoryButtons,
 });
 
 interface FlashcardScopePickerOptions {
