@@ -217,3 +217,48 @@ export function updateDeckIndicators(
       : "Mazos de repaso. Todas las notas"
   );
 }
+
+export interface DecksListOptions {
+  container: HTMLElement;
+  decks: readonly FlashcardDeck[];
+  activeDeckId: string | null;
+  statsByPage: ReadonlyMap<string, FlashcardPageStats>;
+  availableTitles: readonly string[];
+  createCard(deck: FlashcardDeck | null, stats: FlashcardPageStats, active: boolean): HTMLElement;
+  allStats(statsByPage: ReadonlyMap<string, FlashcardPageStats>): FlashcardPageStats;
+  deckStats(
+    deck: FlashcardDeck,
+    availableTitles: readonly string[],
+    statsByPage: ReadonlyMap<string, FlashcardPageStats>
+  ): FlashcardPageStats;
+  translate(text: string): string;
+}
+
+/** Lista de mazos ordenada por nombre, con «Todos» primero. */
+export function renderDecksList(options: DecksListOptions): void {
+  const { container, decks, activeDeckId, statsByPage, availableTitles } = options;
+  const sorted = [...decks].sort((left, right) =>
+    left.name.localeCompare(right.name, "es", { sensitivity: "base" })
+  );
+  container.replaceChildren();
+  container.appendChild(
+    options.createCard(null, options.allStats(statsByPage), activeDeckId === null)
+  );
+  for (const deck of sorted) {
+    container.appendChild(
+      options.createCard(
+        deck,
+        options.deckStats(deck, availableTitles, statsByPage),
+        activeDeckId === deck.id
+      )
+    );
+  }
+  if (decks.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "mobile-notes-empty";
+    empty.textContent = options.translate(
+      "Todavía no hay mazos personalizados. Crea uno con “+ Nuevo mazo”."
+    );
+    container.appendChild(empty);
+  }
+}

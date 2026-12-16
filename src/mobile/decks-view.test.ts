@@ -8,6 +8,7 @@ import {
   applyDeckSelection,
   createDeckCard,
   deckStatsLabel,
+  renderDecksList,
   type DeckRowHost,
   updateDeckIndicators,
 } from "./decks-view";
@@ -166,5 +167,53 @@ describe("updateDeckIndicators", () => {
     updateDeckIndicators({ name, badge }, null, 0);
     expect(name.textContent).toBe("Todos");
     expect(badge.hidden).toBe(true);
+  });
+});
+
+describe("renderDecksList", () => {
+  const emptyStats = { total: 0, due: 0, new: 0 };
+
+  it("pinta «Todos» y los mazos ordenados por nombre", () => {
+    const container = document.createElement("div");
+    const createCard = vi.fn((target: FlashcardDeck | null, _stats: unknown, active: boolean) => {
+      const element = document.createElement("div");
+      element.textContent = (target?.name ?? "Todos") + (active ? "!" : "");
+      return element;
+    });
+    renderDecksList({
+      container,
+      decks: [deck({ id: "b", name: "B" }), deck({ id: "a", name: "A" })],
+      activeDeckId: "a",
+      statsByPage: new Map(),
+      availableTitles: [],
+      createCard,
+      allStats: () => emptyStats,
+      deckStats: () => emptyStats,
+      translate: (text) => text,
+    });
+    expect([...container.children].map((child) => child.textContent)).toEqual([
+      "Todos",
+      "A!",
+      "B",
+    ]);
+    expect(createCard).toHaveBeenCalledTimes(3);
+  });
+
+  it("avisa cuando no hay mazos personalizados", () => {
+    const container = document.createElement("div");
+    renderDecksList({
+      container,
+      decks: [],
+      activeDeckId: null,
+      statsByPage: new Map(),
+      availableTitles: [],
+      createCard: () => document.createElement("div"),
+      allStats: () => emptyStats,
+      deckStats: () => emptyStats,
+      translate: (text) => text,
+    });
+    expect(container.querySelector(".mobile-notes-empty")?.textContent).toContain(
+      "Todavía no hay mazos"
+    );
   });
 });

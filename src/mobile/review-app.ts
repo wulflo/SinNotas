@@ -16,6 +16,11 @@ import { SidebarSheets } from "./sidebar-sheets";
 import { FsrsSheet } from "./fsrs-sheet";
 import { OcclusionEditorController } from "./occlusion-controller";
 import { applyFlashcardMaintenance as applyFlashcardMaintenanceView } from "./maintenance-recalc";
+import {
+  closePageEditor as closePageEditorView,
+  openPageEditor as openPageEditorView,
+  type PageEditorHost,
+} from "./page-editor-sheet";
 import { UpdateSettingsView } from "./update-settings";
 import { CardEditorSheet } from "./card-editor-sheet";
 import { checkForUpdates, installAvailableUpdate } from "../services/updater";
@@ -42,6 +47,7 @@ import {
   applyAllNotesSelection,
   applyDeckSelection,
   createDeckCard,
+  renderDecksList as renderDecksListView,
   updateDeckIndicators as updateDeckIndicatorsView,
 } from "./decks-view";
 import { renderFocusSection as renderFocusSectionView } from "./focus-section";
@@ -1590,39 +1596,23 @@ class MobileReviewApp {
   }
 
   private renderDecksList(): void {
-    const statsByPage = this.manager.getCardStatsByPage();
-    const available = this.manager.getPagesWithCards();
-    const decks = [...this.deckFile.decks].sort((left, right) =>
-      left.name.localeCompare(right.name, "es", { sensitivity: "base" })
-    );
-
-    this.refs.decksList.replaceChildren();
-    this.refs.decksList.appendChild(
-      this.createDeckCard(null, this.allDeckStats(statsByPage), this.activeDeckId === null)
-    );
-    for (const deck of decks) {
-      this.refs.decksList.appendChild(
-        this.createDeckCard(
-          deck,
-          FlashcardsManager.sumCardStats(
-            available.length > 0
-              ? resolveFlashcardDeckPageTitles(deck, available)
-              : deck.pageTitles,
-            statsByPage
-          ),
-          this.activeDeckId === deck.id
-        )
-      );
-    }
-
-    if (decks.length === 0) {
-      const empty = document.createElement("p");
-      empty.className = "mobile-notes-empty";
-      empty.textContent = translate(
-        "Todavía no hay mazos personalizados. Crea uno con “+ Nuevo mazo”."
-      );
-      this.refs.decksList.appendChild(empty);
-    }
+    renderDecksListView({
+      container: this.refs.decksList,
+      decks: this.deckFile.decks,
+      activeDeckId: this.activeDeckId,
+      statsByPage: this.manager.getCardStatsByPage(),
+      availableTitles: this.manager.getPagesWithCards(),
+      createCard: (deck, stats, active) => this.createDeckCard(deck, stats, active),
+      allStats: (statsByPage) => this.allDeckStats(statsByPage),
+      deckStats: (deck, availableTitles, statsByPage) =>
+        FlashcardsManager.sumCardStats(
+          availableTitles.length > 0
+            ? resolveFlashcardDeckPageTitles(deck, availableTitles)
+            : deck.pageTitles,
+          statsByPage
+        ),
+      translate,
+    });
   }
 
   /* ==================== MAZOS: EDITOR DE NOTAS ==================== */
@@ -2499,35 +2489,40 @@ class MobileReviewApp {
 
   private openPageEditor(page: PageData): void {
     if (this.pageEditingId !== page.id) this.pageImageSizes.clear();
-    this.pageEditingId = page.id;
-    // Renombrar nota (título = nombre de archivo; `vault.renamePage` valida).
-    this.refs.pageTitle.value = page.title;
-    this.refs.pageTitle.onblur = () => { void this.renameCurrentPage(); };
-    this.refs.pageTitle.onkeydown = (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        this.refs.pageTitle.blur();
-      }
-    };
-    this.refs.pageBlocks.replaceChildren();
-    // OUTLINER en bullets con indentación: renderizar árbol ANIDADO `<ul>` +
-    // `.block-row` + `.block-bullet`, no bloques planos. Cada bullet conserva
-    // rendered→raw + live-preview.
-    this.renderNoteBlockTree(this.refs.pageBlocks, page.blocks, page, 0);
-    this.refs.pageSheet.hidden = false;
-    this.syncOverlayState();
+    openPageEditorView(
+      page,
+      {
+        pageSheet: this.refs.pageSheet,
+        pageTitle: this.refs.pageTitle,
+        pageBlocks: this.refs.pageBlocks,
+      },
+      this.pageEditorHost()
+    );
   }
 
   private closePageEditor(): void {
-    this.refs.pageTitle.blur();
-    // La edición vive en un guardado diferido: vaciarlo al cerrar evita que un
-    // cambio de app inmediato recargue desde disco antes de que se escriba.
-    void this.vault.flushPendingFileOperations();
-    this.refs.pageSheet.hidden = true;
-    this.pageEditingId = null;
-    this.pageImageSizes.clear();
-    this.refreshCurrentSection();
-    this.syncOverlayState();
+    closePageEditorView(
+      {
+        pageSheet: this.refs.pageSheet,
+        pageTitle: this.refs.pageTitle,
+        pageBlocks: this.refs.pageBlocks,
+      },
+      this.pageEditorHost()
+    );
+  }
+
+  private pageEditorHost(): PageEditorHost {
+    return {
+      setEditingId: (id) => {
+        this.pageEditingId = id;
+      },
+      clearImageSizes: () => this.pageImageSizes.clear(),
+      renderBlocks: (container, page) => this.renderNoteBlockTree(container, page.blocks, page, 0),
+      rename: () => this.renameCurrentPage(),
+      flush: () => this.vault.flushPendingFileOperations(),
+      refreshSection: () => this.refreshCurrentSection(),
+      syncOverlayState: () => this.syncOverlayState(),
+    };
   }
 
   private syncOverlayState(): void {
