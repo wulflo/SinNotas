@@ -1,5 +1,5 @@
 import { MOBILE_ICONS } from "./mobile-icons";
-import { settingsEditorTemplate } from "./settings-editor";
+import { SettingsEditorController, settingsEditorTemplate } from "./settings-editor";
 import { MobileAppearance, drawerTone, systemTheme, type MobileTheme } from "./appearance";
 import { renderAboutSection } from "./settings-about";
 import {
@@ -12,8 +12,6 @@ import {
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
 import { readFlashcardPageFilter, writeFlashcardPageFilter } from "../store/flashcard-page-filter";
 import {
-  ACCENT_COLORS,
-  isAccentColor,
   readThemePreference,
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
@@ -162,7 +160,6 @@ import {
   initializeLocalization,
   setLanguagePreference,
   translate,
-  type LanguagePreference,
 } from "../i18n";
 import {
   writeFontSize,
@@ -905,6 +902,7 @@ class MobileReviewApp {
       // Navegación y «Mostrar respuesta» siguen respondiendo durante la
       // persistencia (revelar no hace I/O ni cambia el estado del repaso).
       if (isReviewActionBlockedByBusy(action, this.busy)) return;
+      if (this.settingsEditor().handleSettingsAction(action, target)) return;
       if (action === "reveal") this.reveal();
       else if (action === "edit") this.openEditor();
       else if (action === "undo") {
@@ -918,12 +916,6 @@ class MobileReviewApp {
         this.appearance().nudgeCardTextSize(-0.1);
       } else if (action === "card-font-increase") {
         this.appearance().nudgeCardTextSize(0.1);
-      } else if (action === "refresh") {
-        this.closeSettings();
-        void this.loadAndApply(this.vault.getActiveRootPath(), "Tarjetas actualizadas");
-      } else if (action === "vault") {
-        this.closeSettings();
-        void this.pickVault();
       } else if (action === "choose-vault") {
         void this.pickVault();
       } else if (action === "menu") {
@@ -934,15 +926,6 @@ class MobileReviewApp {
         this.closeSidebar();
       } else if (action === "toggle-learning") {
         this.setLearningMode(!this.learningMode);
-      } else if (action === "settings") {
-        // Alterna: si la hoja ya está montada como sección, la cierra.
-        if (this.root.querySelector("[data-section-view-body] .mobile-settings-editor")) {
-          this.closeSettings();
-        } else {
-          this.openSettings();
-        }
-      } else if (action === "close-settings") {
-        this.closeSettings();
       } else if (action === "fsrs") {
         this.closeSidebar();
         this.fsrsSettings().open();
@@ -952,12 +935,6 @@ class MobileReviewApp {
         void this.fsrsSettings().save();
       } else if (action === "fsrs-defaults") {
         this.fsrsSettings().restoreDefaults();
-      } else if (action === "clear-review-log") {
-        void this.clearReviewLog();
-      } else if (action === "detect-progress") {
-        void this.detectProgressCorruption();
-      } else if (action === "repair-progress") {
-        void this.repairProgressCorruption();
       } else if (action === "apply-recalc") {
         void this.applyFlashcardMaintenance();
       } else if (action === "decks") {
@@ -983,44 +960,12 @@ class MobileReviewApp {
         }
       } else if (action === "apply-notes") {
         void this.deckEditor().saveDeckFromEditor();
-      } else if (action === "set-theme") {
-        const option = target.dataset.themeOption;
-        if (option === "light" || option === "dark") {
-          this.appearance().applyTheme(option);
-          this.showToast(option === "light" ? "Tema claro activado" : "Tema oscuro activado");
-        }
-      } else if (action === "theme-prev" || action === "theme-next") {
-        this.appearance().cycleOption("[data-theme-option]", action === "theme-next" ? 1 : -1);
       } else if (action === "close-editor") {
         this.closeEditor();
       } else if (action === "save-editor") {
         void this.saveEditor();
       } else if (action === "close-page") {
         this.closePageEditor();
-      } else if (action === "reload-app") {
-        this.closeSettings();
-        this.closeSidebar();
-        window.location.reload();
-        return;
-      } else if (action === "check-updates") {
-        void checkForUpdates();
-      } else if (action === "install-update") {
-        void installAvailableUpdate();
-      } else if (action === "set-lang") {
-        const lang = target.dataset.lang;
-        if (lang === "auto" || lang === "es" || lang === "en" || lang === "zh" || lang === "ko" || lang === "hi") {
-          setLanguagePreference(lang as LanguagePreference);
-          this.updateLanguageButtons();
-        }
-      } else if (action === "accent-prev" || action === "accent-next") {
-        this.appearance().cycleOption("[data-accent-option]", action === "accent-next" ? 1 : -1);
-      } else if (action === "set-accent") {
-        const accent = target.dataset.accentOption;
-        if (isAccentColor(accent)) {
-          this.appearance().applyAccent(accent);
-          const label = ACCENT_COLORS.find((option) => option.id === accent)?.label || accent;
-          this.showToast(`Color de acento: ${label}`);
-        }
       } else if (action === "close-occlusion") {
         this.closeOcclusionEditor();
       } else if (action === "save-occlusion") {
@@ -3545,6 +3490,55 @@ class MobileReviewApp {
 
   private closeSettings(): void {
     this.sidebarSheets().unmount(this.refs.settingsSheet);
+  }
+
+  private settingsEditorController: SettingsEditorController | null = null;
+
+  private settingsEditor(): SettingsEditorController {
+    return (this.settingsEditorController ??= new SettingsEditorController({
+      root: this.root,
+      appearance: {
+        applyTheme: (theme) => this.appearance().applyTheme(theme),
+        cycleOption: (selector, delta) => this.appearance().cycleOption(selector, delta),
+        applyAccent: (accent) => this.appearance().applyAccent(accent),
+      },
+      language: {
+        setPreference: (language) => setLanguagePreference(language),
+        updateButtons: () => this.updateLanguageButtons(),
+      },
+      vault: {
+        refreshCards: () => {
+          void this.loadAndApply(this.vault.getActiveRootPath(), "Tarjetas actualizadas");
+        },
+        pickVault: () => {
+          void this.pickVault();
+        },
+      },
+      maintenance: {
+        clearReviewLog: () => {
+          void this.clearReviewLog();
+        },
+        detectProgressCorruption: () => {
+          void this.detectProgressCorruption();
+        },
+        repairProgressCorruption: () => {
+          void this.repairProgressCorruption();
+        },
+      },
+      updater: {
+        checkForUpdates: () => {
+          void checkForUpdates();
+        },
+        installAvailableUpdate: () => {
+          void installAvailableUpdate();
+        },
+      },
+      openSettings: () => this.openSettings(),
+      closeSettings: () => this.closeSettings(),
+      closeSidebar: () => this.closeSidebar(),
+      reloadApp: () => window.location.reload(),
+      showToast: (message) => this.showToast(message),
+    }));
   }
 
   private fsrsSettingsController: FsrsSettingsController | null = null;
