@@ -270,3 +270,13 @@ Consolidado de los cambios posteriores al primer mapa.
 
 ### Calificaciones de repaso
 - Mapeo semántico fijo: **Otra vez** rojo, **Difícil** ámbar, **Bien** verde y **Fácil** azul. Desktop oscuro: `#e06c75`, `#e5c07b`, `#98c379`, `#61afef`; claro: `#b42318`, `#8a5a00`, `#166534`, `#1d4ed8`. Mobile conserva el mismo mapeo con `--mobile-success` para Bien y `--mobile-info` para Fácil.
+
+## Ajustes 2026-12-16
+
+- **Todas las páginas**: los controles de la barra se alinean a la izquierda (con el título y la lista), el buscador y el selector «Vista» comparten relleno de acento, y los tres botones de acción (+ / columnas / filtro) van **sin fondo** en reposo (solo acento), con relleno al pasar el cursor.
+- **Tipografía de la tabla**: todas las celdas y su contenido usan la misma familia, `font-style: normal` y el tamaño de celda (`calc(0.85rem * 1.05)`); el título de la sección conserva su tamaño. Los encabezados de propiedad van **sin mayúsculas**.
+- **Acciones y «+»** quedan fijas a la derecha (`position: sticky`) cuando la tabla desborda, para que añadir columnas no las deforme.
+- **Casillas**: una sola marca (se suprime el `::after` global en el Listado), centrada en su caja.
+- **Sidebar izquierda**: ancho ajustable de **240 a 640 px**.
+- **Botón «Ajustes» del grafo**: fondo de acento sólido con texto `--md-on-primary` en ambos temas.
+- **Diarios**: controles alineados a la izquierda y calendario con superficie teñida de acento (sin borde) para separarse de la sección.
