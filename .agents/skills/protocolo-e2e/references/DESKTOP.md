@@ -101,6 +101,15 @@ tienen id se describen por su flujo.
 - [ ] Propiedades YAML: botón Propiedades, añadir/editar/quitar filas, tipos
   texto/casilla, sugerencias de valor, guardado al salir del campo.
 
+### Editor de ecuaciones
+
+- [ ] El menú de texto del bloque abre el editor de ecuaciones.
+- [ ] Insertar una fracción deja **2 huecos** vacíos (no una fracción con casillas de más).
+- [ ] Pulsar el hueco del denominador lo selecciona (no salta a la raíz).
+- [ ] Partir el numerador en otra estructura da 2 huecos dentro + 1 fuera = 3, y así con cada anidamiento.
+- [ ] Combinar fracción + raíz + superíndice y comprobar que el LaTeX final anida bien (`rac{rac{\square}{\square}}{\sqrt{\square}}`).
+- [ ] Insertar la ecuación en la nota y reabrirla para editarla.
+
 ### Buscar y reemplazar
 - [ ] `note-find-input`: 0/0 sin texto, contador y salto a la coincidencia.
 - [ ] `btn-note-find-prev` / `btn-note-find-next` recorren en ambos sentidos.
