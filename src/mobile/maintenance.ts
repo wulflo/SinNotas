@@ -33,12 +33,18 @@ export async function clearReviewLog(host: MobileMaintenanceHost): Promise<void>
   try {
     // Mismo `clearScope` que Desktop; ámbito `all`, sin backup.
     await host.clearReviewHistory();
-    await host.refreshFocusSection();
-    host.showToast(translate("Historial de repasos borrado."));
   } catch (error) {
     console.error("No se pudo borrar el historial de repasos:", error);
     host.showToast(translate("No se pudo borrar el historial de repasos."));
+    return;
   }
+  // El borrado ya se hizo: un fallo al refrescar la vista no lo invalida.
+  try {
+    await host.refreshFocusSection();
+  } catch (error) {
+    console.error("No se pudo refrescar Enfoque tras borrar el historial:", error);
+  }
+  host.showToast(translate("Historial de repasos borrado."));
 }
 
 /** Mantenimiento: solo detecta sintaxis rota en stats mensuales y ring. */
@@ -73,7 +79,12 @@ export async function repairProgressCorruption(host: MobileMaintenanceHost): Pro
       progressMaintenanceBackend(host.getActiveRootPath())
     );
     if (report.errors.length > 0) console.error("Errores al regenerar progreso:", report.errors);
-    await host.reloadProgress();
+    // La regeneración ya terminó; si falla la recarga, se informa aparte.
+    try {
+      await host.reloadProgress();
+    } catch (error) {
+      console.error("No se pudo recargar el progreso tras regenerarlo:", error);
+    }
     const message =
       report.repaired.length === 0
         ? translate("Sin archivos corruptos.")

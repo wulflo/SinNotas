@@ -146,6 +146,8 @@ export class ReferencePaneController {
   showGraph(): void {
     const { graphSection, host } = this.options;
     if (!host.splitViewEnabled()) return;
+    // Mismo guard que `open()`: el PDF lateral ya ocupa el costado.
+    if (document.body.classList.contains("pdf-editor-split-active")) return;
     this.open();
     graphSection.hidden = false;
     void this.renderGraph();
