@@ -16424,3 +16424,10 @@ body .history-modal-footer {
 .accent-selector .accent-option.active::after {
   box-shadow: none;
 }
+
+
+/* Apariencia: controles centrados en su columna (sin etiquetas redundantes). */
+.appearance-block .settings-row,
+.appearance-block .settings-language-control {
+  justify-content: center;
+}
