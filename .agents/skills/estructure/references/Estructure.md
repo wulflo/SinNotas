@@ -1007,6 +1007,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/settings/focus-panel.ts` | `FOCUS_SETTINGS_SECTION_KEY`, `FocusPanelHost`, `FocusSettingsSection`, `configureFocusPanel`, `getStatsYear`, `loadStatsYear`, `readFocusSettingsSection`, `renderFocusStatistics`, `setFocusStatsEntries`, `setFocusTotalMinutes`, `switchFocusSettingsSection` |
 | `src/settings/gamepad-panel.ts` | `GamepadPanelHost`, `configureGamepadPanel` |
 | `src/settings/maintenance-panel.ts` | `MaintenancePanelHost`, `configureMaintenancePanel` |
+| `src/settings/review-activity-panel.ts` | `ReviewActivityPanelHost`, `configureReviewActivityPanel`, `renderFlashcardHeatmap` |
 | `src/settings/saved-panel.ts` | `SavedPanelHost`, `configureSavedPanel`, `refreshSavedPanel` |
 | `src/settings/updates-panel.ts` | `UpdatesPanelHost`, `UpdatesService`, `configureUpdatesPanel`, `initUpdateSettings` |
 | `src/store/appearance-preference.ts` | `ACCENT_STORAGE_KEY`, `DEFAULT_ACCENT`, `PreferenceStorage`, `THEME_STORAGE_KEY`, `ThemePreference`, `readAccentPreference`, `readThemePreference`, `writeAccentPreference`, `writeThemePreference` |

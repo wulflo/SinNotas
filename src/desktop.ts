@@ -205,6 +205,10 @@ import { configureUpdatesPanel, initUpdateSettings } from "./settings/updates-pa
 import { configureMaintenancePanel } from "./settings/maintenance-panel";
 import { configureGamepadPanel } from "./settings/gamepad-panel";
 import {
+  configureReviewActivityPanel,
+  renderFlashcardHeatmap,
+} from "./settings/review-activity-panel";
+import {
   configureAppearancePanel,
   ensureSystemFontsLoaded,
   getFontSize,
@@ -329,11 +333,6 @@ import "./bibliography.css";
 import { VirtualList } from "./views/virtual-list";
 import { ConceptMapView } from "./views/concept-map-view";
 import { migrateSelect, syncCustomSelect } from "./views/custom-select";
-import {
-  buildReviewHeatmapQuipuFromMonths,
-  buildReviewHeatmapYearFromStats,
-  defaultHeatmapStart,
-} from "./views/review-heatmap";
 import { describeQuery, getVisibleBlockContent, runQuery, splitTaskPrefix, type QueryResult } from "./views/query-results";
 import { fetchRemoteImageCmd, findBacklinksPageCmd } from "./tauri/commands";
 import {
@@ -857,26 +856,9 @@ let pomodoroGlowEnabled = true;
 let pomodoroCountUp = false;
 let pomodoroAudioContextRef: AudioContext | null = null;
 const flashcardProgressStorageKey = "sinnotas-flashcard-progress";
-const flashcardHeatmapSettingsKey = "sinnotas-flashcard-heatmap-settings";
-/** Año completo que muestra el quipu (de enero a diciembre). */
-let flashcardHeatmapYear = Number(localDateKey().slice(0, 4));
-try {
-  const savedHeatmapSettings = JSON.parse(localStorage.getItem(flashcardHeatmapSettingsKey) || "null") as {
-    year?: unknown;
-    startDate?: unknown;
-  } | null;
-  if (savedHeatmapSettings && Number.isInteger(savedHeatmapSettings.year)) {
-    flashcardHeatmapYear = savedHeatmapSettings.year as number;
-  } else if (
-    typeof savedHeatmapSettings?.startDate === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(savedHeatmapSettings.startDate)
-  ) {
-    // Migración: la versión anterior guardaba una fecha de inicio.
-    flashcardHeatmapYear = Number(savedHeatmapSettings.startDate.slice(0, 4));
-  }
-} catch {
-  localStorage.removeItem(flashcardHeatmapSettingsKey);
-}
+configureReviewActivityPanel({
+  getReviewCounters: () => reviewProgress.getStatsCounters(),
+});
 let flashcardProgressStats: FlashcardProgressStats = defaultFlashcardProgressStats();
 let imageOcclusionPointerAction: {
   pointerId: number;
@@ -1038,9 +1020,6 @@ const flashcardKeyAgain = document.getElementById("flashcard-key-again") as HTML
 const flashcardKeyHard = document.getElementById("flashcard-key-hard") as HTMLSelectElement;
 const flashcardKeyGood = document.getElementById("flashcard-key-good") as HTMLSelectElement;
 const flashcardKeyEasy = document.getElementById("flashcard-key-easy") as HTMLSelectElement;
-const flashcardHeatmapYearSelect = document.getElementById("flashcard-heatmap-year-setting") as HTMLSelectElement;
-const flashcardHeatmapGrid = document.getElementById("flashcard-heatmap-grid") as HTMLDivElement;
-const flashcardHeatmapTotal = document.getElementById("flashcard-heatmap-total") as HTMLElement;
 const pageExportToggle = document.getElementById("btn-open-page-export") as HTMLButtonElement;
 const pageExportDropdown = document.getElementById("page-export-dropdown") as HTMLDivElement;
 const btnOpenCurrentWithApp = document.getElementById("btn-open-current-with-app") as HTMLButtonElement | null;
@@ -11833,135 +11812,6 @@ function loadFlashcardProgressStats(): void {
 
 }
 
-function saveFlashcardHeatmapSettings(): void {
-  localStorage.setItem(flashcardHeatmapSettingsKey, JSON.stringify({
-    year: flashcardHeatmapYear,
-  }));
-}
-
-function renderFlashcardHeatmap(): void {
-  const today = localDateKey();
-  const currentYear = Number(today.slice(0, 4));
-  const earliestYear = Number(defaultHeatmapStart(today, 365).slice(0, 4));
-  if (
-    !Number.isInteger(flashcardHeatmapYear) ||
-    flashcardHeatmapYear < earliestYear ||
-    flashcardHeatmapYear > currentYear
-  ) {
-    flashcardHeatmapYear = currentYear;
-  }
-  // El historial conserva hasta un año: se ofrecen esos años, del más reciente
-  // al más antiguo. Cada opción es el año completo (enero–diciembre).
-  const years = Array.from(
-    { length: currentYear - earliestYear + 1 },
-    (_value, index) => currentYear - index
-  );
-  const yearsKey = years.join(",");
-  if (flashcardHeatmapYearSelect.dataset.years !== yearsKey) {
-    flashcardHeatmapYearSelect.dataset.years = yearsKey;
-    flashcardHeatmapYearSelect.replaceChildren(
-      ...years.map((year) => new Option(String(year), String(year)))
-    );
-  }
-  flashcardHeatmapYearSelect.value = String(flashcardHeatmapYear);
-  syncCustomSelect(flashcardHeatmapYearSelect);
-
-  // Quipu colgante: cordel horizontal arriba y doce hilos verticales con un
-  // nudo por semana, teñido con el acento según los días estudiados.
-  const startDate = `${flashcardHeatmapYear}-01-01`;
-  const endDate = `${flashcardHeatmapYear}-12-31`;
-  const months = buildReviewHeatmapYearFromStats(
-    reviewProgress.getStatsCounters(),
-    startDate,
-    endDate
-  );
-  const quipu = buildReviewHeatmapQuipuFromMonths(months);
-  const svgNS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 260 180");
-  svg.classList.add("heatmap-quipu");
-
-  flashcardHeatmapGrid.replaceChildren();
-
-  const spine = document.createElementNS(svgNS, "path");
-  spine.setAttribute("d", "M 12 20 L 248 20");
-  spine.classList.add("heatmap-quipu-spine");
-  svg.appendChild(spine);
-
-  let daysStudied = 0;
-  quipu.threads.forEach((thread) => {
-    // El hilo se dibuja solo entre nudos: así no se ve atravesando su interior.
-    const halfHeight = quipu.knotSize.height / 2;
-    const gaps: Array<[number, number]> = [];
-    if (thread.knots.length > 0) {
-      gaps.push([20, thread.knots[0].y - halfHeight]);
-      for (let i = 1; i < thread.knots.length; i += 1) {
-        gaps.push([thread.knots[i - 1].y + halfHeight, thread.knots[i].y - halfHeight]);
-      }
-    }
-    gaps.forEach(([fromY, toY]) => {
-      if (toY <= fromY) return;
-      const segment = document.createElementNS(svgNS, "path");
-      segment.setAttribute("d", `M ${thread.x} ${fromY.toFixed(2)} L ${thread.x} ${toY.toFixed(2)}`);
-      segment.classList.add("heatmap-quipu-cord");
-      svg.appendChild(segment);
-    });
-
-    const anchor = document.createElementNS(svgNS, "circle");
-    anchor.setAttribute("cx", String(thread.x));
-    anchor.setAttribute("cy", "20");
-    anchor.setAttribute("r", "1.6");
-    anchor.classList.add("heatmap-quipu-anchor");
-    svg.appendChild(anchor);
-
-    thread.knots.forEach((knot) => {
-      daysStudied += knot.daysStudied;
-      const group = document.createElementNS(svgNS, "g");
-      group.classList.add("heatmap-quipu-knot");
-
-      const { width, height, radius } = quipu.knotSize;
-      const ring = document.createElementNS(svgNS, "rect");
-      ring.setAttribute("x", (knot.x - width / 2).toFixed(2));
-      ring.setAttribute("y", (knot.y - height / 2).toFixed(2));
-      ring.setAttribute("width", String(width));
-      ring.setAttribute("height", String(height));
-      ring.setAttribute("rx", String(radius));
-      ring.classList.add("heatmap-quipu-knot-ring");
-      const title = document.createElementNS(svgNS, "title");
-      title.textContent = `${knot.weekStart}: ${knot.daysStudied}/7 ${translate("días con repasos")}`;
-      ring.appendChild(title);
-      group.appendChild(ring);
-
-      // El nudo nace vacío y se llena desde el centro con el acento.
-      const fill = document.createElementNS(svgNS, "rect");
-      fill.setAttribute("x", (knot.x - (width * knot.intensity) / 2).toFixed(2));
-      fill.setAttribute("y", (knot.y - (height * knot.intensity) / 2).toFixed(2));
-      fill.setAttribute("width", (width * knot.intensity).toFixed(2));
-      fill.setAttribute("height", (height * knot.intensity).toFixed(2));
-      fill.setAttribute("rx", String(radius));
-      fill.classList.add("heatmap-quipu-knot-fill");
-      group.appendChild(fill);
-
-      svg.appendChild(group);
-    });
-  });
-  flashcardHeatmapGrid.appendChild(svg);
-  // El badge cuenta días con actividad, no repasos: miles de repasos pueden
-  // concentrarse en pocos días y el número dejaría de ser informativo.
-  flashcardHeatmapTotal.textContent = `${daysStudied} ${translate("días")}`;
-  flashcardHeatmapGrid.setAttribute(
-    "aria-label",
-    `${daysStudied} ${translate("días")} · ${flashcardHeatmapYear}`
-  );
-}
-
-flashcardHeatmapYearSelect.addEventListener("change", () => {
-  flashcardHeatmapYear =
-    Number(flashcardHeatmapYearSelect.value) ||
-    Number(localDateKey().slice(0, 4));
-  saveFlashcardHeatmapSettings();
-  renderFlashcardHeatmap();
-});
 
 /**
  * Un único AudioContext, creado de forma perezosa. Crear uno por pitido agota
@@ -15117,7 +14967,6 @@ function migrateDesktopSelects(): void {
   migrateSelect(flashcardPagesSort);
   migrateSelect(flashcardActiveDeckSelect);
   migrateSelect(flashcardDeckSwitcher);
-  migrateSelect(flashcardHeatmapYearSelect);
   migrateSelect(fsrsClearTargetSelect);
   migrateSelect(flashcardClearTargetSelect);
   migrateSelect(imageOcclusionShapeSelect);
