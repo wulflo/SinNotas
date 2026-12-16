@@ -15,6 +15,8 @@ export const hindiBySpanish: Record<string, string> = {
   "Entrantes": "आने वाले लिंक",
   "Salientes": "जाने वाले लिंक",
   "Actualización": "अपडेट",
+  "Color anterior": "पिछला रंग",
+  "Color siguiente": "अगला रंग",
   "Buscar": "खोजें",
   "Desplazamiento horizontal": "क्षैतिज स्क्रॉल",
   "Buscar…": "खोजें…",
