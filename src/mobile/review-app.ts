@@ -2,7 +2,13 @@ import { MOBILE_ICONS } from "./mobile-icons";
 import { settingsEditorTemplate } from "./settings-editor";
 import { MobileAppearance, drawerTone, systemTheme, type MobileTheme } from "./appearance";
 import { renderAboutSection } from "./settings-about";
-import { TASKS_PER_PAGE, createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
+import {
+  TASKS_PER_PAGE,
+  createTaskCard,
+  cycleTaskStatus as cycleTaskStatusView,
+  renderTaskChip,
+  taskStatusLabel,
+} from "./tasks-view";
 import { readPomodoroSettings, writePomodoroSetting } from "../store/pomodoro-settings";
 import { readFlashcardPageFilter, writeFlashcardPageFilter } from "../store/flashcard-page-filter";
 import {
@@ -11,6 +17,7 @@ import {
   readThemePreference,
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
+import { createNewPageNote as createNewPageNoteView, renameCurrentPage as renameCurrentPageView } from "./page-actions";
 import { MobileRibbons } from "./ribbons";
 import { SidebarSheets } from "./sidebar-sheets";
 import { FsrsSheet } from "./fsrs-sheet";
@@ -2187,18 +2194,17 @@ class MobileReviewApp {
   }
 
   private createNewPageNote(): void {
-    const base = translate("Nueva nota");
-    let title = base;
-    let counter = 1;
-    while (this.vault.getPageByTitle(title)) {
-      counter += 1;
-      title = `${base} ${counter}`;
-    }
-    const page = this.vault.createPage(title);
-    this.pages = this.vault.getPages();
-    this.render();
-    this.openSidebarSection("pages");
-    this.openPageEditor(page);
+    createNewPageNoteView({
+      getPageByTitle: (title) => this.vault.getPageByTitle(title),
+      createPage: (title) => this.vault.createPage(title),
+      setPages: (pages) => {
+        this.pages = pages;
+      },
+      getPages: () => this.vault.getPages(),
+      render: () => this.render(),
+      openSidebarSection: (name) => this.openSidebarSection(name),
+      openPageEditor: (page) => this.openPageEditor(page),
+    });
   }
 
   /**
@@ -2229,20 +2235,17 @@ class MobileReviewApp {
 
   /** Renombrar la nota actual (título = archivo). */
   private async renameCurrentPage(): Promise<void> {
-    const page = this.pages.find((candidate) => candidate.id === this.pageEditingId);
-    const newTitle = this.refs.pageTitle.value.trim();
-    if (!page || !newTitle || newTitle === page.title) {
-      this.refs.pageTitle.value = page?.title ?? newTitle;
-      return;
-    }
-    const ok = await this.vault.renamePage(page.id, newTitle);
-    if (ok) {
-      this.pages = this.vault.getPages();
-      this.refs.pageTitle.value = newTitle;
-      this.refreshCurrentSection();
-    } else {
-      this.refs.pageTitle.value = page.title;
-    }
+    await renameCurrentPageView({
+      getPages: () => this.pages,
+      getEditingId: () => this.pageEditingId,
+      getTitleInput: () => this.refs.pageTitle,
+      renamePage: (id, title) => this.vault.renamePage(id, title),
+      getVaultPages: () => this.vault.getPages(),
+      setPages: (pages) => {
+        this.pages = pages;
+      },
+      refreshSection: () => this.refreshCurrentSection(),
+    });
   }
 
   /** Renderiza un bullet (rendered + raw + live-preview) y sus hijos anidados. */
@@ -3303,15 +3306,22 @@ class MobileReviewApp {
 
 
   private updateTaskChip(): void {
-    this.refs.sectionChipStatus.textContent = taskStatusLabel(this.taskStatus);
+    renderTaskChip(this.refs.sectionChipStatus, this.taskStatus);
   }
 
   private cycleTaskStatus(): void {
-    if (this.currentSection !== "tasks") return;
-    this.taskStatus = nextTaskStatus(this.taskStatus);
-    this.taskPage = 0;
-    this.updateTaskChip();
-    this.refreshVisibleTasks();
+    cycleTaskStatusView({
+      canCycle: () => this.currentSection === "tasks",
+      getStatus: () => this.taskStatus,
+      setStatus: (status) => {
+        this.taskStatus = status;
+      },
+      resetPage: () => {
+        this.taskPage = 0;
+      },
+      updateChip: () => this.updateTaskChip(),
+      refresh: () => this.refreshVisibleTasks(),
+    });
   }
 
   private refreshVisibleTasks(): void {

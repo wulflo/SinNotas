@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import type { KanbanTask } from "../types";
-import { createTaskCard, nextTaskStatus, taskStatusLabel } from "./tasks-view";
+import { createTaskCard, cycleTaskStatus, nextTaskStatus, renderTaskChip, taskStatusLabel } from "./tasks-view";
 
 function task(overrides: Partial<KanbanTask> = {}): KanbanTask {
   return {
@@ -46,5 +46,32 @@ describe("createTaskCard", () => {
     expect(card.textContent).toContain("Sin fecha");
     card.click();
     expect(onOpen).toHaveBeenCalledWith(card, expect.objectContaining({ id: "t-1" }));
+  });
+});
+
+describe("chip y ciclo de estado", () => {
+  it("pinta la etiqueta del estado", () => {
+    const chip = document.createElement("span");
+    renderTaskChip(chip, "doing");
+    expect(chip.textContent).toBe("En progreso");
+    renderTaskChip(null, "todo");
+  });
+
+  it("cicla el estado y refresca solo dentro de tareas", () => {
+    const calls: string[] = [];
+    const host = {
+      canCycle: () => true,
+      getStatus: () => "todo" as const,
+      setStatus: (status: string) => calls.push("status:" + status),
+      resetPage: () => calls.push("page"),
+      updateChip: () => calls.push("chip"),
+      refresh: () => calls.push("refresh"),
+    };
+    cycleTaskStatus(host);
+    expect(calls).toEqual(["status:doing", "page", "chip", "refresh"]);
+
+    calls.length = 0;
+    cycleTaskStatus({ ...host, canCycle: () => false });
+    expect(calls).toEqual([]);
   });
 });

@@ -63,3 +63,27 @@ export function createTaskCard(options: TaskCardOptions): HTMLElement {
   card.addEventListener("click", () => onOpen(card, task));
   return card;
 }
+
+export interface TaskChipHost {
+  /** Solo se cicla dentro de la sección de tareas. */
+  canCycle(): boolean;
+  getStatus(): KanbanStatus;
+  setStatus(status: KanbanStatus): void;
+  resetPage(): void;
+  updateChip(): void;
+  refresh(): void;
+}
+
+/** Cicla el estado visible de la columna de tareas. */
+export function cycleTaskStatus(host: TaskChipHost): void {
+  if (!host.canCycle()) return;
+  host.setStatus(nextTaskStatus(host.getStatus()));
+  host.resetPage();
+  host.updateChip();
+  host.refresh();
+}
+
+/** Pinta la etiqueta del estado en el chip de la sección. */
+export function renderTaskChip(element: HTMLElement | null, status: KanbanStatus): void {
+  if (element) element.textContent = taskStatusLabel(status);
+}
