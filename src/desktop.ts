@@ -12,7 +12,6 @@ import {
   SnapshotState,
   SnapshotActiveNote,
   VaultCacheDelta,
-  Backlink,
   PdfListItem,
   FlashcardProgressStats,
 } from "./types";
@@ -114,9 +113,11 @@ import {
   writeLeechAction,
   normalizeLeechAction,
 } from "./editor/leech";
-import { collectOutgoingLinks } from "./store/wikilinks";
 import { connectedPageTitles } from "./views/graph-neighborhood";
-import { renderBacklinkSnippetHtml, wireBacklinkWikilinks } from "./views/backlink-render";
+import {
+  configureBacklinksPanel,
+  scheduleRenderBacklinks,
+} from "./views/backlinks-panel";
 import {
   countFlashcardFilterLeaves,
   matchesFlashcardFilter,
@@ -204,7 +205,7 @@ import {
   sortFlashcardExplorerCards,
   type FlashcardExplorerColumnId,
 } from "./views/flashcard-explorer-state";
-import { createOutgoingLinkIcon, createPageIcon } from "./views/page-icon";
+import { createPageIcon } from "./views/page-icon";
 import {
   configureJournalsView,
   localDateKey,
@@ -298,11 +299,7 @@ import {
   queryTokenBeforeCaret,
   type QuerySuggestion,
 } from "./views/query-suggestions";
-import {
-  fetchRemoteImageCmd,
-  findBacklinksPageCmd,
-  type BacklinkPage,
-} from "./tauri/commands";
+import { fetchRemoteImageCmd, findBacklinksPageCmd } from "./tauri/commands";
 import {
   isFlashcardBlockContent,
   removeFlashcardMarkers,
@@ -922,10 +919,6 @@ let sidebarContextPageTitle: string | null = null;
 
 // DOM Elements
 const blocksContainer = document.getElementById("blocks-container") as HTMLDivElement;
-const backlinksContainer = document.getElementById("backlinks-list") as HTMLDivElement;
-const refCountBadge = document.getElementById("ref-count") as HTMLSpanElement;
-const outgoingLinksContainer = document.getElementById("outgoing-links-list") as HTMLDivElement | null;
-const outgoingCountBadge = document.getElementById("outgoing-count") as HTMLSpanElement | null;
 const sidebarLeft = document.getElementById("sidebar-left") as HTMLElement;
 const sidebarResizer = document.getElementById("sidebar-resizer") as HTMLElement;
 const sidebarPagesList = document.getElementById("sidebar-pages-list") as HTMLDivElement;
@@ -10677,200 +10670,6 @@ if (matchesShortcut(e, "outdent")) {
   }
 }
 
-let backlinksRenderToken = 0;
-
-/**
- * Los retroenlaces recorren todos los bloques del vault. Se pintan en el
- * siguiente turno para que abrir una nota no espere a ese recorrido; el token
- * descarta resultados de una nota que ya no está abierta.
- */
-function scheduleRenderBacklinks(): void {
-  const token = ++backlinksRenderToken;
-  const pageId = currentPage.id;
-  window.setTimeout(() => {
-    if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
-    renderBacklinks();
-  }, 0);
-}
-
-function renderBacklinks() {
-  // Los retroenlaces del Tauri salen de la caché de Rust (`find_backlinks`),
-  // que ya trae los refs por nota extraídos en el parseo; el scan regex del
-  // 100% de la bóveda solo queda para el modo web (sin backend).
-  const token = backlinksRenderToken;
-  const pageId = currentPage.id;
-  const outgoing = collectOutgoingLinks(currentPage);
-  if (outgoingCountBadge) outgoingCountBadge.innerText = outgoing.length.toString();
-  if (outgoingLinksContainer) outgoingLinksContainer.innerHTML = "";
-  paintOutgoingLinks(outgoing);
-
-  const BACKLINK_PAGE_SIZE = 50;
-  let loaded: Backlink[] = [];
-  let total = 0;
-  let visible = BACKLINK_PAGE_SIZE;
-  let webBacklinks: Backlink[] = [];
-
-  const makeCard = (ref: Backlink): HTMLElement => {
-    const card = document.createElement("div");
-    card.className = "backlink-card";
-    const source = document.createElement("div");
-    source.className = "backlink-source";
-    source.append(
-      createPageIcon(Boolean(vault.getPageByTitle(ref.source_page)?.isJournal)),
-      ` ${ref.source_page} `
-    );
-    const lineInfo = document.createElement("span");
-    lineInfo.style.color = "var(--ls-text-muted)";
-    lineInfo.style.fontSize = scaledFontSize(11);
-    lineInfo.textContent = `(línea ${ref.line_number})`;
-    source.append(lineInfo);
-    source.addEventListener("click", () => loadPage(ref.source_page));
-
-    const snippet = document.createElement("div");
-    snippet.className = "backlink-snippet";
-    // Mismo render que el editor: LaTeX, markdown inline y wikilinks sin
-    // corchetes (con alias si lo tienen), pero con destino navegable.
-    snippet.innerHTML = renderBacklinkSnippetHtml(ref.snippet);
-    wireBacklinkWikilinks(snippet, (title) => loadPage(title));
-    card.append(source, snippet);
-    return card;
-  };
-
-  const paint = (): void => {
-    backlinksContainer.replaceChildren();
-    if (loaded.length === 0) {
-      backlinksContainer.innerHTML =
-        '<div class="empty-backlinks">No hay retroenlaces vinculados a esta página.</div>';
-      return;
-    }
-    const fragment = document.createDocumentFragment();
-    for (const ref of loaded.slice(0, visible)) fragment.appendChild(makeCard(ref));
-    backlinksContainer.appendChild(fragment);
-    if (loaded.length < total) {
-      const more = document.createElement("button");
-      more.className = "font-option-btn";
-      more.type = "button";
-      more.textContent = translate("Mostrar más retroenlaces");
-      more.addEventListener("click", () => {
-        if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
-        const nextVisible = visible + BACKLINK_PAGE_SIZE;
-        if (nextVisible <= loaded.length || !isTauri()) {
-          visible = nextVisible;
-          if (!isTauri()) {
-            loaded = webBacklinks.slice(0, visible);
-          }
-          paint();
-          return;
-        }
-        void findBacklinksPageCmd(currentPage.title, loaded.length, BACKLINK_PAGE_SIZE)
-          .then((page) => {
-            if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
-            loaded = [...loaded, ...page.items];
-            total = page.total;
-            visible = nextVisible;
-            paint();
-          })
-          .catch((error: unknown) => {
-            console.error("No se pudieron cargar más retroenlaces:", error);
-          });
-      });
-      backlinksContainer.appendChild(more);
-    }
-  };
-
-  const applyBacklinks = (window: BacklinkPage): void => {
-    if (token !== backlinksRenderToken || currentPage.id !== pageId) return;
-    loaded = window.items;
-    total = window.total;
-    visible = BACKLINK_PAGE_SIZE;
-    refCountBadge.innerText = window.total.toString();
-    paint();
-  };
-
-  if (isTauri()) {
-    findBacklinksPageCmd(currentPage.title, 0, BACKLINK_PAGE_SIZE)
-      .then(applyBacklinks)
-      .catch((error: unknown) => {
-        console.error("No se pudo consultar retroenlaces del backend:", error);
-        applyBacklinks({ items: [], total: 0 });
-      });
-    return;
-  }
-  webBacklinks = legacyScanBacklinks(currentPage.title);
-  applyBacklinks({ items: webBacklinks.slice(0, BACKLINK_PAGE_SIZE), total: webBacklinks.length });
-}
-
-/** Escaneo retroenlaces en memoria: modo web/fallback sin backend. */
-function legacyScanBacklinks(targetTitle: string): Backlink[] {
-  const backlinks: Backlink[] = [];
-  const pattern = new RegExp(`\\[\\[${targetTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]\\]`, "i");
-  vault.getPages().forEach((page) => {
-    if (page.title.toLowerCase() === targetTitle.toLowerCase()) return;
-    getAllBlocksFlat(page.blocks).forEach((block, index) => {
-      if (pattern.test(block.content)) {
-        backlinks.push({
-          source_page: page.title,
-          source_path: page.path,
-          line_number: index + 1,
-          snippet: block.content,
-        });
-      }
-    });
-  });
-  return backlinks;
-}
-
-function paintOutgoingLinks(outgoing: ReturnType<typeof collectOutgoingLinks>): void {
-  if (!outgoingLinksContainer) return;
-  if (outgoing.length === 0) {
-    outgoingLinksContainer.innerHTML =
-      '<div class="empty-backlinks">Esta página no enlaza a ninguna otra nota.</div>';
-    return;
-  }
-
-  for (const ref of outgoing) {
-    const exists = Boolean(vault.getPageByTitle(ref.targetTitle));
-    const card = document.createElement("div");
-    card.className = `backlink-card outgoing-link-card${exists ? "" : " is-broken"}`;
-
-    const target = document.createElement("div");
-    target.className = "backlink-source";
-    target.append(createOutgoingLinkIcon(), document.createTextNode(` ${ref.targetTitle}`));
-    if (!exists) {
-      const broken = document.createElement("span");
-      broken.className = "outgoing-broken-badge";
-      broken.textContent = translate("enlace roto");
-      target.append(" ", broken);
-    }
-    const lineInfo = document.createElement("span");
-    lineInfo.style.color = "var(--ls-text-muted)";
-    lineInfo.style.fontSize = scaledFontSize(11);
-    lineInfo.textContent = ` (${translate("línea")} ${ref.lineNumber})`;
-    target.append(lineInfo);
-    target.addEventListener("click", () => {
-      if (!exists) showToast(`${translate("Creando la nota")} "${ref.targetTitle}"…`);
-      loadPage(ref.targetTitle);
-    });
-
-    const snippet = document.createElement("div");
-    snippet.className = "backlink-snippet";
-    if (ref.alias) {
-      const alias = document.createElement("span");
-      alias.className = "outgoing-alias-label";
-      alias.textContent = `${translate("Alias")}: ${ref.alias}`;
-      snippet.appendChild(alias);
-    }
-    const rendered = document.createElement("span");
-    rendered.innerHTML = renderBacklinkSnippetHtml(ref.snippet.trim());
-    snippet.appendChild(rendered);
-    wireBacklinkWikilinks(snippet, (title) => loadPage(title));
-
-    card.appendChild(target);
-    card.appendChild(snippet);
-    outgoingLinksContainer.appendChild(card);
-  }
-}
-
 const pendingEditorHydrations = new Set<string>();
 
 /**
@@ -11207,6 +11006,17 @@ configureCardEditor({
 });
 configureGraphSettingsUi({ getGraphView: () => graphView });
 configureOcclusionPreview({ resolveDisplayImageUrl });
+configureBacklinksPanel({
+  getCurrentPage: () => currentPage,
+  getPages: () => vault.getPages(),
+  getPageByTitle: (title) => vault.getPageByTitle(title),
+  loadPage,
+  translate,
+  isTauri,
+  findBacklinksPage: findBacklinksPageCmd,
+  scaledFontSize,
+  showToast,
+});
 
 /** Título libre para una nota nueva: «Nueva nota», «Nueva nota 2»… */
 function uniquePageTitle(base: string): string {
