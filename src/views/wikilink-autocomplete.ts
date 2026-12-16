@@ -140,7 +140,10 @@ export function updateWikilinkAutocomplete(editor: HTMLElement, blockId: string)
 
   const selection = window.getSelection();
   const caretRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-  if (!caretRange || !editor.contains(caretRange.startContainer)) return;
+  if (!caretRange || !editor.contains(caretRange.startContainer)) {
+    hideWikilinkAutocompleteForEditor(editor);
+    return;
+  }
   caretRange.collapse(false);
   const caretRect = caretRange.getBoundingClientRect();
   const menu = getWikilinkAutocompleteMenu();

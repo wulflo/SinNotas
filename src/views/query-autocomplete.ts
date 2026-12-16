@@ -225,7 +225,10 @@ export function updateQueryAutocomplete(editor: HTMLElement, blockId: string): v
 
   const selection = window.getSelection();
   const caretRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-  if (!caretRange || !editor.contains(caretRange.startContainer)) return;
+  if (!caretRange || !editor.contains(caretRange.startContainer)) {
+    hideQueryAutocomplete();
+    return;
+  }
   caretRange.collapse(false);
   const caretRect = caretRange.getBoundingClientRect();
 
