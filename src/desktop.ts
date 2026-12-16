@@ -127,7 +127,7 @@ import {
   taskDueTint,
   taskDueUrgency,
 } from "./views/task-due";
-import { formatDuration, formatSnapshotRemaining, timestampImageFileName } from "./views/time-format";
+import { formatDuration, timestampImageFileName } from "./views/time-format";
 import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot-state";
 import { exportPageAsPlainText as exportPageAsPlainTextView } from "./services/page-export";
 import { initNoteFindBar } from "./views/note-find-bar";
@@ -192,6 +192,7 @@ import {
 } from "./ui/display-menu";
 import { validatePageTitle } from "./store/page-title";
 import { configureAboutPanel, showAboutPanel } from "./settings/about-panel";
+import { configureSavedPanel, refreshSavedPanel } from "./settings/saved-panel";
 import { readPomodoroSettings, writePomodoroSetting } from "./store/pomodoro-settings";
 import {
   filterPagesForReview,
@@ -1223,8 +1224,6 @@ const snapshotLimitEnabled = document.getElementById("snapshot-limit-enabled") a
 const snapshotMaxPerDay = document.getElementById("snapshot-max-per-day") as HTMLInputElement;
 const snapshotFormError = document.getElementById("snapshot-form-error") as HTMLParagraphElement;
 const snapshotFolderHint = document.getElementById("snapshot-folder-hint") as HTMLSpanElement;
-const snapshotActiveNotesList = document.getElementById("snapshot-active-notes-list") as HTMLDivElement;
-const btnOpenSnapshotHistory = document.getElementById("btn-open-snapshot-history") as HTMLButtonElement;
 const systemFontSelect = document.getElementById("system-font-select") as HTMLSelectElement;
 initializeLocalization(languageSelect);
 syncCustomSelect(languageSelect);
@@ -2363,7 +2362,7 @@ function switchSettingsTab(tabName: string): void {
     showAboutPanel();
   }
   if (tabName === "saved") {
-    void refreshActiveSnapshotNotesList();
+    void refreshSavedPanel();
   }
   if (tabName === "shortcuts") {
     renderShortcutSettings();
@@ -4500,7 +4499,7 @@ btnDeleteAllSnapshots.addEventListener("click", async () => {
   try {
     await invoke<number>("delete_all_snapshots");
     showToast(translate("Todos los snapshots fueron eliminados."));
-    await refreshActiveSnapshotNotesList();
+    await refreshSavedPanel();
     if (currentPage?.path) {
       await refreshSnapshotState();
       await refreshHistorySnapshots();
@@ -10415,7 +10414,7 @@ async function showEditorPage(): Promise<void> {
       syncSnapshotFormFromState();
     }
   });
-  void refreshActiveSnapshotNotesList();
+  void refreshSavedPanel();
   switchView("editor");
 }
 
@@ -10568,7 +10567,7 @@ function updateSnapshotUi(): void {
       ? `${translate("Carpeta")}: ${state.storageFolder}`
       : "";
   }
-  void refreshActiveSnapshotNotesList();
+  void refreshSavedPanel();
 }
 
 function syncSnapshotFormFromState(): void {
@@ -10661,7 +10660,7 @@ async function refreshHistorySnapshots(): Promise<void> {
     historyPreviewContent.textContent = translate("No se pudo cargar el historial.");
   }
   void refreshSnapshotState();
-  void refreshActiveSnapshotNotesList();
+  void refreshSavedPanel();
 }
 
 function openHistoryModal() {
@@ -10900,99 +10899,23 @@ btnRestoreVersion.addEventListener("click", async () => {
 
 btnPageHistory.addEventListener("click", openHistoryModal);
 btnCloseHistory.addEventListener("click", closeHistoryModal);
-async function refreshActiveSnapshotNotesList(): Promise<void> {
-  if (!isTauri() || !snapshotActiveNotesList) {
-    if (snapshotActiveNotesList) snapshotActiveNotesList.replaceChildren();
-    return;
-  }
-  try {
-    const notes = await invoke<SnapshotActiveNote[]>("list_active_snapshot_notes");
-    snapshotActiveNotesList.replaceChildren();
-    if (notes.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "settings-help";
-      empty.style.margin = "0";
-      empty.textContent = translate("No hay notas con snapshots activos.");
-      snapshotActiveNotesList.appendChild(empty);
-      return;
-    }
-    for (const note of notes) {
-      const row = document.createElement("div");
-      row.className = "snapshot-note-row";
 
-      const info = document.createElement("div");
-      info.className = "snapshot-note-info";
-
-      const title = document.createElement("div");
-      title.className = "snapshot-note-title";
-      title.title = note.notePath;
-      title.textContent = note.noteTitle;
-
-      const meta = document.createElement("div");
-      meta.className = "snapshot-note-meta";
-      const remaining = formatSnapshotRemaining(note.remainingMs);
-      const versionLabel = translate(note.snapshotCount === 1 ? "versión guardada" : "versiones guardadas");
-      meta.textContent = `${note.snapshotCount} ${versionLabel} · ${translate("Quedan")} ${remaining} · ${translate("Cada")} ${note.intervalHours} h`;
-
-      info.append(title, meta);
-
-      const actions = document.createElement("div");
-      actions.className = "snapshot-note-actions";
-
-      const openBtn = document.createElement("button");
-      openBtn.type = "button";
-      openBtn.className = "font-option-btn";
-      openBtn.textContent = translate("Abrir historial de esta nota");
-      openBtn.addEventListener("click", () => {
-        closeSettingsOverlay();
-        loadPage(note.noteTitle);
-        setTimeout(() => openHistoryModal(), 200);
-      });
-
-      const deleteBtn = document.createElement("button");
-      deleteBtn.type = "button";
-      deleteBtn.className = "font-option-btn snapshot-danger";
-      deleteBtn.textContent = translate("Borrar snapshots");
-      deleteBtn.addEventListener("click", async () => {
-        const confirmed = await confirmAction(
-          `Borrar todas las versiones guardadas de "${note.noteTitle}". ¿Continuar?`,
-          "Borrar"
-        );
-        if (!confirmed) return;
-        try {
-          await invoke("delete_note_snapshots", { filePath: note.notePath });
-          showToast(translate("Snapshots eliminados."));
-          await refreshActiveSnapshotNotesList();
-          if (currentPage?.path === note.notePath) {
-            await refreshSnapshotState();
-            await refreshHistorySnapshots();
-          }
-        } catch (error) {
-          console.error("No se pudieron borrar los snapshots:", error);
-          showToast(translate("No se pudieron borrar los snapshots."));
-        }
-      });
-
-      actions.append(openBtn, deleteBtn);
-      row.append(info, actions);
-      snapshotActiveNotesList.appendChild(row);
-    }
-  } catch (error) {
-    console.error("No se pudo listar los snapshots activos:", error);
-    if (snapshotActiveNotesList) {
-      snapshotActiveNotesList.replaceChildren();
-      const errorEl = document.createElement("div");
-      errorEl.className = "settings-help";
-      errorEl.style.margin = "0";
-      errorEl.textContent = "No se pudo cargar el seguimiento de snapshots.";
-      snapshotActiveNotesList.appendChild(errorEl);
-    }
-  }
-}
-
-btnOpenSnapshotHistory.addEventListener("click", () => {
-  closeSettingsOverlay();
-  openHistoryModal();
+configureSavedPanel({
+  isTauri,
+  listActiveSnapshotNotes: () => invoke<SnapshotActiveNote[]>("list_active_snapshot_notes"),
+  deleteNoteSnapshots: (notePath) => invoke("delete_note_snapshots", { filePath: notePath }),
+  getCurrentPage: () => currentPage,
+  refreshSnapshotState: async () => {
+    await refreshSnapshotState();
+  },
+  refreshHistorySnapshots,
+  closeSettings: closeSettingsOverlay,
+  loadPage: (title) => {
+    void loadPage(title);
+  },
+  openHistoryModal,
+  confirmAction,
+  showToast,
 });
 
 /* ==================== KANBAN BOARD VIEW ==================== */
