@@ -7604,3 +7604,29 @@ html body .mobile-shell
   background: color-mix(in srgb, var(--mobile-warning) 16%, transparent);
   color: var(--mobile-warning);
 }
+
+/* Paginador de año de «Enfoque y repasos»: solo icono, sin fondo en reposo. */
+.mobile-stats-header .mobile-page-button {
+  border: 0;
+  background: transparent;
+  color: var(--mobile-accent);
+  box-shadow: none;
+}
+.mobile-stats-header .mobile-page-button:hover,
+.mobile-stats-header .mobile-page-button:focus-visible {
+  background: color-mix(in srgb, var(--mobile-accent) 22%, transparent);
+}
+
+/* Flechas del paginador de año: acento legible en ambos temas. */
+:root .mobile-shell .mobile-stats-header .mobile-page-button {
+  color: var(--mobile-accent) !important;
+}
+:root .mobile-shell .mobile-stats-header .mobile-page-button svg {
+  stroke: currentColor !important;
+}
+
+/* Sin fondo también con la especificidad de la capa de tema. */
+:root .mobile-shell .mobile-stats-header .mobile-page-button {
+  background: transparent !important;
+  box-shadow: none !important;
+}

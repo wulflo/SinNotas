@@ -16178,3 +16178,41 @@ body .history-modal-footer {
   :is(#all-pages-new-note-button, .all-pages-columns-button, .all-pages-property-filter-button):hover {
   background: color-mix(in srgb, var(--ls-accent) 22%, transparent) !important;
 }
+
+/* Ajustes del panel de productividad: solo icono, sin fondo en reposo. */
+#app #view-productivity .focus-panel-settings {
+  border: 0;
+  background: transparent !important;
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#app #view-productivity .focus-panel-settings:hover,
+#app #view-productivity .focus-panel-settings:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+}
+
+/* Paginador de año de Estadísticas: solo icono, sin fondo en reposo. */
+#settings-overlay .stats-toolbar .font-option-btn {
+  border: 0;
+  background: transparent !important;
+  color: var(--ls-accent);
+  box-shadow: none;
+}
+#settings-overlay .stats-toolbar .font-option-btn:hover,
+#settings-overlay .stats-toolbar .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+}
+
+/* Botón «Ajustes» del grafo: fondo sólido de acento y texto de contraste.
+   El estado activo no debe heredar el texto oscuro sobre un tinte claro. */
+#view-graph #btn-toggle-graph-settings,
+#view-graph #btn-toggle-graph-settings:hover,
+#view-graph #btn-toggle-graph-settings.active {
+  border: 0;
+  background: var(--ls-accent) !important;
+  color: var(--md-on-primary) !important;
+}
+#view-graph #btn-toggle-graph-settings svg {
+  color: inherit;
+  stroke: currentColor;
+}

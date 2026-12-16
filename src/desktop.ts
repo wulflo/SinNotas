@@ -5401,8 +5401,8 @@ usageDocsLink?.addEventListener("click", (event) => {
 
 /* ==================== SIDEBAR COLLAPSE / EXPAND ==================== */
 const SIDEBAR_RAIL_WIDTH = 56;
-const SIDEBAR_MIN_WIDTH = 300;
-const SIDEBAR_MAX_WIDTH = 480;
+const SIDEBAR_MIN_WIDTH = 240;
+const SIDEBAR_MAX_WIDTH = 640;
 let sidebarResizeActive = false;
 
 function setSidebarWidth(width: number, persist = false): void {
