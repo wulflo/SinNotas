@@ -366,9 +366,6 @@ html[data-font="sans"] {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
-::selection {
-  background: color-mix(in srgb, var(--ls-accent) 35%, transparent);
-}
 #app {
   display: flex;
   height: 100vh;
@@ -509,44 +506,6 @@ body.sidebar-resizing * {
 además del factor del glow,
 se rebajan los tintes base y las
    sombras de color para que el fondo no se lave. */
-:root:not([data-theme="light"]) .sidebar-left {
-  background:
-    radial-gradient(
-      280px 380px at 0% 8%,
-      color-mix(in srgb, var(--ls-accent) 9%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      260px 320px at 100% 88%,
-      color-mix(in srgb, var(--ls-accent) 6%, transparent),
-      transparent 72%
-    ),
-    linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--ls-bg-secondary) 96%, var(--ls-accent) 4%),
-      var(--ls-bg-secondary) 58%
-    );
-  /* Variante escalable con el deslizador de glow. */
-  background:
-    radial-gradient(
-      280px 380px at 0% 8%,
-      color-mix(in srgb, var(--ls-accent) calc(9% * var(--ls-glow-intensity, 1)), transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      260px 320px at 100% 88%,
-      color-mix(in srgb, var(--ls-accent) calc(6% * var(--ls-glow-intensity, 1)), transparent),
-      transparent 72%
-    ),
-    linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--ls-accent) calc(4% * var(--ls-glow-intensity, 1)), var(--ls-bg-secondary)),
-      var(--ls-bg-secondary) 58%
-    );
-  box-shadow:
-    inset -1px 0 0 color-mix(in srgb, var(--ls-accent) 8%, transparent),
-    14px 0 38px -34px color-mix(in srgb, var(--ls-accent) 45%, transparent);
-}
 :root:not([data-theme="light"]) .main-container {
   background-color: color-mix(in srgb, var(--ls-bg-primary) 97%, var(--ls-accent) 3%);
   background-color: color-mix(
@@ -554,61 +513,6 @@ se rebajan los tintes base y las
     var(--ls-accent) calc(3% * var(--ls-glow-intensity, 1)),
     var(--ls-bg-primary)
   );
-}
-:root:not([data-theme="light"]) .headbar {
-  background-color: color-mix(in srgb, var(--ls-bg-primary) 97%, var(--ls-accent) 3%);
-  background-color: color-mix(
-    in srgb,
-    var(--ls-accent) calc(3% * var(--ls-glow-intensity, 1)),
-    var(--ls-bg-primary)
-  );
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--ls-accent) 10%, transparent),
-    0 10px 26px -20px color-mix(in srgb, var(--ls-accent) 38%, transparent);
-}
-:root:not([data-theme="light"]) .sidebar-header {
-  background-color: color-mix(in srgb, var(--ls-bg-secondary) 97%, var(--ls-accent) 3%);
-  background-color: color-mix(
-    in srgb,
-    var(--ls-accent) calc(3% * var(--ls-glow-intensity, 1)),
-    var(--ls-bg-secondary)
-  );
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--ls-accent) 10%, transparent),
-    0 10px 26px -20px color-mix(in srgb, var(--ls-accent) 38%, transparent);
-}
-:root:not([data-theme="light"]) .settings-dropdown-menu.m3-surface {
-  background:
-    radial-gradient(
-      520px 380px at 0% 0%,
-      color-mix(in srgb, var(--ls-accent) 8%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      520px 360px at 100% 100%,
-      color-mix(in srgb, var(--ls-accent) 5%, transparent),
-      transparent 74%
-    ),
-    color-mix(in srgb, var(--ls-bg-primary) 97%, var(--ls-accent) 3%);
-  background:
-    radial-gradient(
-      520px 380px at 0% 0%,
-      color-mix(in srgb, var(--ls-accent) calc(8% * var(--ls-glow-intensity, 1)), transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      520px 360px at 100% 100%,
-      color-mix(in srgb, var(--ls-accent) calc(5% * var(--ls-glow-intensity, 1)), transparent),
-      transparent 74%
-    ),
-    color-mix(
-      in srgb,
-      var(--ls-accent) calc(3% * var(--ls-glow-intensity, 1)),
-      var(--ls-bg-primary)
-    );
-  box-shadow:
-    var(--ls-menu-shadow),
-    0 0 60px -26px color-mix(in srgb, var(--ls-accent) 40%, transparent);
 }
 .sidebar-left.is-collapsed {
   margin-left: calc(-1 * var(--ls-sidebar-width));
@@ -733,13 +637,7 @@ se rebajan los tintes base y las
   box-shadow: 0 6px 18px -16px color-mix(in srgb, var(--ls-accent) 70%, transparent);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.sidebar-search-input:hover {
-  border-color: color-mix(in srgb, var(--ls-accent) 48%, var(--ls-border-color));
-}
-.sidebar-search-input:focus {
-  border-color: var(--ls-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ls-accent) 14%, transparent);
-}/* El placeholder por defecto del navegador queda demasiado apagado en tema
+/* El placeholder por defecto del navegador queda demasiado apagado en tema
    oscuro. Se deriva de --ls-text-muted hacia el color del texto real para
    superar 4.5:1 sin confundirse con lo que el usuario escribe. */
 .sidebar-search-input::placeholder {
@@ -1058,20 +956,9 @@ se rebajan los tintes base y las
   width: clamp(16px, calc(10px * var(--ls-font-scale, 1)), 26px);
   height: clamp(16px, calc(10px * var(--ls-font-scale, 1)), 26px);
 }
-.nav-item:hover {
-  background-color: var(--ls-bg-hover);
-  color: var(--ls-text-title);
-  transform: translateX(4px);
-}
 .nav-item:active {
   transform: translateX(4px) scale(0.98);
   transition-duration: 0.15s;
-}
-.nav-item.active {
-  background-color: var(--ls-accent-subtle);
-  color: var(--ls-accent);
-  font-weight: 600;
-  transform: translateX(2px);
 }
 .sidebar-section-title {
   padding: 18px 16px 8px;
@@ -1111,9 +998,6 @@ se rebajan los tintes base y las
   font: inherit;
   font-size: var(--ls-font-size-ui);
   cursor: pointer;
-}
-.vault-switch-button:hover {
-  border-color: var(--ls-accent);
 }
 .vault-switch-button span:nth-child(2) {
   flex: 1;
@@ -1494,20 +1378,9 @@ los botones
   transition: background-color 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), color 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   position: relative;
 }
-.btn-icon:hover {
-  background-color: var(--ls-bg-secondary);
-  border-color: var(--ls-border-subtle);
-  color: var(--ls-text-title);
-  transform: scale(1.05);
-}
 .btn-icon:active {
   transform: scale(0.92);
   transition-duration: 0.12s;
-}
-.btn-icon.active {
-  color: var(--ls-accent);
-  background-color: var(--ls-accent-subtle);
-  transform: scale(1.02);
 }
 .btn-icon:disabled,
 .btn-icon:disabled:hover {
@@ -1671,17 +1544,6 @@ body:not(.is-tauri) .window-controls {
   overflow-y: hidden;
   font-size: var(--ls-font-size-ui);
   isolation: isolate;
-}select {
-  color-scheme: dark !important; /* Fuerza al submenú del sistema a volverse oscuro */
-  background-color: var(--ls-bg-secondary) !important;
-  color: var(--ls-text-primary) !important;
-  border: 1px solid var(--ls-border-color) !important;
-}
-[data-theme="light"] select {
-  color-scheme: light !important; /* Devuelve el submenú a modo claro nativo */
-  background-color: #ffffff !important;
-  color: #374151 !important;
-  border: 1px solid #d1d5db !important;
 }/* ==================== SELECTORES DESPLEGADOS (CustomSelect) ==================== */
 /* Reemplazan a los `<select>` nativos: el menú siempre sigue el tema de la app
  * (claro/oscuro y estilos visuales) en lugar del del sistema operativo.
@@ -1745,10 +1607,6 @@ así que una sola regla
   text-overflow: ellipsis;
   outline: none;
 }
-.custom-select-menu .custom-select-item:hover,
-.custom-select-menu .custom-select-item.is-active {
-  background-color: var(--ls-bg-hover);
-}
 .custom-select-menu .custom-select-item:focus-visible {
   box-shadow: inset 0 0 0 2px var(--ls-accent);
 }
@@ -1768,25 +1626,12 @@ así que una sola regla
   scrollbar-width: thin;
   scrollbar-color: var(--ls-accent) transparent;
 }
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
 ::-webkit-scrollbar-track {
   background: transparent;
 }/* El pulgar usa el acento desde el primer momento (no sólo al pasar el
  * cursor). El borde transparente deja un carril libre a la izquierda para
  * que la barra no quede pegada a los elementos de la lista. */
-::-webkit-scrollbar-thumb {
-  background-color: var(--ls-accent);
-  border-left: 2px solid transparent;
-  border-radius: 999px;
-  background-clip: padding-box;
-}
-::-webkit-scrollbar-thumb:hover,
-::-webkit-scrollbar-thumb:active {
-  background-color: var(--ls-accent);
-}/* Los paneles largos (Ajustes y Ayuda de atajos) necesitan un canal propio:
+/* Los paneles largos (Ajustes y Ayuda de atajos) necesitan un canal propio:
    sin él la barra queda pegada al último control y parece parte del contenido. */
 .settings-overlay .settings-tab-panel,
 .shortcuts-modal-body {
@@ -1854,19 +1699,7 @@ así que una sola regla
   font-size: var(--ls-font-size-ui);
   cursor: pointer;
 }
-.settings-tab:hover {
-  background: var(--ls-bg-hover);
-  color: var(--ls-text-title);
-}
-.settings-tab.active {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ls-accent) 82%, #ffffff 18%),
-    var(--ls-accent)
-  );
-  color: var(--ls-accent-foreground);
-  box-shadow: 0 4px 14px -5px color-mix(in srgb, var(--ls-accent) 60%, transparent);
-}/* Navegación vertical de Ajustes: una sola superficie contenedora y una
+/* Navegación vertical de Ajustes: una sola superficie contenedora y una
  * lista de elementos callados,
 con el activo marcado solo por el acento.
  * Inspirado en la navigation rail de Material 3 y el SidebarMenuButton de
@@ -2321,16 +2154,6 @@ no repartirse entre filas. */
 #system-font-select {
   width: min(100%, 360px);
   max-width: 100%;
-}
-.font-option-btn:hover {
-  border-color: var(--ls-accent);
-  color: var(--ls-accent);
-}
-.font-option-btn.active {
-  background: var(--ls-accent-subtle);
-  border-color: var(--ls-accent);
-  color: var(--ls-accent);
-  font-weight: 600;
 }
 .typography-controls {
   display: flex;
@@ -3022,10 +2845,6 @@ body.no-active-page #btn-delete-page {
   transition: background-color 0.15s ease, color 0.15s ease;
   align-self: flex-start;
 }
-.add-bullet-btn:hover {
-  background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
-}
 .block-item {
   position: relative;
   margin-top: 1px;
@@ -3078,18 +2897,6 @@ la viñeta y el Markdown comparten renglón (igual que en la
   flex: 1;
   width: auto;
   min-width: 0;
-}
-.block-row:hover {
-  background-color: rgba(125, 125, 125, 0.05);
-}
-.block-item.is-selected > .block-row,
-.block-row.is-selected {
-  background: var(--ls-accent-subtle);
-  box-shadow: none;
-}
-[data-theme="dark"] .block-item.is-selected > .block-row,
-[data-theme="dark"] .block-row.is-selected {
-  background: color-mix(in srgb, var(--ls-accent) 26%, transparent);
 }
 .bullet-selection-box {
   position: fixed;
@@ -3516,9 +3323,6 @@ sin necesidad de seleccionar su texto. */
   background: var(--ls-bg-secondary);
   border: 1px solid var(--ls-border-color);
 }
-.math-display .katex-display {
-  margin: 0;
-}
 .math-inline .katex,
 .math-display .katex {
   font-size: 1.02em;
@@ -3637,9 +3441,6 @@ sin necesidad de seleccionar su texto. */
   border-radius: 7px;
   background: transparent;
   transition: background 0.15s ease;
-}
-.query-result-item:hover {
-  background: var(--ls-bg-hover);
 }
 .query-result-head {
   display: flex;
@@ -3906,9 +3707,6 @@ sin necesidad de seleccionar su texto. */
   padding: 12px 16px;
   margin-bottom: 10px;
   transition: border-color 0.15s;
-}
-.backlink-card:hover {
-  border-color: var(--ls-border-color);
 }
 .backlink-source {
   font-size: calc(13px * var(--ls-font-scale, 1));
@@ -5275,9 +5073,6 @@ sin el
   background: var(--ls-bg-secondary);
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-.vault-manager-item:hover {
-  border-color: var(--ls-accent);
-}
 .vault-manager-item.is-active {
   border-color: var(--ls-accent);
   background: var(--ls-accent-subtle);
@@ -5406,9 +5201,6 @@ sin el
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}.image-occlusion-header h2{
-  font-size: calc(18px * var(--ls-font-scale, 1));
-  color: var(--ls-text-title);
 }
 .image-occlusion-header .btn-icon {
   width: 40px;
@@ -5827,41 +5619,7 @@ no un botón. */
   border-radius: 24px;
   box-shadow: var(--ls-menu-shadow);
 }
-.settings-dropdown-menu.m3-surface {
-  background:
-    radial-gradient(
-      520px 380px at 0% 0%,
-      color-mix(in srgb, var(--ls-accent) 16%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      520px 360px at 100% 100%,
-      color-mix(in srgb, var(--ls-accent) 11%, transparent),
-      transparent 72%
-    ),
-    color-mix(in srgb, var(--ls-bg-primary) 94%, var(--ls-accent) 6%);
-  /* Variante escalable con el deslizador de glow. */
-  background:
-    radial-gradient(
-      520px 380px at 0% 0%,
-      color-mix(in srgb, var(--ls-accent) calc(16% * var(--ls-glow-intensity, 1)), transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      520px 360px at 100% 100%,
-      color-mix(in srgb, var(--ls-accent) calc(11% * var(--ls-glow-intensity, 1)), transparent),
-      transparent 72%
-    ),
-    color-mix(
-      in srgb,
-      var(--ls-accent) calc(6% * var(--ls-glow-intensity, 1)),
-      var(--ls-bg-primary)
-    );
-  border-color: color-mix(in srgb, var(--ls-accent) 34%, var(--ls-border-color));
-  box-shadow:
-    var(--ls-menu-shadow),
-    0 0 60px -26px color-mix(in srgb, var(--ls-accent) 80%, transparent);
-}/* Halo interior del menú de Configuración,
+/* Halo interior del menú de Configuración,
 con un tono desplazado. */
 .settings-dropdown-menu::after {
   content: "";
@@ -6422,9 +6180,7 @@ el desplazamiento interno se acota a una altura cercana a la del
 .flashcard-image-mask-layer .image-occlusion-mask {
   border-radius: 4px;
 }
-:root:is([data-theme], :not([data-theme])) #view-flashcards {
-  background: transparent;
-}/* Sin tinte propio: la vista usa la misma superficie neutral que el editor;
+/* Sin tinte propio: la vista usa la misma superficie neutral que el editor;
    la jerarquía la crean los paneles y las filas,
 no un fondo coloreado. */
 #view-journals {
@@ -6682,11 +6438,7 @@ pero
   font-size: var(--ls-font-size-control);
   cursor: pointer;
 }
-.flashcard-tab:hover {
-  border-color: var(--ls-accent);
-  background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
-}/* La pestaña activa va rellena de acento para que se distinga de las demás
+/* La pestaña activa va rellena de acento para que se distinga de las demás
  * dentro de la barra,
 con el texto de primer plano que define cada tema. */
 .flashcard-header .flashcard-tabs .flashcard-tab.active {
@@ -8882,9 +8634,6 @@ pero el indicador de orden debe seguir visible. */
 .all-pages-table tbody tr {
   transition: background-color 0.15s ease;
 }
-.all-pages-table tbody tr:hover td {
-  background-color: var(--ls-bg-secondary);
-}
 .all-pages-table tbody tr:hover .page-icon {
   color: var(--ls-accent);
 }/* Icono de página dentro de la tabla,
@@ -9198,26 +8947,15 @@ sin introducir ningún color nuevo. El margin negativo las extiende
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
-.journal-calendar-day:hover:not(:disabled) {
-  background: var(--md-state-hover);
-}
 .journal-calendar-day:disabled {
   color: var(--md-on-surface-variant);
   opacity: 0.45;
   cursor: default;
 }
-.journal-calendar-day.is-today {
-  outline: 1px solid var(--md-primary);
-  outline-offset: -2px;
-}
 .journal-calendar-day.has-journal {
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
   font-weight: 700;
-}
-.journal-calendar-day.is-today.has-journal {
-  background: var(--md-primary);
-  color: var(--md-on-primary);
 }
 .journal-calendar-marker {
   position: absolute;
@@ -9237,24 +8975,9 @@ sin introducir ningún color nuevo. El margin negativo las extiende
   font-size: calc(14px * var(--ls-font-scale, 1));
   font-weight: 650;
 }/* Material-inspired shapes and touch targets */
-.sidebar-nav {
-  padding-inline: 10px;
-}
 .nav-item {
   min-height: 42px;
   border-radius: 8px;
-}
-.nav-item.active {
-  background: linear-gradient(
-    90deg,
-    var(--ls-accent-subtle),
-    color-mix(in srgb, var(--ls-accent) 4%, transparent) 75%,
-    transparent
-  );
-  box-shadow: none;
-}
-.btn-icon {
-  border-radius: 50%;
 }
 .settings-dropdown-menu,
 .custom-context-menu,
@@ -9262,14 +8985,7 @@ sin introducir ningún color nuevo. El margin negativo las extiende
 .image-occlusion-dialog {
   border-radius: 20px;
 }
-.font-option-btn,
-.btn-primary,
-.flashcard-tab {
-  border-radius: 999px;
-}
-.btn-fsrs {
-  border-radius: 8px;
-}.sidebar-left .nav-item,
+.sidebar-left .nav-item,
 .sidebar-left .vault-tree-page{
   font-size: calc(13px * var(--ls-font-scale, 1));
   font-weight: 500;
@@ -9281,9 +8997,7 @@ sin introducir ningún color nuevo. El margin negativo las extiende
 .sidebar-left .sidebar-search-input {
   border-radius: var(--ls-sidebar-radius);
 }
-.settings-tab {
-  border-radius: 8px;
-}/* Mosaico de acciones: cada botón se ajusta a su texto en vez de ocupar
+/* Mosaico de acciones: cada botón se ajusta a su texto en vez de ocupar
  * toda la anchura del panel,
 que parecían tiras largas. */
 .advanced-actions {
@@ -9301,32 +9015,6 @@ que parecían tiras largas. */
   text-align: left;
   justify-content: flex-start;
   white-space: normal;
-}
-.flashcard-tab.active {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ls-accent) 82%, #ffffff 18%),
-    var(--ls-accent)
-  );
-  color: var(--ls-accent-foreground);
-  box-shadow: 0 4px 14px -5px color-mix(in srgb, var(--ls-accent) 60%, transparent);
-}
-.flashcard-box,
-.flashcard-explorer,
-.references-panel,
-.history-modal {
-  border-radius: 20px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-}
-.references-panel {
-  border-radius: 12px;
-}
-.flashcard-explorer-item,
-.sync-box {
-  border-radius: 16px;
-}
-.block-row {
-  border-radius: 8px;
 }
 
 /* Una sola fila (≥981 px): cada panel se ajusta a su contenido en vez de
@@ -9402,10 +9090,6 @@ sin parecer un botón ni ocupar un objetivo táctil. */
   font-size: calc(13px * var(--ls-font-scale, 1));
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-.btn-pagination:hover:not(:disabled) {
-  background: var(--ls-bg-tertiary);
-  border-color: var(--ls-accent);
 }
 .btn-pagination:disabled {
   opacity: 0.4;
@@ -9670,9 +9354,6 @@ el splash cambiaría de apariencia justo al llegar el CSS y
 }
 .settings-overlay.is-overlay-closing {
   animation: overlay-fade-out 150ms ease forwards;
-}
-.settings-dropdown-menu.is-opening {
-  animation: settingsFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .settings-overlay.is-overlay-closing .settings-dropdown-menu {
   animation: settings-dialog-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
@@ -11148,12 +10829,16 @@ CHIPS E INPUTS ==================== */
 .btn-primary:active {
   box-shadow: none;
 }select {
+  /* Fuerza al submenú del sistema a volverse oscuro */
+  color-scheme: dark;
   background-color: color-mix(in srgb, var(--md-surface-container-high) 76%, transparent) !important;
   color: var(--md-on-surface) !important;
   border: 1px solid var(--ma-glass-border) !important;
   border-radius: var(--ma-radius-lg) !important;
 }
 [data-theme="light"] select {
+  /* Devuelve el submenú a modo claro nativo */
+  color-scheme: light;
   background-color: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent) !important;
   color: var(--md-on-surface) !important;
   border: 1px solid var(--ma-glass-border) !important;
@@ -12095,12 +11780,6 @@ sin superficies grises apiladas ni sombras de acento. */
   box-shadow: none;
 }
 
-#settings-overlay .settings-tab.active {
-  background: color-mix(in srgb, var(--ls-accent) 12%, transparent);
-  border-color: var(--ls-accent);
-  color: var(--ls-accent);
-  box-shadow: none;
-}
 
 #settings-overlay .settings-section-title {
   color: var(--ls-text-muted);
@@ -12179,10 +11858,6 @@ label[for="system-font-select"] .custom-select {
 }
 
 /* Sidebar de Ajustes: divisor, iconos tokenizados y matices suaves. */
-#settings-overlay .settings-tabs {
-  border-right: 1px solid var(--ls-border-color);
-  padding-right: 12px;
-}
 
 #settings-overlay .settings-tab {
   display: inline-flex;
@@ -12221,9 +11896,6 @@ label[for="system-font-select"] .custom-select {
   color: var(--ls-option-hue, var(--ls-accent));
 }
 
-#settings-overlay .settings-tab.active {
-  box-shadow: inset 3px 0 0 var(--ls-option-hue, var(--ls-accent));
-}
 
 /* «Acerca de» se aparta al final de la barra y conserva sus esquinas. */
 #settings-overlay .settings-tab[data-settings-tab="about"] {
@@ -12247,10 +11919,6 @@ label[for="system-font-select"] .custom-select {
   color: color-mix(in srgb, var(--ls-option-hue, var(--ls-accent)) 55%, var(--ls-text-muted));
 }
 
-#settings-overlay .settings-tab.active .settings-tab-icon,
-#settings-overlay .settings-tab:hover .settings-tab-icon {
-  color: var(--ls-option-hue, var(--ls-accent));
-}
 
 #settings-overlay .settings-section-title {
   display: flex;
@@ -12267,9 +11935,6 @@ label[for="system-font-select"] .custom-select {
 /* Mismo lenguaje visual que la sidebar de Ajustes, aplicado a la sidebar
  * principal y a la topbar: píldoras con borde de acento, iconos tokenizados
  * y estado activo con barra lateral. */
-#app .sidebar-left {
-  border-right: 1px solid var(--ls-border-color);
-}
 
 #app .sidebar-nav .nav-item,
 #app .sidebar-search-input,
@@ -13446,8 +13111,6 @@ igual que el editor (`.block-image-line` `align-items:center`).
   box-shadow: inset 3px 0 0 var(--ls-accent);
 }
 
-
-
 #app .sidebar-nav .nav-item::after {
   left: calc(100% + 8px);
   top: 50%;
@@ -13512,19 +13175,7 @@ igual que el editor (`.block-image-line` `align-items:center`).
   stroke-linejoin: round;
 }
 
-#app .sidebar-panel-tab:hover,
-#app .sidebar-panel-tab:focus-visible {
-  color: var(--ls-accent);
-  outline: 2px solid var(--ls-accent);
-  outline-offset: 1px;
-}
 
-#app .sidebar-panel-tab.active {
-  border-color: var(--ls-accent);
-  background: var(--visual-sidebar-bg);
-  color: var(--ls-accent);
-  font-weight: 650;
-}
 
 #app .sidebar-pages-list {
   min-height: 0;
@@ -14064,29 +13715,10 @@ input[type="checkbox"]:disabled {
   background: var(--ls-bg-secondary);
   color: var(--ls-text-muted);
 }
-.all-pages-toolbar .all-pages-columns-button:hover,
-.all-pages-toolbar .all-pages-columns-button:focus-visible,
-.all-pages-toolbar .all-pages-columns-button[aria-expanded="true"],
-.all-pages-toolbar .all-pages-property-filter-button:hover,
-.all-pages-toolbar .all-pages-property-filter-button:focus-visible,
-.all-pages-toolbar .all-pages-property-filter-button.has-filters,
-.all-pages-toolbar .all-pages-selection-button:hover,
-.all-pages-toolbar .all-pages-selection-button:focus-visible {
-  border-color: var(--ls-accent);
-  background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
-}
 .all-pages-toolbar .all-pages-search input {
   height: var(--ls-control-height-sm);
   border-color: var(--ls-border-color);
   border-radius: var(--ma-radius-sm);
-}
-.all-pages-toolbar .all-pages-search input:hover {
-  border-color: color-mix(in srgb, var(--ls-accent) 45%, var(--ls-border-color));
-}
-.all-pages-toolbar .all-pages-search input:focus {
-  border-color: var(--ls-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ls-accent) 22%, transparent);
 }
 
 /* Botón de Propiedades discreto pero siempre presente: texto pequeño y
@@ -14256,28 +13888,10 @@ input[type="checkbox"]:disabled {
 
 /* Toolbar de Todas las páginas: controles planos (sin radio ni sombra) e
  * iconos en color de acento. El buscador no dibuja anillo al enfocar. */
-.all-pages-toolbar .all-pages-columns-button,
-.all-pages-toolbar .all-pages-property-filter-button,
-.all-pages-toolbar .all-pages-selection-button {
-  border-radius: 0;
-  box-shadow: none;
-  color: var(--ls-accent);
-}
 .all-pages-toolbar .all-pages-columns-button svg,
 .all-pages-toolbar .all-pages-property-filter-button svg {
   color: var(--ls-accent);
   stroke: currentColor;
-}
-.all-pages-toolbar .all-pages-search input {
-  border-radius: 0;
-  box-shadow: none;
-}
-.all-pages-toolbar .all-pages-search input:focus,
-.all-pages-toolbar .all-pages-search input:focus-visible,
-.all-pages-toolbar .all-pages-search input:active {
-  border-color: transparent;
-  box-shadow: none;
-  outline: none;
 }
 
 /* Toolbar de Todas las páginas: sin caja. Los iconos y el placeholder van en
@@ -14305,10 +13919,6 @@ input[type="checkbox"]:disabled {
   background: transparent;
   box-shadow: none;
   color: var(--ls-text-primary);
-}
-.all-pages-toolbar .all-pages-search input::placeholder {
-  color: var(--ls-accent);
-  opacity: 1;
 }
 .all-pages-toolbar .all-pages-search > svg {
   color: var(--ls-accent);
@@ -14451,9 +14061,6 @@ input[type="checkbox"]:disabled {
 #page-properties-container .property-row-value-wrap {
   position: relative;
   min-width: 0;
-}
-#page-properties-container .property-row-value-wrap input[type="text"] {
-  width: 100%;
 }
 #page-properties-container .property-row-suggestions {
   position: absolute;
@@ -15068,11 +14675,6 @@ input[type="checkbox"]:disabled {
   border: 0;
   background: color-mix(in srgb, var(--ls-text-title) 6%, transparent);
 }
-#app .vault-switch-button {
-  border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
-  color: var(--ls-text-title);
-}
 #app .vault-switch-button:hover {
   border: 0;
   background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
@@ -15438,15 +15040,6 @@ input[type="checkbox"]:disabled {
 }
 
 /* Mismo padding y caja que un elemento del ribbon (40 px, 4 px de padding). */
-#app .sidebar-panel-tab {
-  width: var(--ls-control-height-md);
-  height: var(--ls-control-height-md);
-  min-height: var(--ls-control-height-md);
-  padding: 4px;
-}
-#app .sidebar-panel-arrow {
-  padding: 4px;
-}
 
 /* Nombre de la sección junto al icono, fuera de la caja de color. */
 #app .sidebar-panel-label {

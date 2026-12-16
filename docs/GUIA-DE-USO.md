@@ -56,6 +56,9 @@ Una bóveda es una carpeta con archivos `.md`. En el primer arranque:
 2. Elige una carpeta vacía para empezar o una carpeta existente con tus notas.
 3. Sin Notas recuerda la elección y la abre en los siguientes arranques.
 
+Si la carpeta está vacía, las notas de bienvenida (la bóveda semilla) se crean en
+el idioma de la interfaz.
+
 En Android la carpeta se elige con el selector del sistema (SAF). La aplicación
 guarda el permiso de lectura y escritura; si el permiso se pierde o la carpeta
 se mueve, aparecerá una pantalla para volver a elegirla.
@@ -211,7 +214,10 @@ se destaca. El resaltado Cloze funciona también dentro de una celda.
 
 **Ctrl/Cmd + F** abre la barra de búsqueda de la nota. **Enter** y
 **Shift + Enter** recorren las coincidencias; **Escape** cierra la búsqueda.
-Los botones flotantes llevan al inicio o al final de notas largas.
+Los botones flotantes llevan al inicio o al final de notas largas. La segunda
+fila de la barra reemplaza texto: **Reemplazar** cambia la coincidencia actual y
+**Todo** las cambia todas; **Aa** distingue mayúsculas y **Palabra** limita a
+palabras completas.
 
 ### Historial y exportación
 
@@ -424,7 +430,8 @@ practicar sin alterar la programación.
 
 La pestaña **Listado** lista todas las tarjetas en una tabla de una fila por
 tarjeta, con búsqueda, filtros por estado (nueva, en aprendizaje, joven,
-madura), suspensión, sanguijuela y vencimiento, y paginación. La cabecera ordena
+madura, suspendida), suspensión, sanguijuela y vencimiento, y paginación. Los
+filtros se combinan en grupos anidados con conector AND/OR. La cabecera ordena
 al hacer clic y sus columnas se redimensionan arrastrando el borde (o con las
 flechas cuando el asa tiene el foco). Al hacer clic en una tarjeta se abre su
 menú contextual: abrir la nota, ver las flashcards en su nota, editarla (en las
@@ -435,8 +442,6 @@ suspender, reactivar y eliminar en lote.
 ### Estadísticas y progreso
 
 - **Actividad:** serpiente anual de los repasos: una fila por mes, un cuadrito por día y curvas que unen los extremos de cada fila. Mantiene los cinco niveles de intensidad; el 29 de febrero de los años bisiestos lleva un borde de acento y su aviso lo identifica. Al pasar el ratón por un cuadrito se ve su fecha y número de repasos.
-- **Progreso:** puntos acumulados y una visualización del átomo que avanza por
-  etapas a medida que repasas.
 - **Pomodoro:** tiempo de enfoque registrado.
 
 Puedes borrar las estadísticas de repaso desde **Ajustes › Avanzado ›
@@ -480,12 +485,13 @@ actualiza su caché reescaneando únicamente las notas modificadas.
 
 En escritorio, el Panel de productividad es una **sección independiente** con un
 botón propio en la barra lateral (icono de rayo, agrupado con **Flashcards**,
-**Bibliografía** y **Tareas**; **Ajustes** va justo debajo, ambos al fondo del riel), con tres bloques:
+**Bibliografía** y **Tareas**; **Ajustes** va justo debajo, ambos al fondo del riel), con dos bloques:
 
 - **Pomodoro:** temporizador de enfoque y descansos, con inicio, reinicio,
-  descanso corto y descanso largo.
+  descanso corto y descanso largo. El reloj muestra `MM:SS` y solo añade las
+  horas cuando la fase dura una hora o más; la etiqueta usa el nombre completo
+  de la fase («Descanso corto» o «Descanso largo»).
 - **Actividad:** mapa de calor de repasos y minutos de enfoque del día.
-- **Progreso:** puntos y etapa del átomo.
 
 El panel no está dentro de Flashcards; se abre desde su botón de sección. En modo
 focus el panel sigue disponible y se desplaza si no cabe. El botón **Ver

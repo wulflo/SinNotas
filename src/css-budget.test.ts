@@ -11,9 +11,9 @@ import { describe, expect, it } from "vitest";
  */
 const css = readFileSync(fileURLToPath(new URL("./style.css", import.meta.url)), "utf8");
 
-// 138: capa de contraste AA (texto de controles PNB mezclado con el color de
+// 130: capa de contraste AA (texto de controles PNB mezclado con el color de
 // texto del tema). Se justificó al subir desde 136; no subir más sin revisar.
-const IMPORTANT_BUDGET = 138;
+const IMPORTANT_BUDGET = 130;
 
 describe("presupuesto de la cascada CSS", () => {
   it("no aumenta el número de !important", () => {

@@ -54,6 +54,9 @@ A vault is a folder with `.md` files. On first launch:
    notes.
 3. Sin Notas remembers the choice and opens it on later launches.
 
+If the folder is empty, the welcome notes (the seed vault) are created in the
+interface language.
+
 On Android the folder is chosen with the system picker (SAF). The app keeps the
 read and write permission; if the permission is lost or the folder is moved, a
 screen appears so you can choose it again.
@@ -221,7 +224,9 @@ Changes are saved to the Markdown source of the page.
 
 **Ctrl/Cmd + F** opens the note search bar. **Enter** and **Shift + Enter** move
 through the matches; **Escape** closes the search. Floating buttons jump to the
-start or the end of long notes.
+start or the end of long notes. The second row replaces text: **Replace**
+changes the current match and **All** changes every match; **Aa** matches case
+and **Word** restricts the search to whole words.
 
 ### History and export
 
@@ -428,8 +433,9 @@ without altering the schedule.
 ### Card list
 
 The **List** tab lists every card in a table with one card per row, search,
-filters by state (new, learning, young, mature), suspension, leech and due
-status, and pagination. The header sorts on click and its columns resize by
+filters by state (new, learning, young, mature, suspended), suspension, leech
+and due status, and pagination. Filters combine in nested groups with an
+AND/OR connector. The header sorts on click and its columns resize by
 dragging the edge (or with the arrow keys when the handle is focused). Clicking
 a card opens its context menu: open the note, show the flashcards in their
 note, edit it (image cards open the occlusion editor), suspend or reactivate
@@ -439,7 +445,6 @@ then offers suspend, reactivate and delete in bulk.
 ### Statistics and progress
 
 - **Activity:** annual snake of reviews: one row per month, one square per day, with curves joining the ends of each row. It keeps the five intensity levels; February 29 in leap years gets an accent outline and its tooltip identifies it. Hover a square for its date and review count.
-- **Progress:** accumulated points and an atom visualization that advances
   through stages as you review.
 - **Pomodoro:** tracked focus time.
 
@@ -484,12 +489,13 @@ by rescanning only the modified notes.
 On desktop, the productivity panel is an **independent section** with its own
 button in the sidebar (lightning icon, grouped with **Flashcards**,
 **Bibliography** and **Tasks**; **Settings** sits right below it, both at the bottom of the rail),
-with three blocks:
+with two blocks:
 
 - **Pomodoro:** focus and break timer, with start, reset, short break and long
-  break.
+  break. The clock shows `MM:SS` and only adds hours when the stage lasts an
+  hour or more; the label uses the full stage name ("Short break" or
+  "Long break").
 - **Activity:** review heatmap and focus minutes for the day.
-- **Progress:** points and atom stage.
 
 The panel is not inside Flashcards; open it from its section button. In focus
 mode the panel remains available and scrolls if it does not fit. The **View
