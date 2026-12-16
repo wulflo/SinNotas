@@ -16302,3 +16302,20 @@ body .history-modal-footer {
   background: color-mix(in srgb, var(--kanban-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
   color: var(--kanban-accent) !important;
 }
+
+/* Controles del repaso (deshacer/rehacer/sincronizar/focus y herramientas de
+   la tarjeta): solo icono, sin fondo en reposo. */
+#app .flashcard-toolbar .font-option-btn,
+#app .flashcard-card-tools .btn-icon,
+#app .flashcard-size-button {
+  background: transparent !important;
+  color: var(--ls-accent) !important;
+}
+#app .flashcard-toolbar .font-option-btn:hover:not(:disabled),
+#app .flashcard-toolbar .font-option-btn:focus-visible,
+#app .flashcard-card-tools .btn-icon:hover,
+#app .flashcard-card-tools .btn-icon:focus-visible,
+#app .flashcard-size-button:hover:not(:disabled),
+#app .flashcard-size-button:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+}
