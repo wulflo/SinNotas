@@ -13,8 +13,9 @@ Persistente = **estadísticas mensuales**; ya NO hay archivo plano ni espejo.
 - Enfoque: `.sinnotas/progress/focus/<YYYY>/<MM>.txt`
 - Formato interno **idéntico** (`SINNOTAS-REVIEW-STATS:v1` /
   `SINNOTAS-FOCUS-STATS:v1` + líneas `date|...`); solo cambia la ruta en disco.
-- Ring `.sinnotas/progress/review-ring.txt` = **10 entradas**, separado, para
-  undo/redo. No se usa como stats.
+- Ring de **10 entradas** para undo/redo en la **caché local de la app**
+  (`app_data_dir()/review/<huella>/ring.json` o `localStorage` v2); no se usa
+  como stats. `.sinnotas/progress/review-ring.txt` es legacy de migración.
 - `.sinnotas/progress/review-stats.txt` y `.sinnotas/progress/focus-stats.txt`
   **no se leen ni se escriben**. No hay espejo `mirrorMonthly`; no se combina
   plano + mensual.

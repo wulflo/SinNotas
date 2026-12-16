@@ -253,7 +253,7 @@ View modules render into a container and receive a small `host` interface for ca
 | File | Responsibility |
 | --- | --- |
 | `vault.ts` | `VaultStore`: the in-memory page collection, localStorage cache, metadata-only boot, LRU block loading, external deltas and persistence. |
-| `review-progress.ts` | `ReviewProgressStore`: append/merge/undo review events stored in `.sinnotas/progress/reviews.json`. |
+| `review-progress.ts` | `ReviewProgressStore`: append/merge/undo review events. Monthly statistics live in `.sinnotas/progress/reviews/<YYYY>/<MM>.txt`; the undo ring lives in the app local data cache. |
 | `flashcard-decks.ts` | Deck schema, validation, limits and pure mutations. |
 | `flashcard-deck-storage.ts` | `FlashcardDeckRepository`: reads/writes `.sinnotas/flashcards/decks.json` through Tauri. |
 | `content-search.ts` | `ContentSearchIndex`, folded text, match location and snippets for the omnibar. |
@@ -367,7 +367,7 @@ Subsystems:
 
 | File | Responsibility |
 | --- | --- |
-| `metadata_cache.rs` | Persistent per-note cache in `<vault>/.sinnotas/incremental/.sinnotas_cache.bin` (bincode), with its watcher journal alongside it. Validates every entry as untrusted input, re-parses only notes whose size/mtime changed, migrates legacy root-level cache files and rejects symlinks. |
+| `metadata_cache.rs` | Persistent per-note cache in the app data directory (`app_data_dir()/metadata/<vault-fingerprint>/`, bincode), with its watcher journal alongside it. Validates every entry as untrusted input, re-parses only notes whose size/mtime changed, migrates legacy root-level cache files and rejects symlinks. |
 | `bibliography_lookup.rs` | Server-side DOI/ISBN/keyword lookup. Network requests happen in Rust, never in the WebView; responses are sanitized before reaching the frontend. |
 | `pdf/mod.rs` | Public PDF API. The UI receives metadata and PNG pages, never the PDF or raw RGBA. |
 | `pdf/engine.rs` | Lazy PDFium loading from `resources/pdfium/<os>-<arch>/`, page inspection, PNG rendering and text extraction. |

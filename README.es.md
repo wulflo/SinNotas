@@ -70,7 +70,7 @@
 - **Todas las páginas:** recorre todas las notas de la bóveda y abre su historial de versiones desde el icono del mosaico de navegación.
 - **Recientes:** la sidebar muestra hasta 20 notas abiertas recientemente; las fijadas tienen su propia sección.
 - **Bóvedas externas:** abre cualquier carpeta Markdown con el selector de directorios y navega sus páginas y subcarpetas.
-- **Arranque rápido:** las bóvedas locales mantienen una caché binaria persistente de metadatos (`.sinnotas/incremental/.sinnotas_cache.bin`), así que solo se analizan las notas nuevas o modificadas al iniciar. Un watcher nativo aplica cambios externos de forma incremental.
+- **Arranque rápido:** las bóvedas locales mantienen una caché binaria persistente de metadatos (en el directorio de datos de la app), así que solo se analizan las notas nuevas o modificadas al iniciar. Un watcher nativo aplica cambios externos de forma incremental.
 - **Sincroniza como quieras:** usa cualquier servicio de sincronización de archivos en el que confíes. SinNotas no impone un proveedor de nube.
 
 ### 🧠 Flashcards y repaso espaciado
@@ -365,11 +365,12 @@ Dentro de cualquier bóveda, los datos gestionados por la app viven bajo `.sinno
 ├── assets/                     # imágenes y capturas de PDF
 └── .sinnotas/
     ├── chronos/                # snapshots de páginas
-    ├── progress/reviews.json   # diario de repasos
+    ├── progress/reviews/       # contadores anónimos de repaso por mes
+    ├── progress/focus/         # minutos de enfoque por mes
     └── documents/links.json    # documentos PDF enlazados
 ```
 
-Las carpetas `chronos/` y `progress/` antiguas se migran al cargar. El diario de repasos conserva como máximo 4.000 eventos, 5 MB y 365 días de historial, así que no puede crecer sin límite.
+Las carpetas `chronos/` y `progress/` antiguas se migran al cargar. El historial de repasos se guarda como texto plano acotado en `.sinnotas/progress/` (estadísticas mensuales y minutos de enfoque). El ring acotado de deshacer/rehacer vive en los datos locales de la app, no en la bóveda.
 
 El backend solo acepta rutas reales dentro de la raíz activa de la bóveda. `resolve_vault_path` rechaza `..`, rutas absolutas fuera de la raíz, bytes NUL, symlinks que salen de la bóveda y URIs de Android (`content://`, `file://`, `http://`, etc.). Las carpetas SAF de Android las gestiona el backend nativo `tauri-plugin-android-fs` (`SafStorage`), no tratando la URI con ámbito como una ruta de sistema de archivos, así que el acceso queda limitado al árbol autorizado por el usuario.
 

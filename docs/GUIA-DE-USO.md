@@ -514,7 +514,7 @@ enfoque:
 El ajuste es local a la instalación y se aplica igual en Desktop y en Mobile. En
 **Ajustes › Enfoque › Estadísticas** se acumulan los minutos de enfoque y se
 muestran las rachas, los días y meses con más repasos y la franja horaria más
-activa, calculados desde `.sinnotas/progress/review-stats.txt`. Los minutos de enfoque se registran en `.sinnotas/progress/focus/YYYY/MM.txt` y se muestran por día, semana, mes y año.
+activa, calculados desde `.sinnotas/progress/reviews/AAAA/MM.txt`. Los minutos de enfoque se registran en `.sinnotas/progress/focus/YYYY/MM.txt` y se muestran por día, semana, mes y año.
 
 ## Ajustes
 

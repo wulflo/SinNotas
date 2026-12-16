@@ -517,7 +517,7 @@ a focus stage are written:
 The preference is local to the installation and behaves the same on Desktop and
 Mobile. **Settings › Focus › Statistics** accumulates focus minutes and shows
 streaks, busiest weekdays/months and the peak review hour, derived from
-`.sinnotas/progress/review-stats.txt`. Focus minutes are logged in `.sinnotas/progress/focus/YYYY/MM.txt` and shown by day, week, month and year.
+`.sinnotas/progress/reviews/YYYY/MM.txt`. Focus minutes are logged in `.sinnotas/progress/focus/YYYY/MM.txt` and shown by day, week, month and year.
 
 ## Settings
 
