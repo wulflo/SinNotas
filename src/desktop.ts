@@ -153,6 +153,15 @@ import {
 } from "./views/flashcard-scope-picker";
 import { configureRatingKeysPanel, getRatingKeys, initRatingKeys } from "./settings/rating-keys-panel";
 import { configurePomodoroPanel } from "./settings/pomodoro-panel";
+import {
+  configureSlashMenu,
+  getSlashMenuState,
+  handleSlashMenuKeyDown,
+  hideSlashMenu,
+  hideSlashMenuFor,
+  isSlashMenuOpen,
+  updateSlashMenu,
+} from "./views/slash-menu";
 import { validatePageTitle } from "./store/page-title";
 import { configureAboutPanel, showAboutPanel } from "./settings/about-panel";
 import { configureSavedPanel, refreshSavedPanel } from "./settings/saved-panel";
@@ -500,15 +509,6 @@ let pendingBoxSelection: { x: number; y: number; root: HTMLElement } | null = nu
  * en selección por caja sin romper el clic normal ni la selección de texto. */
 let pendingTextDragSelection: { x: number; y: number; root: HTMLElement } | null = null;
 let boxSelectionOverlay: HTMLDivElement | null = null;
-let slashMenu: HTMLDivElement | null = null;
-let slashMenuState: {
-  editor: HTMLElement;
-  blockId: string;
-  start: number;
-  end: number;
-  query: string;
-  selectedIndex: number;
-} | null = null;
 
 let tableContextMenu: HTMLDivElement | null = null;
 let tableContextMenuState: {
@@ -5180,7 +5180,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       syncBlockTableAlignment(editor, row);
       hideWikilinkAutocompleteForEditor(editor);
       handleQueryAutocompleteEditorBlur(editor);
-      if (slashMenuState?.editor === editor) hideSlashMenu();
+      hideSlashMenuFor(editor);
     });
 
     editor.addEventListener("mouseup", (event: MouseEvent) => {
@@ -6065,107 +6065,6 @@ imageFileInput.addEventListener("change", () => {
   if (file && blockId) void insertImageFile(file, blockId, openOcclusion);
 });
 
-const slashCommands = [
-  { id: "table", label: "Insertar tabla", keywords: "tabla table" },
-  ...Array.from({ length: 6 }, (_, index) => ({
-    id: `heading-${index + 1}`,
-    label: `Encabezado H${index + 1}`,
-    keywords: `heading titulo h${index + 1}`,
-  })),
-  { id: "image", label: "Insertar imagen / adjunto", keywords: "imagen image archivo adjunto" },
-  { id: "task", label: "Alternar tarea (TODO / DOING / DONE)", keywords: "tarea task todo" },
-  { id: "cloze", label: "Crear hueco Cloze", keywords: "flashcard cloze hueco" },
-  { id: "flashcard", label: "Crear Flashcard (#card)", keywords: "flashcard tarjeta card" },
-  { id: "clear-properties", label: "Borrar propiedades del bullet", keywords: "propiedades properties clear borrar" },
-  { id: "query", label: "Insertar query / consulta", keywords: "query consulta buscar búsqueda search tag etiqueta" },
-  { id: "equation", label: "Insertar ecuación", keywords: "ecuación equation formula latex math" },
-  { id: "occlusion", label: "Insertar imagen y crear oclusión", keywords: "imagen oclusion occlusion" },
-  ...[
-    ["dc2626", "rojo"],
-    ["2563eb", "azul"],
-    ["16a34a", "verde"],
-    ["ca8a04", "amarillo"],
-    ["9333ea", "morado"],
-  ].flatMap(([color, name]) => [
-    { id: `color-text-${color}`, label: `Texto ${name}`, keywords: `color texto ${name}` },
-    { id: `color-background-${color}`, label: `Fondo ${name}`, keywords: `color fondo ${name}` },
-  ]),
-];
-
-function getSlashMenu(): HTMLDivElement {
-  if (slashMenu) return slashMenu;
-  slashMenu = document.createElement("div");
-  slashMenu.className = "slash-command-menu";
-  slashMenu.hidden = true;
-  slashMenu.setAttribute("role", "listbox");
-  slashMenu.setAttribute("aria-label", "Comandos");
-  document.body.appendChild(slashMenu);
-  return slashMenu;
-}
-
-function hideSlashMenu(): void {
-  if (slashMenu) slashMenu.hidden = true;
-  slashMenuState = null;
-}
-
-function updateSlashMenu(editor: HTMLElement, blockId: string): void {
-  if (document.activeElement !== editor) {
-    if (slashMenuState?.editor === editor) hideSlashMenu();
-    return;
-  }
-  const text = serializeEditorContent(editor);
-  const caret = getCaretOffset(editor);
-  const beforeCaret = text.slice(0, caret);
-  const match = beforeCaret.match(/(?:^|\s)\/([^\s/]*)$/);
-  if (!match) {
-    if (slashMenuState?.editor === editor) hideSlashMenu();
-    return;
-  }
-  const slashOffset = caret - match[0].length + match[0].lastIndexOf("/");
-  slashMenuState = {
-    editor,
-    blockId,
-    start: slashOffset,
-    end: caret,
-    query: match[1].toLowerCase(),
-    selectedIndex: 0,
-  };
-
-  const menu = getSlashMenu();
-  const results = slashCommands.filter((command) =>
-    `${command.label} ${command.keywords}`.toLowerCase().includes(slashMenuState?.query || "")
-  );
-  menu.replaceChildren();
-  if (results.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "slash-command-empty";
-    empty.textContent = "No se encontraron comandos";
-    menu.appendChild(empty);
-  } else {
-    results.forEach((command, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = `slash-command-option${index === 0 ? " selected" : ""}`;
-      button.textContent = command.label;
-      button.setAttribute("role", "option");
-      button.setAttribute("aria-selected", String(index === 0));
-      button.addEventListener("mousedown", (event) => event.preventDefault());
-      button.addEventListener("click", () => {
-        if (!slashMenuState) return;
-        void executeSlashCommand(command.id);
-      });
-      menu.appendChild(button);
-    });
-  }
-  const selection = window.getSelection();
-  const caretRect = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
-  const editorRect = editor.getBoundingClientRect();
-  const left = Math.max(8, Math.min((caretRect?.left || editorRect.left), window.innerWidth - 300));
-  const top = Math.min((caretRect?.bottom || editorRect.bottom) + 6, window.innerHeight - 300);
-  menu.style.left = `${left}px`;
-  menu.style.top = `${Math.max(8, top)}px`;
-  menu.hidden = false;
-}
 
 function setBlockProperty(blockId: string, propertyName: string, value: string | null, page: PageData = findPageForBlock(blockId) || currentPage): void {
   const location = findNodeLocation(page.blocks, blockId);
@@ -6215,8 +6114,14 @@ function applyBlockColor(blockId: string, color: string | null, mode: "text" | "
   renderBlocksTree();
 }
 
+configureSlashMenu({
+  executeCommand: (commandId) => {
+    void executeSlashCommand(commandId);
+  },
+});
+
 async function executeSlashCommand(commandId: string): Promise<void> {
-  const state = slashMenuState;
+  const state = getSlashMenuState();
   if (!state) return;
   const page = findPageForBlock(state.blockId) || currentPage;
   const location = findNodeLocation(page.blocks, state.blockId);
@@ -6317,33 +6222,6 @@ async function executeSlashCommand(commandId: string): Promise<void> {
   renderBlocksTree();
 }
 
-function handleSlashMenuKeyDown(event: KeyboardEvent): boolean {
-  if (!slashMenuState || !slashMenu || slashMenu.hidden) return false;
-  const options = Array.from(slashMenu.querySelectorAll<HTMLButtonElement>(".slash-command-option"));
-  if (event.key === "Escape") {
-    event.preventDefault();
-    hideSlashMenu();
-    return true;
-  }
-  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && options.length) {
-    event.preventDefault();
-    const delta = event.key === "ArrowDown" ? 1 : -1;
-    slashMenuState.selectedIndex = (slashMenuState.selectedIndex + delta + options.length) % options.length;
-    options.forEach((option, index) => {
-      const selected = index === slashMenuState?.selectedIndex;
-      option.classList.toggle("selected", selected);
-      option.setAttribute("aria-selected", String(selected));
-    });
-    options[slashMenuState.selectedIndex].scrollIntoView({ block: "nearest" });
-    return true;
-  }
-  if (event.key === "Enter" && options.length) {
-    event.preventDefault();
-    options[slashMenuState.selectedIndex].click();
-    return true;
-  }
-  return false;
-}
 
 function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData = currentPage, editorElement?: HTMLElement) {
   const root = editorElement?.closest<HTMLElement>(".blocks-tree") ?? blocksContainer;
@@ -12173,7 +12051,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   if (matchesShortcut(e, "escape") && isWikilinkAutocompleteOpen()) {
     hideWikilinkAutocomplete();
   }
-  if (matchesShortcut(e, "escape") && slashMenu && !slashMenu.hidden) {
+  if (matchesShortcut(e, "escape") && isSlashMenuOpen()) {
     hideSlashMenu();
   }
   if (matchesShortcut(e, "sidebar")) {

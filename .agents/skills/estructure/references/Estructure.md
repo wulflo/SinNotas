@@ -1037,6 +1037,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/views/omnibar.ts` | `OmnibarController`, `OmnibarHost`, `initOmnibar` |
 | `src/views/reference-pane.ts` | `ReferencePaneController`, `ReferencePaneHost`, `ReferencePaneOptions` |
 | `src/views/snapshot-state.ts` | `SnapshotFormParse`, `SnapshotFormValues`, `describeSnapshotState`, `parseSnapshotFormValues` |
+| `src/views/slash-menu.ts` | `SLASH_COMMANDS`, `SlashMenuHost`, `SlashMenuState`, `configureSlashMenu`, `getSlashMenuState`, `handleSlashMenuKeyDown`, `hideSlashMenu`, `hideSlashMenuFor`, `isSlashMenuOpen`, `updateSlashMenu` |
 | `src/views/table-cells.ts` | `TableCellsHost`, `activeTableCell`, `applyTableEditToBlockTable`, `configureTableCells`, `focusTableCell`, `formatSelectedTableCell`, `installTableInteraction`, `saveTableChanges`, `selectTableCell`, `selectedTableCellInfo`, `updateSelectedTableCell` |
 | `src/views/table-toolbar.ts` | `TableToolbarHost`, `createTableToolbar` |
 | `src/views/task-due.ts` | `TaskDueTint`, `formatTaskDueDate`, `localDayStart`, `parseTaskDueDateValue`, `taskDueTint`, `taskDueUrgency` |
