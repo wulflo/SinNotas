@@ -40,8 +40,6 @@ import {
   moveBlocksTo,
   removeBlocks,
   cloneTree,
-  indentBlocks,
-  outdentBlocks,
   expandAncestorsToBlock,
 } from "./editor/tree-engine";
 import { DocumentHistory } from "./editor/history";
@@ -153,6 +151,23 @@ import {
 } from "./views/flashcard-scope-picker";
 import { configureRatingKeysPanel, getRatingKeys, initRatingKeys } from "./settings/rating-keys-panel";
 import { configurePomodoroPanel } from "./settings/pomodoro-panel";
+import {
+  clearBulletSelection,
+  configureBulletSelection,
+  copySelectedBullets,
+  cutSelectedBullets,
+  deleteSelectedBullets,
+  getBulletSelection,
+  getBulletSelectionAnchorId,
+  indentSelectedBullets,
+  outdentSelectedBullets,
+  refreshBulletSelection,
+  selectAllBullets,
+  selectBulletRange,
+  setBulletSelection,
+  setBulletSelectionAnchorId,
+  toggleBulletSelection,
+} from "./views/bullet-selection";
 import {
   configureSlashMenu,
   getSlashMenuState,
@@ -494,8 +509,6 @@ let cursorState: CursorState | null = null;
  * sale y vuelve, porque el bullet ya está en el nivel desindentado.
  */
 let enterOutdentedBlockId: string | null = null;
-let selectedBulletIds: string[] = [];
-let bulletSelectionAnchorId: string | null = null;
 /** Evita que el clic posterior a un drag sobre el handle limpie la selección. */
 let suppressNextBulletClick = false;
 let pointerSelectionActive = false;
@@ -509,6 +522,15 @@ let pendingBoxSelection: { x: number; y: number; root: HTMLElement } | null = nu
  * en selección por caja sin romper el clic normal ni la selección de texto. */
 let pendingTextDragSelection: { x: number; y: number; root: HTMLElement } | null = null;
 let boxSelectionOverlay: HTMLDivElement | null = null;
+
+function getBoxSelectionOverlay(): HTMLDivElement {
+  if (boxSelectionOverlay) return boxSelectionOverlay;
+  boxSelectionOverlay = document.createElement("div");
+  boxSelectionOverlay.className = "bullet-selection-box";
+  boxSelectionOverlay.hidden = true;
+  document.body.appendChild(boxSelectionOverlay);
+  return boxSelectionOverlay;
+}
 
 let tableContextMenu: HTMLDivElement | null = null;
 let tableContextMenuState: {
@@ -4309,7 +4331,7 @@ function getContextPage(): PageData {
 
 /** Página a la que pertenece la selección actual de bullets. */
 function getSelectionPage(): PageData {
-  const firstSelected = selectedBulletIds[0];
+  const firstSelected = getBulletSelection()[0];
   return (firstSelected && findPageForBlock(firstSelected)) || currentPage;
 }
 
@@ -4424,12 +4446,6 @@ function parseBulletClipboard(markdown: string): BlockNode[] {
   return roots;
 }
 
-async function cutSelectedBullets(page: PageData = getSelectionPage()): Promise<void> {
-  if (await copySelectedBullets(page) && selectedBulletIds.length > 0) {
-    await deleteSelectedBullets(page);
-  }
-}
-
 async function pasteBulletClipboard(targetBlockId: string, clipboardText: string, page: PageData = currentPage): Promise<void> {
   const blocks = parseBulletClipboard(clipboardText);
   if (blocks.length === 0) return;
@@ -4437,8 +4453,8 @@ async function pasteBulletClipboard(targetBlockId: string, clipboardText: string
   if (!newTree) return;
   const previousTree = page.blocks;
   page.blocks = newTree;
-  selectedBulletIds = [];
-  bulletSelectionAnchorId = null;
+  setBulletSelection([]);
+  setBulletSelectionAnchorId(null);
   cursorState = { blockId: blocks[blocks.length - 1].id, offset: getVisibleBlockContent(blocks[blocks.length - 1].content).length };
   try {
     await vault.savePage(page, true);
@@ -4451,140 +4467,6 @@ async function pasteBulletClipboard(targetBlockId: string, clipboardText: string
     renderBlocksTree();
     showToast("No se pudieron pegar los bullets en el vault.");
   }
-}
-
-function getBulletEditorRoots(): HTMLElement[] {
-  const roots: HTMLElement[] = [blocksContainer];
-  const journalsContainer = document.getElementById("journals-container");
-  if (journalsContainer) roots.push(journalsContainer);
-  return roots;
-}
-
-function refreshBulletSelection(): void {
-  const selected = new Set(selectedBulletIds);
-  getBulletEditorRoots().forEach((root) => {
-    root.querySelectorAll<HTMLElement>(".block-item[data-id]").forEach((item) => {
-      const isSelected = selected.has(item.dataset.id || "");
-      item.classList.toggle("is-selected", isSelected);
-      item.querySelector<HTMLElement>(":scope > .block-row")?.classList.toggle("is-selected", isSelected);
-    });
-  });
-}
-
-function getBoxSelectionOverlay(): HTMLDivElement {
-  if (boxSelectionOverlay) return boxSelectionOverlay;
-  boxSelectionOverlay = document.createElement("div");
-  boxSelectionOverlay.className = "bullet-selection-box";
-  boxSelectionOverlay.hidden = true;
-  document.body.appendChild(boxSelectionOverlay);
-  return boxSelectionOverlay;
-}
-
-function clearBulletSelection(): void {
-  selectedBulletIds = [];
-  bulletSelectionAnchorId = null;
-  refreshBulletSelection();
-}
-
-function selectBulletRange(anchorId: string, focusId: string, extend = false, page: PageData = currentPage): void {
-  const visible = getFlatVisibleBlocks(page.blocks);
-  const anchorIndex = visible.findIndex((block) => block.id === anchorId);
-  const focusIndex = visible.findIndex((block) => block.id === focusId);
-  if (anchorIndex < 0 || focusIndex < 0) return;
-  if (!extend) bulletSelectionAnchorId = anchorId;
-  const start = Math.min(anchorIndex, focusIndex);
-  const end = Math.max(anchorIndex, focusIndex);
-  const selected = new Set(extend ? selectedBulletIds : []);
-  visible.slice(start, end + 1).forEach((block) => selected.add(block.id));
-  selectedBulletIds = visible.filter((block) => selected.has(block.id)).map((block) => block.id);
-  refreshBulletSelection();
-}
-
-/** Ctrl/Cmd+clic alterna un bullet en la selección sin borrar los demás. */
-function toggleBulletSelection(id: string, page: PageData = currentPage): void {
-  const visible = getFlatVisibleBlocks(page.blocks);
-  const order = new Map(visible.map((block, index) => [block.id, index]));
-  if (!order.has(id)) return;
-  const index = selectedBulletIds.indexOf(id);
-  if (index >= 0) {
-    selectedBulletIds = selectedBulletIds.filter((selected) => selected !== id);
-  } else {
-    selectedBulletIds = [...selectedBulletIds, id].sort(
-      (left, right) => (order.get(left) ?? 0) - (order.get(right) ?? 0)
-    );
-  }
-  bulletSelectionAnchorId = id;
-  refreshBulletSelection();
-}
-
-async function copySelectedBullets(page: PageData = getSelectionPage()): Promise<boolean> {
-  const roots = getSelectedBlockRoots(page.blocks, new Set(selectedBulletIds));
-  if (roots.length === 0) return false;
-  const text = roots.map((block) => serializeBlockSubtree(block)).filter(Boolean).join("\n");
-  if (!text) return false;
-  try {
-    await writeClipboardText(text);
-    showToast("Bullets copiados al portapapeles.");
-    return true;
-  } catch (error) {
-    console.error("No se pudieron copiar los bullets seleccionados:", error);
-    showToast("No se pudieron copiar los bullets seleccionados.");
-    return false;
-  }
-}
-
-async function deleteSelectedBullets(page: PageData = getSelectionPage()): Promise<void> {
-  const ids = new Set(selectedBulletIds);
-  if (ids.size === 0) return;
-  const previousTree = page.blocks;
-  const previousFlat = getFlatVisibleBlocks(previousTree);
-  const firstSelectedIndex = previousFlat.findIndex((block) => ids.has(block.id));
-  const nextFocus = previousFlat.slice(firstSelectedIndex + 1).find((block) => !ids.has(block.id)) ||
-    [...previousFlat.slice(0, firstSelectedIndex)].reverse().find((block) => !ids.has(block.id));
-  const nextTree = removeBlocks(previousTree, ids);
-  page.blocks = nextTree;
-  selectedBulletIds = [];
-  bulletSelectionAnchorId = null;
-  cursorState = nextFocus && findNodeLocation(nextTree, nextFocus.id)
-    ? { blockId: nextFocus.id, offset: 0 }
-    : { blockId: nextTree[0].id, offset: 0 };
-  try {
-    await vault.savePage(page);
-    renderBlocksTree();
-  } catch (error) {
-    console.error("No se pudieron eliminar los bullets seleccionados:", error);
-    page.blocks = previousTree;
-    cursorState = null;
-    renderBlocksTree();
-    void vault.savePage(page).catch((restoreError: unknown) => {
-      console.error("No se pudo persistir el árbol restaurado de bullets:", restoreError);
-    });
-    showToast("No se pudieron eliminar los bullets seleccionados.");
-  }
-}
-
-/** Indenta todos los bullets seleccionados un nivel (Tab con selección múltiple). */
-function indentSelectedBullets(page: PageData = getSelectionPage()): boolean {
-  const ids = new Set(selectedBulletIds);
-  if (ids.size === 0) return false;
-  const newTree = indentBlocks(page.blocks, ids);
-  if (!newTree) return false;
-  page.blocks = newTree;
-  void vault.savePage(page);
-  renderBlocksTree();
-  return true;
-}
-
-/** Desindenta todos los bullets seleccionados un nivel (Shift+Tab con selección múltiple). */
-function outdentSelectedBullets(page: PageData = getSelectionPage()): boolean {
-  const ids = new Set(selectedBulletIds);
-  if (ids.size === 0) return false;
-  const newTree = outdentBlocks(page.blocks, ids);
-  if (!newTree) return false;
-  page.blocks = newTree;
-  void vault.savePage(page);
-  renderBlocksTree();
-  return true;
 }
 
 /**
@@ -4622,14 +4504,6 @@ function removeImageOcclusionMarker(content: string, region: ImageOcclusionRegio
   return rawRegions.length > 0 ? next : next.replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Selecciona todos los bullets visibles de una página. */
-function selectAllBullets(page: PageData = currentPage): void {
-  const visible = getFlatVisibleBlocks(page.blocks);
-  if (visible.length === 0) return;
-  selectedBulletIds = visible.map((block) => block.id);
-  bulletSelectionAnchorId = visible[0].id;
-  refreshBulletSelection();
-}
 
 /**
  * Objetivo de los atajos de tarjetas: selección de bullets, bullet enfocado o
@@ -4644,7 +4518,7 @@ function cardTargetIds(page: PageData): Set<string> {
     : null;
   const focusedId = focusedEditor?.dataset.id ?? null;
   const ids = resolveCardTargetIds(page, {
-    selectedIds: selectedBulletIds,
+    selectedIds: getBulletSelection(),
     cursorId: cursorState?.blockId ?? null,
     focusedId,
   });
@@ -4729,14 +4603,14 @@ function syncBlockTableAlignment(editor: HTMLElement, row: HTMLElement): void {
 
 function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = currentPage) {
   const item = document.createElement("div");
-  item.className = `block-item${selectedBulletIds.includes(node.id) ? " is-selected" : ""}`;
+  item.className = `block-item${getBulletSelection().includes(node.id) ? " is-selected" : ""}`;
   item.dataset.id = node.id;
   item.dataset.pageId = page.id;
 
   const hasChildren = node.children && node.children.length > 0;
 
   const row = document.createElement("div");
-  row.className = `block-row${selectedBulletIds.includes(node.id) ? " is-selected" : ""}`;
+  row.className = `block-row${getBulletSelection().includes(node.id) ? " is-selected" : ""}`;
 
   // Handle (Chevron + Bullet)
   const handle = document.createElement("div");
@@ -4788,12 +4662,12 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       return;
     }
     if (event.shiftKey) {
-      selectBulletRange(bulletSelectionAnchorId || node.id, node.id, false, page);
+      selectBulletRange(getBulletSelectionAnchorId() || node.id, node.id, false, page);
     } else if (event.ctrlKey || event.metaKey) {
       toggleBulletSelection(node.id, page);
     } else {
       clearBulletSelection();
-      bulletSelectionAnchorId = node.id;
+      setBulletSelectionAnchorId(node.id);
     }
     const editor = item.querySelector<HTMLElement>(".block-editor");
     editor?.focus();
@@ -4801,7 +4675,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
   bullet.addEventListener("contextmenu", (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!selectedBulletIds.includes(node.id)) {
+    if (!getBulletSelection().includes(node.id)) {
       selectBulletRange(node.id, node.id, false, page);
     }
     contextTargetBlockId = node.id;
@@ -4814,13 +4688,13 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
     if (!event.dataTransfer) return;
     // Si el bullet ya está en una selección múltiple se arrastra el grupo;
     // si no, se selecciona él solo antes de empezar el arrastre.
-    const sourceIds = selectedBulletIds.includes(node.id)
-      ? getSelectedBlockRoots(page.blocks, new Set(selectedBulletIds)).map((root) => root.id)
+    const sourceIds = getBulletSelection().includes(node.id)
+      ? getSelectedBlockRoots(page.blocks, new Set(getBulletSelection())).map((root) => root.id)
       : [node.id];
-    if (!selectedBulletIds.includes(node.id)) {
+    if (!getBulletSelection().includes(node.id)) {
       clearBulletSelection();
-      selectedBulletIds = [node.id];
-      bulletSelectionAnchorId = node.id;
+      setBulletSelection([node.id]);
+      setBulletSelectionAnchorId(node.id);
       refreshBulletSelection();
     }
     event.dataTransfer.effectAllowed = "move";
@@ -4906,8 +4780,8 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
       try {
         await vault.savePage(page);
         renderBlocksTree();
-        selectedBulletIds = sourceIds.filter((id) => findNodeLocation(page.blocks, id) !== null);
-        bulletSelectionAnchorId = sourceIds[0];
+        setBulletSelection(sourceIds.filter((id) => findNodeLocation(page.blocks, id) !== null));
+        setBulletSelectionAnchorId(sourceIds[0]);
         refreshBulletSelection();
       } catch (error) {
         console.error("No se pudo guardar el nuevo orden de los bullets:", error);
@@ -5216,12 +5090,12 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
         return;
       }
       if (event.shiftKey) {
-        selectBulletRange(bulletSelectionAnchorId || node.id, node.id, false, page);
+        selectBulletRange(getBulletSelectionAnchorId() || node.id, node.id, false, page);
       } else if (event.ctrlKey || event.metaKey) {
         toggleBulletSelection(node.id, page);
       } else {
         clearBulletSelection();
-        bulletSelectionAnchorId = node.id;
+        setBulletSelectionAnchorId(node.id);
       }
     });
 
@@ -5276,7 +5150,7 @@ function renderBlockNode(node: BlockNode, parent: HTMLElement, page: PageData = 
     });
     editor.addEventListener("paste", (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData("text/plain");
-      if (!text || (!selectedBulletIds.length && !/^\s*(?:[-*+]|\d+\.)\s+/m.test(text))) return;
+      if (!text || (!getBulletSelection().length && !/^\s*(?:[-*+]|\d+\.)\s+/m.test(text))) return;
       // Para listas de bullets de origen rico: el HTML se convierte con lista
       // blanca a Markdown antes de la reconstrucción jerárquica, así el
       // pegado respeta la indentación y el formato inline permitido.
@@ -5489,13 +5363,13 @@ function installBlockSelectionHandler(root: HTMLElement): void {
       // caja. Un clic simple selecciona el bullet y conserva la selección
       // múltiple si ya estaba incluido, para poder arrastrar el grupo.
       if (event.shiftKey) {
-        selectBulletRange(bulletSelectionAnchorId || id, id);
+        selectBulletRange(getBulletSelectionAnchorId() || id, id);
       } else if (event.ctrlKey || event.metaKey) {
         toggleBulletSelection(id);
-      } else if (!selectedBulletIds.includes(id)) {
+      } else if (!getBulletSelection().includes(id)) {
         clearBulletSelection();
-        selectedBulletIds = [id];
-        bulletSelectionAnchorId = id;
+        setBulletSelection([id]);
+        setBulletSelectionAnchorId(id);
         refreshBulletSelection();
       }
       return;
@@ -5510,13 +5384,13 @@ function installBlockSelectionHandler(root: HTMLElement): void {
       return;
     }
     if (event.shiftKey) {
-      selectBulletRange(bulletSelectionAnchorId || id, id);
+      selectBulletRange(getBulletSelectionAnchorId() || id, id);
     } else if (event.ctrlKey || event.metaKey) {
       toggleBulletSelection(id);
     } else {
       clearBulletSelection();
-      bulletSelectionAnchorId = id;
-      selectedBulletIds = [id];
+      setBulletSelectionAnchorId(id);
+      setBulletSelection([id]);
       refreshBulletSelection();
     }
     if (!event.target.closest(".block-editor")) {
@@ -5608,7 +5482,7 @@ function applyBoxSelection(x: number, y: number): void {
       rect.top <= selectionRect.bottom
     ) selected.push(id);
   });
-  selectedBulletIds = selected;
+  setBulletSelection(selected);
   refreshBulletSelection();
 }
 
@@ -5757,8 +5631,9 @@ window.addEventListener("pointermove", (event: PointerEvent) => {
   const item = document.elementFromPoint(event.clientX, event.clientY)
     ?.closest<HTMLElement>(".block-item[data-id]");
   const id = item?.dataset.id;
-  if (id && bulletSelectionAnchorId) {
-    selectBulletRange(bulletSelectionAnchorId, id);
+  const anchorId = getBulletSelectionAnchorId();
+  if (id && anchorId) {
+    selectBulletRange(anchorId, id);
   }
 });
 
@@ -5789,7 +5664,7 @@ document.addEventListener("selectstart", (event) => {
 
 document.addEventListener("keydown", (event: KeyboardEvent) => {
   if (!imageOcclusionOverlay.hidden) return;
-  if (selectedBulletIds.length === 0) return;
+  if (getBulletSelection().length === 0) return;
   const target = event.target;
   if (target instanceof HTMLElement && (
     target.matches("input, textarea, select") ||
@@ -5822,7 +5697,7 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
   // tiene `.block-editor`) no respondía a Tab/Shift+Tab.
   // El arrastre de ratón puede dejar una selección de texto nativa residual,
   // así que estas operaciones no dependen de hasTextSelection.
-  if (selectedBulletIds.length >= 1) {
+  if (getBulletSelection().length >= 1) {
     if (matchesShortcut(event, "indent")) {
       event.preventDefault();
       indentSelectedBullets();
@@ -6042,14 +5917,14 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
 }, true);
 
 document.addEventListener("paste", (event: ClipboardEvent) => {
-  if (!selectedBulletIds.length) return;
+  if (!getBulletSelection().length) return;
   const target = event.target;
   if (target instanceof HTMLElement && (
     target.matches("input, textarea, select") ||
     (target.isContentEditable && target.matches(".block-editor"))
   )) return;
   const text = event.clipboardData?.getData("text/plain");
-  const anchorId = selectedBulletIds[0];
+  const anchorId = getBulletSelection()[0];
   if (!text || !anchorId) return;
   event.preventDefault();
   void pasteBulletClipboard(anchorId, text);
@@ -6077,8 +5952,8 @@ function setBlockProperty(blockId: string, propertyName: string, value: string |
 }
 
 function applyHeading(blockId: string, level: number | null, page: PageData = findPageForBlock(blockId) || currentPage): void {
-  const targets = selectedBulletIds.length > 1 && selectedBulletIds.includes(blockId)
-    ? selectedBulletIds
+  const targets = getBulletSelection().length > 1 && getBulletSelection().includes(blockId)
+    ? getBulletSelection()
     : [blockId];
   targets.forEach((targetId) => setBlockProperty(targetId, "heading", level === null ? null : `H${level}`, page));
   const location = findNodeLocation(page.blocks, blockId);
@@ -6095,8 +5970,8 @@ function applyHeading(blockId: string, level: number | null, page: PageData = fi
 }
 
 function applyBlockColor(blockId: string, color: string | null, mode: "text" | "background", page: PageData = findPageForBlock(blockId) || currentPage): void {
-  const targets = selectedBulletIds.length > 1 && selectedBulletIds.includes(blockId)
-    ? selectedBulletIds
+  const targets = getBulletSelection().length > 1 && getBulletSelection().includes(blockId)
+    ? getBulletSelection()
     : [blockId];
   targets.forEach((targetId) =>
     setBlockProperty(targetId, mode === "text" ? "color" : "background-color", color, page)
@@ -6241,13 +6116,13 @@ function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData =
   const offset = getCaretOffset(editor);
   const textLen = serializeEditorContent(editor).length;
   const hasTextSelection = Boolean(window.getSelection() && !window.getSelection()?.isCollapsed);
-  const hasBulletSelection = selectedBulletIds.length > 0;
+  const hasBulletSelection = getBulletSelection().length > 0;
 
   // Selección múltiple de bullets: las operaciones de grupo (indentar,
   // desindentar, borrar) tienen prioridad sobre las de un solo bloque y
   // funcionan aunque haya una selección de texto nativa residual (creada,
   // p. ej., por un arrastre real de ratón sobre los bullets).
-  if (selectedBulletIds.length > 1) {
+  if (getBulletSelection().length > 1) {
     if (matchesShortcut(e, "indent")) {
       e.preventDefault();
       indentSelectedBullets(page);
@@ -6298,7 +6173,7 @@ function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData =
   // amplía la selección actual a toda la página.
   if (
     matchesShortcut(e, "selectAll") ||
-    (!e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "a" && selectedBulletIds.length > 0)
+    (!e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "a" && getBulletSelection().length > 0)
   ) {
     e.preventDefault();
     selectAllBullets(page);
@@ -6331,7 +6206,7 @@ function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: PageData =
     const target = visible[nextIndex];
     if (target) {
       e.preventDefault();
-      selectBulletRange(bulletSelectionAnchorId || blockId, target.id, false, page);
+      selectBulletRange(getBulletSelectionAnchorId() || blockId, target.id, false, page);
       const targetEditor = root.querySelector<HTMLElement>(
         `.block-editor[data-id="${target.id}"]`
       );
@@ -7917,6 +7792,26 @@ function handleTableAction(
   applyTableEditToBlockTable(table, action as TableEditAction);
 }
 
+configureBulletSelection({
+  getCurrentPage: () => currentPage,
+  getSelectionPage,
+  savePage: (page) => vault.savePage(page),
+  renderBlocks: () => renderBlocksTree(),
+  getEditorRoots: () => {
+    const roots: HTMLElement[] = [blocksContainer];
+    const journalsContainer = document.getElementById("journals-container");
+    if (journalsContainer) roots.push(journalsContainer);
+    return roots;
+  },
+  serializeBlockSubtree,
+  writeClipboard: writeClipboardText,
+  showToast,
+  getCursorState: () => cursorState,
+  setCursorState: (state) => {
+    cursorState = state;
+  },
+});
+
 configureContextMenus({
   getTargetBlockId: () => contextTargetBlockId,
   getContextPage,
@@ -7925,7 +7820,7 @@ configureContextMenus({
     contextSelectionRange = range;
   },
   getImageSource: () => contextImageSource,
-  getSelectedBulletIds: () => selectedBulletIds,
+  getSelectedBulletIds: () => getBulletSelection(),
   getSelectedContextText,
   getCurrentPage: () => currentPage,
   onMenusHidden: () => {
