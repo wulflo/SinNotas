@@ -98,7 +98,6 @@ import {
   configureQueryAutocomplete,
   handleQueryAutocompleteKeyDown,
   handleQueryAutocompleteOutsidePointerDown,
-  openQueryStarter,
 } from "./views/query-autocomplete";
 import { PageExportMenu } from "./ui/page-export-menu";
 import { positionContextMenu } from "./ui/context-menu";
@@ -112,12 +111,10 @@ import {
   showSidebarContextMenu,
 } from "./ui/context-menus";
 import { getTableContextMenu as getTableContextMenuUi } from "./ui/table-context-menu";
-import { createTableToolbar } from "./views/table-toolbar";
 import {
   applyTableEditToBlockTable,
   configureTableCells,
   formatSelectedTableCell,
-  selectTableCell,
 } from "./views/table-cells";
 import { statusIcon } from "./ui/status-icons";
 import { FlashcardFilterEditor } from "./views/flashcard-filter-editor";
@@ -142,7 +139,7 @@ import {
 } from "./views/flashcard-scope-picker";
 import { configureRatingKeysPanel, getRatingKeys, initRatingKeys } from "./settings/rating-keys-panel";
 import { configurePomodoroPanel } from "./settings/pomodoro-panel";
-import { configureBlockRender, renderBlockNode } from "./views/block-render";
+import { configureBlockRender, renderBlockNode, renderMarkdownText } from "./views/block-render";
 import {
   clearBulletSelection,
   configureBulletSelection,
@@ -330,7 +327,7 @@ import "./bibliography.css";
 import { VirtualList } from "./views/virtual-list";
 import { ConceptMapView } from "./views/concept-map-view";
 import { migrateSelect, syncCustomSelect } from "./views/custom-select";
-import { describeQuery, getVisibleBlockContent, runQuery, type QueryResult } from "./views/query-results";
+import { getVisibleBlockContent, runQuery, type QueryResult } from "./views/query-results";
 import { fetchRemoteImageCmd, findBacklinksPageCmd } from "./tauri/commands";
 import {
   isFlashcardBlockContent,
@@ -373,8 +370,6 @@ import {
 } from "./editor/note-scroll-nav";
 import {
   type TableFormatAction,
-  findMarkdownTableRanges,
-  type MarkdownTableModel,
   type TableEditAction,
 
 } from "./editor/markdown-table";
@@ -395,7 +390,6 @@ import {
   setOcclusionModeInContent,
   assignOcclusionGroupIds,
 } from "./editor/image-occlusion";
-import { renderMathToHtml } from "./editor/math";
 import { loadFlashcardsFromIndex } from "./views/flashcard-index-loader";
 import { SurfaceSplash } from "./surface-splash";
 import { buildPomodoroBeads, renderPomodoroBeads } from "./views/pomodoro-beads";
@@ -527,10 +521,6 @@ let tableContextMenuState: {
 function executeQuery(queryText: string, limit = 10): QueryResult[] {
   return runQuery(vault.getPages(), queryText, limit);
 }
-
-/** Tope incremental por bloque `{{query}}`; se reinicia si cambia la consulta. */
-const QUERY_RESULT_PAGE_SIZE = 10;
-const queryResultLimits = new Map<string, { text: string; limit: number }>();
 
 const flashcardsManager = new FlashcardsManager(loadFSRSParameters(localStorage));
 /**
@@ -2830,394 +2820,6 @@ window.addEventListener("blur", () => {
   closeActiveImageEditor(null);
 });
 
-function createEditorTableCell(
-  cell: HTMLTableCellElement,
-  text: string,
-  colIndex: number,
-  alignment: MarkdownTableModel["alignments"][number]
-): void {
-  cell.className = "table-cell";
-  cell.contentEditable = "true";
-  cell.dataset.colIndex = String(colIndex);
-  const rememberCell = () => selectTableCell(cell);
-  cell.addEventListener("mousedown", rememberCell);
-  cell.addEventListener("focus", rememberCell);
-  if (alignment) {
-    cell.dataset.align = alignment;
-    cell.classList.add(`markdown-align-${alignment}`);
-  }
-  const inlineContent = document.createElement("div");
-  renderMarkdownText(inlineContent, text);
-  cell.append(...Array.from(inlineContent.childNodes));
-}
-
-function buildEditorTable(table: MarkdownTableModel, tableIndex: number): HTMLTableElement {
-  const element = document.createElement("table");
-  element.className = "markdown-block-table";
-  element.dataset.tableIndex = String(tableIndex);
-
-  const thead = element.createTHead();
-  const headerRow = document.createElement("tr");
-  headerRow.className = "table-row";
-  headerRow.dataset.rowIndex = "0";
-  headerRow.draggable = true;
-  table.header.forEach((text, colIndex) => {
-    const cell = document.createElement("th");
-    createEditorTableCell(cell, text, colIndex, table.alignments[colIndex] ?? null);
-    headerRow.appendChild(cell);
-  });
-  thead.appendChild(headerRow);
-
-  const tbody = element.createTBody();
-  table.rows.forEach((row, rowIndex) => {
-    const tr = document.createElement("tr");
-    tr.className = "table-row";
-    tr.dataset.rowIndex = String(rowIndex + 1);
-    tr.draggable = true;
-    row.forEach((text, colIndex) => {
-      const cell = document.createElement("td");
-      createEditorTableCell(cell, text, colIndex, table.alignments[colIndex] ?? null);
-      tr.appendChild(cell);
-    });
-    tbody.appendChild(tr);
-  });
-  return element;
-}
-
-const tableToolbarHost = {
-  onAction: (action: TableEditAction, table: HTMLTableElement): void => {
-    applyTableEditToBlockTable(table, action);
-  },
-};
-
-function renderMarkdownText(
-  editor: HTMLElement,
-  content: string,
-  isEditing = document.activeElement === editor
-): void {
-  const tableRanges = findMarkdownTableRanges(content);
-  if (tableRanges.length > 0) {
-    const fragment = document.createDocumentFragment();
-    const appendRichSegment = (segment: string) => {
-      if (!segment) return;
-      const container = document.createElement("span");
-      renderMarkdownText(container, segment);
-      fragment.append(...Array.from(container.childNodes));
-    };
-    let currentPos = 0;
-    tableRanges.forEach((range, tableIndex) => {
-      appendRichSegment(content.slice(currentPos, range.index));
-      const table = buildEditorTable(range.model, tableIndex);
-      const wrapper = document.createElement("div");
-      wrapper.className = "markdown-table-wrapper";
-      wrapper.append(createTableToolbar(table, tableToolbarHost), table);
-      fragment.appendChild(wrapper);
-      currentPos = range.index + range.length;
-    });
-    appendRichSegment(content.slice(currentPos));
-    editor.replaceChildren(fragment);
-    return;
-  }
-
-  const queryPattern = /\{\{query\s*([^\}]*)\}\}/;
-  const queryMatch = content.match(queryPattern);
-  if (queryMatch && !isEditing) {
-    const queryIndex = queryMatch.index ?? 0;
-    const queryText = queryMatch[1].trim();
-    const beforeQuery = content.slice(0, queryIndex);
-    const afterQuery = content.slice(queryIndex + queryMatch[0].length);
-
-    const fragment = document.createDocumentFragment();
-    if (beforeQuery) {
-      const beforeContainer = document.createElement("span");
-      renderMarkdownText(beforeContainer, beforeQuery);
-      fragment.append(...Array.from(beforeContainer.childNodes));
-    }
-
-    const queryContainer = document.createElement("div");
-    queryContainer.className = "query-result-container";
-    queryContainer.dataset.query = queryText;
-
-    const queryLabel = document.createElement("div");
-    queryLabel.className = "query-label";
-    queryLabel.title = queryText;
-    queryContainer.appendChild(queryLabel);
-
-    const resultsList = document.createElement("div");
-    resultsList.className = "query-results";
-
-    const queryBlockId = editor.dataset.id ?? "";
-    const storedLimit = queryResultLimits.get(queryBlockId);
-    const limit = storedLimit && storedLimit.text === queryText
-      ? storedLimit.limit
-      : QUERY_RESULT_PAGE_SIZE;
-    const results = executeQuery(queryText, limit);
-    // Cabecera legible: resumen humano de la sintaxis + contador acotado.
-    if (queryText) {
-      const description = describeQuery(queryText);
-      const summaryParts =
-        description.kind === "property"
-          ? [
-              translate("Propiedad"),
-              description.key,
-              description.value ? `= ${description.value}` : "",
-            ]
-          : description.kind === "link"
-            ? [translate("Enlace"), description.text]
-            : description.kind === "tag"
-              ? [translate("Etiqueta"), `#${description.text}`]
-              : description.kind === "title"
-                ? [translate("Título"), `«${description.text}»`]
-                : [];
-      const summary = document.createElement("span");
-      summary.className = "query-summary";
-      summary.textContent = summaryParts.filter(Boolean).join(" ");
-      const count = document.createElement("span");
-      count.className = "query-count";
-      count.textContent = `${results.length}${results.length >= limit ? "+" : ""}`;
-      count.title = translate("Resultados");
-      count.setAttribute("aria-label", `${translate("Resultados")}: ${count.textContent}`);
-      queryLabel.append(summary, count);
-    } else {
-      queryLabel.remove();
-    }
-    if (results.length === 0) {
-      if (!queryText) {
-        const hint = document.createElement("div");
-        hint.className = "query-hint";
-        hint.textContent = translate("Escribe un título, o elige qué buscar:");
-        const starters = document.createElement("div");
-        starters.className = "query-starters";
-        const addStarter = (label: string, token: string): void => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "query-starter";
-          button.textContent = label;
-          button.addEventListener("pointerdown", (event) => event.preventDefault());
-          button.addEventListener("click", (event) => {
-            event.preventDefault();
-            openQueryStarter(queryBlockId, token);
-          });
-          starters.appendChild(button);
-        };
-        addStarter(translate("Título"), "");
-        addStarter(translate("Propiedad"), "prop:");
-        addStarter(translate("Enlace"), "link:");
-        resultsList.append(hint, starters);
-      } else {
-        const noResults = document.createElement("div");
-        noResults.className = "query-no-results";
-        noResults.textContent = translate("No se encontraron resultados");
-        resultsList.appendChild(noResults);
-      }
-    } else {
-      results.forEach(result => {
-        const resultItem = document.createElement("div");
-        resultItem.className = "query-result-item";
-        const head = document.createElement("div");
-        head.className = "query-result-head";
-        const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        icon.setAttribute("viewBox", "0 0 24 24");
-        icon.setAttribute("aria-hidden", "true");
-        icon.classList.add("query-result-icon");
-        const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        outline.setAttribute("d", "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z");
-        const fold = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        fold.setAttribute("d", "M14 3v5h5");
-        icon.append(outline, fold);
-        const link = document.createElement("a");
-        link.className = "query-result-link";
-        link.href = "#";
-        link.dataset.wikilinkTitle = result.title;
-        link.textContent = result.title;
-        link.addEventListener("pointerdown", (event) => event.preventDefault());
-        link.addEventListener("click", (e) => {
-          e.preventDefault();
-          const page = vault.getPages().find(p => p.title === result.title);
-          if (page) {
-            currentPage = page;
-            renderBlocksTree();
-            renderSidebar();
-          }
-        });
-        head.append(icon, link);
-        resultItem.appendChild(head);
-        if (result.snippet) {
-          const snippet = document.createElement("div");
-          snippet.className = "query-result-snippet";
-          snippet.textContent = result.snippet;
-          resultItem.appendChild(snippet);
-        }
-        resultsList.appendChild(resultItem);
-      });
-      // Incremental: si la ventana está llena puede haber más resultados.
-      if (results.length >= limit) {
-        const more = document.createElement("button");
-        more.type = "button";
-        more.className = "query-show-more";
-        more.textContent = translate("Mostrar más");
-        more.addEventListener("pointerdown", (event) => event.preventDefault());
-        more.addEventListener("click", (event) => {
-          event.preventDefault();
-          queryResultLimits.set(queryBlockId, {
-            text: queryText,
-            limit: limit + QUERY_RESULT_PAGE_SIZE,
-          });
-          renderBlocksTree();
-        });
-        resultsList.appendChild(more);
-      }
-    }
-
-    queryContainer.appendChild(resultsList);
-    fragment.appendChild(queryContainer);
-
-    if (afterQuery) {
-      const afterContainer = document.createElement("span");
-      renderMarkdownText(afterContainer, afterQuery);
-      fragment.append(...Array.from(afterContainer.childNodes));
-    }
-
-    editor.replaceChildren(fragment);
-    return;
-  }
-
-  const fragment = document.createDocumentFragment();
-  if (!isEditing) {
-    // Bloques cercados y matemáticas en bloque: se renderizan como nodos
-    // atómicos que conservan su fuente original para serializar sin pérdidas.
-    const blockPattern = /(```+|~~~+)([^\n]*)\n([\s\S]*?)\n\1|(?<!\$)\$\$([\s\S]+?)\$\$(?!\$)/g;
-    // El código en línea (`...`) es literal: un $$ dentro no abre bloque.
-    const inlineCodeRanges: Array<[number, number]> = [];
-    for (let cursor = 0; cursor < content.length; cursor += 1) {
-      if (content[cursor] !== "`") continue;
-      const close = content.indexOf("`", cursor + 1);
-      if (close < 0) break;
-      inlineCodeRanges.push([cursor, close + 1]);
-      cursor = close;
-    }
-    const insideInlineCode = (index: number): boolean =>
-      inlineCodeRanges.some(([start, end]) => index >= start && index < end);
-    let lastBlockIndex = 0;
-    let blockMatch: RegExpExecArray | null;
-    while ((blockMatch = blockPattern.exec(content)) !== null) {
-      // Solo se descarta la alternativa de matemáticas, no los bloques cercados.
-      if (blockMatch[4] !== undefined && insideInlineCode(blockMatch.index)) continue;
-      if (blockMatch.index > lastBlockIndex) {
-        appendInlineMarkdown(fragment, content.slice(lastBlockIndex, blockMatch.index), false);
-      }
-      if (blockMatch[1] !== undefined && blockMatch[3] !== undefined) {
-        const pre = document.createElement("pre");
-        pre.className = "code-block";
-        pre.contentEditable = "false";
-        pre.dataset.codeSource = blockMatch[3];
-        const language = (blockMatch[2] || "").trim();
-        if (language) pre.dataset.codeLanguage = language;
-        const codeEl = document.createElement("code");
-        codeEl.textContent = blockMatch[3];
-        pre.appendChild(codeEl);
-        fragment.appendChild(pre);
-      } else if (blockMatch[4] !== undefined) {
-        const source = blockMatch[4].trim();
-        const display = document.createElement("div");
-        display.className = "math-display";
-        display.contentEditable = "false";
-        display.dataset.mathSource = source;
-        display.dataset.mathDisplay = "true";
-        display.innerHTML = renderMathToHtml(source, true);
-        fragment.appendChild(display);
-      }
-      lastBlockIndex = blockPattern.lastIndex;
-    }
-    if (lastBlockIndex < content.length) {
-      appendInlineMarkdown(fragment, content.slice(lastBlockIndex), false);
-    }
-  } else {
-    // Mientras se edita se muestra el Markdown crudo: así el cursor y el
-    // portapapeles trabajan sobre texto plano y no sobre nodos de KaTeX.
-    appendInlineMarkdown(fragment, content, true);
-  }
-  editor.replaceChildren(fragment);
-}
-
-function appendInlineMarkdown(
-  fragment: DocumentFragment,
-  content: string,
-  isEditing: boolean
-): void {
-  const inlinePattern =
-    /`([^`\r\n]+)`|\[\[([^\]\r\n]+)\]\]|\*\*([^*\r\n]+)\*\*|\*([^*\r\n]+)\*|_([^_\r\n]+)_|<u>([^<\r\n]+)<\/u>|==([^=\r\n]+)==|(?<![\\$])\$(?!\$)([^$\r\n]+?)\$(?!\$)|(?<![\p{L}\p{N}_])#([\p{L}\p{N}_/-]{1,100})/gu;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = inlinePattern.exec(content)) !== null) {
-    if (match.index > lastIndex) {
-      fragment.appendChild(document.createTextNode(content.slice(lastIndex, match.index)));
-    }
-
-    if (isEditing) {
-      fragment.appendChild(document.createTextNode(match[0]));
-      lastIndex = inlinePattern.lastIndex;
-      continue;
-    }
-
-    const inlineCode = match[1];
-    const title = match[2]?.trim();
-    const bold = match[3];
-    const italic = match[4];
-    const italicAlt = match[5];
-    const underline = match[6];
-    const highlight = match[7];
-    const inlineMathSource = match[8];
-    const hashtag = match[9];
-
-    if (inlineCode !== undefined) {
-      const codeEl = document.createElement("code");
-      codeEl.className = "code-inline";
-      codeEl.contentEditable = "false";
-      codeEl.dataset.codeSource = inlineCode;
-      codeEl.textContent = inlineCode;
-      fragment.appendChild(codeEl);
-    } else if (title) {
-      const link = document.createElement("a");
-      link.className = "wikilink-anchor";
-      link.dataset.wikilinkTitle = title;
-      link.href = "#";
-      link.textContent = title;
-      link.contentEditable = "false";
-      link.setAttribute("role", "link");
-      link.addEventListener("pointerdown", (event) => event.preventDefault());
-      fragment.appendChild(link);
-    } else if (inlineMathSource !== undefined) {
-      const span = document.createElement("span");
-      span.className = "math-inline";
-      span.contentEditable = "false";
-      span.dataset.mathSource = inlineMathSource;
-      span.innerHTML = renderMathToHtml(inlineMathSource, false);
-      fragment.appendChild(span);
-    } else if (hashtag !== undefined) {
-      // Etiquetas como #card: se muestran como pill con el color de acento.
-      // El textContent conserva el "#" para serializar el Markdown sin cambios.
-      const tag = document.createElement("span");
-      tag.className = "editor-tag";
-      tag.textContent = `#${hashtag}`;
-      fragment.appendChild(tag);
-    } else {
-      const tagName = bold !== undefined ? "strong"
-        : italic !== undefined || italicAlt !== undefined ? "em"
-          : underline !== undefined ? "u"
-            : "mark";
-      const value = bold || italic || italicAlt || underline || highlight || "";
-      const formatted = document.createElement(tagName);
-      formatted.textContent = value;
-      fragment.appendChild(formatted);
-    }
-    lastIndex = inlinePattern.lastIndex;
-  }
-  if (lastIndex < content.length) {
-    fragment.appendChild(document.createTextNode(content.slice(lastIndex)));
-  }
-}
-
 function wikilinksMatchEditor(editor: HTMLElement, content: string): boolean {
   if (document.activeElement === editor) return true;
   const expected = Array.from(content.matchAll(/\[\[([^\]\r\n]+)\]\]/g), (match) => match[1].trim());
@@ -4587,6 +4189,9 @@ function syncBlockTableAlignment(editor: HTMLElement, row: HTMLElement): void {
 
 configureBlockRender({
   getCurrentPage: () => currentPage,
+  setCurrentPage: (page) => {
+    currentPage = page;
+  },
   getBlocksContainer: () => blocksContainer,
   savePage: (page) => vault.savePage(page),
   scheduleSavePage: (page) => vault.scheduleSavePage(page),
@@ -4656,6 +4261,8 @@ configureBlockRender({
   getStandaloneMarkdownImage,
   imageBlockContent,
   syncBlockTableAlignment,
+  renderSidebar: () => renderSidebar(),
+  executeQuery: (queryText, limit) => executeQuery(queryText, limit),
 });
 
 let scrollRestoreToken = 0;

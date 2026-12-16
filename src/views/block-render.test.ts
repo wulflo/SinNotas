@@ -1,12 +1,19 @@
 // @vitest-environment happy-dom
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockNode, PageData } from "../types";
-import { configureBlockRender, renderBlockNode, type BlockRenderHost } from "./block-render";
+import type { QueryResult } from "./query-results";
+import {
+  configureBlockRender,
+  renderBlockNode,
+  renderMarkdownText,
+  type BlockRenderHost,
+} from "./block-render";
 
 const page: PageData = { id: "p1", title: "Nota", path: "", blocks: [] };
 
 const host = {
   getCurrentPage: () => page,
+  setCurrentPage: vi.fn(),
   getBlocksContainer: () => document.body,
   savePage: vi.fn(async () => {}),
   scheduleSavePage: vi.fn(),
@@ -48,6 +55,8 @@ const host = {
   getStandaloneMarkdownImage: () => null,
   imageBlockContent: () => "",
   syncBlockTableAlignment: vi.fn(),
+  renderSidebar: vi.fn(),
+  executeQuery: vi.fn((): QueryResult[] => []),
 };
 
 const block = (id: string, overrides: Partial<BlockNode> = {}): BlockNode =>
@@ -100,5 +109,22 @@ describe("render de un bloque", () => {
     );
     expect(host.setContextBlock).toHaveBeenCalledWith("b1", page);
     expect(host.showBulletContextMenu).toHaveBeenCalledWith(30, 40);
+  });
+
+  it("renderiza una tabla Markdown con su barra de herramientas", () => {
+    const editor = document.createElement("div");
+    renderMarkdownText(editor, "| A | B |\n| --- | --- |\n| 1 | 2 |");
+    expect(editor.querySelector("table.markdown-block-table")).not.toBeNull();
+    expect(editor.querySelectorAll(".table-toolbar-button")).toHaveLength(8);
+  });
+
+  it("renderiza una query con enlaces a las notas encontradas", () => {
+    host.executeQuery.mockReturnValue([
+      { title: "Rust Core", snippet: "Motor Rust" } as QueryResult,
+    ]);
+    const editor = document.createElement("div");
+    renderMarkdownText(editor, "{{query Motor}}");
+    expect(editor.querySelector(".query-result-container")).not.toBeNull();
+    expect(editor.querySelector(".query-result-link")?.textContent).toBe("Rust Core");
   });
 });
