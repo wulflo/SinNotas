@@ -15,6 +15,7 @@ import { MobileRibbons } from "./ribbons";
 import { SidebarSheets } from "./sidebar-sheets";
 import { FsrsSheet } from "./fsrs-sheet";
 import { OcclusionEditorController } from "./occlusion-controller";
+import { applyFlashcardMaintenance as applyFlashcardMaintenanceView } from "./maintenance-recalc";
 import { UpdateSettingsView } from "./update-settings";
 import { CardEditorSheet } from "./card-editor-sheet";
 import { checkForUpdates, installAvailableUpdate } from "../services/updater";
@@ -70,7 +71,6 @@ import {
 } from "../editor/fsrs-settings";
 import type { FSRSParameters } from "../editor/fsrs";
 import {
-  runFlashcardMaintenance,
   type FlashcardMaintenanceAction,
 } from "../views/flashcard-maintenance";
 import { KanbanManager } from "../views/kanban-view";
@@ -4018,95 +4018,33 @@ class MobileReviewApp {
    * escritorio para que la interfaz no se congele con bóvedas grandes.
    */
   private async applyFlashcardMaintenance(): Promise<void> {
-    if (this.busy) return;
-    const action = this.refs.fsrsRecalcAction.value as FlashcardMaintenanceAction;
-
-    if (action === "reset" || action === "convert" || action === "reschedule") {
-      const messages: Record<string, string> = {
-        reset: translate(
-          "Se eliminará la programación FSRS de todas las tarjetas y volverán a contar como nuevas. El historial de repasos y las estadísticas se conservan. ¿Continuar?"
-        ),
-        convert: translate(
-          "Se convertirán las tarjetas con datos de FSRS-4.5 al formato FSRS-7. Se conservan estabilidad, dificultad, repasos, lapsos y pasos de aprendizaje; el rastro rápido se aproxima como 0.8 × estabilidad. Las tarjetas que ya son FSRS-7 no se modifican. ¿Continuar?"
-        ),
-        reschedule: translate(
-          "Se recalcularán intervalos y vencimientos de las tarjetas en repaso según la retención FSRS actual. ¿Continuar?"
-        ),
-      };
-      // Diálogo propio de la app en vez del confirm nativo del WebView.
-      const confirmed = await this.confirmAction({
-        title: translate("Recalcular propiedades"),
-        message: messages[action],
-        acceptLabel: translate("Continuar"),
-        danger: action === "reset",
-      });
-      if (!confirmed) return;
-    }
-
-    this.setBusy(true);
-    this.refs.fsrsRecalcButton.disabled = true;
-    this.refs.fsrsRecalcAction.disabled = true;
-    this.refs.fsrsAnchor.disabled = true;
-    this.refs.fsrsRecalcStatus.textContent = translate("Procesando...");
-
-    try {
-      const activeCard = this.manager.getCurrentCard();
-      const preserve = activeCard
-        ? { cardId: activeCard.id, revealed: this.manager.isRevealed() }
-        : undefined;
-      const result = await runFlashcardMaintenance({
-        action,
-        parameters: this.manager.getFSRSParameters(),
-        resolveDeckParameters: (page) => this.pageDeckFSRSSettings(page),
-        pages: this.pages,
-        manager: this.manager,
-        anchor:
-          this.refs.fsrsAnchor.value === "last-reviewed" ? "last-reviewed" : "today",
-        now: new Date(),
-        savePage: (page) => this.vault.savePage(page, true),
-        // F6.4: reset FSRS purga del ring esas tarjetas; no toca stats.
-        purgeCards: (ids) => this.reviewProgress.purgeCards(ids),
-        onProgress: (progress) => {
-          this.refs.fsrsRecalcStatus.textContent = `${translate("Procesando...")} ${progress.processed}/${progress.total} · ${progress.updatedCards} ${translate("actualizadas")}`;
-        },
-      });
-
-      if (result.cancelled) {
-        const message = translate("Recálculo cancelado.");
+    await applyFlashcardMaintenanceView({
+      isBusy: () => this.busy,
+      getAction: () => this.refs.fsrsRecalcAction.value as FlashcardMaintenanceAction,
+      getAnchor: () =>
+        this.refs.fsrsAnchor.value === "last-reviewed" ? "last-reviewed" : "today",
+      confirm: (options) => this.confirmAction(options),
+      setBusy: (busy) => this.setBusy(busy),
+      setControlsDisabled: (disabled) => {
+        this.refs.fsrsRecalcButton.disabled = disabled;
+        this.refs.fsrsRecalcAction.disabled = disabled;
+        this.refs.fsrsAnchor.disabled = disabled;
+      },
+      setStatus: (message) => {
         this.refs.fsrsRecalcStatus.textContent = message;
-        this.showToast(message);
-        return;
-      }
-
-      if (result.updatedCards > 0) {
-        // Conserva la tarjeta activa si sigue existiendo tras el reescaneo.
-        this.clearDueRecheck();
-        this.manager.scanVault(this.pages, "new-first", preserve);
-        this.render();
-      }
-
-      let message =
-        result.updatedCards > 0
-          ? `${translate("Tarjetas actualizadas:")} ${result.updatedCards}`
-          : translate("No había tarjetas que actualizar.");
-      if (result.pastDueCards > 0) {
-        message += ` ${translate("Aviso: algunas tarjetas quedan vencidas con el ancla actual. Usa «Desde hoy» para reprogramarlas desde ahora.")}`;
-      }
-      this.refs.fsrsRecalcStatus.textContent = message;
-      this.showToast(message);
-    } catch (error) {
-      console.error("No se pudieron recalcular las propiedades de las tarjetas:", error);
-      const message = translate("No se pudieron actualizar las propiedades de las tarjetas.");
-      this.refs.fsrsRecalcStatus.textContent = message;
-      this.showToast(message);
-    } finally {
-      this.setBusy(false);
-      this.refs.fsrsRecalcButton.disabled = false;
-      this.refs.fsrsRecalcAction.disabled = false;
-      this.refs.fsrsAnchor.disabled = false;
-    }
+      },
+      getPages: () => this.pages,
+      getManager: () => this.manager,
+      resolveDeckParameters: (page) => this.pageDeckFSRSSettings(page),
+      savePage: (page) => this.vault.savePage(page, true),
+      purgeCards: async (ids) => {
+        await this.reviewProgress.purgeCards(ids);
+      },
+      clearDueRecheck: () => this.clearDueRecheck(),
+      render: () => this.render(),
+      showToast: (message) => this.showToast(message),
+    });
   }
-
 
   private occlusionControllerInstance: OcclusionEditorController | null = null;
 
