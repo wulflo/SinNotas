@@ -16159,3 +16159,22 @@ body .history-modal-footer {
   background: var(--ls-accent);
   color: var(--ls-accent-foreground, var(--md-on-primary));
 }
+
+/* Todas las páginas: los tres botones de acción van sin fondo (solo acento) y
+   el buscador y el selector «Vista» comparten la misma opacidad en ambos modos. */
+#app #view-all-pages {
+  --ap-field-fill: color-mix(in srgb, var(--ls-accent) 18%, var(--ls-bg-primary));
+}
+#app #view-all-pages .all-pages-search input,
+#app #view-all-pages .all-pages-toolbar .custom-select {
+  background: var(--ap-field-fill) !important;
+}
+#app #view-all-pages .all-pages-toolbar
+  :is(#all-pages-new-note-button, .all-pages-columns-button, .all-pages-property-filter-button) {
+  background: transparent !important;
+  color: var(--ls-accent) !important;
+}
+#app #view-all-pages .all-pages-toolbar
+  :is(#all-pages-new-note-button, .all-pages-columns-button, .all-pages-property-filter-button):hover {
+  background: color-mix(in srgb, var(--ls-accent) 22%, transparent) !important;
+}
