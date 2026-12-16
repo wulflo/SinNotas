@@ -267,11 +267,15 @@ function completeQuerySuggestion(insert: string): void {
   if (!state) return;
   const host = getHost();
   const content = host.serializeEditorContent(state.editor);
+  // Sin espacio entre `query` y el token, se añade uno al completar.
+  const needsSpace =
+    state.tokenStart > 0 && !/\s/.test(content[state.tokenStart - 1] ?? "");
+  const insertText = needsSpace ? ` ${insert}` : insert;
   const nextContent =
-    content.slice(0, state.tokenStart) + insert + content.slice(state.cursorEnd);
+    content.slice(0, state.tokenStart) + insertText + content.slice(state.cursorEnd);
   state.editor.focus();
   state.editor.textContent = nextContent;
-  host.setCaretOffset(state.editor, state.tokenStart + insert.length);
+  host.setCaretOffset(state.editor, state.tokenStart + insertText.length);
   state.editor.dispatchEvent(
     new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert })
   );

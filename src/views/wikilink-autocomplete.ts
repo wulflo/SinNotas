@@ -152,7 +152,10 @@ export function updateWikilinkAutocomplete(editor: HTMLElement, blockId: string)
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matchingPages: string[] = [];
   let exactMatch = false;
+  // La nota que se está editando no se sugiere a sí misma.
+  const currentPageTitle = host.findPageForBlock(blockId)?.title.toLocaleLowerCase();
   for (const entry of index) {
+    if (entry.lower === currentPageTitle) continue;
     if (!exactMatch && entry.lower === normalizedQuery) exactMatch = true;
     if (entry.lower.includes(lowerQuery) && matchingPages.length < 8) {
       matchingPages.push(entry.title);
@@ -220,7 +223,10 @@ async function completeWikilink(title: string, create: boolean): Promise<void> {
     page = host.createPage(safeTitle);
     host.renderSidebar();
   }
-  if (!page) return;
+  if (!page) {
+    hideWikilinkAutocomplete();
+    return;
+  }
 
   const targetPage = host.findPageForBlock(state.blockId);
   const location = targetPage ? host.findNodeLocation(targetPage.blocks, state.blockId) : null;
