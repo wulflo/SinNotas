@@ -6,6 +6,7 @@
  * Se extrajo de `desktop.ts` con un `Host` para el estado del temporizador que
  * sigue viviendo en la aplicación.
  */
+import { settingsElement } from "./settings-dom";
 import { onLanguageChange } from "../i18n";
 import { writePomodoroSetting } from "../store/pomodoro-settings";
 import {
@@ -77,15 +78,15 @@ function setupPomodoroSelect(
 
 export function configurePomodoroPanel(next: PomodoroPanelHost): void {
   host = next;
-  pomodoroFocusDurationInput = document.getElementById("pomodoro-focus-duration") as HTMLSelectElement;
-  pomodoroBreakDurationInput = document.getElementById("pomodoro-break-duration") as HTMLSelectElement;
-  pomodoroLongBreakDurationInput = document.getElementById("pomodoro-long-break-duration") as HTMLSelectElement;
-  pomodoroSessionsBeforeLongBreakInput = document.getElementById("pomodoro-sessions-before-long-break") as HTMLSelectElement;
-  pomodoroShowHeadbarInput = document.getElementById("pomodoro-show-headbar") as HTMLInputElement;
-  pomodoroSoundInput = document.getElementById("pomodoro-sound") as HTMLInputElement;
-  pomodoroGlowInput = document.getElementById("pomodoro-glow") as HTMLInputElement | null;
-  pomodoroCountUpInput = document.getElementById("pomodoro-count-up") as HTMLInputElement;
-  pomodoroFocusSaveModeInput = document.getElementById("pomodoro-focus-save-mode") as HTMLSelectElement;
+  pomodoroFocusDurationInput = settingsElement("pomodoro-focus-duration") as HTMLSelectElement;
+  pomodoroBreakDurationInput = settingsElement("pomodoro-break-duration") as HTMLSelectElement;
+  pomodoroLongBreakDurationInput = settingsElement("pomodoro-long-break-duration") as HTMLSelectElement;
+  pomodoroSessionsBeforeLongBreakInput = settingsElement("pomodoro-sessions-before-long-break") as HTMLSelectElement;
+  pomodoroShowHeadbarInput = settingsElement("pomodoro-show-headbar") as HTMLInputElement;
+  pomodoroSoundInput = settingsElement("pomodoro-sound") as HTMLInputElement;
+  pomodoroGlowInput = settingsElement("pomodoro-glow") as HTMLInputElement | null;
+  pomodoroCountUpInput = settingsElement("pomodoro-count-up") as HTMLInputElement;
+  pomodoroFocusSaveModeInput = settingsElement("pomodoro-focus-save-mode") as HTMLSelectElement;
 
   const settings = next.getSettings();
   pomodoroFocusSaveModeInput.value = readFocusSaveMode();

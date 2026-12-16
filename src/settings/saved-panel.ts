@@ -5,6 +5,7 @@
  * El historial y el formulario de snapshots viven en el editor de snapshots;
  * este panel solo los invoca a través del host.
  */
+import { settingsElement } from "./settings-dom";
 import { translate } from "../i18n";
 import type { PageData, SnapshotActiveNote } from "../types";
 import { formatSnapshotRemaining } from "../views/time-format";
@@ -33,8 +34,8 @@ function getHost(): SavedPanelHost {
 
 export function configureSavedPanel(next: SavedPanelHost): void {
   host = next;
-  notesList = document.getElementById("snapshot-active-notes-list") as HTMLDivElement | null;
-  document.getElementById("btn-open-snapshot-history")?.addEventListener("click", () => {
+  notesList = settingsElement("snapshot-active-notes-list") as HTMLDivElement | null;
+  settingsElement("btn-open-snapshot-history")?.addEventListener("click", () => {
     getHost().closeSettings();
     getHost().openHistoryModal();
   });

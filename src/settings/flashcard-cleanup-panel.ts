@@ -5,6 +5,7 @@
  * Se extrajo de `desktop.ts` con un `Host` para la bóveda, el gestor y el
  * refresco de las vistas.
  */
+import { settingsElement } from "./settings-dom";
 import { translate } from "../i18n";
 import type { Flashcard, PageData } from "../types";
 import type { FSRSParameters } from "../editor/fsrs";
@@ -61,14 +62,14 @@ let flashcardClearPicker: FlashcardScopePicker;
 
 export function configureFlashcardCleanupPanel(next: FlashcardCleanupPanelHost): void {
   host = next;
-  fsrsClearTargetSelect = document.getElementById("fsrs-clear-target") as HTMLSelectElement;
-  fsrsClearCardRow = document.getElementById("fsrs-clear-card-row") as HTMLElement;
-  btnClearFsrsProperties = document.getElementById("btn-clear-fsrs-properties") as HTMLButtonElement;
-  fsrsClearStatus = document.getElementById("fsrs-clear-status") as HTMLElement;
-  flashcardClearTargetSelect = document.getElementById("flashcard-clear-target") as HTMLSelectElement | null;
-  flashcardClearPickerRow = document.getElementById("flashcard-clear-picker-row") as HTMLElement;
-  btnClearAllFlashcards = document.getElementById("btn-clear-all-flashcards") as HTMLButtonElement;
-  clearAllFlashcardsStatus = document.getElementById("clear-all-flashcards-status") as HTMLElement;
+  fsrsClearTargetSelect = settingsElement("fsrs-clear-target") as HTMLSelectElement;
+  fsrsClearCardRow = settingsElement("fsrs-clear-card-row") as HTMLElement;
+  btnClearFsrsProperties = settingsElement("btn-clear-fsrs-properties") as HTMLButtonElement;
+  fsrsClearStatus = settingsElement("fsrs-clear-status") as HTMLElement;
+  flashcardClearTargetSelect = settingsElement("flashcard-clear-target") as HTMLSelectElement | null;
+  flashcardClearPickerRow = settingsElement("flashcard-clear-picker-row") as HTMLElement;
+  btnClearAllFlashcards = settingsElement("btn-clear-all-flashcards") as HTMLButtonElement;
+  clearAllFlashcardsStatus = settingsElement("clear-all-flashcards-status") as HTMLElement;
 
   fsrsClearPicker = createFlashcardScopePicker({
     listId: "fsrs-clear-picker-list",

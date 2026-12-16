@@ -160,6 +160,7 @@ import {
   hideSlashMenu,
   isSlashMenuOpen,
 } from "./views/slash-menu";
+import { setSettingsRoot } from "./settings/settings-dom";
 import { validatePageTitle } from "./store/page-title";
 import { configureAboutPanel, showAboutPanel } from "./settings/about-panel";
 import { configureSavedPanel, refreshSavedPanel } from "./settings/saved-panel";
@@ -819,6 +820,7 @@ const btnOpenCurrentWithApp = document.getElementById("btn-open-current-with-app
 const btnSettingsToggle = document.getElementById("btn-settings-toggle") as HTMLButtonElement;
 const settingsOverlay = document.getElementById("settings-overlay") as HTMLDivElement;
 const settingsDropdownMenu = document.getElementById("settings-dropdown-menu") as HTMLDivElement;
+setSettingsRoot(settingsDropdownMenu);
 const btnCloseSettings = document.getElementById("btn-close-settings") as HTMLButtonElement;
 
 // Splash propio de cada superficie: distinto del de arranque y solo visible

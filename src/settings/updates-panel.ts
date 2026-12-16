@@ -3,6 +3,7 @@
  * actualizador y conecta sus botones. La lógica de descarga e instalación vive
  * en `services/updater`; este módulo es solo su interfaz.
  */
+import { settingsElement } from "./settings-dom";
 import { formatBytes } from "../services/update-utils";
 import type { UpdateState } from "../services/updater";
 
@@ -40,19 +41,19 @@ let updateNotes: HTMLElement | null = null;
 
 export function configureUpdatesPanel(next: UpdatesPanelHost): void {
   host = next;
-  updateSettingsSection = document.getElementById("update-settings-section") as HTMLElement | null;
-  updateSettingsHelp = document.getElementById("update-settings-help") as HTMLElement | null;
-  updateCurrentVersion = document.getElementById("update-current-version") as HTMLElement | null;
-  updateAvailableRow = document.getElementById("update-available-row") as HTMLElement | null;
-  updateNewVersion = document.getElementById("update-new-version") as HTMLElement | null;
-  btnCheckUpdates = document.getElementById("btn-check-updates") as HTMLButtonElement | null;
-  btnInstallUpdate = document.getElementById("btn-install-update") as HTMLButtonElement | null;
-  updateProgressWrap = document.getElementById("update-progress-wrap") as HTMLElement | null;
-  updateProgress = document.getElementById("update-progress") as HTMLProgressElement | null;
-  updateProgressLabel = document.getElementById("update-progress-label") as HTMLElement | null;
-  updateStatus = document.getElementById("update-status") as HTMLElement | null;
-  updateNotesWrap = document.getElementById("update-notes-wrap") as HTMLDetailsElement | null;
-  updateNotes = document.getElementById("update-notes") as HTMLElement | null;
+  updateSettingsSection = settingsElement("update-settings-section") as HTMLElement | null;
+  updateSettingsHelp = settingsElement("update-settings-help") as HTMLElement | null;
+  updateCurrentVersion = settingsElement("update-current-version") as HTMLElement | null;
+  updateAvailableRow = settingsElement("update-available-row") as HTMLElement | null;
+  updateNewVersion = settingsElement("update-new-version") as HTMLElement | null;
+  btnCheckUpdates = settingsElement("btn-check-updates") as HTMLButtonElement | null;
+  btnInstallUpdate = settingsElement("btn-install-update") as HTMLButtonElement | null;
+  updateProgressWrap = settingsElement("update-progress-wrap") as HTMLElement | null;
+  updateProgress = settingsElement("update-progress") as HTMLProgressElement | null;
+  updateProgressLabel = settingsElement("update-progress-label") as HTMLElement | null;
+  updateStatus = settingsElement("update-status") as HTMLElement | null;
+  updateNotesWrap = settingsElement("update-notes-wrap") as HTMLDetailsElement | null;
+  updateNotes = settingsElement("update-notes") as HTMLElement | null;
 }
 
 function getHost(): UpdatesPanelHost {

@@ -5,6 +5,7 @@
  * Se extrajo de `desktop.ts` con un `Host` explícito para el estado que sigue
  * viviendo en la aplicación (contadores de repaso y días de enfoque).
  */
+import { settingsElement } from "./settings-dom";
 import { currentLanguage } from "../i18n";
 import type { FocusStatsDay } from "../editor/pomodoro-stats";
 import type { ReviewStatsDay } from "../editor/review-stats";
@@ -41,7 +42,7 @@ export function getStatsYear(): number {
 
 /** Actualiza el total de minutos de enfoque de la cabecera. */
 export function setFocusTotalMinutes(totalSeconds: number): void {
-  const element = document.getElementById("focus-total-minutes");
+  const element = settingsElement("focus-total-minutes");
   if (element) element.textContent = String(Math.floor(totalSeconds / 60));
 }
 
@@ -65,11 +66,11 @@ export function configureFocusPanel(next: FocusPanelHost): void {
     });
   switchFocusSettingsSection(readFocusSettingsSection(), false);
 
-  document.getElementById("stats-year-prev")?.addEventListener("click", () => {
+  settingsElement("stats-year-prev")?.addEventListener("click", () => {
     statsYear = Math.max(2000, statsYear - 1);
     void loadStatsYear(statsYear);
   });
-  document.getElementById("stats-year-next")?.addEventListener("click", () => {
+  settingsElement("stats-year-next")?.addEventListener("click", () => {
     statsYear = Math.min(new Date().getFullYear(), statsYear + 1);
     void loadStatsYear(statsYear);
   });
@@ -117,21 +118,21 @@ export async function loadStatsYear(year: number): Promise<void> {
 }
 
 export function renderFocusStatistics(): void {
-  const statsYearLabel = document.getElementById("stats-year-label");
-  const statReviewsTotal = document.getElementById("stat-reviews-total");
-  const statStreakCurrent = document.getElementById("stat-streak-current");
-  const statStreakLongest = document.getElementById("stat-streak-longest");
-  const statActiveDays = document.getElementById("stat-active-days");
-  const statFocusTotal = document.getElementById("stat-focus-total");
-  const statFocusMonth = document.getElementById("stat-focus-month");
-  const statFocusWeek = document.getElementById("stat-focus-week");
-  const statFocusSessions = document.getElementById("stat-focus-sessions");
-  const focusTotalMinutesEl = document.getElementById("focus-total-minutes");
-  const chartReviewWeekdays = document.getElementById("chart-review-weekdays");
-  const chartReviewMonths = document.getElementById("chart-review-months");
-  const chartReviewHours = document.getElementById("chart-review-hours");
-  const chartFocusMonths = document.getElementById("chart-focus-months");
-  const chartFocusHours = document.getElementById("chart-focus-hours");
+  const statsYearLabel = settingsElement("stats-year-label");
+  const statReviewsTotal = settingsElement("stat-reviews-total");
+  const statStreakCurrent = settingsElement("stat-streak-current");
+  const statStreakLongest = settingsElement("stat-streak-longest");
+  const statActiveDays = settingsElement("stat-active-days");
+  const statFocusTotal = settingsElement("stat-focus-total");
+  const statFocusMonth = settingsElement("stat-focus-month");
+  const statFocusWeek = settingsElement("stat-focus-week");
+  const statFocusSessions = settingsElement("stat-focus-sessions");
+  const focusTotalMinutesEl = settingsElement("focus-total-minutes");
+  const chartReviewWeekdays = settingsElement("chart-review-weekdays");
+  const chartReviewMonths = settingsElement("chart-review-months");
+  const chartReviewHours = settingsElement("chart-review-hours");
+  const chartFocusMonths = settingsElement("chart-focus-months");
+  const chartFocusHours = settingsElement("chart-focus-hours");
 
   const reviewCounters = getHost()
     .getReviewCounters()

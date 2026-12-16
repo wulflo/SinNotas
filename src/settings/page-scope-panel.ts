@@ -5,6 +5,7 @@
  * Se extrajo de `desktop.ts` con un `Host` para la bóveda y el gestor de
  * flashcards.
  */
+import { settingsElement } from "./settings-dom";
 import type { PageData } from "../types";
 import {
   readPageScopeSettings,
@@ -132,12 +133,12 @@ export function renderPageScopeList(): void {
 
 export function configurePageScopePanel(next: PageScopePanelHost): void {
   host = next;
-  flashcardPageScopeSelect = document.getElementById("flashcard-page-scope") as HTMLSelectElement;
-  flashcardPageScopeSearch = document.getElementById("flashcard-page-scope-search") as HTMLInputElement;
-  flashcardPageScopeList = document.getElementById("flashcard-page-scope-list") as HTMLDivElement;
-  flashcardPageScopeInfo = document.getElementById("flashcard-page-scope-info") as HTMLElement;
-  flashcardPageScopePrev = document.getElementById("flashcard-page-scope-prev") as HTMLButtonElement;
-  flashcardPageScopeNext = document.getElementById("flashcard-page-scope-next") as HTMLButtonElement;
+  flashcardPageScopeSelect = settingsElement("flashcard-page-scope") as HTMLSelectElement;
+  flashcardPageScopeSearch = settingsElement("flashcard-page-scope-search") as HTMLInputElement;
+  flashcardPageScopeList = settingsElement("flashcard-page-scope-list") as HTMLDivElement;
+  flashcardPageScopeInfo = settingsElement("flashcard-page-scope-info") as HTMLElement;
+  flashcardPageScopePrev = settingsElement("flashcard-page-scope-prev") as HTMLButtonElement;
+  flashcardPageScopeNext = settingsElement("flashcard-page-scope-next") as HTMLButtonElement;
 
   flashcardPageScopeSelect.addEventListener("change", () => persistPageScope());
   flashcardPageScopeSearch.addEventListener("input", () => {

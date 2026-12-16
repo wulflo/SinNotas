@@ -3,6 +3,7 @@
  * opciones de una sola tecla, restauración de lo guardado y persistencia al
  * cambiarlas. Se extrajo de `desktop.ts`.
  */
+import { settingsElement } from "./settings-dom";
 import { normalizeRatingKeys } from "../editor/rating-keys";
 import { migrateSelect } from "../views/custom-select";
 
@@ -10,10 +11,10 @@ let selects: HTMLSelectElement[] = [];
 
 export function configureRatingKeysPanel(): void {
   selects = [
-    document.getElementById("flashcard-key-again") as HTMLSelectElement,
-    document.getElementById("flashcard-key-hard") as HTMLSelectElement,
-    document.getElementById("flashcard-key-good") as HTMLSelectElement,
-    document.getElementById("flashcard-key-easy") as HTMLSelectElement,
+    settingsElement("flashcard-key-again") as HTMLSelectElement,
+    settingsElement("flashcard-key-hard") as HTMLSelectElement,
+    settingsElement("flashcard-key-good") as HTMLSelectElement,
+    settingsElement("flashcard-key-easy") as HTMLSelectElement,
   ];
 
   selects.forEach((input) => {

@@ -5,6 +5,7 @@
  * Se extrajo de `desktop.ts` con un `Host` para la vista de Flashcards y las
  * acciones de repaso que dispara cada botón.
  */
+import { settingsElement } from "./settings-dom";
 import { translate } from "../i18n";
 import {
   CONTROLLER_TYPE_OPTIONS,
@@ -197,7 +198,7 @@ function handleGamepadAxes(gamepad: Gamepad): void {
   if (Math.abs(value) < 0.25 && axes.length >= 4) value = axes[3] ?? 0;
   if (!Number.isFinite(value) || Math.abs(value) < 0.25) return;
 
-  const view = document.getElementById("view-flashcards");
+  const view = settingsElement("view-flashcards");
   if (!view) return;
   // Primero el contenedor superior de la flashcard (#view-flashcards), que
   // envuelve cabecera, tarjeta y acciones: es el que debe desplazarse para ver
@@ -236,18 +237,18 @@ function stopGamepadPolling(): void {
 
 export function configureGamepadPanel(next: GamepadPanelHost): void {
   host = next;
-  gamepadEnabledCheckbox = document.getElementById("gamepad-enabled-checkbox") as HTMLInputElement;
-  gamepadStatusIndicator = document.getElementById("gamepad-status-indicator") as HTMLElement;
-  gamepadControllerTypeSelect = document.getElementById("gamepad-controller-type") as HTMLSelectElement;
-  btnGamepadDetect = document.getElementById("btn-gamepad-detect") as HTMLButtonElement;
-  gamepadBtnAgain = document.getElementById("gamepad-btn-again") as HTMLSelectElement;
-  gamepadBtnHard = document.getElementById("gamepad-btn-hard") as HTMLSelectElement;
-  gamepadBtnGood = document.getElementById("gamepad-btn-good") as HTMLSelectElement;
-  gamepadBtnEasy = document.getElementById("gamepad-btn-easy") as HTMLSelectElement;
-  gamepadBtnShowAnswer = document.getElementById("gamepad-btn-show-answer") as HTMLSelectElement;
-  gamepadBtnFocusMode = document.getElementById("gamepad-btn-focus-mode") as HTMLSelectElement;
-  gamepadBtnUndoReview = document.getElementById("gamepad-btn-undo-review") as HTMLSelectElement;
-  gamepadBtnRedoReview = document.getElementById("gamepad-btn-redo-review") as HTMLSelectElement;
+  gamepadEnabledCheckbox = settingsElement("gamepad-enabled-checkbox") as HTMLInputElement;
+  gamepadStatusIndicator = settingsElement("gamepad-status-indicator") as HTMLElement;
+  gamepadControllerTypeSelect = settingsElement("gamepad-controller-type") as HTMLSelectElement;
+  btnGamepadDetect = settingsElement("btn-gamepad-detect") as HTMLButtonElement;
+  gamepadBtnAgain = settingsElement("gamepad-btn-again") as HTMLSelectElement;
+  gamepadBtnHard = settingsElement("gamepad-btn-hard") as HTMLSelectElement;
+  gamepadBtnGood = settingsElement("gamepad-btn-good") as HTMLSelectElement;
+  gamepadBtnEasy = settingsElement("gamepad-btn-easy") as HTMLSelectElement;
+  gamepadBtnShowAnswer = settingsElement("gamepad-btn-show-answer") as HTMLSelectElement;
+  gamepadBtnFocusMode = settingsElement("gamepad-btn-focus-mode") as HTMLSelectElement;
+  gamepadBtnUndoReview = settingsElement("gamepad-btn-undo-review") as HTMLSelectElement;
+  gamepadBtnRedoReview = settingsElement("gamepad-btn-redo-review") as HTMLSelectElement;
   gamepadMappingSelects = [
     gamepadBtnAgain,
     gamepadBtnHard,

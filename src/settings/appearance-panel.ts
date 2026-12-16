@@ -5,6 +5,7 @@
  * Se extrajo de `desktop.ts` con un `Host` para el menú de Ajustes y los
  * refrescos de vistas que dependen de la tipografía.
  */
+import { settingsElement } from "./settings-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { translate } from "../i18n";
 import type { TypographyType } from "../types";
@@ -84,12 +85,12 @@ let systemFontsLoadStarted = false;
 
 export function configureAppearancePanel(next: AppearancePanelHost): void {
   host = next;
-  btnThemeSwitch = document.getElementById("btn-theme-switch") as HTMLButtonElement | null;
-  pageWidthSlider = document.getElementById("page-width-slider") as HTMLInputElement | null;
-  pageWidthValue = document.getElementById("page-width-value") as HTMLOutputElement | null;
-  typographyControls = document.getElementById("typography-controls") as HTMLDivElement | null;
-  btnResetTypography = document.getElementById("btn-reset-typography") as HTMLButtonElement | null;
-  systemFontSelect = document.getElementById("system-font-select") as HTMLSelectElement | null;
+  btnThemeSwitch = settingsElement("btn-theme-switch") as HTMLButtonElement | null;
+  pageWidthSlider = settingsElement("page-width-slider") as HTMLInputElement | null;
+  pageWidthValue = settingsElement("page-width-value") as HTMLOutputElement | null;
+  typographyControls = settingsElement("typography-controls") as HTMLDivElement | null;
+  btnResetTypography = settingsElement("btn-reset-typography") as HTMLButtonElement | null;
+  systemFontSelect = settingsElement("system-font-select") as HTMLSelectElement | null;
   wireAppearanceActions();
 }
 
@@ -214,7 +215,7 @@ function setAccent(accent: AccentColor): void {
     button.setAttribute("aria-pressed", String(selected));
     button.classList.toggle("active", selected);
   });
-  const accentLabel = document.getElementById("accent-carousel-label");
+  const accentLabel = settingsElement("accent-carousel-label");
   if (accentLabel) {
     accentLabel.textContent =
       menu
@@ -449,7 +450,7 @@ export function initAppearanceSettings(): void {
 export function syncAccentLabel(): void {
   const menu = getHost().getSettingsMenu();
   const active = menu.querySelector<HTMLElement>("[data-accent-option].active");
-  const label = document.getElementById("accent-carousel-label");
+  const label = settingsElement("accent-carousel-label");
   if (label) label.textContent = active?.getAttribute("aria-label") ?? "";
 }
 

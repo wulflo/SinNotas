@@ -6,6 +6,7 @@
  * Se extrajo de `desktop.ts` con un `Host` para el mazo activo, la bóveda y el
  * gestor de flashcards.
  */
+import { settingsElement } from "./settings-dom";
 import { translate } from "../i18n";
 import type { FSRSParameters } from "../editor/fsrs";
 import { defaultFSRSParams } from "../editor/fsrs";
@@ -101,29 +102,29 @@ let btnFlashcardRecalc: HTMLButtonElement;
 
 export function configureFsrsPanel(next: FsrsPanelHost): void {
   host = next;
-  flashcardFSRSRetention = document.getElementById("flashcard-fsrs-retention") as HTMLInputElement;
-  flashcardFSRSRetentionValue = document.getElementById("flashcard-fsrs-retention-value") as HTMLOutputElement;
-  btnSimulateLoad = document.getElementById("btn-simulate-load") as HTMLButtonElement | null;
-  loadSimulationResult = document.getElementById("load-simulation-result") as HTMLElement | null;
-  flashcardFSRSMaximumInterval = document.getElementById("flashcard-fsrs-maximum-interval") as HTMLInputElement;
-  flashcardFSRSLearningSteps = document.getElementById("flashcard-fsrs-learning-steps") as HTMLInputElement;
-  flashcardFSRSRelearningSteps = document.getElementById("flashcard-fsrs-relearning-steps") as HTMLInputElement;
-  flashcardLimitNew = document.getElementById("flashcard-limit-new") as HTMLInputElement;
-  flashcardLimitReviews = document.getElementById("flashcard-limit-reviews") as HTMLInputElement;
-  flashcardLeechThreshold = document.getElementById("flashcard-leech-threshold") as HTMLInputElement;
-  flashcardLeechActionSelect = document.getElementById("flashcard-leech-action") as HTMLSelectElement;
-  flashcardFSRSWeights = document.getElementById("flashcard-fsrs-weights") as HTMLTextAreaElement;
-  flashcardFSRSStatus = document.getElementById("flashcard-fsrs-status") as HTMLElement;
-  flashcardFSRSDeckSelect = document.getElementById("flashcard-fsrs-deck-select") as HTMLSelectElement;
-  flashcardFSRSScopeHelp = document.getElementById("flashcard-fsrs-scope-help") as HTMLElement | null;
-  btnFlashcardFSRSSave = document.getElementById("btn-flashcard-fsrs-save") as HTMLButtonElement;
-  btnFlashcardFSRSDefaults = document.getElementById("btn-flashcard-fsrs-defaults") as HTMLButtonElement;
-  flashcardRecalcActionSelect = document.getElementById("flashcard-recalc-action") as HTMLSelectElement;
-  flashcardRecalcAnchorRow = document.getElementById("flashcard-recalc-anchor-row") as HTMLElement;
-  flashcardRecalcAnchorSelect = document.getElementById("flashcard-recalc-anchor") as HTMLSelectElement;
-  flashcardRecalcHelp = document.getElementById("flashcard-recalc-help") as HTMLElement;
-  flashcardRecalcStatus = document.getElementById("flashcard-recalc-status") as HTMLElement;
-  btnFlashcardRecalc = document.getElementById("btn-flashcard-recalc") as HTMLButtonElement;
+  flashcardFSRSRetention = settingsElement("flashcard-fsrs-retention") as HTMLInputElement;
+  flashcardFSRSRetentionValue = settingsElement("flashcard-fsrs-retention-value") as HTMLOutputElement;
+  btnSimulateLoad = settingsElement("btn-simulate-load") as HTMLButtonElement | null;
+  loadSimulationResult = settingsElement("load-simulation-result") as HTMLElement | null;
+  flashcardFSRSMaximumInterval = settingsElement("flashcard-fsrs-maximum-interval") as HTMLInputElement;
+  flashcardFSRSLearningSteps = settingsElement("flashcard-fsrs-learning-steps") as HTMLInputElement;
+  flashcardFSRSRelearningSteps = settingsElement("flashcard-fsrs-relearning-steps") as HTMLInputElement;
+  flashcardLimitNew = settingsElement("flashcard-limit-new") as HTMLInputElement;
+  flashcardLimitReviews = settingsElement("flashcard-limit-reviews") as HTMLInputElement;
+  flashcardLeechThreshold = settingsElement("flashcard-leech-threshold") as HTMLInputElement;
+  flashcardLeechActionSelect = settingsElement("flashcard-leech-action") as HTMLSelectElement;
+  flashcardFSRSWeights = settingsElement("flashcard-fsrs-weights") as HTMLTextAreaElement;
+  flashcardFSRSStatus = settingsElement("flashcard-fsrs-status") as HTMLElement;
+  flashcardFSRSDeckSelect = settingsElement("flashcard-fsrs-deck-select") as HTMLSelectElement;
+  flashcardFSRSScopeHelp = settingsElement("flashcard-fsrs-scope-help") as HTMLElement | null;
+  btnFlashcardFSRSSave = settingsElement("btn-flashcard-fsrs-save") as HTMLButtonElement;
+  btnFlashcardFSRSDefaults = settingsElement("btn-flashcard-fsrs-defaults") as HTMLButtonElement;
+  flashcardRecalcActionSelect = settingsElement("flashcard-recalc-action") as HTMLSelectElement;
+  flashcardRecalcAnchorRow = settingsElement("flashcard-recalc-anchor-row") as HTMLElement;
+  flashcardRecalcAnchorSelect = settingsElement("flashcard-recalc-anchor") as HTMLSelectElement;
+  flashcardRecalcHelp = settingsElement("flashcard-recalc-help") as HTMLElement;
+  flashcardRecalcStatus = settingsElement("flashcard-recalc-status") as HTMLElement;
+  btnFlashcardRecalc = settingsElement("btn-flashcard-recalc") as HTMLButtonElement;
 
   flashcardFSRSRetention.addEventListener("input", () => {
     flashcardFSRSRetentionValue.value = `${Math.round(flashcardFSRSRetention.valueAsNumber * 100)}%`;

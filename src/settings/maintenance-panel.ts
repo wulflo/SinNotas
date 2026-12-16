@@ -6,6 +6,7 @@
  * Se extrajo de `desktop.ts` con un `Host` para la bóveda, los stores y los
  * refrescos de vistas.
  */
+import { settingsElement } from "./settings-dom";
 import { translate } from "../i18n";
 import type { BlockNode, PageData } from "../types";
 import { splitBlockProperties } from "../editor/flashcard-markers";
@@ -78,15 +79,15 @@ function getHost(): MaintenancePanelHost {
 
 export function configureMaintenancePanel(next: MaintenancePanelHost): void {
   host = next;
-  btnDeleteAllSnapshots = document.getElementById("btn-delete-all-snapshots") as HTMLButtonElement | null;
-  btnDetectProgressCorruption = document.getElementById("btn-detect-progress-corruption") as HTMLButtonElement | null;
-  btnRepairProgressCorruption = document.getElementById("btn-repair-progress-corruption") as HTMLButtonElement | null;
-  progressMaintenanceStatus = document.getElementById("progress-maintenance-status") as HTMLElement | null;
-  btnReloadApp = document.getElementById("btn-reload-app") as HTMLButtonElement | null;
-  btnClearBulletProperties = document.getElementById("btn-clear-bullet-properties") as HTMLButtonElement | null;
-  btnCleanUnusedAttachments = document.getElementById("btn-clean-unused-attachments") as HTMLButtonElement | null;
-  unusedAttachmentsStatus = document.getElementById("unused-attachments-status") as HTMLElement | null;
-  btnClearCache = document.getElementById("btn-clear-cache") as HTMLButtonElement | null;
+  btnDeleteAllSnapshots = settingsElement("btn-delete-all-snapshots") as HTMLButtonElement | null;
+  btnDetectProgressCorruption = settingsElement("btn-detect-progress-corruption") as HTMLButtonElement | null;
+  btnRepairProgressCorruption = settingsElement("btn-repair-progress-corruption") as HTMLButtonElement | null;
+  progressMaintenanceStatus = settingsElement("progress-maintenance-status") as HTMLElement | null;
+  btnReloadApp = settingsElement("btn-reload-app") as HTMLButtonElement | null;
+  btnClearBulletProperties = settingsElement("btn-clear-bullet-properties") as HTMLButtonElement | null;
+  btnCleanUnusedAttachments = settingsElement("btn-clean-unused-attachments") as HTMLButtonElement | null;
+  unusedAttachmentsStatus = settingsElement("unused-attachments-status") as HTMLElement | null;
+  btnClearCache = settingsElement("btn-clear-cache") as HTMLButtonElement | null;
   wireMaintenanceActions();
 }
 
