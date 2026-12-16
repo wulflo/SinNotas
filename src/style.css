@@ -16431,3 +16431,13 @@ body .history-modal-footer {
 .appearance-block .settings-language-control {
   justify-content: center;
 }
+
+/* Flechas del carrusel de acento: solo icono, sin fondo en reposo. */
+.accent-carousel-arrow {
+  background: transparent;
+  color: var(--ls-accent);
+}
+.accent-carousel-arrow:hover,
+.accent-carousel-arrow:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), transparent);
+}
