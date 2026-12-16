@@ -37,7 +37,7 @@ su componente.
 
 3. **Variables y temas**
    - Usar solo tokens `--ls-*` (y `--md-*`/`--ma-*` en la capa tema). Prohibidos colores hexadecimales fijos en componentes nuevos.
-   - **Sidebar (Desktop)**: todas las líneas de borde en reposo —borde derecho del panel, divisoria del header, buscador, mosaico de navegación, «Vault local» y enlaces de soporte— usan `--ls-border-color` en `style.css`. El pie (`.sidebar-footer`) **no** lleva divisoria superior: `border-top: 0` (ni la reintroducen las reglas de `#app` ni la capa de `--ls-divider-color`). Los estados hover/foco sí pueden subir al acento (`--md-primary`), pero no los bordes base.
+   - **Sidebar (Desktop)**: la divisoria estructural del panel es de 2 px `--ls-divider-color` (la misma del rail de Ajustes); el resto de líneas en reposo —divisoria del header, buscador, mosaico de navegación, «Vault local» y enlaces de soporte— usan `--ls-border-color` en `style.css`. El pie (`.sidebar-footer`) **no** lleva divisoria superior: `border-top: 0` (ni la reintroducen las reglas de `#app` ni la capa de `--ls-divider-color`). Los estados hover/foco sí pueden subir al acento (`--md-primary`), pero no los bordes base.
    - Verificar con `data-theme="light"` (tema claro) y sin atributo (tema oscuro).
    - Si un tema redefine una superficie (p. ej. `--ls-kanban-card-bg`), la regla base debe leer la variable, no un color fijo.
    - Los SVG generados (p. ej. los nudos del quipu) usan `color-mix(in srgb, var(--heatmap-ink) N%, transparent)` en vez de colores literales; el anillo lleva `stroke-width` y opacidad bajos para que el trazo se vea suave en ambos modos (claro/oscuro).
@@ -71,48 +71,70 @@ su componente.
 | Implementación del dropdown | `src/views/custom-select.ts` (`CustomSelect`, `migrateSelect`, `syncCustomSelect`) |
 | Tokens y temas | `src/style.css` (`--ls-*`, `--md-*`, `--ma-*`) |
 | Reglas de controles | `src/style.css` (SETTINGS DROPDOWN, CustomSelect, settings inputs) |
-| Sidebar de Ajustes | La barra vertical se normaliza con tokens: superficie única con borde completo, pestañas sin borde, sin puntos de colores fijos ni `box-shadow: inset` tipo borde izquierdo; pestaña activa con `--ls-accent-subtle` y texto `--ls-accent`, contraste correcto en claro/oscuro y en el estilo único. Ideas: M3 Navigation Rail y shadcn/ui `SidebarMenuButton`. |
+| Sidebar de Ajustes | Rail vertical de iconos; la regla canónica vive en `ESTILOS-DESKTOP.md` §2: transparente, divisoria derecha de 2 px `--ls-divider-color` (igual que la del ribbon principal) y activo relleno de acento. |
 | Quipu y Pomodoro | Los nudos del quipu son `<rect>` con `rx` pequeño, ancho 15 × alto 9,6 y cordel solo en los huecos. La píldora del Pomodoro ya **no** usa `conic-gradient` ni máscara SVG: las 34 cuentas se generan en `src/views/pomodoro-beads.ts` (reparto por longitud de arco en cápsula 220×58) y se tiñen de forma **escalonada** con `renderPomodoroBeads()`. No mezclar rojo y verde en sRGB: daba marrón y parecía "más rojo". Paletas: enfoque rojo→verde, progresivo azul→verde, descanso verde→rojo. Los seis controles van en dos filas de 3 (acciones: Iniciar/Pausa, Reiniciar, Saltar; fases: Enfoque, D. corto, D. largo) y en una fila con panel ancho; los de fase solo **preparan** el bloque. Los SVG de `.pomodoro-actions .font-option-btn` usan `--ls-icon-size-md`, `currentColor` y acento en reposo (55 % mezclado con `--ls-text-muted`), hover/foco/activo; `Saltar` desactivado en modo progresivo. Los botones de `mobile-pomodoro-row` siguen la misma regla con los tokens puenteados de `mobile.css`, radio 10 px y altura `--ls-control-height-sm`; son **solo icono** con `--ls-icon-size-lg` (24 px) y conservan `aria-label`/`title` en los seis, con play/pausa intercambiándose por `hidden`. |
 | Ejemplo de toolbar agrupado | `desktop.ts` → `createTableToolbar` |
 | Mapa de estilos | skill `estructure` → `references/Estructure.md` §11.3 |
 
-## Protocolo de controles sin borde («new buttons»)
+## Protocolo de controles sin borde («new buttons», PNB)
 
 Para botones, menús desplegables y cuadros de búsqueda nuevos la superficie es
-el control: **sin borde ni sombra**, con contraste por fondo.
+el control: **sin borde ni sombra**, con contraste por fondo. El mismo criterio
+vale para contenedores: se distinguen por superficie (`--ls-bg-primary`,
+`--ls-bg-secondary`, `--ls-bg-tertiary`), no por borde ni sombra; el borde queda
+para divisores estructurales (rail de Ajustes, tabla) y semántica (peligro).
+
+La implementación canónica es la capa PNB al final de `style.css`:
+`--pnb-surface` (fondo del contenedor inmediato), `--pnb-fill` (30 % de acento
+en claro, 22 % en oscuro), `--pnb-fill-hover` (+10 puntos) y `--pnb-text`.
+Mobile no carga `style.css`: no tiene `--pnb-*` y conserva sus reglas de
+sección (`ESTILOS-MOBILE.md`).
 
 1. **Reposo limpio**: `border: 0; box-shadow: none; outline: none` en el control.
 2. **Contraste por superficie**, no por contorno:
    - Campos (buscador, input): superficie hundida `--md-surface-container-low`.
-   - Acciones (botones): relleno de acento
-     `color-mix(in srgb, var(--ls-accent) 22%, var(--ls-bg-primary))`; hover al
-     32 %; activo con acento pleno y `--ls-accent-foreground`.
+   - Acciones (botones): `color-mix(in srgb, var(--ls-accent) var(--pnb-fill),
+     var(--pnb-surface, var(--ls-bg-primary)))`; hover con `--pnb-fill-hover`;
+     activo/seleccionado con acento pleno y `--ls-accent-foreground`.
    - Evitar fondos translúcidos que se fundan con la tarjeta.
 3. **Quitar la apariencia nativa** de los inputs (`appearance: none;
    -webkit-appearance: none`) y sus decoraciones (`::-webkit-search-*`).
 4. **Revisar el contenedor**: el marco visible puede ser un `<label>` o wrapper
    con borde/fondo de la capa de tema. Comprobar la cadena con
    `getComputedStyle` y limpiar también el ancestro.
-5. **Foco sin anillo**: feedback con cambio de fondo (p. ej., 14 % de acento) o
-   el caret; si hace falta accesibilidad extra, `outline` solo en
+5. **Foco sin anillo**: feedback con cambio de fondo (`--pnb-fill-hover`) o el
+   caret; si hace falta accesibilidad extra, `outline` solo en
    `:focus-visible`, nunca un borde permanente.
 6. **Excepciones**: bordes semánticos de peligro, separadores de tabla, muestras
-   de color y controles con contrato visual propio (tarjetas de repaso).
+   de color y controles con contrato visual propio (tarjetas de repaso,
+   superficie de sección Mobile).
 7. **Mismo contraste en la misma familia**: todos los controles de una barra o
-   grupo usan el mismo nivel de relleno (p. ej., 14 % de acento); no mezclar
-   superficie neutra con relleno de acento entre botones vecinos.
-8. **Opacidad proporcional al fondo del contenedor inmediato**: si el
-   contenedor tiene fondo, el relleno del botón se calcula sobre **esa**
-   superficie, no sobre un color global. En claro se oscurece (mezcla de acento
-   sobre el contenedor); en oscuro se aclara, con un porcentaje mayor cuanto más
-   oscuro sea el contenedor, pero acotado para que el contraste no resulte
-   excesivo. Implementación típica: `--pnb-surface` (fondo del contenedor) y
-   `--pnb-fill` (30 % en claro, 22 % en oscuro; hover +10 %). Si el contraste no
-   se percibe de inmediato, sube el porcentaje: en contenedores muy claros,
-   28–32 % de acento es un punto de partida razonable; en oscuros, no pases del
-   32 % para no deslumbrar.
+   grupo usan el mismo nivel de relleno (`--pnb-fill`); no mezclar superficie
+   neutra con relleno de acento entre botones vecinos.
+8. **Relleno derivado del contenedor inmediato**: `--pnb-surface` es el fondo
+   del ancestro que pinta la superficie (sidebar, barra de Flashcards, tarjeta,
+   panel de referencias…), no un color global. La base es `--pnb-fill` (30 %
+   claro / 22 % oscuro) y `--pnb-fill-hover` (+10 puntos). Cualquier excepción se
+   mide y se anota junto al selector; las ya fijadas:
+   - elemento secundario de una familia PNB: `calc(var(--pnb-fill) / 2)` (mazo
+     inactivo, tarjeta de backlink);
+   - contenedor ya oscuro en tema oscuro (herramientas de la tarjeta de
+     Flashcards): 18 % en reposo y 26 % en hover, porque el acento pesa de más;
+   - `--pnb-surface` puede ser a su vez un tinte (panel de referencias: 10 % de
+     acento sobre `--ls-bg-primary`).
+   Si el contraste no se percibe, sube el porcentaje solo tras medir: en claro
+   ~32 %; en oscuro no pases de ~32 % para no deslumbrar.
 9. **Nunca esquinas rectas**: botones, iconos-botón, desplegables y campos de
-   búsqueda llevan radio (mínimo `--ma-radius-sm`, habitual
-   `--ma-radius-md`). Un control cuadrado se considera error de protocolo.
-10. **Verificación**: `borderTopWidth: 0px`, `boxShadow: none`,
-    `appearance: none`, fondo distinto del contenedor, en claro y oscuro.
+   búsqueda llevan radio (mínimo `--ma-radius-sm`, habitual `--ma-radius-md`).
+   Un control cuadrado se considera error de protocolo.
+10. **Texto de controles con contraste AA**: el texto y los iconos sobre relleno
+    de acento usan `--pnb-text` =
+    `color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-title))` (acento
+    mezclado con el color de texto del tema) para alcanzar 4.5:1. Los estados
+    sólidos (activo, expandido) conservan el texto de contraste
+    `--ls-accent-foreground` (fallback `--md-on-primary`). Esta capa va al final
+    de `style.css` y su presupuesto de `!important` lo vigila
+    `src/css-budget.test.ts`.
+11. **Verificación**: `borderTopWidth: 0px`, `boxShadow: none`,
+    `appearance: none`, fondo distinto del contenedor, texto ≥ 4.5:1, en claro
+    y oscuro.
