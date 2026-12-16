@@ -1008,6 +1008,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/settings/gamepad-panel.ts` | `GamepadPanelHost`, `configureGamepadPanel` |
 | `src/settings/fsrs-panel.ts` | `FsrsPanelHost`, `configureFsrsPanel`, `renderFSRSDeckSelect`, `renderFSRSSettings`, `renderFlashcardRecalcControls` |
 | `src/settings/maintenance-panel.ts` | `MaintenancePanelHost`, `configureMaintenancePanel` |
+| `src/settings/page-scope-panel.ts` | `PageScopePanelHost`, `configurePageScopePanel`, `pageInGlobalScope`, `renderPageScopeList` |
 | `src/settings/review-activity-panel.ts` | `ReviewActivityPanelHost`, `configureReviewActivityPanel`, `renderFlashcardHeatmap` |
 | `src/settings/saved-panel.ts` | `SavedPanelHost`, `configureSavedPanel`, `refreshSavedPanel` |
 | `src/settings/updates-panel.ts` | `UpdatesPanelHost`, `UpdatesService`, `configureUpdatesPanel`, `initUpdateSettings` |

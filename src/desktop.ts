@@ -91,12 +91,6 @@ import {
 import { FlashcardDeckRepository } from "./store/flashcard-deck-storage";
 import { deckDailyLimits } from "./store/flashcard-limits";
 import {
-  readPageScopeSettings,
-  writePageScopeSettings,
-  type FlashcardPageScope,
-  type FlashcardPageScopeSettings,
-} from "./store/flashcard-page-scope";
-import {
   deckLeechAction,
   deckLeechThreshold,
   isLeechLapses,
@@ -201,6 +195,11 @@ import { configureUpdatesPanel, initUpdateSettings } from "./settings/updates-pa
 import { configureMaintenancePanel } from "./settings/maintenance-panel";
 import { configureGamepadPanel } from "./settings/gamepad-panel";
 import { configureFsrsPanel, renderFSRSDeckSelect, renderFSRSSettings, renderFlashcardRecalcControls } from "./settings/fsrs-panel";
+import {
+  configurePageScopePanel,
+  pageInGlobalScope,
+  renderPageScopeList,
+} from "./settings/page-scope-panel";
 import {
   configureReviewActivityPanel,
   renderFlashcardHeatmap,
@@ -1051,12 +1050,6 @@ const btnClearAllFlashcards = document.getElementById("btn-clear-all-flashcards"
 const clearAllFlashcardsStatus = document.getElementById("clear-all-flashcards-status") as HTMLParagraphElement;
 const languageSelect = document.getElementById("interface-language") as HTMLSelectElement;
 const flashcardReviewOrderSelect = document.getElementById("flashcard-review-order") as HTMLSelectElement;
-const flashcardPageScopeSelect = document.getElementById("flashcard-page-scope") as HTMLSelectElement;
-const flashcardPageScopeSearch = document.getElementById("flashcard-page-scope-search") as HTMLInputElement;
-const flashcardPageScopeList = document.getElementById("flashcard-page-scope-list") as HTMLDivElement;
-const flashcardPageScopeInfo = document.getElementById("flashcard-page-scope-info") as HTMLElement;
-const flashcardPageScopePrev = document.getElementById("flashcard-page-scope-prev") as HTMLButtonElement;
-const flashcardPageScopeNext = document.getElementById("flashcard-page-scope-next") as HTMLButtonElement;
 const flashcardPagesContainer = document.getElementById("flashcard-pages-container") as HTMLDivElement;
 const flashcardPagesList = document.getElementById("flashcard-pages-list") as HTMLDivElement;
 const btnFlashcardPagesSelectAll = document.getElementById("btn-flashcard-pages-select-all") as HTMLButtonElement;
@@ -3018,121 +3011,15 @@ function saveFlashcardPagesSelection(): void {
  * paginada (20 por página) para bóvedas de miles de notas, igual que el
  * selector de mazos.
  */
-const PAGE_SCOPE_PER_PAGE = 20;
-let pageScopeIncluded = new Set<string>();
-let pageScopeExcluded = new Set<string>();
-let pageScopeIncludedLower = new Set<string>();
-let pageScopeExcludedLower = new Set<string>();
-let pageScopeCurrentPage = 1;
 
-function refreshPageScopeLower(): void {
-  pageScopeIncludedLower = new Set([...pageScopeIncluded].map((title) => title.toLowerCase()));
-  pageScopeExcludedLower = new Set([...pageScopeExcluded].map((title) => title.toLowerCase()));
-}
 
-/** ¿La nota pasa el filtro global con el ámbito actual? */
-function pageInGlobalScope(title: string): boolean {
-  const key = title.toLowerCase();
-  const scope = flashcardPageScopeSelect.value;
-  if (scope !== "all" && pageScopeExcludedLower.has(key)) return false;
-  if (scope === "whitelist" && !pageScopeIncludedLower.has(key)) return false;
-  return true;
-}
 
-function currentPageScope(): FlashcardPageScopeSettings {
-  return {
-    scope:
-      flashcardPageScopeSelect.value === "whitelist" ||
-      flashcardPageScopeSelect.value === "blacklist"
-        ? (flashcardPageScopeSelect.value as FlashcardPageScope)
-        : "all",
-    included: [...pageScopeIncluded],
-    excluded: [...pageScopeExcluded],
-  };
-}
-
-function applyPageScope(settings: FlashcardPageScopeSettings): void {
-  flashcardsManager.setExcludedPages(settings.scope === "all" ? null : settings.excluded);
-  flashcardsManager.setIncludedPages(settings.scope === "whitelist" ? settings.included : null);
-  if (currentView === "flashcards") startFlashcardsSession();
-}
-
-function persistPageScope(): void {
-  const settings = currentPageScope();
-  writePageScopeSettings(settings);
-  applyPageScope(settings);
-  renderPageScopeList();
-}
-
-function renderPageScopeList(): void {
-  const query = flashcardPageScopeSearch.value.trim().toLowerCase();
-  const titles = vault
-    .getPages()
-    .map((page) => page.title)
-    .sort((left, right) => left.localeCompare(right, "es", { sensitivity: "base" }))
-    .filter((title) => !query || title.toLowerCase().includes(query));
-  const totalPages = Math.max(1, Math.ceil(titles.length / PAGE_SCOPE_PER_PAGE));
-  pageScopeCurrentPage = Math.min(Math.max(1, pageScopeCurrentPage), totalPages);
-  const start = (pageScopeCurrentPage - 1) * PAGE_SCOPE_PER_PAGE;
-
-  flashcardPageScopeList.replaceChildren(
-    ...titles.slice(start, start + PAGE_SCOPE_PER_PAGE).map((title) => {
-      const row = document.createElement("label");
-      row.className = "flashcard-page-scope-row";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      const key = title.toLowerCase();
-      box.checked = pageScopeIncludedLower.has(key);
-      box.indeterminate = !box.checked && pageScopeExcludedLower.has(key);
-      box.addEventListener("change", () => {
-        if (pageScopeIncludedLower.has(key)) {
-          pageScopeIncluded.delete(title);
-          pageScopeExcluded.add(title);
-        } else if (pageScopeExcludedLower.has(key)) {
-          pageScopeExcluded.delete(title);
-        } else {
-          pageScopeIncluded.add(title);
-        }
-        refreshPageScopeLower();
-        persistPageScope();
-      });
-      const name = document.createElement("span");
-      name.textContent = title;
-      row.append(box, name);
-      return row;
-    })
-  );
-  flashcardPageScopeInfo.textContent = `${pageScopeCurrentPage} de ${totalPages}`;
-  flashcardPageScopePrev.disabled = pageScopeCurrentPage <= 1;
-  flashcardPageScopeNext.disabled = pageScopeCurrentPage >= totalPages;
-}
-
-function initGlobalPageScope(): void {
-  const settings = readPageScopeSettings();
-  flashcardPageScopeSelect.value = settings.scope;
-  pageScopeIncluded = new Set(settings.included);
-  pageScopeExcluded = new Set(settings.excluded);
-  refreshPageScopeLower();
-  applyPageScope(settings);
-  renderPageScopeList();
-}
-
-flashcardPageScopeSelect.addEventListener("change", () => persistPageScope());
-flashcardPageScopeSearch.addEventListener("input", () => {
-  pageScopeCurrentPage = 1;
-  renderPageScopeList();
+configurePageScopePanel({
+  getPages: () => vault.getPages(),
+  getManager: () => flashcardsManager,
+  isFlashcardsView: () => currentView === "flashcards",
+  startFlashcardsSession: () => startFlashcardsSession(),
 });
-flashcardPageScopePrev.addEventListener("click", () => {
-  pageScopeCurrentPage -= 1;
-  renderPageScopeList();
-});
-flashcardPageScopeNext.addEventListener("click", () => {
-  pageScopeCurrentPage += 1;
-  renderPageScopeList();
-});
-initGlobalPageScope();
-
-
 
 configureFsrsPanel({
   getDeckFile: () => flashcardDeckFile,
