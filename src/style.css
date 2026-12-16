@@ -92,12 +92,12 @@ y esa regla de autor gana al `[hidden]` del
   --ls-accent-option-inset: 0px;
   --ls-accent-option-active-scale: 1.18;
   /* Switch de tema (Ajustes): píldora suave, borde y pulgar tokenizados. */
-  --ls-theme-switch-width: 80px;
-  --ls-theme-switch-height: 34px;
-  --ls-theme-switch-thumb-size: 26px;
+  --ls-theme-switch-width: 92px;
+  --ls-theme-switch-height: 38px;
+  --ls-theme-switch-thumb-size: 28px;
   --ls-theme-switch-radius: var(--ma-radius-lg);
   --ls-theme-switch-border-width: 0px;
-  --ls-theme-switch-inset: 4px;
+  --ls-theme-switch-inset: 5px;
   --ls-theme-switch-border-color: transparent;
   --ls-theme-switch-border-active: var(--ls-accent);
   /* Borde compartido por el contenedor de subpestañas y sus pestañas inactivas. */
@@ -2084,7 +2084,7 @@ no repartirse entre filas. */
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 9px;
+  padding: 0 11px;
 }
 #settings-overlay .theme-switch-icon {
   z-index: 1;
