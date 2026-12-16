@@ -17,6 +17,7 @@ import {
   readThemePreference,
 } from "../store/appearance-preference";
 import { TaskMenuController } from "./task-menu";
+import { renderNotesList as renderNotesListView } from "./notes-list";
 import { createNewPageNote as createNewPageNoteView, renameCurrentPage as renameCurrentPageView } from "./page-actions";
 import { MobileRibbons } from "./ribbons";
 import { SidebarSheets } from "./sidebar-sheets";
@@ -162,10 +163,6 @@ import {
   decodeImageSource,
 } from "../views/image-source";
 import {
-  buildDeckTree,
-  flattenDeckRows,
-  searchDeckTree,
-  visibleDeckRoots,
   type DeckNode,
 } from "../views/flashcard-decks";
 import { normalizeDeckTitle } from "../deck-title";
@@ -185,7 +182,6 @@ import {
 import { getWebAttachmentUrl, saveWebAttachmentAt } from "../services/web-attachments";
 import { installSeedImage } from "../services/seed-image";
 import { installAndroidSafeArea, type AndroidSafeAreaWindow } from "./android-safe-area";
-import { NOTES_RENDER_CHUNK, paginateNotes } from "./notes-pagination";
 import "./mobile.css";
 
 /**
@@ -1840,68 +1836,30 @@ class MobileReviewApp {
   }
 
   private renderNotesList(options: { resetScroll?: boolean } = {}): void {
-    // Cada render invalida los lotes del anterior. Con cientos de notas, añadir
-    // todas las filas de golpe bloqueaba el WebView y el modal parecía colapsar.
-    const renderToken = ++this.notesRenderToken;
-    const previousScroll = this.refs.notesList.scrollTop;
-    const pages = this.manager.getPagesWithCards();
-
-    const tree = buildDeckTree(pages, {
-      cardCount: (title) => this.manager.getCardCountForPage(title),
-    });
-    const search = searchDeckTree(tree, this.notesSearch);
-    const visibleRoots = visibleDeckRoots(tree, search);
-
-    // Se pagina por mazos raíz completos; al expandir uno, sus hijos bajan con
-    // él y nunca quedan separados entre dos páginas.
-    const page = paginateNotes(visibleRoots, this.notesCurrentPage);
-    this.notesCurrentPage = page.currentPage;
-    this.notesTotalPages = page.totalPages;
-
-    this.refs.notesPagination.hidden = page.totalPages <= 1;
-    this.refs.notesPrevButton.disabled = page.currentPage <= 1;
-    this.refs.notesNextButton.disabled = page.currentPage >= page.totalPages;
-    this.refs.notesPageInfo.textContent = `Página ${page.currentPage} de ${page.totalPages}`;
-
-    this.refs.notesList.replaceChildren();
-    if (options.resetScroll) this.refs.notesList.scrollTop = 0;
-    if (pages.length === 0) {
-      this.refs.notesPagination.hidden = true;
-      const empty = document.createElement("p");
-      empty.className = "mobile-notes-empty";
-      empty.textContent = "No hay notas con tarjetas en esta bóveda.";
-      this.refs.notesList.appendChild(empty);
-      return;
-    }
-    if (visibleRoots.length === 0) {
-      this.refs.notesPagination.hidden = true;
-      const empty = document.createElement("p");
-      empty.className = "mobile-notes-empty";
-      empty.textContent = "Ningún mazo ni nota coincide con la búsqueda.";
-      this.refs.notesList.appendChild(empty);
-      return;
-    }
-
-    const rows = flattenDeckRows(page.items, search, (nodeId) =>
-      this.notesCollapsed.has(nodeId)
+    renderNotesListView(
+      {
+        getNotesList: () => this.refs.notesList,
+        getPagination: () => ({
+          container: this.refs.notesPagination,
+          previous: this.refs.notesPrevButton,
+          next: this.refs.notesNextButton,
+          info: this.refs.notesPageInfo,
+        }),
+        getPagesWithCards: () => this.manager.getPagesWithCards(),
+        getCardCount: (title) => this.manager.getCardCountForPage(title),
+        getSearch: () => this.notesSearch,
+        isCollapsed: (id) => this.notesCollapsed.has(id),
+        getRequestedPage: () => this.notesCurrentPage,
+        setPagination: (current, total) => {
+          this.notesCurrentPage = current;
+          this.notesTotalPages = total;
+        },
+        appendRow: (node, depth, matched) => this.appendDeckRow(node, depth, matched),
+        nextRenderToken: () => ++this.notesRenderToken,
+        isCurrentToken: (token) => token === this.notesRenderToken,
+      },
+      options
     );
-
-    // Carga escalonada: la página se pinta en lotes pequeños por fotograma.
-    const appendChunk = (startIndex: number): void => {
-      if (renderToken !== this.notesRenderToken) return;
-      const end = Math.min(startIndex + NOTES_RENDER_CHUNK, rows.length);
-      for (let index = startIndex; index < end; index++) {
-        const row = rows[index];
-        this.appendDeckRow(row.node, row.depth, search.matched.has(row.node.id));
-      }
-      if (end < rows.length) {
-        window.requestAnimationFrame(() => appendChunk(end));
-      } else if (!options.resetScroll) {
-        // Mantiene la posición al marcar una casilla o contraer un mazo.
-        this.refs.notesList.scrollTop = previousScroll;
-      }
-    };
-    appendChunk(0);
   }
 
   private appendDeckRow(node: DeckNode, depth: number, matchedBySearch: boolean): void {
