@@ -932,6 +932,8 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `views/flashcard-filter-editor.ts` | Editor del árbol de filtros (grupos AND/OR y hojas por campo). |
 | `views/journal-calendar.ts`, `journal-calendar.test.ts` | Modelo compartido del calendario de diarios (42 días desde lunes). |
 | `views/note-find-bar.ts` | Buscador y reemplazo dentro de la nota (`NoteFindController`). |
+| `views/occlusion-preview.ts` | `createImageOcclusionPreview()` y `configureOcclusionPreview({ resolveDisplayImageUrl })`: vista previa de una tarjeta de oclusión con zoom, máscaras y resolución de imagen inyectada. |
+| `views/backlinks-panel.ts` | `renderBacklinks()`/`scheduleRenderBacklinks()` y `configureBacklinksPanel(host: BacklinksPanelHost)`: listas entrantes y salientes, contadores, carga paginada y snippets, con token de descarte. |
 | `views/occlusion-zoom.ts`, `occlusion-zoom.test.ts` | Topes/paso del zoom de oclusión y `clampOcclusionZoom`. |
 | `views/omnibar-sections.ts` | Secciones e iconos del desplegable del omnibar. |
 | `views/snapshot-state.ts`, `snapshot-state.test.ts` | Texto del estado de snapshots y validación del formulario. |
@@ -966,7 +968,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `editor/tree-engine.test.ts` | Tests del árbol: expansión de ancestros (`expandAncestorsToBlock`) y operaciones de bloques. |
 | `i18n-languages.test.ts` | Cobertura de los diccionarios ko/hi y de la lista compartida de idiomas. |
 | `mobile/clean-tasks.ts`, `clean-tasks.test.ts` | Limpieza de tareas completadas antiguas en Mobile (`cleanCompletedTasks(days, host)`). |
-| `mobile/decks-view.ts`, `decks-view.test.ts` | Piezas del editor de mazos: etiqueta de stats, tarjeta de mazo y fila del árbol de notas. |
+| `mobile/decks-view.ts`, `decks-view.test.ts` | Editor de mazos de Mobile: `DeckEditor` (apertura, validación, guardado con rollback, borrado en dos pasos y cierre), además de la etiqueta de stats, la tarjeta de mazo, la fila del árbol de notas y la lista de mazos. |
 | `mobile/new-task-form.ts` | Formulario de nueva tarea con fecha y guardado en el diario. |
 
 ### API nueva de la consolidación
@@ -978,7 +980,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/i18n.ts` | `INTERFACE_LANGUAGE_OPTIONS`, `LANGUAGE_AUTO_LABEL` |
 | `src/mobile/appearance.ts` | `AppearanceElements`, `AppearanceHost`, `MobileAppearance`, `MobileTheme`, `drawerTone`, `systemTheme` |
 | `src/mobile/clean-tasks.ts` | `CleanTasksHost` |
-| `src/mobile/decks-view.ts` | `DeckCardOptions`, `DeckNameInput`, `DeckNameResult`, `DeckRowHost`, `DecksListOptions`, `allDeckStats`, `appendDeckRow`, `createDeckCard`, `deckStatsLabel`, `renderDecksList`, `validateDeckEditorName` |
+| `src/mobile/decks-view.ts` | `DeckCardOptions`, `DeckEditor`, `DeckEditorHost`, `DeckEditorRefs`, `DeckNameInput`, `DeckNameResult`, `DeckRowHost`, `DecksListOptions`, `allDeckStats`, `appendDeckRow`, `createDeckCard`, `deckStatsLabel`, `renderDecksList`, `validateDeckEditorName` |
 | `src/mobile/fsrs-sheet.ts` | `FsrsSheet`, `FsrsSheetElements`, `FsrsSheetHost` |
 | `src/mobile/learning-mode.ts` | `LearningModeHost`, `applyLearningMode` |
 | `src/mobile/maintenance-recalc.ts` | `MaintenanceConfirmOptions`, `MaintenanceRecalcHost`, `applyFlashcardMaintenance` |
