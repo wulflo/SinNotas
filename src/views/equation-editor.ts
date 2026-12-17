@@ -485,10 +485,26 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
     }
     if (item?.dataset.eqitem) {
       canvas.focus({ preventScroll: true });
-      applyHistory(commitEquation(
-        history,
-        toggleEquationItemSelection(history.present, item.dataset.eqitem, event.shiftKey)
-      ));
+      if (event.shiftKey) {
+        applyHistory(commitEquation(
+          history,
+          toggleEquationItemSelection(history.present, item.dataset.eqitem, true)
+        ));
+        return;
+      }
+      // Clic normal: posiciona el cursor en el hueco (el primero de la
+      // plantilla si se pulsó una estructura) sin seleccionar el ítem. La
+      // selección para envolver queda para Shift+clic, como anuncia la ayuda.
+      const innerSlot = item.querySelector<HTMLElement>("[data-eqslot]");
+      const targetSlot = innerSlot ?? item.closest<HTMLElement>("[data-eqslot]");
+      const slotId = targetSlot?.dataset.eqslot;
+      if (slotId) {
+        applyHistory(commitEquation(history, {
+          ...history.present,
+          activeSlotId: slotId,
+          selection: undefined,
+        }));
+      }
       return;
     }
   });
