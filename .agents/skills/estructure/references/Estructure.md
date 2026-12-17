@@ -4,7 +4,7 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.8.1 (`package.json`). **Reconstruido:** 2026-12-14.
+> **Versión del código indexada:** 0.8.2 (`package.json`). **Reconstruido:** 2026-12-14.
 > **Actualizado:** 2026-12-15: consolidación de `desktop.ts` / `review-app.ts` en módulos
 > (ver «Consolidación 2026-12-15» al final).
 > **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,

@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.1"><img src="https://img.shields.io/badge/version-0.8.1-4f7cff?style=flat-square" alt="Version 0.8.1"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.2"><img src="https://img.shields.io/badge/version-0.8.2-4f7cff?style=flat-square" alt="Version 0.8.2"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -33,9 +33,9 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.8.1:** vault templates you can convert from All pages and insert with their bullet hierarchy intact; `{{…}}` cloze deletions as separate sibling cards; bulk export of the selected notes with manual ordering and batched preloading; a toggle between bullets and hierarchical numbered lists; and obsolete `.sinnotas` paths plus the Pomodoro state moved to app data. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.8.1).
+> **New in 0.8.2:** the All pages table matches the Recent list type size (tags, incoming and outgoing links at 80%), native controls inherit your chosen interface font, the in-note find & replace bar stays visible while scrolling long notes, the Mobile note editor respects Android's status bar with a bullet/numbered-list toggle and box-free editing, and **Alt+Shift+C** creates individual `{{…}}` cloze cards. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.8.2).
 
-> **Previous (0.8.0):** a redesigned card list with resizable columns, boolean filters, a context menu and per-card suspension; five interface languages (Korean and Hindi added) with a localized seed vault; in-note find & replace; and undo history plus metadata caches moved out of the vault into app data.
+> **Previous (0.8.1):** vault templates you can convert from All pages and insert with their bullet hierarchy intact; `{{…}}` cloze deletions as separate sibling cards; bulk export of the selected notes with manual ordering and batched preloading; a toggle between bullets and hierarchical numbered lists; and obsolete `.sinnotas` paths plus the Pomodoro state moved to app data.
 
 ---
 

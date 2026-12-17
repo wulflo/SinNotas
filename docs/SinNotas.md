@@ -1,6 +1,6 @@
 # SinNotas — guía técnica y estado
 
-**Versión:** 0.8.1 · **Fecha:** 2026-12-17
+**Versión:** 0.8.2 · **Fecha:** 2026-12-17
 
 SinNotas es una aplicación local de notas tipo outliner jerárquico. Las páginas
 se guardan como Markdown dentro de una bóveda (vault). Tiene una aplicación de
@@ -364,6 +364,18 @@ Dentro de la bóveda, la app gestiona los datos en `.sinnotas/`:
   de cero.
 - El modo Aprendizaje no guarda progreso; al activarlo o desactivarlo la cola se
   reinicia con todas las tarjetas para que ninguna quede oculta.
+- Índice derivado de repeticiones (`repetition_index.rs`, schema v4): formato
+  compacto en el directorio de datos de la app con las dos trazas (S y rápida),
+  dificultad, estado, paso, flags (sanguijuela/suspendida/enterrada) y
+  `card_count` por bloque. `MAX_ENTRIES` = 5 M; consulta acotada por ventana.
+- Cola de repaso: primero pasos intradía, luego interday y después el resto;
+  los límites diarios se aplican **después** de ordenar. Un paso que cruza la
+  medianoche pasa a 1 día y cuenta contra el límite de repasos.
+- Suspensión por nota (`suspended: true`) o por tarjeta (`card-suspended:: true`)
+  y entierro de las regiones hermanas de una oclusión al responder una.
+- Sanguijuelas: umbral y acción (avisar o suspender) configurables por mazo o
+  globalmente.
+- Simulador de carga de repasos en Ajustes › Repaso (`load-simulator.ts`).
 
 ## Oclusión de imagen
 
@@ -755,7 +767,7 @@ la clave de release.
 
 El workflow de release se dispara **solo** con un tag que empiece por `v` y
 compara el número del tag con **cinco** archivos. El procedimiento completo está
-en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.8.1`:
+en [`docs/RELEASE.md`](./RELEASE.md). Para publicar la `0.8.2`:
 
 ```bash
 # 1. Las cinco versiones deben ser idénticas
@@ -767,12 +779,12 @@ sed -n "s/^version: '\([^']*\)'.*/\1/p" snapcraft.yaml | head -n 1
 
 # 2. Commit y tag anotado sobre ese commit
 git add -A
-git commit -m "chore: release v0.8.1"
-git tag -a v0.8.1 -m "v0.8.1"              # el tag SIEMPRE lleva la v
+git commit -m "chore: release v0.8.2"
+git tag -a v0.8.2 -m "v0.8.2"              # el tag SIEMPRE lleva la v
 
 # 3. Empujar y comprobar que arrancó el workflow
 git push origin master
-git push origin v0.8.1
+git push origin v0.8.2
 gh run list --workflow=release.yml --limit 1
 ```
 
@@ -846,7 +858,7 @@ declara `runFullTrust`.
 ## Datos de la release Android
 
 - Paquete: `com.sinnotas.desktop`
-- Última release publicada: `0.8.1` (`versionCode 8001`)
+- Última release publicada: `0.8.2` (`versionCode 8002`)
 - `minSdk 33`, `targetSdk 37`
 - Arquitectura: `arm64-v8a`
 - Firma release esperada (SHA-256 del certificado):

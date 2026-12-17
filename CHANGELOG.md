@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-17
+
+### Añadido
+
+- **Cloze individual con atajo:** `Alt+Mayús+C` envuelve la selección (o el bullet) en `{{…}}` y crea una tarjeta por hueco, igual que `Alt+C` hace con el cloze de bloque `==…==`. Configurable en Ajustes › Atajos.
+- **Lista numerada en Mobile:** botón en la cabecera del editor de nota que alterna bullets ↔ numeración jerárquica con la misma preferencia que Desktop.
+
+### Cambiado
+
+- **Todas las páginas:** el texto de la tabla usa el tamaño del listado de Recientes; las píldoras de etiquetas, entrantes y salientes quedan al 80 %.
+- **Fuente de la interfaz:** los controles nativos (`button`, `input`, `select`, `textarea`) heredan la fuente elegida por el usuario en Desktop y Mobile.
+
+### Corregido
+
+- **Buscador de la nota:** la barra de buscar/reemplazar se mantiene visible al desplazar notas largas.
+- **Editor de nota Mobile:** respeta la barra de estado de Android, edita sin recuadro de campo y no deja el bloque entero seleccionado al entrar en edición.
+- **Caché de metadatos:** no sigue un `.sinnotas` enlazado al escribir la caché de la bóveda.
+- **Dependencias:** `serde_json` 1.0.157, que corrige RUSTSEC-2026-0659, RUSTSEC-2026-0649 y RUSTSEC-2026-0650.
+
+### Documentación
+
+- Auditoría FSRS-7 rehecha contra el código actual y sección FSRS de `docs/SinNotas.md` actualizada.
+
 ## [0.8.1] - 2026-12-17
 
 ### Añadido

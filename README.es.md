@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.1"><img src="https://img.shields.io/badge/version-0.8.1-4f7cff?style=flat-square" alt="Versión 0.8.1"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.2"><img src="https://img.shields.io/badge/version-0.8.2-4f7cff?style=flat-square" alt="Versión 0.8.2"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.8.1:** plantillas de bóveda convertibles desde Todas las páginas e insertables conservando la jerarquía de bullets; eliminaciones cloze `{{…}}` como tarjetas hermanas separadas; exportación global de la selección con orden manual y precarga por lotes; alternancia entre bullets y lista numerada jerárquica; y rutas obsoletas de `.sinnotas` más el estado del Pomodoro movidos a datos de la app. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.1).
+> **Novedades en 0.8.2:** la tabla de Todas las páginas iguala el tamaño del listado de Recientes (etiquetas, entrantes y salientes al 80 %), los controles nativos heredan la fuente de interfaz elegida, la barra de buscar/reemplazar se mantiene visible al desplazar notas largas, el editor de nota Mobile respeta la barra de estado de Android con botón de bullets ↔ lista numerada y edición sin recuadro, y **Alt+Mayús+C** crea tarjetas cloze individuales `{{…}}`. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.2).
 
-> **Anterior (0.8.0):** Listado de tarjetas renovado (columnas redimensionables, filtros booleanos, menú contextual y suspensión por tarjeta), cinco idiomas de interfaz (coreano e hindi), bóveda semilla localizada, buscar y reemplazar en la nota, y el historial de deshacer y las cachés de metadatos fuera de la bóveda, en datos de la app.
+> **Anterior (0.8.1):** plantillas de bóveda convertibles desde Todas las páginas e insertables conservando la jerarquía de bullets; eliminaciones cloze `{{…}}` como tarjetas hermanas separadas; exportación global de la selección con orden manual y precarga por lotes; alternancia entre bullets y lista numerada jerárquica; y rutas obsoletas de `.sinnotas` más el estado del Pomodoro movidos a datos de la app.
 
 ---
 
