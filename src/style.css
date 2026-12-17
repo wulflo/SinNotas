@@ -14454,9 +14454,16 @@ input[type="checkbox"]:disabled {
   gap: 8px;
   margin-left: auto;
 }
+.equation-footer-actions .font-option-btn,
+.equation-footer-actions .btn-primary {
+  /* Misma caja que las píldoras de modo de la izquierda. */
+  min-height: 0;
+  padding: 6px 12px;
+  border-radius: var(--ma-radius-md);
+  font-size: var(--ls-font-size-control);
+}
 .equation-footer-actions .font-option-btn {
   border: 0;
-  border-radius: var(--ma-radius-md);
   background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   box-shadow: none;
