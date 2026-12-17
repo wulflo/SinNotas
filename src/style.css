@@ -14252,8 +14252,23 @@ input[type="checkbox"]:disabled {
 /* Todos los huecos son clicables; el resaltado va solo en el activo. */
 .equation-canvas-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
+}
+.equation-canvas-actions .btn-icon,
+.equation-canvas-actions .font-option-btn {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-text-primary);
+  box-shadow: none;
+}
+.equation-canvas-actions .btn-icon:hover,
+.equation-canvas-actions .btn-icon:focus-visible,
+.equation-canvas-actions .font-option-btn:hover,
+.equation-canvas-actions .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-text-primary);
 }
 .equation-search {
   display: flex;
@@ -14547,9 +14562,13 @@ input[type="checkbox"]:disabled {
   50% { opacity: 0; }
 }
 .equation-hint {
-  margin: 0;
+  max-width: 78ch;
+  margin: 0 auto;
   color: var(--ls-text-muted);
   font-size: calc(11px * var(--ls-font-scale, 1));
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  text-align: center;
 }
 
 /* Iconos de deshacer/rehacer del editor de ecuaciones: trazo tokenizado. */
