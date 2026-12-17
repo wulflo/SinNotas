@@ -239,7 +239,8 @@ fn cache_options() -> impl Options {
 /// Reads and deserializes a cache file. Any corruption is treated as a cache
 /// miss: the caller falls back to a cold scan instead of failing the vault.
 pub fn load_cache_file(root: &Path) -> Option<VaultMetadataCache> {
-    load_cache_file_at(root, &root.join(CACHE_DIRECTORY))
+    let cache_root = vault_cache_directory(root).ok()?;
+    load_cache_file_at(root, &cache_root)
 }
 
 /// Igual que `load_cache_file`, pero con la caché en otro directorio: el
@@ -276,7 +277,8 @@ pub fn load_cache_file_at(root: &Path, cache_root: &Path) -> Option<VaultMetadat
 
 /// Serializes the cache to disk atomically (temp file + rename).
 pub fn write_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
-    write_cache_file_at(&root.join(CACHE_DIRECTORY), cache)
+    let cache_root = vault_cache_directory(root)?;
+    write_cache_file_at(&cache_root, cache)
 }
 
 /// Serializa la caché en `cache_root` (datos de la app) de forma atómica.
@@ -390,7 +392,8 @@ pub fn append_cache_delta(
     changed: &[(String, CachedNote)],
     removed: &[(String, i64)],
 ) -> Result<usize, String> {
-    append_cache_delta_at(&root.join(CACHE_DIRECTORY), changed, removed)
+    let cache_root = vault_cache_directory(root)?;
+    append_cache_delta_at(&cache_root, changed, removed)
 }
 
 pub fn append_cache_delta_at(
@@ -454,7 +457,7 @@ pub fn append_cache_delta_at(
 /// (the cache file plus the valid prefix is still consistent); returning
 /// `None` means "no journal / unusable header" and replay is skipped.
 pub fn load_cache_delta(root: &Path) -> Option<Vec<CacheDeltaRecord>> {
-    load_cache_delta_at(&root.join(CACHE_DIRECTORY))
+    load_cache_delta_at(&vault_cache_directory(root).ok()?)
 }
 
 pub fn load_cache_delta_at(cache_root: &Path) -> Option<Vec<CacheDeltaRecord>> {
@@ -547,7 +550,7 @@ pub fn apply_cache_delta(cache: &mut VaultMetadataCache, records: &[CacheDeltaRe
 /// cold scan rewrites the main cache — the scan already saw the current
 /// disk state, so pending records are stale — and (b) after compaction.
 pub fn truncate_cache_delta(root: &Path) -> Result<(), String> {
-    truncate_cache_delta_at(&root.join(CACHE_DIRECTORY))
+    truncate_cache_delta_at(&vault_cache_directory(root)?)
 }
 
 pub fn truncate_cache_delta_at(cache_root: &Path) -> Result<(), String> {
@@ -567,7 +570,7 @@ pub fn truncate_cache_delta_at(cache_root: &Path) -> Result<(), String> {
 /// records are now folded into it. Caller must serialize this against
 /// concurrent `append_cache_delta` calls (the runtime persist lock).
 pub fn compact_cache_file(root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
-    compact_cache_file_at(&root.join(CACHE_DIRECTORY), cache)
+    compact_cache_file_at(&vault_cache_directory(root)?, cache)
 }
 
 pub fn compact_cache_file_at(cache_root: &Path, cache: &VaultMetadataCache) -> Result<(), String> {
@@ -578,6 +581,23 @@ pub fn compact_cache_file_at(cache_root: &Path, cache: &VaultMetadataCache) -> R
 fn cache_directory(cache_root: &Path) -> Result<PathBuf, String> {
     ensure_cache_directory(cache_root)?;
     Ok(cache_root.to_path_buf())
+}
+
+/// Directorio de caché DENTRO de una bóveda. A diferencia del directorio de
+/// datos de la app (confiable), los componentes que se añaden bajo la bóveda
+/// pueden estar manipulados por su contenido: se validan uno a uno para no
+/// leer ni escribir a través de un `.sinnotas` enlazado. La raíz la elige el
+/// usuario y se acepta tal cual (puede ser un enlace legítimo).
+fn vault_cache_directory(root: &Path) -> Result<PathBuf, String> {
+    let mut directory = root.to_path_buf();
+    if fs::symlink_metadata(&directory).is_err() {
+        fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    }
+    for component in Path::new(CACHE_DIRECTORY).components() {
+        directory.push(component);
+        ensure_real_directory(&directory)?;
+    }
+    Ok(directory)
 }
 
 /// Directorio de caché listo y, si hay archivos antiguos en la bóveda, migrados
