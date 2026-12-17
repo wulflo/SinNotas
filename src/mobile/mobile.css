@@ -331,7 +331,7 @@ body.mobile-review-body {
   height: 40px;
   border-radius: 13px;
   background: linear-gradient(145deg, var(--mobile-accent), var(--mobile-accent-strong));
-  color: var(--md-on-primary);
+  color: var(--mobile-on-accent, var(--md-on-primary));
   font-weight: 800;
   letter-spacing: -0.04em;
   box-shadow: 0 10px 24px color-mix(in srgb, var(--mobile-accent) 30%, transparent);
@@ -1717,7 +1717,7 @@ body.mobile-review-body {
     background: transparent;
     box-shadow: none;
     border-radius: 13px;
-    color: var(--md-on-primary);
+    color: var(--mobile-on-accent, var(--md-on-primary));
   }
 }
 

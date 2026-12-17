@@ -13,12 +13,12 @@ describe("contraste del logo Mobile", () => {
   it("el logo sobre el degradado de acento usa el token de contraste", () => {
     const logoBlock = css.match(/\.mobile-logo \{[\s\S]*?\n\}/)?.[0] ?? "";
     expect(logoBlock).toContain("linear-gradient");
-    expect(logoBlock).toContain("color: var(--md-on-primary);");
+    expect(logoBlock).toContain("color: var(--mobile-on-accent, var(--md-on-primary));");
     expect(logoBlock).not.toContain("color: #fff;");
   });
 
   it("el override del header mantiene el token", () => {
     const block = css.match(/\.mobile-header \.mobile-logo \{[\s\S]*?\n  \}/)?.[0] ?? "";
-    expect(block).toContain("color: var(--md-on-primary);");
+    expect(block).toContain("color: var(--mobile-on-accent, var(--md-on-primary));");
   });
 });

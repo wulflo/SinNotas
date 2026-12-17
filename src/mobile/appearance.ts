@@ -11,6 +11,7 @@ import {
   type AccentColor,
 } from "../store/appearance-preference";
 import { hexToHsl } from "./review-helpers";
+import { bestTextOn } from "./contrast";
 import {
   applyFontSizes,
   applyStoredFontFamily,
@@ -64,6 +65,7 @@ export class MobileAppearance {
       }
     }
     this.host.refreshDrawerTones();
+    this.applyOnAccentColor();
     this.elements.themeOptions
       .querySelectorAll<HTMLButtonElement>("[data-theme-option]")
       .forEach((button) => {
@@ -71,6 +73,20 @@ export class MobileAppearance {
         button.setAttribute("aria-pressed", String(selected));
         button.classList.toggle("is-active", selected);
       });
+  }
+
+  /**
+   * Elige el texto del logo sobre el degradado de acento midiendo contraste:
+   * un acento claro pide tinta oscura y uno oscuro, texto blanco.
+   */
+  private applyOnAccentColor(): void {
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue("--mobile-accent").trim();
+    const strong = styles.getPropertyValue("--mobile-accent-strong").trim();
+    document.documentElement.style.setProperty(
+      "--mobile-on-accent",
+      bestTextOn([accent, strong].filter(Boolean))
+    );
   }
 
   /** Avanza la opción activa de un grupo (carruseles de tema/acento). */
@@ -103,6 +119,7 @@ export class MobileAppearance {
       }
     }
     this.host.refreshDrawerTones();
+    this.applyOnAccentColor();
     this.elements.accentGrid
       .querySelectorAll<HTMLButtonElement>("[data-accent-option]")
       .forEach((button) => {
