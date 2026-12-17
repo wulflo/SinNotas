@@ -6808,8 +6808,8 @@ html body .mobile-shell
   ) {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--mobile-accent) 10%, var(--mobile-bg)),
-    color-mix(in srgb, var(--mobile-accent-strong) 14%, var(--mobile-bg))
+    color-mix(in srgb, var(--mobile-accent) 14%, var(--mobile-bg-soft)),
+    color-mix(in srgb, var(--mobile-accent-strong) 18%, var(--mobile-bg-soft))
   );
   color: var(--mobile-title);
 }
@@ -7766,4 +7766,34 @@ html body .mobile-shell
 }
 .mobile-shell .mobile-page-delete {
   color: var(--mobile-danger);
+}
+
+/* Botones de contenido que aún conservaban borde: PNB (superficie, no contorno).
+ * Las calificaciones conservan su color semántico y solo pierden el borde. */
+.mobile-shell .mobile-secondary,
+.mobile-shell .mobile-deck-chip,
+.mobile-shell .custom-select,
+.mobile-shell .mobile-pages-toggle,
+.mobile-shell .mobile-calendar-toggle,
+.mobile-shell .mobile-page-button,
+.mobile-shell .mobile-rating,
+.mobile-shell .mobile-pomodoro-toggle {
+  border: 0;
+  box-shadow: none;
+}
+.mobile-shell .mobile-secondary,
+.mobile-shell .mobile-deck-chip,
+.mobile-shell .custom-select,
+.mobile-shell .mobile-pages-toggle,
+.mobile-shell .mobile-calendar-toggle,
+.mobile-shell .mobile-page-button {
+  background: color-mix(in srgb, var(--mobile-accent) calc(var(--pnb-fill, 22%) / 2), var(--mobile-bg-soft));
+}
+.mobile-shell .mobile-secondary:hover,
+.mobile-shell .mobile-deck-chip:hover,
+.mobile-shell .custom-select:hover,
+.mobile-shell .mobile-pages-toggle:hover,
+.mobile-shell .mobile-calendar-toggle:hover,
+.mobile-shell .mobile-page-button:hover {
+  background: color-mix(in srgb, var(--mobile-accent) var(--pnb-fill-hover, 32%), var(--mobile-bg-soft));
 }
