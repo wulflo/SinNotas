@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-17
+
+### Corregido
+
+- **Bibliografía:** el diálogo «Añadir recurso» se monta en el body y ya no queda por debajo de la barra lateral; el detalle y el editor de notas siguen el mismo camino.
+- **Una nota por ruta:** al guardar una referencia con un id anterior a una recarga del vault se actualiza la entrada vigente en vez de duplicarla, y se reparan los duplicados ya persistidos. Las tarjetas repetidas de Bibliografía desaparecen.
+- **Filtros de Todas las páginas:** elegir una sugerencia de propiedad ya no guarda el prefijo escrito (el filtro se truncaba en la última letra o dígito).
+- **Mantenimiento:** la limpieza de rutas obsoletas informa solo las rutas que existían y se borraron; la segunda pasada muestra 0.
+- **PDF + editor:** el botón «Editor» entra al editor puro sin exigir ocultar antes el editor lateral; la preferencia de vista dividida se conserva.
+
 ## [0.8.2] - 2026-12-17
 
 ### Añadido
