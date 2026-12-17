@@ -7280,6 +7280,10 @@ const cardLeechPill = document.getElementById("card-leech-pill") as HTMLSpanElem
 const cardSuspendedPill = document.getElementById("card-suspended-pill") as HTMLSpanElement | null;
 const cardQuestionEl = document.getElementById("card-question") as HTMLDivElement;
 const cardAnswerEl = document.getElementById("card-answer") as HTMLDivElement;
+// Los placeholders viven dentro de #card-question/#card-answer, que el
+// localizador excluye por ser contenido del usuario: se traducen aquí.
+cardQuestionEl.textContent = translate("Cargando preguntas de tus notas...");
+cardAnswerEl.textContent = translate("Respuesta revelada aquí.");
 const cardParentContextEl = document.getElementById("card-parent-context") as HTMLDivElement | null;
 const cardParentArrowEl = document.getElementById("card-parent-arrow") as HTMLSpanElement | null;
 const btnShowAnswer = document.getElementById("btn-show-answer") as HTMLButtonElement;

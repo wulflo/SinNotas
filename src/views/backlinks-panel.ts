@@ -96,7 +96,7 @@ export function renderBacklinks(): void {
     const lineInfo = document.createElement("span");
     lineInfo.style.color = "var(--ls-text-muted)";
     lineInfo.style.fontSize = panel.scaledFontSize(11);
-    lineInfo.textContent = `(línea ${ref.line_number})`;
+    lineInfo.textContent = `(${panel.translate("línea")} ${ref.line_number})`;
     source.append(lineInfo);
     source.addEventListener("click", () => panel.loadPage(ref.source_page));
 

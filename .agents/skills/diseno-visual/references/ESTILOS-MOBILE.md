@@ -253,3 +253,12 @@ Consolidado de los cambios posteriores al primer mapa. Busca aquí el tema concr
 - **Carruseles de Ajustes** iguales a Desktop: una sola opción visible, flechas laterales, fit-content centrado.
 - **Marca de suspendida**: misma píldora que la sanguijuela en tono ámbar (`--mobile-warning`).
 - La cinta de progreso y las esferas del Pomodoro no se tocan.
+
+## Actualizaciones (2026-12-17)
+
+- **PNB en Mobile**: los **contenedores conservan su borde** (panel de sección, tarjeta, hoja, columna); el **contenido de dentro** sigue el protocolo: sin borde ni sombra, contraste por superficie de acento (opciones de Ajustes, filas de mazos, tarjetas de tarea, campos FSRS, acciones de página).
+- **Oscuro**: las opciones de Ajustes pasan de acento 10/14 % sobre `--mobile-bg` a 14/18 % sobre `--mobile-bg-soft` (contraste con el contenedor 1,13:1 → 1,28:1). `--pnb-fill` no existe en Mobile: usar `--mobile-accent` y `--mobile-bg-soft/elevated`.
+- **Editor de nota**: el título y los bullets en edición no muestran caja, fondo ni anillo de foco (se editan en su sitio, como Desktop). El ajuste de texto no debe entrar en KaTeX (`:not(.katex):not(.katex *)`): sus spans necesitan `white-space: nowrap`.
+- **Markdown enriquecido**: código en línea/bloque y matemáticas con los mismos estilos que Desktop portados a tokens Mobile (mono, superficie, radio 8 px); `==resaltado==` con tinte de acento (no el amarillo del navegador); negritas teñidas de acento; wikilinks en color de acento **sin subrayado**.
+- **Contraste**: el texto del logo se elige por WCAG sobre los extremos del degradado (`mobile/contrast.ts`) y la cápsula de repaso mide ≥4,60:1 en los 10 acentos × 2 temas.
+- **Idiomas**: los nombres se muestran siempre en su propio idioma (`data-i18n-skip`) y el aviso de calidad de traducción solo aparece con ko/zh/hi.

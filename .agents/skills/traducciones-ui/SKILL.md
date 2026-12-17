@@ -32,6 +32,10 @@ Los idiomas soportados son `es`, `en`, `zh`, `ko` y `hi` (además de `auto`), ge
      dinámicos: ampliar esa lista al envolver un toast nuevo. Deuda pendiente: los `showToast`
      de rutas nativas/poco frecuentes en `mobile/review-app.ts` y `desktop.ts`; cerrarlos por lotes,
      no en un único diff ilegible.
+   - **Texto que no debe traducirse**: marcarlo con `data-i18n-skip`. El localizador en tiempo de
+     ejecución (`localizeTextNode`/`localizeElement`) lo respeta y `i18n-coverage.test.ts` también.
+     Casos actuales: los nombres de idioma (siempre en su propio idioma: «Español», «中文»,
+     «한국어»…) y el aviso de calidad de traducciones, que se muestra solo en inglés.
 
 3. **Auditoría de una vista/panel**
    - Buscar literales sin envolver: `grep -n '>[^<]*[áéíóúñÁÉÍÓÚÑ]'` en `index.html` y

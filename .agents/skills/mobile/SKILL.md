@@ -196,3 +196,25 @@ Si se tocó código: `npx tsc --noEmit`, `npm test`, tests de Rust
 - **Caché de metadatos (2026-12-13):** el `.sinnotas_cache.bin` y su delta se
   guardan en `app_data_dir()/metadata/<huella>/`, no en la bóveda SAF. Si una
   bóveda antigua conserva `.sinnotas/incremental/`, se migra al abrir.
+
+## 8. Editor de nota Mobile (2026-12-17)
+
+El editor completo de nota vive en módulos propios (no en `review-app.ts` a pelo):
+
+| Módulo | Responsabilidad |
+| :--- | :--- |
+| `src/mobile/page-blocks.ts` (`PageBlocksHost`) | Render de un bullet (`renderNoteBlock`), árbol anidado (`renderNoteBlockTree`) y división con Enter (`addBlockAfterBlock`) con guardado diferido. |
+| `src/mobile/page-editor-sheet.ts` | Flujo de la hoja del editor (montar/cerrar, renombrar, refrescar). |
+| `src/mobile/language-options.ts` | Opción de idioma activa y aviso de traducciones sin revisar (`showsTranslationWarning`, `syncLanguageNotice`). |
+| `src/mobile/contrast.ts` | Contraste WCAG (`bestTextOn`) para el texto del logo sobre el degradado de acento. |
+
+Comportamiento del outliner Mobile (paridad con Desktop):
+
+- **Backspace al inicio** del bullet vacío lo borra y fusiona con el anterior (`deleteOrMergeBlock`); al inicio de uno con texto, se lo lleva al anterior.
+- **Suprimir al final** absorbe el siguiente bullet si no tiene hijos.
+- **Doble Enter** en un bullet vacío lo **desindenta** (en Mobile no hay Shift para Shift+Tab).
+- El título y los bullets se editan **sin caja de campo** (sin fondo, borde ni anillo).
+- KaTeX conserva su layout: el ajuste de texto de la página no debe alcanzar sus spans.
+
+Tests de cierre de esta área: `page-blocks.test.ts`, `note-block-render.test.ts`,
+`language-options.test.ts` y `contrast.test.ts`.
