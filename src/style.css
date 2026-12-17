@@ -5316,7 +5316,7 @@ no un botón. */
 }
 .image-occlusion-mask.image-occlusion-mask-question {
   fill: #ef4444 !important;
-  stroke: #fecaca;
+  stroke: #b91c1c;
   filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.95)) drop-shadow(0 0 9px rgba(239, 68, 68, 0.7));
   animation: occlusion-question-glow 1.8s ease-in-out infinite;
 }

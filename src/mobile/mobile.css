@@ -1001,7 +1001,7 @@ body.mobile-review-body {
 
 .image-occlusion-mask.image-occlusion-mask-question {
   fill: #ef4444 !important;
-  stroke: #fecaca;
+  stroke: #b91c1c;
   filter: drop-shadow(0 0 5px rgba(239, 68, 68, 0.9));
 }
 
