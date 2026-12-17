@@ -100,8 +100,7 @@ function symbolItem(text: string): HTMLElement | undefined {
     .find((element) => element.textContent?.trim() === text);
 }
 
-describe("lienzo de la ecuación", () => {
-  it("un clic normal en un símbolo coloca el cursor en su hueco y no lo selecciona", () => {
+describe("lienzo de la ecuación", () => {  it("un clic normal en un símbolo coloca el cursor en su hueco y no lo selecciona", () => {
     openEquationEditor();
     insertFraction();
     typeKey("a");
@@ -140,5 +139,28 @@ describe("lienzo de la ecuación", () => {
     expect(document.querySelector('[data-eqitem][data-selected="true"]')).toBeNull();
     const active = document.querySelector<HTMLElement>('[data-eqslot][data-active="true"]')?.dataset.eqslot;
     expect(innerSlotIds).toContain(active);
+  });
+});
+
+describe("carrusel de categorías", () => {
+  it("recorre las categorías con las flechas verticales", () => {
+    openEquationEditor();
+    const label = (): string | null | undefined =>
+      document.querySelector(".equation-rail-current")?.textContent;
+    expect(label()).toBe("Estructuras");
+
+    const arrows = [...document.querySelectorAll<HTMLButtonElement>(".equation-rail-arrow")];
+    expect(arrows).toHaveLength(2);
+    arrows[1].click();
+    expect(label()).toBe("Operadores");
+    arrows[0].click();
+    expect(label()).toBe("Estructuras");
+  });
+
+  it("el campo LaTeX es un textarea ampliable", () => {
+    openEquationEditor();
+    const latex = document.getElementById("equation-latex-input");
+    expect(latex?.tagName).toBe("TEXTAREA");
+    expect(latex?.getAttribute("rows")).toBe("2");
   });
 });

@@ -14236,13 +14236,13 @@ input[type="checkbox"]:disabled {
 .equation-canvas {
   display: grid;
   place-items: center;
-  min-height: 96px;
-  max-height: 220px;
-  padding: 12px;
+  min-height: 150px;
+  max-height: 280px;
+  padding: 14px;
   overflow: auto;
-  border: 1px solid var(--ls-border-color);
+  border: 0;
   border-radius: var(--ma-radius-md);
-  background: var(--ls-bg-secondary);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
   color: var(--ls-text-primary);
   font-size: calc(22px * var(--ls-font-scale, 1));
 }
@@ -14257,9 +14257,9 @@ input[type="checkbox"]:disabled {
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  border: 1px solid var(--ls-border-color);
-  border-radius: var(--ma-radius-sm);
-  background: var(--ls-bg-secondary);
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
 }
 .equation-search svg {
   width: var(--ls-icon-size-sm);
@@ -14284,7 +14284,7 @@ input[type="checkbox"]:disabled {
 }
 .equation-body {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-columns: 104px minmax(0, 1fr);
   gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
@@ -14292,30 +14292,45 @@ input[type="checkbox"]:disabled {
 .equation-rail {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  overflow-y: auto;
-  padding-right: 4px;
-  border-right: 1px solid var(--ls-border-subtle);
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 0;
 }
-.equation-rail-tab {
-  padding: 5px 9px;
+.equation-rail-arrow {
+  display: grid;
+  place-items: center;
+  width: fit-content;
+  height: 26px;
+  margin-inline: auto;
+  padding: 0 2px;
   border: 0;
   border-radius: var(--ma-radius-sm);
   background: transparent;
-  color: var(--ls-text-muted);
-  font: inherit;
-  font-size: var(--ls-font-size-control);
-  text-align: left;
+  color: var(--ls-accent);
   cursor: pointer;
 }
-.equation-rail-tab:hover {
-  background: var(--ls-bg-hover);
-  color: var(--ls-text-title);
-}
-.equation-rail-tab.is-active {
+.equation-rail-arrow:hover,
+.equation-rail-arrow:focus-visible {
   background: var(--ls-accent-subtle);
+  outline: none;
+}
+.equation-rail-arrow svg {
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.equation-rail-current {
+  padding: 4px 2px;
   color: var(--ls-accent);
+  font-size: var(--ls-font-size-control);
   font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .equation-palette-panel {
   min-width: 0;
@@ -14334,18 +14349,17 @@ input[type="checkbox"]:disabled {
   min-height: 44px;
   padding: 6px;
   overflow: hidden;
-  border: 1px solid var(--ls-border-subtle);
-  border-radius: var(--ma-radius-sm);
-  background: var(--ls-bg-secondary);
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   font-size: calc(16px * var(--ls-font-scale, 1));
   cursor: pointer;
 }
 .equation-palette-button:hover,
 .equation-palette-button:focus-visible {
-  border-color: var(--ls-accent);
-  background: var(--ls-accent-subtle);
-  color: var(--ls-accent);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-text-primary);
   outline: none;
 }
 .equation-palette-button .katex {
@@ -14367,21 +14381,21 @@ input[type="checkbox"]:disabled {
   color: var(--ls-text-muted);
   font-size: var(--ls-font-size-control);
 }
-.equation-latex-row input {
+.equation-latex-row textarea {
   flex: 1 1 220px;
   min-width: 0;
-  height: var(--ls-control-height-sm);
-  padding: 0 8px;
-  border: 1px solid var(--ls-border-color);
-  border-radius: var(--ma-radius-sm);
-  background: var(--ls-bg-secondary);
+  min-height: 54px;
+  padding: 8px;
+  resize: vertical;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
   color: var(--ls-text-primary);
-  font: 12px/1 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font: 12px/1.5 ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
-.equation-latex-row input:focus {
-  border-color: var(--ls-accent);
+.equation-latex-row textarea:focus {
+  background: var(--md-surface-container-high, var(--ls-bg-tertiary));
   outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ls-accent) 22%, transparent);
 }
 .equation-latex-error {
   flex: 1 1 100%;
@@ -14403,14 +14417,57 @@ input[type="checkbox"]:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   font-size: var(--ls-font-size-control);
   cursor: pointer;
+}
+.equation-mode-option:hover {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+}
+.equation-mode-option:has(input:checked) {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+.equation-mode-option input {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  accent-color: currentColor;
+}
+.equation-mode-option:has(input:focus-visible) {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 2px;
 }
 .equation-footer-actions {
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+.equation-footer-actions .font-option-btn {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  color: var(--ls-text-primary);
+  box-shadow: none;
+}
+.equation-footer-actions .font-option-btn:hover,
+.equation-footer-actions .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+}
+.equation-footer-actions .btn-primary {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+  box-shadow: none;
+}
+.equation-footer-actions .btn-primary:hover {
+  background: color-mix(in srgb, var(--ls-accent) 88%, #000);
+  box-shadow: none;
+  transform: none;
 }
 @media (max-width: 720px) {
   .equation-body {
@@ -14418,14 +14475,12 @@ input[type="checkbox"]:disabled {
   }
   .equation-rail {
     flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
+    align-items: center;
+    justify-content: center;
     padding: 0 0 6px;
-    border-right: 0;
-    border-bottom: 1px solid var(--ls-border-subtle);
   }
-  .equation-rail-tab {
-    flex: 0 0 auto;
+  .equation-rail-current {
+    min-width: 96px;
   }
 }
 

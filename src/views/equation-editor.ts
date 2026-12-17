@@ -180,7 +180,7 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   body.className = "equation-body";
   const rail = document.createElement("div");
   rail.className = "equation-rail";
-  rail.setAttribute("role", "tablist");
+  rail.setAttribute("role", "group");
   rail.setAttribute("aria-label", translate("Categorías"));
   const palettePanel = document.createElement("div");
   palettePanel.className = "equation-palette-panel";
@@ -219,9 +219,10 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   const latexLabel = document.createElement("label");
   latexLabel.textContent = "LaTeX";
   latexLabel.htmlFor = "equation-latex-input";
-  const latexInput = document.createElement("input");
+  const latexInput = document.createElement("textarea");
   latexInput.id = "equation-latex-input";
-  latexInput.type = "text";
+  latexInput.rows = 2;
+  latexInput.setAttribute("rows", "2");
   latexInput.spellcheck = false;
   latexInput.autocomplete = "off";
   latexInput.placeholder = "\\frac{a}{b}";
@@ -230,7 +231,7 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   latexError.setAttribute("role", "alert");
   latexError.hidden = true;
   latexRow.append(latexLabel, latexInput, latexError);
-  dialog.appendChild(latexRow);
+  dialog.insertBefore(latexRow, searchWrap);
 
   /* Pie: modo + acciones */
   const footer = document.createElement("div");
@@ -397,26 +398,40 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
 
   const renderRail = (): void => {
     rail.replaceChildren();
-    const addTab = (id: EquationCategoryId | "recent", label: string): void => {
+    const labels = new Map<EquationCategoryId | "recent", string>([
+      ["recent", translate("Recientes")],
+      ...EQUATION_CATALOG.map((category) => [category.id, translate(category.name)] as const),
+    ]);
+    const order = [...labels.keys()];
+    const cycle = (delta: 1 | -1): void => {
+      const index = order.indexOf(activeCategory);
+      activeCategory = order[(index + delta + order.length) % order.length];
+      searchQuery = "";
+      searchInput.value = "";
+      renderRail();
+      renderPalette();
+    };
+    const addArrow = (delta: 1 | -1, label: string, icon: string): void => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "equation-rail-tab";
-      button.setAttribute("role", "tab");
-      const active = !searchQuery && activeCategory === id;
-      button.setAttribute("aria-selected", String(active));
-      button.classList.toggle("is-active", active);
-      button.textContent = label;
-      button.addEventListener("click", () => {
-        activeCategory = id;
-        searchQuery = "";
-        searchInput.value = "";
-        renderRail();
-        renderPalette();
-      });
+      button.className = "equation-rail-arrow";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.appendChild(createIcon([icon]));
+      button.addEventListener("click", () => cycle(delta));
       rail.appendChild(button);
     };
-    addTab("recent", translate("Recientes"));
-    for (const category of EQUATION_CATALOG) addTab(category.id, translate(category.name));
+    // Carrusel vertical: un solo rótulo visible con flechas para recorrer las
+    // categorías; así el panel no reserva una columna alta y el lienzo y el
+    // campo LaTeX ganan espacio.
+    addArrow(-1, translate("Categoría anterior"), "m18 15-6-6-6 6");
+    const current = document.createElement("div");
+    current.className = "equation-rail-current";
+    current.setAttribute("role", "status");
+    current.setAttribute("aria-live", "polite");
+    current.textContent = searchQuery ? translate("Búsqueda") : labels.get(activeCategory) ?? "";
+    rail.appendChild(current);
+    addArrow(1, translate("Categoría siguiente"), "m6 9 6 6 6-6");
   };
 
   const renderAll = (): void => {
