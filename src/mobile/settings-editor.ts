@@ -78,6 +78,7 @@ export function settingsEditorTemplate(): string {
             ${INTERFACE_LANGUAGE_OPTIONS.map((option) => '<button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="' + option.id + '">' + option.label + '</button>').join("")}
           </div>
           <p class="mobile-editor-hint">El idioma se guarda en este dispositivo.</p>
+          <p class="mobile-editor-hint" lang="en" data-i18n-skip>“Some translations may contain errors. English is the reference language.”</p>
 
           <div data-update-block>
             <h3 class="mobile-appearance-title">Actualizaciones</h3>

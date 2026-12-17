@@ -57,6 +57,9 @@ function visibleStrings(): string[] {
     window.document.write(html);
     for (const element of window.document.documentElement.querySelectorAll("*")) {
       if (element.tagName === "STYLE" || element.tagName === "SCRIPT") continue;
+      // Texto marcado como no traducible a propósito (p. ej. un aviso que habla
+      // de la calidad de las traducciones y se muestra solo en inglés).
+      if (element.closest("[data-i18n-skip]")) continue;
       for (const node of Array.from(element.childNodes)) {
         if (node.nodeType !== 3) continue; // solo nodos de texto
         const text = (node.textContent || "").replace(/\s+/g, " ").trim();
