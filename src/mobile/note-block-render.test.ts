@@ -142,6 +142,8 @@ describe("editor de nota Mobile: estilos propios", () => {
   it("define chip, wikilink y preview de imagen sin depender de style.css", () => {
     expect(css).toMatch(/\.mobile-page-editor \.editor-tag\s*\{[^}]*--ls-accent/m);
     expect(css).toMatch(/\.mobile-page-editor \.markdown-wikilink\s*\{/m);
+    expect(css).toMatch(/\.mobile-page-editor \.mobile-page-block-render mark:not\(\.cloze-revealed\)\s*\{[^}]*background:\s*color-mix/m);
+    expect(css).toMatch(/\.mobile-page-editor \.mobile-page-block-render strong[\s\S]*?color:\s*color-mix/m);
     expect(css).toMatch(/\.mobile-page-editor \.block-image-preview-text\s*\{/m);
     expect(css).toMatch(/data-placeholder\]:empty::before/m);
     expect(css).toMatch(/\.mobile-page-editor \.mobile-page-table-wrap\s*\{/m);

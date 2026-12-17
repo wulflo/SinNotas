@@ -4576,7 +4576,7 @@ body.mobile-review-body {
   overflow-x: auto;
   overflow-y: hidden;
   text-align: center;
-  border-radius: var(--ls-radius-sm, 10px);
+  border-radius: 8px;
   background: var(--mobile-bg-soft);
   border: 1px solid var(--mobile-border);
 }
@@ -4601,7 +4601,7 @@ body.mobile-review-body {
   margin: 10px 0;
   padding: 10px 12px;
   overflow-x: auto;
-  border-radius: var(--ls-radius-sm, 10px);
+  border-radius: 8px;
   border: 1px solid var(--mobile-border);
   background: var(--mobile-bg-soft);
   color: var(--mobile-text);
@@ -4641,10 +4641,20 @@ body.mobile-review-body {
   box-decoration-break: clone;
 }
 .mobile-page-editor .markdown-wikilink {
-  color: var(--ls-accent);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ls-accent) 45%, transparent);
-  text-underline-offset: 2px;
+  color: var(--mobile-accent);
+}
+/* Resaltado `==…==` con el acento, como Desktop (sin el amarillo del UA). */
+.mobile-page-editor .mobile-page-block-render mark:not(.cloze-revealed) {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--mobile-accent) 26%, transparent);
+  color: color-mix(in srgb, var(--mobile-accent) 68%, var(--mobile-title));
+}
+/* Negritas teñidas con el acento, como Desktop (`--ls-accent-bold`). */
+.mobile-page-editor .mobile-page-block-render strong,
+.mobile-page-editor .mobile-page-block-render b {
+  color: color-mix(in srgb, var(--mobile-accent) 72%, var(--mobile-title));
+  font-weight: 700;
 }
 .mobile-page-editor .mobile-page-image { display: block; max-width: 100%; height: auto; margin: 4px 0; border-radius: var(--ls-radius-sm,10px); }
 .mobile-page-editor .block-image-preview-text { margin-top: 4px; overflow-wrap: anywhere; word-break: break-word; }
