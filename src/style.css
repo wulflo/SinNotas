@@ -14215,6 +14215,7 @@ input[type="checkbox"]:disabled {
   max-height: min(90vh, 820px);
   padding: 18px;
   overflow: hidden;
+  border-radius: var(--ma-radius-lg);
 }
 .equation-modal-header {
   display: flex;
@@ -14236,8 +14237,7 @@ input[type="checkbox"]:disabled {
 .equation-canvas {
   display: grid;
   place-items: center;
-  min-height: 150px;
-  max-height: 280px;
+  height: 180px;
   padding: 14px;
   overflow: auto;
   border: 0;
@@ -14384,9 +14384,9 @@ input[type="checkbox"]:disabled {
 .equation-latex-row textarea {
   flex: 1 1 220px;
   min-width: 0;
-  min-height: 54px;
+  height: 56px;
   padding: 8px;
-  resize: vertical;
+  resize: none;
   border: 0;
   border-radius: var(--ma-radius-md);
   background: var(--md-surface-container-low, var(--ls-bg-secondary));
