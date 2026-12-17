@@ -471,6 +471,10 @@ body.mobile-review-body {
   transform: scale(0.94);
   background: var(--mobile-bg-soft);
 }
+/* Las × de cierre de las hojas flotantes usan el acento. */
+.mobile-icon-button[data-action^="close-"] {
+  color: var(--mobile-accent);
+}
 
 .mobile-icon-button:disabled {
   cursor: default;

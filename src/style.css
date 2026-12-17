@@ -14229,6 +14229,17 @@ input[type="checkbox"]:disabled {
 .equation-close {
   font-size: calc(18px * var(--ls-font-scale, 1));
 }
+/* Las × de cierre de los menús flotantes usan el acento, como en Ajustes. */
+.btn-icon[id^="btn-close-"],
+.equation-close {
+  color: var(--ls-accent);
+}
+.btn-icon[id^="btn-close-"]:hover,
+.btn-icon[id^="btn-close-"]:focus-visible,
+.equation-close:hover,
+.equation-close:focus-visible {
+  color: var(--ls-accent);
+}
 .equation-canvas-section {
   display: flex;
   flex: 3 1 0;
