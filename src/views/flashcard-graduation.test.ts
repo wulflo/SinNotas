@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FlashcardsManager } from "./flashcards-manager";
-import type { BlockNode, PageData } from "../types";
+import { MATURE_INTERVAL_DAYS, flashcardStateBucket } from "./flashcard-filters";
+import type { BlockNode, Flashcard, PageData } from "../types";
 
 /**
  * Graduación con fechas simuladas: el programador debe mover la tarjeta por
@@ -44,6 +45,7 @@ interface ReviewOutcome {
   lapses: number;
   intervalDays: number;
   dueDate: string | undefined;
+  bucket: string;
 }
 
 function simulate(
@@ -81,6 +83,7 @@ function simulate(
       lapses: result.fsrs.lapses,
       intervalDays: result.intervalDays,
       dueDate: result.card.dueDate,
+      bucket: flashcardStateBucket(result.card),
     });
   }
   return { outcomes, content, cardType };
@@ -154,5 +157,36 @@ describe("graduación del programador con fechas simuladas", () => {
     const { outcomes } = simulate(cardTypes[0].content, [3, 1]);
     expect(outcomes[1].state).toBe(1);
     expect(outcomes[1].lapses).toBe(0);
+  });
+
+  it.each(cardTypes)("$name: nueva → aprendizaje → joven → madura", ({ content }) => {
+    const { outcomes } = simulate(content, [3, 3, 3, 3, 3, 3]);
+    const buckets = outcomes.map((outcome) => outcome.bucket);
+    expect(buckets[0]).toBe("learning");
+    expect(buckets[1]).toBe("young");
+    expect(buckets).toContain("mature");
+    // Una vez madura, más aciertos no la devuelven a joven.
+    const firstMature = buckets.indexOf("mature");
+    expect(buckets.slice(firstMature).every((bucket) => bucket === "mature")).toBe(true);
+  });
+
+  it("el umbral de madura es 21 días de intervalo", () => {
+    const card = (interval: number, overrides: Partial<Flashcard> = {}): Flashcard =>
+      ({
+        suspended: false,
+        fsrs: { state: 2 },
+        lastIntervalDays: interval,
+        ...overrides,
+      }) as unknown as Flashcard;
+    expect(flashcardStateBucket(card(1))).toBe("young");
+    expect(flashcardStateBucket(card(MATURE_INTERVAL_DAYS - 0.1))).toBe("young");
+    expect(flashcardStateBucket(card(MATURE_INTERVAL_DAYS))).toBe("mature");
+    expect(flashcardStateBucket(card(MATURE_INTERVAL_DAYS, { suspended: true }))).toBe("suspended");
+    expect(
+      flashcardStateBucket({ suspended: false, fsrs: { state: 0 }, lastIntervalDays: 0 } as unknown as Flashcard)
+    ).toBe("new");
+    expect(
+      flashcardStateBucket({ suspended: false, fsrs: { state: 3 }, lastIntervalDays: 40 } as unknown as Flashcard)
+    ).toBe("learning");
   });
 });
