@@ -14456,11 +14456,14 @@ input[type="checkbox"]:disabled {
 }
 .equation-footer-actions .font-option-btn,
 .equation-footer-actions .btn-primary {
-  /* Misma caja que las píldoras de modo de la izquierda. */
+  /* Misma caja y tipografía que las píldoras de modo de la izquierda. */
   min-height: 0;
   padding: 6px 12px;
   border-radius: var(--ma-radius-md);
+  font-family: inherit;
   font-size: var(--ls-font-size-control);
+  font-weight: 400;
+  letter-spacing: normal;
 }
 .equation-footer-actions .font-option-btn {
   border: 0;
