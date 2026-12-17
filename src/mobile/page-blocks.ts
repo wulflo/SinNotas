@@ -246,6 +246,24 @@ export function renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
       event.preventDefault();
       const start = textarea.selectionStart ?? textarea.value.length;
       const end = textarea.selectionEnd ?? start;
+      const empty = textarea.value.trim() === "" && start === 0 && end === 0;
+      if (empty) {
+        // En Mobile no hay tecla Shift: el segundo Enter (sobre el bullet vacío
+        // que creó el primero) lo desindenta en vez de crear otro hermano.
+        const outdented = outdentBlock(page.blocks, block.id);
+        if (outdented) {
+          page.blocks = outdented;
+          getHost().scheduleSavePage(page);
+          const container = getHost().getPageBlocksContainer();
+          const scrollTop = container.scrollTop;
+          getHost().openPageEditor(page);
+          container.scrollTop = scrollTop;
+          const target = Array.from(container.querySelectorAll<HTMLElement>("[data-block-id]"))
+            .find((element) => element.dataset.blockId === block.id);
+          target?.querySelector<HTMLElement>(".block-editor-rendered")?.click();
+          return;
+        }
+      }
       void addBlockAfterBlock(
         page,
         block.id,

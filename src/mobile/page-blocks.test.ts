@@ -89,4 +89,17 @@ describe("editor de nota Mobile: árbol de bullets", () => {
     await vi.waitFor(() => expect(current.blocks).toHaveLength(1));
     expect(current.blocks[0].content).toBe("Hola mundo");
   });
+
+  it("Enter en un bullet vacío lo desindenta en vez de crear otro hermano", async () => {
+    const child = block("b1", "");
+    const current = page([block("p1", "Padre", [child])]);
+    const wrapper = renderNoteBlock(child, current);
+    const textarea = wrapper.querySelector("textarea")!;
+    textarea.focus();
+    textarea.setSelectionRange(0, 0);
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(current.blocks).toHaveLength(2));
+    expect(current.blocks[0].children).toHaveLength(0);
+    expect(host.scheduleSavePage).toHaveBeenCalledWith(current);
+  });
 });
