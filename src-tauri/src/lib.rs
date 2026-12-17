@@ -106,8 +106,9 @@ pub trait VaultStorage: Send + Sync {
     async fn write_progress_file(&self, relative_path: &str, contents: &str) -> Result<(), String>;
 
     /// Borra un archivo interno o directorio legacy. No se expone como nota y
-    /// la ruta siempre se valida dentro de `.sinnotas/progress`.
-    async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String>;
+    /// la ruta siempre se valida dentro de `.sinnotas/progress`. Devuelve
+    /// `true` si existía y se eliminó (`false` si ya no estaba).
+    async fn delete_progress_path(&self, relative_path: &str) -> Result<bool, String>;
 
     /// Lista los archivos mensuales bajo `.sinnotas/progress/{base}/<YYYY>/<MM>.txt`.
     /// `base` está restringido a `focus`/`reviews`; el backend filtra con
@@ -292,15 +293,18 @@ impl VaultStorage for FsStorage {
         write_file_atomically(&path, contents)
     }
 
-    async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
+    async fn delete_progress_path(&self, relative_path: &str) -> Result<bool, String> {
         validate_deletable_progress_path(relative_path)?;
         let path = resolve_vault_path(&self.root, relative_path)?;
         if path.is_dir() {
             fs::remove_dir_all(&path).map_err(|error| error.to_string())?;
+            Ok(true)
         } else if path.exists() {
             fs::remove_file(&path).map_err(|error| error.to_string())?;
+            Ok(true)
+        } else {
+            Ok(false)
         }
-        Ok(())
     }
 
     async fn list_progress_files(&self, base: &str) -> Result<Vec<String>, String> {
@@ -731,7 +735,7 @@ impl VaultStorage for SafStorage {
         )
     }
 
-    async fn delete_progress_path(&self, relative_path: &str) -> Result<(), String> {
+    async fn delete_progress_path(&self, relative_path: &str) -> Result<bool, String> {
         validate_deletable_progress_path(relative_path)?;
         let normalized = Self::normalize_relative_path(relative_path)?;
         // SAF no expone remove_dir recursivo: se borran archivos, no carpetas.
@@ -740,8 +744,10 @@ impl VaultStorage for SafStorage {
                 .remove_file(&file_path)
                 .map_err(|e: tauri_plugin_android_fs::Error| e.to_string())?;
             let _ = self.forget_file(&normalized);
+            Ok(true)
+        } else {
+            Ok(false)
         }
-        Ok(())
     }
 
     async fn list_progress_files(&self, base: &str) -> Result<Vec<String>, String> {
@@ -4286,13 +4292,13 @@ async fn purge_obsolete_internal_paths(
 ) -> Result<Vec<String>, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
+    let mut removed = Vec::new();
     for path in obsolete_paths::OBSOLETE_PATHS {
-        storage.delete_progress_path(path).await?;
+        if storage.delete_progress_path(path).await? {
+            removed.push((*path).to_string());
+        }
     }
-    Ok(obsolete_paths::OBSOLETE_PATHS
-        .iter()
-        .map(|path| (*path).to_string())
-        .collect())
+    Ok(removed)
 }
 
 /// Archivo interno de texto: ruta relativa validada por Rust + contenido.
@@ -7525,11 +7531,22 @@ mod tests {
 
         let storage = FsStorage::new(dir.clone(), "test".into(), "Test".into());
         for path in obsolete_paths::OBSOLETE_PATHS {
-            storage.delete_progress_path(path).await.unwrap();
+            assert!(
+                storage.delete_progress_path(path).await.unwrap(),
+                "{path} existía y debía borrarse"
+            );
         }
 
         for path in obsolete_paths::OBSOLETE_PATHS {
             assert!(!dir.join(path).exists(), "{path} debería haberse borrado");
+        }
+        // Segunda pasada: no queda nada y el comando debe informar 0 (antes
+        // devolvía siempre la lista completa y la UI mentía con «7»).
+        for path in obsolete_paths::OBSOLETE_PATHS {
+            assert!(
+                !storage.delete_progress_path(path).await.unwrap(),
+                "{path} ya no existe"
+            );
         }
         assert!(dir.join(".sinnotas/progress/reviews/2026/12.txt").exists());
         let _ = fs::remove_dir_all(&dir);

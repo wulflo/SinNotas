@@ -199,8 +199,9 @@ fn legacy_purge_deletion_paths() -> &'static [&'static str] {
 async fn delete_legacy_progress_files(storage: &dyn VaultStorage) -> Result<Vec<String>, String> {
     let mut deleted_files = Vec::new();
     for path in legacy_purge_deletion_paths() {
-        storage.delete_progress_path(path).await?;
-        deleted_files.push((*path).to_string());
+        if storage.delete_progress_path(path).await? {
+            deleted_files.push((*path).to_string());
+        }
     }
     Ok(deleted_files)
 }

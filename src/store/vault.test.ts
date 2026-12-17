@@ -59,6 +59,71 @@ describe("VaultStore constructor — bóveda web", () => {
   });
 });
 
+describe("VaultStore — una nota por ruta", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    invokeMock.mockReset();
+    runtime.tauri = false;
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("repara duplicados persistidos de la misma ruta al cargar", () => {
+    localStorage.setItem(
+      "sinnotas-vault-v4",
+      JSON.stringify([
+        page("a", { path: "notas/X.md", updatedAtMs: 10 }),
+        page("b", { path: "notas/X.md", updatedAtMs: 20 }),
+      ])
+    );
+    const vault = new VaultStore();
+    const pages = vault.getPages().filter((p) => p.path === "notas/X.md");
+    expect(pages).toHaveLength(1);
+    expect(pages[0].id).toBe("b");
+  });
+
+  it("colapsa duplicados por ruta al reemplazar la bóveda", () => {
+    const vault = new VaultStore();
+    vault.replaceVault(
+      [
+        page("a", { path: "notas/X.md", updatedAtMs: 10 }),
+        page("b", { path: "notas/X.md", updatedAtMs: 20 }),
+      ],
+      "/vault",
+      "Demo"
+    );
+    expect(vault.getPages()).toHaveLength(1);
+    expect(vault.getPages()[0].id).toBe("b");
+  });
+
+  it("guardar una referencia con id viejo actualiza la nota vigente sin duplicarla", async () => {
+    const vault = new VaultStore();
+    vault.replaceVault(
+      [page("vigente", { path: "notas/X.md", frontmatter: ["bib-actual:: 111"] })],
+      "/vault",
+      "Demo"
+    );
+    const stale = page("viejo", {
+      path: "notas/X.md",
+      frontmatter: ["bib-actual:: 122"],
+    });
+    await vault.savePage(stale);
+    const pages = vault.getPages().filter((p) => p.path === "notas/X.md");
+    expect(pages).toHaveLength(1);
+    expect(pages[0].id).toBe("vigente");
+    expect(pages[0].frontmatter).toContain("bib-actual:: 122");
+  });
+
+  it("getPageByPath encuentra la nota por ruta normalizada", () => {
+    const vault = new VaultStore();
+    vault.replaceVault([page("a", { path: "notas/X.md" })], "/vault", "Demo");
+    expect(vault.getPageByPath("notas\\X.md")?.id).toBe("a");
+    expect(vault.getPageByPath("notas/otra.md")).toBeUndefined();
+  });
+});
+
 describe("VaultStore.ensureNonEmpty — vault vacío tras cargar", () => {
   beforeEach(() => {
     localStorage.clear();

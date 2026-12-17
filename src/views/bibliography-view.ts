@@ -260,9 +260,18 @@ export class BibliographyView {
   }
 
   render(): void {
+    const seenPaths = new Set<string>();
     const allItems = bibliographyPages(this.host.getPages())
-      .map(bibliographyItemFromPage)
-      .sort((left, right) => (right.page.updatedAtMs || 0) - (left.page.updatedAtMs || 0));
+      // Una nota recargada desde disco puede convivir con una referencia
+      // antigua (misma ruta, id distinto): se conserva la más reciente.
+      .sort((left, right) => (right.updatedAtMs || 0) - (left.updatedAtMs || 0))
+      .filter((page) => {
+        const key = page.path.replace(/\\/g, "/");
+        if (seenPaths.has(key)) return false;
+        seenPaths.add(key);
+        return true;
+      })
+      .map(bibliographyItemFromPage);
     this.items = allItems;
     this.countBadge.textContent = String(allItems.length);
     this.statTotal.textContent = String(allItems.length);
@@ -607,7 +616,9 @@ export class BibliographyView {
       if (event.key === "Escape") this.closeDetail();
     };
     document.addEventListener("keydown", keyHandler);
-    this.root.append(overlay);
+    // Fuera de `.main-container` (isolation: isolate): si no, su z-index
+    // queda encerrado y la sidebar tapa el modal.
+    document.body.append(overlay);
 
     this.detail = {
       item,
@@ -1034,7 +1045,7 @@ export class BibliographyView {
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) this.closeAddDialog();
     });
-    this.root.append(overlay);
+    document.body.append(overlay);
     // Los selectores ya están en el DOM: ahora CustomSelect puede insertar sus
     // botones junto a ellos. Antes se migraban huérfanos y el campo «Tipo» y el
     // «Modo de búsqueda» quedaban invisibles.
@@ -1169,7 +1180,7 @@ export class BibliographyView {
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) this.closeNoteDialog();
     });
-    this.root.append(overlay);
+    document.body.append(overlay);
     this.noteOverlay = overlay;
     this.noteKeyHandler = (event: KeyboardEvent): void => {
       if (event.key === "Escape") this.closeNoteDialog();

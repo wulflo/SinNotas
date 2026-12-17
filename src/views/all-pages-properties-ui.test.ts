@@ -86,7 +86,13 @@ describe("all-pages-properties-ui", () => {
     expect([...results.querySelectorAll(".all-pages-property-picker-option")]
       .map((option) => option.textContent)).toEqual(["status"]);
 
-    results.querySelector<HTMLButtonElement>(".all-pages-property-picker-option")!.click();
+    const option = results.querySelector<HTMLButtonElement>(".all-pages-property-picker-option")!;
+    const pointerDown = new Event("pointerdown", { bubbles: true, cancelable: true });
+    option.dispatchEvent(pointerDown);
+    // El foco no debe salir del input antes del click: el `change` prematuro
+    // guardaba el prefijo escrito en vez de la propiedad elegida.
+    expect(pointerDown.defaultPrevented).toBe(true);
+    option.click();
     expect(input.value).toBe("status");
     expect(results.hidden).toBe(true);
     input.dispatchEvent(new Event("change", { bubbles: true }));

@@ -619,6 +619,9 @@ export class VaultStore {
     }
     // Modo web: payload legacy, normalizar tipos, rutas y fijadas en un paso.
     this.pages.forEach((page) => normalizePage(page, this.activeRootPath, { blockTypes: true }));
+    // Repara duplicados persistidos de versiones anteriores (misma ruta, id
+    // distinto): en web sobreviven en localStorage y se veían dos veces.
+    if (this.collapseDuplicatePages()) this.persist();
     if (!isTauri()) this.flashcardIndex.load();
 
     if (isTauri()) {
@@ -778,6 +781,7 @@ export class VaultStore {
     this.pendingSaves.forEach((entry) => window.clearTimeout(entry.timer));
     this.pendingSaves.clear();
     this.pages = pages;
+    this.collapseDuplicatePages();
     this.activeRootPath = rootPath;
     this.activeVaultName = vaultName;
     this.bumpMutationVersion();
@@ -1086,13 +1090,70 @@ export class VaultStore {
     if (idx >= 0) {
       this.pages[idx] = updatedPage;
     } else {
-      this.pages.unshift(updatedPage);
-      // Nota nueva: cambia el CONJUNTO del vault, no solo su contenido. Las
-      // cachés estructurales (autocompletado de [[…]], loader de flashcards,
-      // búsqueda) comparan esta versión y deben invalidarse.
-      this.bumpMutationVersion();
+      // La misma nota puede llegar con otro id si una vista conserva una
+      // referencia anterior a una recarga del vault (watcher/sync). Se fusiona
+      // en la entrada vigente en vez de duplicarla.
+      const key = normalizePathForCompare(updatedPage.path);
+      const pathIdx = key
+        ? this.pages.findIndex((p) => normalizePathForCompare(p.path) === key)
+        : -1;
+      if (pathIdx >= 0) {
+        const existing = this.pages[pathIdx];
+        this.pages[pathIdx] = {
+          ...updatedPage,
+          id: existing.id,
+          path: existing.path,
+          pinned: existing.pinned,
+          pinnedAt: existing.pinnedAt,
+          revisions: existing.revisions,
+        };
+      } else {
+        this.pages.unshift(updatedPage);
+        // Nota nueva: cambia el CONJUNTO del vault, no solo su contenido. Las
+        // cachés estructurales (autocompletado de [[…]], loader de flashcards,
+        // búsqueda) comparan esta versión y deben invalidarse.
+        this.bumpMutationVersion();
+      }
     }
     this.beforeSaveListener?.(updatedPage);
+  }
+
+  /**
+   * Colapsa entradas repetidas de la misma ruta: una nota recargada desde
+   * disco puede convivir con una referencia antigua de otro id y aparecería
+   * dos veces en listas como Bibliografía. Conserva la versión con bloques
+   * cargados y, en empate, la más reciente. Devuelve si eliminó alguna.
+   */
+  private collapseDuplicatePages(): boolean {
+    const byPath = new Map<string, number>();
+    const next: PageData[] = [];
+    for (const page of this.pages) {
+      const key = normalizePathForCompare(page.path) || `id:${page.id}`;
+      const index = byPath.get(key);
+      if (index === undefined) {
+        byPath.set(key, next.length);
+        next.push(page);
+        continue;
+      }
+      const existing = next[index];
+      const pageLoaded = page.blocksLoaded !== false;
+      const existingLoaded = existing.blocksLoaded !== false;
+      const pageWins =
+        (pageLoaded && !existingLoaded) ||
+        (pageLoaded === existingLoaded &&
+          (page.updatedAtMs || 0) > (existing.updatedAtMs || 0));
+      if (pageWins) next[index] = page;
+    }
+    if (next.length === this.pages.length) return false;
+    this.pages = next;
+    return true;
+  }
+
+  /** Nota cuya ruta coincide (normalizada); `undefined` si ya no existe. */
+  public getPageByPath(path: string): PageData | undefined {
+    const key = normalizePathForCompare(path);
+    if (!key) return undefined;
+    return this.pages.find((page) => normalizePathForCompare(page.path) === key);
   }
 
   /** Persiste la página (localStorage en web y .md en Tauri). */

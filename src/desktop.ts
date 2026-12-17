@@ -2250,7 +2250,7 @@ document.addEventListener("pointerdown", (event) => {
 });
 
 /* ==================== NAVIGATION & VIEWS ==================== */
-function switchView(view: ViewType) {
+function switchView(view: ViewType, options: { pdfSplit?: boolean } = {}) {
   // Antes de cambiar de vista/nota, persistir las ediciones de texto pendientes.
   void vault.flushPendingSaves();
   if (view !== "flashcards") setFlashcardFocusMode(false);
@@ -2260,9 +2260,11 @@ function switchView(view: ViewType) {
 
   // El lector PDF puede compartir pantalla con el editor. La preferencia se
   // conserva aunque el usuario visite otras vistas; solo se aplica al volver
-  // al PDF o al editor.
+  // al PDF o al editor, salvo que la navegación pida una vista pura.
   const splitActive =
-    pdfEditorSplitPreferred() && (view === "pdf" || view === "editor");
+    options.pdfSplit !== false &&
+    pdfEditorSplitPreferred() &&
+    (view === "pdf" || view === "editor");
   document.body.classList.toggle("pdf-editor-split-active", splitActive);
   applyPdfEditorSplitRatio();
   updatePdfEditorSplitButton();
@@ -2356,7 +2358,11 @@ function switchView(view: ViewType) {
   noteScrollNav?.refresh();
 }
 
-navEditor.addEventListener("click", () => switchView("editor"));
+navEditor.addEventListener("click", () => {
+  // «Editor» significa el editor puro: la vista dividida con el PDF se activa
+  // a propósito con su botón y no debe atrapar la navegación.
+  switchView("editor", { pdfSplit: false });
+});
 navJournals.addEventListener("click", () => switchView("journals"));
 navFlashcards.addEventListener("click", () => switchView("flashcards"));
 navGraph.addEventListener("click", () => switchView("graph"));
@@ -3498,7 +3504,10 @@ async function updateBibliographyResource(
   item: BibliographyItem,
   patch: BibliographyPatch
 ): Promise<BibliographyItem> {
-  const page = await vault.ensurePageLoaded(item.page);
+  // El modal puede conservar una referencia de antes de una recarga del vault
+  // (watcher/sync): resolver por ruta evita reinsertar la nota con id viejo.
+  const current = vault.getPageByPath(item.page.path) ?? item.page;
+  const page = await vault.ensurePageLoaded(current);
   page.frontmatter = applyBibliographyPatch(page.frontmatter, patch);
   await vault.savePage(page);
   return bibliographyItemFromPage(page);

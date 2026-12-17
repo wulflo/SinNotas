@@ -256,9 +256,18 @@ export function makePropertyPicker(
         const option = makeElement("button", "all-pages-property-picker-option", key);
         option.type = "button";
         option.setAttribute("role", "option");
+        // Sin esto, el mousedown sobre la opción saca el foco del input y su
+        // `change` se dispara ANTES del click: se guardaba el prefijo escrito
+        // y la selección completa se perdía (filtro truncado en la última
+        // letra o dígito). Mismo patrón que las sugerencias de valor.
+        option.addEventListener("pointerdown", (event) => event.preventDefault());
         option.addEventListener("click", () => {
           selected = key;
           input.value = key;
+          if (timer !== undefined) {
+            clearTimeout(timer);
+            timer = undefined;
+          }
           hideResults();
           input.focus({ preventScroll: true });
         });
