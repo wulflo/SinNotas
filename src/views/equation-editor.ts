@@ -211,14 +211,11 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   palette.setAttribute("role", "group");
   palettePanel.append(palette);
   body.append(rail, palettePanel);
-  dialog.append(searchWrap, body);
+  dialog.append(body);
 
   /* Campo LaTeX */
   const latexRow = document.createElement("div");
   latexRow.className = "equation-latex-row";
-  const latexLabel = document.createElement("label");
-  latexLabel.textContent = "LaTeX";
-  latexLabel.htmlFor = "equation-latex-input";
   const latexInput = document.createElement("textarea");
   latexInput.id = "equation-latex-input";
   latexInput.rows = 2;
@@ -230,8 +227,8 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   latexError.className = "equation-latex-error";
   latexError.setAttribute("role", "alert");
   latexError.hidden = true;
-  latexRow.append(latexLabel, latexInput, latexError);
-  dialog.insertBefore(latexRow, searchWrap);
+  latexRow.append(latexInput, latexError);
+  dialog.insertBefore(latexRow, body);
 
   /* Pie: modo + acciones */
   const footer = document.createElement("div");
@@ -275,7 +272,7 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   insertButton.className = "btn-primary";
   insertButton.textContent = translate("Insertar");
   footerActions.append(cancelButton, insertButton);
-  footer.append(modeGroup, footerActions);
+  footer.append(modeGroup, searchWrap, footerActions);
   dialog.appendChild(footer);
 
   /* ---------------- Render ---------------- */
