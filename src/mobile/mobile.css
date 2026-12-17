@@ -7718,3 +7718,52 @@ html body .mobile-shell
   background: transparent !important;
   box-shadow: none !important;
 }
+
+/* ==================== PNB: CONTENIDO DE CONTENEDORES ==================== */
+/* Los contenedores conservan su borde; los elementos que viven dentro siguen
+ * el protocolo: sin borde ni sombra, contraste por superficie de acento. */
+.mobile-shell
+  :is(.mobile-theme-option, .mobile-accent-option, .mobile-lang-option, .mobile-task-menu-item, .mobile-deck-row):not(.mobile-card):not(.mobile-task-card) {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--mobile-accent) calc(var(--pnb-fill, 22%) / 2), var(--mobile-bg-soft));
+}
+.mobile-shell
+  :is(.mobile-theme-option, .mobile-accent-option, .mobile-lang-option):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--mobile-accent) calc(var(--pnb-fill, 22%) / 2), var(--mobile-bg-soft));
+}
+.mobile-shell
+  :is(.mobile-theme-option, .mobile-accent-option, .mobile-lang-option).is-active:not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  background: var(--mobile-accent);
+  color: var(--md-on-primary);
+}
+.mobile-shell
+  :is(.mobile-theme-option, .mobile-accent-option, .mobile-lang-option):hover:not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  background: color-mix(in srgb, var(--mobile-accent) var(--pnb-fill-hover, 32%), var(--mobile-bg-soft));
+}
+/* Acciones y campos dentro de los contenedores: superficie, no contorno. */
+.mobile-shell .mobile-task-card,
+.mobile-shell .mobile-deck-card-action,
+.mobile-shell .mobile-page-open,
+.mobile-shell .mobile-page-delete,
+.mobile-shell .mobile-size-button,
+.mobile-shell .mobile-fsrs-field select,
+.mobile-shell .mobile-fsrs-advanced textarea,
+.mobile-shell .mobile-deck-name-field input,
+.mobile-shell .mobile-editor-field textarea {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--mobile-accent) calc(var(--pnb-fill, 22%) / 2), var(--mobile-bg-soft));
+}
+.mobile-shell .mobile-task-card:hover,
+.mobile-shell .mobile-deck-card-action:hover,
+.mobile-shell .mobile-page-open:hover,
+.mobile-shell .mobile-page-delete:hover,
+.mobile-shell .mobile-size-button:hover {
+  background: color-mix(in srgb, var(--mobile-accent) var(--pnb-fill-hover, 32%), var(--mobile-bg-soft));
+}
+.mobile-shell .mobile-page-delete {
+  color: var(--mobile-danger);
+}
