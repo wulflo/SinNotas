@@ -172,7 +172,9 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   hint.textContent = translate(
     "Tab o ←/→: mover entre huecos · Escribe letras o números · Shift+clic: seleccionar rango · Elige una estructura para envolverlo · Esc: cerrar"
   );
-  canvasSection.append(canvas, canvasActions, hint);
+  // Ayuda y acciones comparten una sola línea horizontal.
+  canvasActions.append(hint);
+  canvasSection.append(canvas, canvasActions);
   dialog.appendChild(canvasSection);
 
   /* Cuerpo: rail + paleta */

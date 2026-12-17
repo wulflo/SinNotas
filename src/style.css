@@ -14252,8 +14252,20 @@ input[type="checkbox"]:disabled {
 /* Todos los huecos son clicables; el resaltado va solo en el activo. */
 .equation-canvas-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 8px 12px;
+}
+.equation-canvas-actions .font-option-btn {
+  /* Misma altura que los botones de icono de la fila. */
+  min-height: var(--ls-control-height-sm);
+  padding: 0 10px;
+}
+.equation-canvas-actions .equation-hint {
+  max-width: none;
+  margin: 0;
+  text-align: left;
 }
 .equation-canvas-actions .btn-icon,
 .equation-canvas-actions .font-option-btn {
