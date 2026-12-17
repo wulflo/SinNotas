@@ -7,7 +7,14 @@
  */
 import { translate } from "../i18n";
 import type { BlockNode, PageData } from "../types";
-import { findNodeLocation, indentBlock, insertBlockAfter, outdentBlock } from "../editor/tree-engine";
+import {
+  deleteOrMergeBlock,
+  findNodeLocation,
+  getFlatVisibleBlocks,
+  indentBlock,
+  insertBlockAfter,
+  outdentBlock,
+} from "../editor/tree-engine";
 import { sanitizeHtml } from "../editor/markdown";
 import {
   parseMobileNoteBlock,
@@ -197,6 +204,21 @@ export function renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
       }
     }
 
+    // Backspace al inicio y Suprimir al final borran/fusionan el bullet, no
+    // solo lo vacían.
+    if ((event.key === "Backspace" || event.key === "Delete") && !event.isComposing) {
+      const start = textarea.selectionStart ?? 0;
+      const end = textarea.selectionEnd ?? start;
+      const atStart = start === 0 && end === 0;
+      const atEnd = start === textarea.value.length && end === textarea.value.length;
+      if ((event.key === "Backspace" && atStart) || (event.key === "Delete" && atEnd)) {
+        replaceMobileNoteBlockText(block, textarea.value);
+        event.preventDefault();
+        void mergeBlockWithNeighbor(page, block, event.key === "Backspace" ? "previous" : "next");
+        return;
+      }
+    }
+
     if (event.key === "Tab") {
       event.preventDefault();
       const caretStart = textarea.selectionStart ?? textarea.value.length;
@@ -247,8 +269,68 @@ export function renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
   return wrapper;
 }
 
-/** Enter divide en el caret, inserta el resto en el siguiente bullet y persiste. */
-export async function addBlockAfterBlock(
+/**
+ * Fusiona el bullet con su vecino al borrar en el borde, como el outliner de
+ * Desktop: Backspace al inicio tira del anterior (o lo elimina si está vacío)
+ * y Suprimir al final absorbe el siguiente.
+ */
+async function mergeBlockWithNeighbor(
+  page: PageData,
+  block: BlockNode,
+  direction: "previous" | "next"
+): Promise<boolean> {
+  const h = getHost();
+  const container = h.getPageBlocksContainer();
+  const scrollTop = container.scrollTop;
+  let focusId = block.id;
+  let caret = 0;
+
+  if (direction === "previous") {
+    const result = deleteOrMergeBlock(page.blocks, block.id);
+    if (!result) return false;
+    page.blocks = result.newTree;
+    focusId = result.targetFocusId ?? block.id;
+    caret = result.cursorOffset;
+  } else {
+    const flat = getFlatVisibleBlocks(page.blocks);
+    const index = flat.findIndex((item) => item.id === block.id);
+    const next = flat[index + 1];
+    if (!next) return false;
+    const location = findNodeLocation(page.blocks, block.id);
+    const nextLocation = findNodeLocation(page.blocks, next.id);
+    if (!location || !nextLocation) return false;
+    const current = location.parentList[location.index];
+    const nextBlock = nextLocation.parentList[nextLocation.index];
+    // Con hijos o contenido no trivial, se deja el comportamiento nativo.
+    if (nextBlock.children?.length) return false;
+    if (current.content.trim() === "") {
+      nextLocation.parentList.splice(nextLocation.index, 1);
+      focusId = next.id;
+      caret = 0;
+    } else {
+      current.content += nextBlock.content;
+      nextLocation.parentList.splice(nextLocation.index, 1);
+      caret = current.content.length;
+    }
+  }
+
+  try {
+    await h.savePage(page);
+    h.setPages(h.getPages());
+  } catch (error) {
+    console.error("No se pudo fusionar el bullet:", error);
+    return false;
+  }
+  h.openPageEditor(page);
+  container.scrollTop = scrollTop;
+  const item = Array.from(container.querySelectorAll<HTMLElement>("[data-block-id]"))
+    .find((element) => element.dataset.blockId === focusId);
+  item?.querySelector<HTMLElement>(".block-editor-rendered")?.click();
+  item?.querySelector<HTMLTextAreaElement>("textarea:not([hidden])")?.setSelectionRange(caret, caret);
+  return true;
+}
+
+/** Enter divide en el caret, inserta el resto en el siguiente bullet y persiste. */export async function addBlockAfterBlock(
   page: PageData,
   blockId: string,
   currentValue: string,

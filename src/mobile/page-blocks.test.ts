@@ -67,4 +67,26 @@ describe("editor de nota Mobile: árbol de bullets", () => {
     expect(host.savePage).toHaveBeenCalledWith(current);
     expect(host.openPageEditor).toHaveBeenCalledWith(current);
   });
+
+  it("Backspace al inicio borra el bullet vacío y fusiona con el anterior", async () => {
+    const current = page([block("b1", "Hola"), block("b2", "")]);
+    const wrapper = renderNoteBlock(current.blocks[1], current);
+    const textarea = wrapper.querySelector("textarea")!;
+    textarea.focus();
+    textarea.setSelectionRange(0, 0);
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(current.blocks).toHaveLength(1));
+    expect(host.savePage).toHaveBeenCalledWith(current);
+  });
+
+  it("Suprimir al final absorbe el contenido del siguiente bullet", async () => {
+    const current = page([block("b1", "Hola"), block("b2", " mundo")]);
+    const wrapper = renderNoteBlock(current.blocks[0], current);
+    const textarea = wrapper.querySelector("textarea")!;
+    textarea.focus();
+    textarea.setSelectionRange(4, 4);
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(current.blocks).toHaveLength(1));
+    expect(current.blocks[0].content).toBe("Hola mundo");
+  });
 });
