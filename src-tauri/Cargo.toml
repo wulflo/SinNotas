@@ -1,6 +1,6 @@
 [package]
 name = "sin-notas"
-version = "0.8.0"
+version = "0.8.1"
 description = "A blazing-fast, file-first markdown outliner"
 authors = ["Wulflo"]
 license = ""

@@ -4,7 +4,7 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.8.0 (`package.json`). **Reconstruido:** 2026-12-14.
+> **Versión del código indexada:** 0.8.1 (`package.json`). **Reconstruido:** 2026-12-14.
 > **Actualizado:** 2026-12-15: consolidación de `desktop.ts` / `review-app.ts` en módulos
 > (ver «Consolidación 2026-12-15» al final).
 > **Actualizado:** 2026-12-04: limpieza de código muerto (comandos IPC sin llamada,
@@ -157,7 +157,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `main.ts` | Bootstrap y elección de superficie. |
 | `app-mode.ts`, `app-mode.test.ts` | Modos de app y preferencias de superficie (ver §1.2). |
 | `desktop.ts` | Aplicación Desktop completa. Contiene las 9 vistas, ajustes, menús, atajos, editor de bloques, editor de oclusiones (`openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport`), repaso (`selectOcclusionMasks`), Pomodoro, etc. Es un módulo grande: buscar siempre por símbolo. |
-| `i18n.ts` | `translate()`, `currentLanguage()`, `preferredInterfaceLanguage()`, `setLanguagePreference()`, `onLanguageChange()`, `initializeLocalization()`. Idiomas: `es`, `en`, `zh`, `ko`, `hi` + preferencia `auto` (detecta el locale del sistema). Los diccionarios coreano/hindi viven en `i18n-ko.ts`/`i18n-hi.ts` (partes `i18n-{ko,hi}.partN.ts`); una clave sin traducir cae al inglés. |
+| `i18n.ts` | `translate()`, `currentLanguage()`, `preferredInterfaceLanguage()`, `setLanguagePreference()`, `onLanguageChange()`, `initializeLocalization()`. Idiomas: `es`, `en`, `zh`, `ko`, `hi` + preferencia `auto` (detecta el locale del sistema). Los diccionarios coreano/hindi viven en `i18n-ko.ts`/`i18n-hi.ts` y sus partes `i18n-ko.part1.ts`…`i18n-ko.part8.ts` (p. ej. `i18n-ko.part2.ts`, `i18n-ko.part6.ts`) / `i18n-hi.part1.ts`…`i18n-hi.part8.ts` (p. ej. `i18n-hi.part2.ts`, `i18n-hi.part6.ts`); una clave sin traducir cae al inglés. |
 | `seed-vault-i18n.ts` + `seed-vault-{en,zh,ko,hi}.ts`, `seed-vault-types.ts` | Bóveda semilla por idioma: overrides por ids estables (`titles`/`blocks`/`summaries`) sobre `initialVaultPages`; `localizedSeedPages(language)` se usa al crear una bóveda nueva en Desktop y Mobile. |
 | `types.ts` | `BlockNode`, `PageData`, `PageRevision`, `Flashcard`, `FlashcardType`, `OcclusionMode`, `ImageOcclusionRegion`, `KanbanStatus`, `KanbanTask`, `ViewType`, `Backlink`, `CursorState`, tipos de grafo, PDF y snapshots. |
 | `typography.ts` | `FONT_SIZE_DEFINITIONS`, `readFontSizes()`, `writeFontSize()`, `applyFontSizes()`, `activeFontFamily()`, `mobileFontScale()`. |
@@ -182,7 +182,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `occlusion-editor-contract.ts` | `OCCLUSION_EDITOR_FEATURES`, `missingOcclusionEditorFeatures()`. Contrato compartido Desktop/Mobile. |
 | `image-attachment.ts` | `parseImageAttachment()`, `buildAttachmentMarkdown()`, `resolveEditedAttachment()`, `isInlineImageSource()`. |
 | `image-bytes.ts` | `detectRasterImageMime()`, `normalizeRasterImageFile()`. |
-| `flashcard-markers.ts` | `splitBlockProperties()`, `isFlashcardBlockContent()`, `removeFlashcardMarkers()`. `splitBlockProperties()` saca el bloque de historial del texto visible y lo conserva como metadata para serializar. Única primitiva de borrado de marcadores. |
+| `flashcard-markers.ts` | `splitBlockProperties()`, `isFlashcardBlockContent()`, `removeFlashcardMarkers()`, `BRACE_CLOZE_PATTERN`, `countBraceClozeDeletions()`. `splitBlockProperties()` saca el bloque de historial del texto visible y lo conserva como metadata para serializar. Única primitiva de borrado de marcadores; el contador de llaves lo comparten el manager y el índice derivado. |
 | `flashcard-target.ts` | `resolveCardTargetIds()`. |
 | `rating-keys.ts` | `DEFAULT_RATING_KEYS`, `normalizeRatingKeys()`. |
 | `history.ts` | `DocumentHistory` (undo/redo de la nota). |
@@ -191,7 +191,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `review-ring-cache.ts`, `review-ring-cache.test.ts` | Caché local del ring: `loadReviewRingCache()`, `saveReviewRingCache()`, `migrateLegacyReviewRing()` (importa una sola vez el ring antiguo si la caché no existe), `webReviewRingCacheKey()` (`sinnotas-review-ring-v2:<bóveda>`). En Tauri usa `read_review_ring_cache`/`write_review_ring_cache` sobre `app_data_dir()/review/<huella>/ring.json`; una caché corrupta se ignora sin bloquear el repaso. |
 | `fsrs-snapshot-format.ts` | `serializeCompactSnapshot()`, `parseCompactSnapshot()`. Snapshot FSRS compacto (`card-s=…;due-date=…`) para el ring, sin texto de tarjeta. |
 | `pomodoro-stats.ts` | Contrato de `.sinnotas/progress/focus/<YYYY>/<MM>.txt` (formato; fuente mensual): `parseFocusStats()`, `serializeFocusStats()`, `mergeFocusStats()`, `incrementFocusStats()`, `filterFocusStatsScope()`. Segundos, sesiones y 24 bins anónimos. |
-| `pomodoro-state.ts` | Contrato de `.sinnotas/progress/pomodoro-state.txt`: `PomodoroState`, `parsePomodoroState()`, `serializePomodoroState()`, `mergePomodoroState()`, `pomodoroProgress()`, `pomodoroRemainingSeconds()`, `formatPomodoroClock()` (reloj `HH:MM:SS` sin decimales, compartido por Desktop y Mobile), `normalizeStalePomodoroState()` y `normalizePomodoroStateForSave()` (repara un estado ilegible antes de escribirlo). Heartbeat de 12 h y último escritor gana; un estado corrupto se ignora con aviso en vez de bloquear el Pomodoro. Tests `pomodoro-state.test.ts` (contrato y formato del reloj). |
+| `pomodoro-state.ts` | Contrato del estado del Pomodoro: `PomodoroState`, `parsePomodoroState()`, `serializePomodoroState()`, `mergePomodoroState()`, `pomodoroProgress()`, `pomodoroRemainingSeconds()`, `formatPomodoroClock()` (reloj `HH:MM:SS` sin decimales, compartido por Desktop y Mobile), `normalizeStalePomodoroState()` y `normalizePomodoroStateForSave()` (repara un estado ilegible antes de escribirlo). En Tauri vive en la caché local (`app_data_dir()/pomodoro/<huella>/state.txt`, vía `read_pomodoro_state`/`write_pomodoro_state`) y en web en `localStorage`; `.sinnotas/progress/pomodoro-state.txt` solo se migra una vez. Heartbeat de 12 h y último escritor gana; un estado corrupto se ignora con aviso en vez de bloquear el Pomodoro. Tests `pomodoro-state.test.ts` (contrato y formato del reloj). |
 | `escaped-fields.ts` | `escapeField()`, `unescapeField()`, `splitEscapedFields()`. Campos de texto delimitados sin JSON. |
 | `progress-maintenance.ts` (`src/editor`) | F5 mantenimiento puro reusando `parse*`: `detectProgressCorruption`, `statusOf`, `repairProgressFile`, `ProgressFileStatus`, `ProgressFileKind`. |
 | `progress-maintenance.ts` (`src/store`) | F5 orquestación `detectProgressProblems`, `repairProgressProblems`, `progressMaintenanceBackend`, `tauriProgressMaintenanceBackend`, `webProgressMaintenanceBackend`, `ProgressMaintenanceBackend`, backup + rollback. Comandos `listProgressFilesCmd`, `repairMonthlyStatsFileCmd`, `repairReviewRingFileCmd`. |
@@ -248,7 +248,8 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-filters.ts`, `flashcard-filters.test.ts` | Filtros del explorador de tarjetas: árbol de grupos AND/OR con hojas por estado (`state`: nueva/aprendizaje/joven/madura con umbral de 21 días), `suspended`, `leeched` y `due`; `matchesFlashcardFilter()`, `normalizeFlashcardFilterTree()`, `append/update/removeFlashcardFilterNode()`, topes de profundidad y nodos. La UI vive en `desktop.ts` y persiste en `sinnotas-flashcard-filter-tree`. |
 | `query-suggestions.ts`, `query-suggestions.test.ts` | Autocompletado de `{{query …}}`: `queryTokenBeforeCaret()` detecta el token en curso y `buildQuerySuggestions()` ofrece claves/valores de propiedad y títulos sin cambiar la sintaxis (`prop:clave=valor`, `link:Título`). El menú vive en `desktop.ts` (`.query-autocomplete`, reutiliza los estilos de `.wikilink-autocomplete`) con su propio cuadro de búsqueda (`.query-autocomplete-search`), tope de 8 opciones y coincidencias por prefijo primero. Un bloque sin término muestra guía gráfica (`query-starters`: Título/Propiedad/Enlace) en vez de volcar la bóveda, y los resultados son incrementales (`QUERY_RESULT_PAGE_SIZE` + «Mostrar más»). |
 | `all-pages-selection.ts`, `all-pages-selection.test.ts` | Selección múltiple de «Todas las páginas»: `togglePageSelection()`, `setVisiblePageSelection()`, `prunePageSelection()`; la columna de checkbox, el botón «Añadir propiedad (N)» y el diálogo por lotes viven en `all-pages-view.ts`. Las columnas de propiedad tienen tipo `AllPagesPropertyType` (`text`/`checklist`): la checklist pinta una casilla y escribe `yes`/`no` con `updateAllPagesYamlProperty()`. El filtro es un árbol booleano (`AllPagesFilterNode`): `matchesFilterTree()`, `updateFilterTree()`, `appendToFilterGroup()`, `removeFilterNode()`, `migrateLegacyFilters()`; las vistas guardadas viven en `savedViews`/`activeViewId`. |
-| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-columns-menu-layout.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey` (`updated`/`title` + `property:<clave>`, orden `…-asc`/`…-desc`; propiedades creadas ordenables alfabéticamente pulsando la cabecera padre, ciclo `nextPropertySort()` apagado→A→Z→Z→A→apagado, `ALL_PAGES_PROPERTY_SORT_PREFIX`, `propertyKeyFromSortKey()`, `compareOptionalStrings()`, lo vacío al final), `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; `normalizeAllPagesYaml()` valida el bloque YAML completo del editor de propiedades de una nota. filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Barra superior compacta sin `background`, solo 2 botones junto al buscador corto, agrupados a la izquierda (`#all-pages-columns-button` ocultar columnas, `#all-pages-property-filter-button` filtrar; `justify-content:flex-start`, `gap:8px`, sin `margin-left:auto`); `.all-pages-columns-menu` se ancla con `left: 0` para abrirse hacia la derecha y no salirse del viewport; buscador `border-radius: var(--ma-radius-md)`; se eliminaron los 4 botones de filtros rápidos junto con `all-pages-filters.ts` y `all-pages-filters.test.ts` (sin consumidor en producción ni tests); sin `box-shadow` en `.all-pages-search input:focus/:active`. Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas con `border-collapse: collapse` + `border-spacing: 0` (líneas verticales continuas en intersecciones; sin `border-spacing` vertical), sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
+| `list-numbering.ts`, `list-numbering.test.ts` | Marcadores del outliner: `ListMarkerStyle` (`bullets`/`ordered`), `readListMarkerStyle()`/`writeListMarkerStyle()` (`LIST_MARKER_STORAGE_KEY`), `listLetter()` (a…z, aa…) y `listNumberingLabels()` (ruta jerárquica por bloque con ciclo número, número, letra, letra). `desktop.ts` la aplica tras cada render como `data-ordinal` del bullet. |
+| `all-pages-view.ts`, `all-pages.ts`, `all-pages.test.ts`, `all-pages-columns-menu-layout.test.ts`, `all-pages-table-borders.test.ts`, `all-pages-view-config.ts`, `all-pages-view-config.test.ts`, `all-pages-properties.ts`, `all-pages-properties.test.ts`, `all-pages-properties-ui.ts`, `all-pages-properties-ui.test.ts`, `all-pages-property-index.ts`, `all-pages-property-index.test.ts`, `fase14-modules.test.ts` | Vista «Todas las páginas»: `AllPagesSortKey` (`updated`/`title` + `property:<clave>`, orden `…-asc`/`…-desc`; propiedades creadas ordenables alfabéticamente pulsando la cabecera padre, ciclo `nextPropertySort()` apagado→A→Z→Z→A→apagado, `ALL_PAGES_PROPERTY_SORT_PREFIX`, `propertyKeyFromSortKey()`, `compareOptionalStrings()`, lo vacío al final), `AllPagesBuiltinColumnId`, `AllPagesColumnId`, `allPagesPropertyColumnId()`, `allPagesPropertyKeyFromColumnId()`, `reorderAllPagesPropertyColumns()` y `setAllPagesColumnVisibility()`; `createAllPagesPropertyCell()` y `updateAllPagesYamlProperty()` gestionan columnas YAML editables en celdas con sugerencias de valores reutilizables; `normalizeAllPagesYaml()` valida el bloque YAML completo del editor de propiedades de una nota. filtros AND/OR y creación de columnas con búsqueda de propiedades. `AllPagesPropertyIndex` (`all-pages-property-index.ts`) sirve las claves YAML con epochs de `VaultVersionView` sin hidratar notas; `propertyKeysOfPage()` extrae las claves de una nota; el selector de la propiedad en el diálogo de filtros es un buscador con tandas (`ALL_PAGES_PROPERTY_RESULTS_CHUNK`, «Mostrar más propiedades»), no un `<select>`. Barra superior compacta sin `background`, solo 2 botones junto al buscador corto, agrupados a la izquierda (`#all-pages-columns-button` ocultar columnas, `#all-pages-property-filter-button` filtrar; `justify-content:flex-start`, `gap:8px`, sin `margin-left:auto`); `.all-pages-columns-menu` se ancla con `left: 0` para abrirse hacia la derecha y no salirse del viewport; buscador `border-radius: var(--ma-radius-md)`; se eliminaron los 4 botones de filtros rápidos junto con `all-pages-filters.ts` y `all-pages-filters.test.ts` (sin consumidor en producción ni tests); sin `box-shadow` en `.all-pages-search input:focus/:active`. Los anchos los calcula `fittedAllPagesWidths()` (reparto inicial); tras el primer arrastre/tecla, `enablePreciseAllPagesWidths()` congela los anchos y `applyAllPagesColumnWidths()` fija `table.style.width` al total de columnas para que no haya rebote. Mínimos: título 48, fecha 56, acciones 40, `ALL_PAGES_PROPERTY_MIN_WIDTH` 48 y `ALL_PAGES_TITLE_FIT_MIN` 48 para el reparto inicial. Las celdas YAML sin valor van en blanco (`value || ""`) con `aria-label` «Editar valor». `style.css` pone divisoras de `--ls-table-border` (derivado del acento) entre filas/columnas con `border-collapse: collapse` + `border-spacing: 0` (líneas verticales continuas en intersecciones; sin `border-spacing` vertical), sin `border-radius` en las celdas y sin caja visible en `.all-pages-property-cell-input`. |
 | `graph-view.ts`, `graph-physics.ts`, `graph-settings.ts`, `graph-settings-ui.ts`, `graph-labels.ts`, `graph-neighborhood.ts` | Grafo y mapa conceptual. Ver §8. |
 | `pdf-view.ts` | Lector PDF. Ver §9. |
 | `bibliography-view.ts`, `bibliography.ts`, `bibliography-lookup.ts` | Bibliografía y búsqueda DOI/ISBN. Ver §9. |
@@ -275,6 +276,7 @@ Ver §14 (Mobile), §12 (servicios) y §11 (UI). `review/card-editor.ts` exporta
 | `repetition_index.rs` | Índice derivado de flashcards (Fase 7): `CardIndexEntry`, `card_id()`, `fingerprint()`, `entries_from_blocks()`. |
 | `review_stats.rs` / `review_ring.rs` | Contratos de texto plano de repasos: stats anónimas y ring de 10. |
 | `pomodoro_stats.rs` / `pomodoro_state.rs` | Contratos de texto plano de enfoque y estado del Pomodoro. |
+| `obsolete_paths.rs` | Rutas internas de `.sinnotas/` en desuso (`OBSOLETE_PATHS`, `is_obsolete_path()`): historial antiguo, caché incremental, índice antiguo de tarjetas, stats planas y estado del ring/Pomodoro ya migrados. Las consume la limpieza de mantenimiento (`purge_obsolete_internal_paths`) y la validación de borrado. |
 | `legacy_review_purge.rs` | Purga única de bloques `SINNOTAS-REVIEW-LOG:v1` y JSON legacy (F3). |
 | `content_search.rs` | `search_content` paginado. |
 | `remote_image.rs` | `fetch_remote_image` con IP fijada y validación. |
@@ -310,7 +312,8 @@ Ver §14 (Mobile), §12 (servicios) y §11 (UI). `review/card-editor.ts` exporta
 | `occlusion-mode::` | `hide-one` / `hide-all`; persistido por `setOcclusionModeInContent()`. |
 | `card-*::` | Propiedades de sistema de tarjeta; `removeFlashcardMarkers()` las distingue del texto visible. |
 
-**Tipos de tarjeta:** básica con `#card`, cloze con `==…==` (y `{{c1::…}}`), oclusión de imagen.
+**Tipos de tarjeta:** básica con `#card`, cloze con `==…==` (una tarjeta por bloque) o con `{{…}}`
+(una tarjeta por eliminación, con hermanas que se entierran), oclusión de imagen.
 El formato inline `Pregunta :: Respuesta` **ya no genera tarjeta**: `::` es solo separador de propiedades
 (`src/editor/flashcard-markers.ts`).
 
@@ -334,7 +337,7 @@ Agrupadas por funcionalidad (buscar la clave exacta con `grep -RIn '"sinnotas-' 
 | :--- | :--- |
 | `.sinnotas/` | Metadatos internos. `.sinnotas/flashcards/decks.<id>.json` (un archivo por mazo; `decks.json` legacy de solo lectura), `.sinnotas/documents/links.json`, `.sinnotas/chronos/` (config por nota), `.sinnotas/revisions/*.json` (snapshots). |
 | `.sinnotas/progress/reviews/<YYYY>/<MM>.txt` | Fuente única de repasos: stats mensuales anónimas (se leen todas, se escribe solo el mes actual). El ring de deshacer/rehacer vive en la caché local (`app_data_dir()/review/<huella>/ring.json` o `localStorage` v2); `.sinnotas/progress/review-ring.txt` es legacy de migración. Purga única `sinnotas-legacy-review-purged-v1`. |
-| `.sinnotas/progress/focus/<YYYY>/<MM>.txt` + `.sinnotas/progress/pomodoro-state.txt` | Fuente única de foco: contadores mensuales anónimos y estado con heartbeat; sin JSON. |
+| `.sinnotas/progress/focus/<YYYY>/<MM>.txt` | Fuente única de foco: contadores mensuales anónimos. El estado del Pomodoro vive en la caché local (`app_data_dir()/pomodoro/<huella>/state.txt` o `localStorage` web); `.sinnotas/progress/pomodoro-state.txt` es legacy de migración. |
 | `.sinnotas/repetition/cards-index.bin` | Índice derivado de tarjetas para el explorador virtualizado (Fase 7), generado en Rust. La app lo guarda ahora en el directorio de datos (fuera de la bóveda, por bóveda); esta ruta es la antigua y solo la usan herramientas de medición. |
 | `app_data_dir()/metadata/<huella>/` (`.sinnotas_cache.bin` + `.sinnotas_cache_delta.log`) | Caché de metadatos y delta del watcher, fuera de la bóveda. Las copias antiguas en `.sinnotas/incremental/` o en la raíz de la bóveda se migran al cargarse. |
 | `assets/seed-occlusion.png` | Imagen de la tarjeta de oclusión de las notas instaladas por defecto (`initialVaultPages`, cubierta por `seed-vault.test.ts`). Se siembra una sola vez desde `src/assets/seed-occlusion.png` con `services/seed-image.ts` → `SEED_IMAGE_URL` (import `?url`, con hash en producción) e `installSeedImage`; la llaman `ensureSeedImage` en `desktop.ts` y `ensureMobileSeedImage` en `review-app.ts`, con flag `sinnotas-seed-image-v1`. En web va a IndexedDB con `saveWebAttachmentAt`; en Tauri, a la bóveda con `save_image`. Test `seed-image.test.ts` y comprobación post-build `scripts/check-seed-image-asset.mjs` (en CI). |
@@ -409,6 +412,8 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
 - **`VaultStore`** (`vault.ts`): carga, guarda y sincroniza la bóveda con el watcher Rust. Mantiene
   caché LRU acotada (`MAX_LOADED_PAGES`) y `VaultVersionView` (`getStructural`, `getPageVersion`)
   para que los índices sepan si recrearse o reindexar solo las notas cambiadas.
+  `renamePage()` cambia el título; `movePageToDirectory()` mueve la nota de carpeta (plantillas
+  en `templates/`) conservando su archivo y enlaces.
 - **`ContentSearchIndex`** (`content-search.ts`): `search(query, limit = 25)`. `update()` usa
   `VaultVersionView`: si cambia la estructura reconstruye; si no, reindexa solo notas con epoch
   distinto. **`TagSearchIndex`** (`views/tag-search.ts`) replica el patrón para las etiquetas del
@@ -423,6 +428,16 @@ respuestas 403 de `asset:` en WebKitGTK. En los demás sistemas usa `resolve_ima
   `appendDueCards` no reañade no-vencidas con `includeAllCards`. `scheduleFlashcardDueRecheck`.
 - **`ReviewProgressStore`** (`review-progress.ts`): stats anónimas + ring de 10;
   `getStatsCounters()`, `readYearStats()`, `clearScope()`, `purgeCards()`, `getRing()`.
+- **Plantillas** (`views/templates.ts` + `template-picker.ts`): notas normales bajo `templates/`
+  (fuera de `.sinnotas`). `isTemplatePage()`, `templateCollection()` (`template-collection` del
+  frontmatter), `setTemplateCollection()`/`removeTemplateCollection()`, `listTemplatePages()`,
+  `templateCollectionPath()`, `templateCollectionTree()` (`TemplateCollectionNode`: subcolecciones
+  con totales), `renameCollectionValue()`, `deleteCollectionValue()` (borrar una colección no borra
+  plantillas: las promueve) e `insertTemplateTree()` (clona el árbol, regenera ids y conserva la
+  jerarquía: reemplaza un bullet vacío o inserta debajo). `openTemplatePicker()` (`TemplatePickerHost`)
+  es el selector-gestor: agrupa por colección, renombra/borra colecciones, cambia la colección de una
+  plantilla, la elimina o la inserta; se abre desde `/`, el menú de texto (`ctx-insert-template`) y
+  el atajo `insertTemplate`.
 - **`log-scope.ts`**: borrado por ámbito (día/mes/año/todo); el registro de foco ya vive en `pomodoro.ts` + focus mensual.
 - **`export.ts`** + `export.test.ts`: `serializePageAsPlainText()` genera el texto plano de
   una nota (único consumidor: `desktop.ts`). No hay exportación global de la bóveda.
@@ -502,8 +517,9 @@ Pruebas `src/views/flashcard-maintenance.test.ts`.
 ### 7.4 Índice derivado (Fase 7)
 
 - Rust: `src-tauri/src/repetition_index.rs` → `CardIndexEntry`, `card_id()`,
-  `fingerprint()`, `entries_from_blocks()`, `fingerprint_for_vault()`. Comando `query_repetition_cards`
-  con `RepetitionQuery` y ventanas `CardIdWindow`.
+  `fingerprint()`, `entries_from_blocks()`, `brace_cloze_count()`, `fingerprint_for_vault()`. Comando `query_repetition_cards`
+  con `RepetitionQuery` y ventanas `CardIdWindow`. `card_count` cuenta grupos de oclusión o eliminaciones
+  cloze `{{…}}` (esquema v4).
 - Frontend: `views/flashcard-index-contract.ts` (`cardId()`, `contentFingerprint()`,
   `CARD_INDEX_SCHEMA_VERSION`, `CARD_INDEX_RELATIVE_PATH`), `flashcard-index-loader.ts`
   (`loadFlashcardsFromIndex()`), `store/flashcard-index-store.ts`.
@@ -517,6 +533,12 @@ Pruebas `src/views/flashcard-maintenance.test.ts`.
 `oclusión`) × 2 superficies (`style.css` Desktop, `mobile.css` Mobile), más variantes
 `OCCLUSION_MODES`. Se usa desde `flashcard-image-layout.test.ts` y la amplían las skills
 `calidad-pruebas` y `diseno-visual`.
+
+`src/views/large-vault-smoke.test.ts` es el arnés de bóveda grande (5.000 notas): humo del
+índice derivado y sus ventanas, búsqueda de contenido/etiquetas de la omnibar, filtro de Todas
+las páginas, escaneo del manager, colecciones, conversión/desconversión de plantillas, inserción
+jerárquica, numeración y exportación por lotes. Con `SINNOTAS_PERF_STRESS=1` simula 200 tarjetas
+por nota (1.000.000) sobre el índice derivado. Presupuestos anti-cuadráticos, no benchmarks.
 
 ---
 
@@ -642,7 +664,7 @@ al storage en bóvedas SAF.
 
 | Módulo | Comandos |
 | :--- | :--- |
-| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `search_tags`, `read_review_ring_cache`, `write_review_ring_cache`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `save_page`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_legacy_review_logs`, `read_flashcard_deck_files`, `write_flashcard_deck_file`, `query_repetition_cards`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
+| `lib.rs` | `load_vault`, `vault_sync_state`, `read_pages_cached`, `search_content`, `search_tags`, `read_review_ring_cache`, `write_review_ring_cache`, `graph_links`, `pick_vault_root`, `list_system_fonts`, `resolve_image_path`, `read_image_data`, `read_note_created_times`, `save_page`, `read_review_stats`, `write_review_stats`, `read_review_ring`, `write_review_ring`, `clear_review_scope`, `purge_review_ring_cards`, `read_focus_stats`, `write_focus_stats`, `clear_focus_scope`, `read_pomodoro_state`, `write_pomodoro_state`, `purge_obsolete_internal_paths`, `purge_legacy_review_logs`, `read_flashcard_deck_files`, `write_flashcard_deck_file`, `query_repetition_cards`, `write_page_revisions`, `export_page_text`, `pdf_list`, `pdf_open`, `pdf_render_page`, `pdf_import`, `pdf_page_text`, `pdf_set_expiry`, `pdf_delete`, `pdf_save_capture`, `save_image`, `save_dropped_image`, `delete_unused_attachments`, `find_backlinks`, `find_backlinks_page`, `delete_page`, `open_note_with_default_app`, `rename_page`, `save_android_apk`, `desktop_install_kind`, `set_native_scrollbar_style`, `software_rendering_active`. |
 | `snapshots.rs` | `get_snapshot_state`, `activate_snapshots`, `disable_snapshots`, `list_active_snapshot_notes`, `read_note_snapshots`. |
 | `bibliography_lookup.rs` | `bibliography_lookup`. |
 | `content_search.rs` | `search_content`. |
@@ -657,6 +679,7 @@ al storage en bóvedas SAF.
 `clearReviewScopeCmd()`, `clearReviewStatsScopeCmd()`, `purgeReviewRingCardsCmd()`, `listProgressFilesCmd()`, `repairMonthlyStatsFileCmd()`, `repairReviewRingFileCmd()`,
 `readFocusStatsCmd()`, `writeFocusStatsCmd()`,
 `clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`,
+`purgeObsoleteInternalPathsCmd()`,
 `purgeLegacyReviewLogsCmd()`, `LegacyReviewPurgeResult`,
 `readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`.
 Todos los `invoke` nuevos deberían pasar por este módulo.
@@ -787,7 +810,8 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 - Recolector due-time con `scheduleDueRecheck` + `appendDueCards`, paridad con Desktop; `scheduleDueRecheck` tras persistir; sync reset; no `refreshCard` extra.
 - `notes-pagination.ts`: `NOTES_PER_PAGE`, `NOTES_RENDER_CHUNK`, `paginateNotes()`.
 - `mobile.css`: ver §11.2. Cambios en la UI móvil se verifican con `calidad-pruebas` (verificación manual,
-  `references/VERIFICACION-MANUAL.md`) y `diseno-visual`.
+  `references/VERIFICACION-MANUAL.md`) y `diseno-visual`. Tests de superficie: `src/mobile/page-tile-surface.test.ts`
+  (la tarjeta `.mobile-page-item` conserva su degradado redondeado y `.mobile-page-open` no pinta recuadro).
 
 ---
 
@@ -801,7 +825,7 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
 - `git diff --check` al cerrar cualquier fase; sin commit/push sin revisión del usuario.
 - Pruebas Rust con `#[[test]]`: `lib.rs`, `metadata_cache.rs`, `pdf/engine.rs`, `pdf/storage.rs`,
   `perf_e2e_tests.rs`, `remote_image.rs`, `repetition_index.rs`, `review_stats.rs`, `review_ring.rs`,
-  `pomodoro_stats.rs`, `pomodoro_state.rs`, `legacy_review_purge.rs`, `bibliography_lookup.rs`.
+  `pomodoro_stats.rs`, `pomodoro_state.rs`, `obsolete_paths.rs`, `legacy_review_purge.rs`, `bibliography_lookup.rs`.
 - Benchmarks: `docs/BENCHMARK.md`, `docs/BENCHMARK-FLASHCARDS.md`.
 - Bóveda aislada para pruebas en navegador: `http://localhost:1421`. Nunca sobrescribir
   `localStorage["sinnotas-vault-v4"]` sin permiso.
@@ -928,7 +952,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 
 | Archivo | Responsabilidad |
 | :--- | :--- |
-| `services/page-export.ts`, `page-export.test.ts` | `exportFileName()` y `exportPageAsPlainText(page, host)` (diálogo nativo o descarga web). |
+| `services/page-export.ts`, `page-export.test.ts` | `exportFileName()`, `selectionExportFileName()`, `sortPagesForExport()`, `swapPage()`, `movePageBelow()`, `DEFAULT_EXPORT_BATCH_SIZE` y `exportPageAsPlainText(page, host)` / `exportPagesAsPlainText(pages, host, {batchSize})` (diálogo nativo o descarga web; varias notas se combinan en un único .txt con precarga por lotes y progreso, en el orden recibido: alfabético por defecto o manual). |
 | `views/flashcard-explorer-actions.ts`, `flashcard-explorer-actions.test.ts` | Suspender/reactivar y eliminar tarjetas por lotes con rollback. |
 | `views/flashcard-explorer-state.ts`, `flashcard-explorer-state.test.ts` | Orden, selección múltiple, anchos y persistencia del Listado. |
 | `views/flashcard-explorer-table.ts` | Fila, selección y menú contextual del Listado. |
@@ -1005,7 +1029,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/mobile/sidebar-sheets.ts` | `SidebarSheets`, `SidebarSheetsHost`, `SidebarSheetsRefs` |
 | `src/mobile/task-menu.ts` | `TaskMenuHost` |
 | `src/mobile/tasks-view.ts` | `TaskCardOptions`, `TaskChipHost`, `createTaskCard`, `cycleTaskStatus`, `nextTaskStatus`, `renderTaskChip`, `taskStatusLabel` |
-| `src/services/page-export.ts` | `PageExportHost` |
+| `src/services/page-export.ts` | `PageExportHost`, `PagesExportHost` |
 | `src/settings/about-panel.ts` | `AboutPanelHost`, `configureAboutPanel`, `showAboutPanel` |
 | `src/settings/appearance-panel.ts`, `appearance-panel.test.ts` | `AppearancePanelHost`, `configureAppearancePanel`, `ensureSystemFontsLoaded`, `getFontSize`, `initAppearanceSettings`, `refreshFontSizeControls`, `setFontSize`, `syncAccentLabel` |
 | `src/settings/focus-panel.ts` | `FOCUS_SETTINGS_SECTION_KEY`, `FocusPanelHost`, `FocusSettingsSection`, `configureFocusPanel`, `getStatsYear`, `loadStatsYear`, `readFocusSettingsSection`, `renderFocusStatistics`, `setFocusStatsEntries`, `setFocusTotalMinutes`, `switchFocusSettingsSection` |

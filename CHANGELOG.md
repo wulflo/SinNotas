@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-17
+
+### Añadido
+
+- **Alternar bullets y lista numerada:** botón en la barra superior que convierte los marcadores del outliner en una lista indentada jerárquica (`1`, `1.1`, `1.1a`…), alternando número, número, letra, letra por nivel. El modo se recuerda en el dispositivo.
+- **Plantillas de la bóveda:** una nota normal se convierte en plantilla desde el menú contextual de Todas las páginas (se mueve a `templates/`, la fila muestra una «P» y la colección opcional se guarda en `template-collection` del frontmatter). Se desconvierte devolviéndola a notas. Se insertan desde el editor con **Insertar plantilla** (menú de texto, `/` o el atajo configurable `insertTemplate`, Alt+T por defecto) clonando su árbol de bullets con jerarquía, ids nuevos y sin acumular páginas en memoria.
+- **Selector y gestor de plantillas:** buscador, agrupación por colecciones y subcolecciones (con totales), renombrar/borrar colecciones (borrar una no borra plantillas: las promueve), cambiar la colección de una plantilla, eliminarla o insertarla, crear colecciones y mover plantillas por arrastre entre colecciones.
+- **Exportación global en Todas las páginas:** botón «Exportar (N)» para la selección, con orden alfabético por defecto, reordenación manual por arrastre (intercambiar o, con Shift, colocar debajo) cuando hay menos de 100 notas, precarga por lotes con progreso y memoria acotada aunque se exporten miles de notas.
+- **Limpieza de rutas obsoletas de `.sinnotas`:** botón en Ajustes › Avanzado › Mantenimiento que retira el historial antiguo de revisiones, la caché incremental vieja, el índice antiguo de tarjetas y los archivos planos ya migrados (`review-stats.txt`, `focus-stats.txt`, `review-ring.txt`, `pomodoro-state.txt`). No toca notas, mazos ni las estadísticas mensuales vigentes.
+- **Estado del Pomodoro en la caché local:** `pomodoro-state.txt` deja de escribirse en la bóveda; el temporizador vive en el directorio de datos de la app (como el ring de deshacer), con migración one-shot del archivo antiguo. La bóveda queda solo con logs de repaso/enfoque.
+- **Cloze por llaves como tarjetas separadas:** cada `{{texto}}` (también `{{c1::texto}}` o `{{cloze texto}}`) genera su propia tarjeta y solo se oculta su eliminación; las hermanas del mismo bloque se entierran en la sesión. `==...==` conserva una única tarjeta por bloque con todos los huecos, y `{{query …}}` sigue siendo una consulta. Nueva opción **Huecos Cloze individuales ({{...}})** en el submenú Flashcards del menú contextual.
+
+### Cambiado
+
+- **Atajos por defecto:** buscar en la omnibar pasa a **Alt+S**, insertar plantilla a **Alt+T**, quitar flashcards a **Alt+Shift+T** y se añade **Alt+C** para crear una tarjeta cloze desde la selección. Todos siguen siendo configurables en Ajustes › Atajos.
+- **Entierro de hermanas:** solo afecta a tarjetas reales del mismo bloque (regiones de oclusión o eliminaciones `{{…}}`); los bullets independientes de una misma nota ya no se entierran entre sí.
+- **Radios de superficies flotantes:** menús contextuales, desplegables y diálogos comparten el radio de Configuración; la paginación de Todas las páginas y el pie del selector de plantillas siguen PNB.
+
+### Corregido
+
+- **Arranque con la pestaña de Ajustes guardada:** restaurar «Flashcards» (u otra pestaña que depende de paneles aún no configurados) al inicio impedía abrir la app; la restauración se difiere al final de la inicialización.
+- **Todas las páginas:** la celda de acciones vuelve a ser una celda de tabla (ya no flota sobre las columnas vecinas), la cabecera de Acciones dejó de estar fija sobre otras columnas, la paginación usa PNB y no duplica la línea final de la tabla.
+- **Mobile:** el botón interno de la tarjeta de página ya no pinta un recuadro cuadrado sobre la tarjeta redondeada.
+- **YAML de propiedades:** un frontmatter residual en estilo de flujo (`{…}`) se reescribe como bloque al editar propiedades.
+- **Lista numerada:** el marcador numerado ya no se superpone al indicador de propiedades ni al texto; el handle reconoce su ancho.
+- **CI:** stack overflow del Drop recursivo del test de profundidad (desmontaje iterativo) y avisos de clippy corregidos.
+
 ## [0.8.0] - 2026-12-14
 
 ### Añadido
