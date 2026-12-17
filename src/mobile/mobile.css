@@ -4562,6 +4562,63 @@ body.mobile-review-body {
 /* `rendered` + `.block-editor-rendered`: nunca truncar, word-wrap. */
 .mobile-page-editor .block-editor-rendered { max-height: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 
+/* Markdown enriquecido del editor de nota con el mismo tratamiento que
+   Desktop: mobile.css no carga style.css, así que código y matemáticas
+   necesitan regla propia. */
+.mobile-page-editor .math-inline .katex,
+.mobile-page-editor .math-display .katex { font-size: 1.02em; }
+.mobile-page-editor .math-display {
+  margin: 8px 0;
+  padding: 6px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+  border-radius: var(--ls-radius-sm, 10px);
+  background: var(--mobile-bg-soft);
+  border: 1px solid var(--mobile-border);
+}
+.mobile-page-editor .math-display .katex-display { margin: 0.25em 0; }
+.mobile-page-editor .code-inline,
+.mobile-page-editor .code-block,
+.mobile-page-editor .math-error {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+.mobile-page-editor .code-inline {
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--mobile-border);
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-title);
+  font-size: 0.92em;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+}
+.mobile-page-editor .code-block {
+  display: block;
+  margin: 10px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--ls-radius-sm, 10px);
+  border: 1px solid var(--mobile-border);
+  background: var(--mobile-bg-soft);
+  color: var(--mobile-text);
+  font-size: 0.9em;
+  line-height: 1.5;
+  white-space: pre;
+}
+.mobile-page-editor .code-block code {
+  font-family: inherit;
+  background: none;
+  padding: 0;
+  border: none;
+}
+.mobile-page-editor .math-error {
+  color: #e06c75;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(224, 108, 117, 0.12);
+}
+
 /* raw `<textarea>` no truncar scrolleando: auto-grow + no overflow vertical. */
 .mobile-page-editor .mobile-page-block-input { overflow-y: hidden; resize: none; min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 
@@ -6011,7 +6068,7 @@ body.mobile-review-body {
     select,
     .custom-select,
     .custom-select-menu
-  ):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
+  ):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column):not(.mobile-page-block-input) {
   border-color: color-mix(in srgb, var(--mobile-accent) 30%, var(--mobile-border));
   background: linear-gradient(
     180deg,
