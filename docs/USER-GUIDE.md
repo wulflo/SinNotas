@@ -356,13 +356,14 @@ A card is born from a bullet. There are three main ways:
    together as one card (**Ungroup** to split them). In **Mode** choose *hide one,
    guess one* or *hide all, guess one* (*Hide One / Hide All, Guess One*).
 
-You can also use the shortcuts **Alt + R** (create basic card) and
-**Alt + T** (remove markers) with the cursor in a bullet or with
+You can also use the shortcuts **Alt + R** (create basic card),
+**Alt + C** (cloze deletion), **Alt + Shift + C** (individual cloze deletions)
+and **Alt + T** (remove markers) with the cursor in a bullet or with
 several bullets selected; when there is a selection, the highest-level bullet is
 marked. Without a selection, the focused bullet (or the last cursor position) is
 used, so the shortcut acts on the bullet you are writing in. `Shift + Tab`
 outdents reliably even when the keyboard reports the combination as
-`ISO_Left_Tab`. Both shortcuts appear in the **Flashcards** group of the
+`ISO_Left_Tab`. All of these shortcuts appear in the **Flashcards** group of the
 shortcuts dialog. `#card` is not added to a bullet that already creates a card
 with `::`, `==…==`, `{{…}}` or an occlusion: the notice distinguishes that case
 from an empty bullet.

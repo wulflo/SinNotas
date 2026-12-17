@@ -1021,6 +1021,7 @@ const englishBySpanish: Record<string, string> = {
   "Seleccionar todos los bullets de la página": "Select all bullets on the page",
   "Crear tarjeta básica desde la selección": "Create basic card from selection",
   "Crear tarjeta cloze desde la selección": "Create cloze card from selection",
+  "Crear cloze individual desde la selección": "Create individual cloze card from selection",
   "Quitar flashcards de la selección": "Remove flashcards from selection",
   // Atajos de crear/quitar tarjetas (avisos del propio atajo).
   "Selecciona un bullet o coloca el cursor en él para quitar flashcards.": "Select a bullet or place the cursor in it to remove flashcards.",
@@ -2541,6 +2542,7 @@ const chineseBySpanish: Record<string, string> = {
   "Seleccionar todos los bullets de la página": "选择页面中的所有项目符号",
   "Crear tarjeta básica desde la selección": "从选中内容创建基本卡片",
   "Crear tarjeta cloze desde la selección": "从选中内容创建填空卡片",
+  "Crear cloze individual desde la selección": "从选中内容创建单个填空卡片",
   "Quitar flashcards de la selección": "从选中内容移除抽认卡",
   // 创建/移除卡片快捷键的提示。
   "Selecciona un bullet o coloca el cursor en él para quitar flashcards.": "选择一个项目符号或将光标放在其中以移除抽认卡。",

@@ -49,6 +49,7 @@ export const part6: Record<string, string> = {
   "Seleccionar todos los bullets de la página": "पेज के सभी बुलेट चुनें",
   "Crear tarjeta básica desde la selección": "चयन से बेसिक कार्ड बनाएँ",
   "Crear tarjeta cloze desde la selección": "चयन से क्लोज़ कार्ड बनाएँ",
+  "Crear cloze individual desde la selección": "चयन से व्यक्तिगत क्लोज़ कार्ड बनाएँ",
   "Quitar flashcards de la selección": "चयन से फ़्लैशकार्ड हटाएँ",
   "Selecciona un bullet o coloca el cursor en él para quitar flashcards.": "फ़्लैशकार्ड हटाने के लिए बुलेट चुनें या उस पर कर्सर रखें।",
   "La selección no contiene flashcards que eliminar.": "चयन में हटाने के लिए कोई फ़्लैशकार्ड नहीं है।",

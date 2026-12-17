@@ -49,6 +49,7 @@ export const part6: Record<string, string> = {
   "Seleccionar todos los bullets de la página": "페이지의 모든 불릿 선택",
   "Crear tarjeta básica desde la selección": "선택 영역에서 기본 카드 만들기",
   "Crear tarjeta cloze desde la selección": "선택 영역에서 클로즈 카드 만들기",
+  "Crear cloze individual desde la selección": "선택 영역에서 개별 클로즈 카드 만들기",
   "Quitar flashcards de la selección": "선택 영역에서 플래시카드 제거",
   "Selecciona un bullet o coloca el cursor en él para quitar flashcards.": "플래시카드를 제거하려면 불릿을 선택하거나 커서를 그 안에 놓으세요.",
   "La selección no contiene flashcards que eliminar.": "선택 영역에 삭제할 플래시카드가 없습니다.",

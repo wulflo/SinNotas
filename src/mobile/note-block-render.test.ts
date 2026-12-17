@@ -159,8 +159,8 @@ describe("editor de nota Mobile: estilos propios", () => {
   });
 
   it("edita el título y los bullets sin caja de campo", () => {
-    expect(css).toMatch(/#mobile-page-title:focus-visible\s*\{[^}]*border-color:\s*transparent/m);
-    expect(css).toMatch(/\.mobile-shell \.mobile-page-editor \.mobile-page-block-input\s*\{[^}]*box-shadow:\s*none/m);
+    expect(css).toMatch(/#mobile-page-title:focus-visible\s*\{[^}]*background:\s*transparent/m);
+    expect(css).toMatch(/\.mobile-page-editor \.mobile-page-block-input:focus-visible\s*\{[^}]*box-shadow:\s*none/m);
   });
 
   it("no pinta la guía de sangría en la lista raíz del editor", () => {

@@ -106,6 +106,14 @@
   --mobile-font: var(--ls-system-font, "Inter", "Segoe UI", system-ui, -apple-system, sans-serif);
 }
 
+/* Los controles nativos no heredan la fuente elegida por defecto. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 /* Paleta compartida con la versión de escritorio (`sinnotas-accent`). */
 :root[data-accent="blue"] {
   --mobile-accent: #61afef;
@@ -4524,17 +4532,35 @@ body.mobile-review-body {
 .mobile-page-editor .block-row { display: flex; align-items: flex-start; gap: 6px; }
 .mobile-page-editor .block-bullet-handle { flex: 0 0 auto; padding-top: 0.45em; }
 .mobile-page-editor .block-bullet, .mobile-page-editor .bullet-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: block; }
+/* Lista numerada: el punto se convierte en la ruta jerárquica («1.2.a.»). */
+.mobile-page-editor .blocks-tree.is-ordered-list .bullet-dot {
+  width: auto;
+  height: auto;
+  min-width: 1.4em;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ls-accent);
+  font-size: calc(11px * var(--mobile-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.mobile-page-editor .blocks-tree.is-ordered-list .bullet-dot::after { content: attr(data-ordinal); }
+.mobile-page-editor .blocks-tree.is-ordered-list .block-bullet-handle { width: auto; min-width: 34px; }
 .mobile-page-editor .mobile-page-block-render { flex: 1 1 auto; min-width: 0; }
 .mobile-page-editor .mobile-page-block-input { flex: 1 1 auto; min-width: 0; }
 
-/* Editor de nota Mobile: usar más pantalla, no ventana pequeña. */
-.mobile-editor-scrim[data-page-sheet] { padding: 8px; padding-bottom: max(8px, var(--mobile-safe-area-bottom)); align-items: stretch; }
+/* Editor de nota Mobile: usar más pantalla, no ventana pequeña. La hoja ocupa
+ * casi todo el alto, así que debe respetar la barra de estado de Android. */
+.mobile-editor-scrim[data-page-sheet] {
+  padding: max(8px, var(--mobile-safe-area-top)) 8px max(8px, var(--mobile-safe-area-bottom));
+  align-items: stretch;
+}
 .mobile-editor-scrim[data-page-sheet] .mobile-page-editor {
   width: 100%;
   max-width: min(1100px, 100%);
   margin: 0 auto;
-  max-height: calc(100dvh - 16px - max(8px, var(--mobile-safe-area-bottom)));
-  height: calc(100dvh - 16px - max(8px, var(--mobile-safe-area-bottom)));
+  max-height: calc(100dvh - max(8px, var(--mobile-safe-area-top)) - 8px - max(8px, var(--mobile-safe-area-bottom)));
+  height: calc(100dvh - max(8px, var(--mobile-safe-area-top)) - 8px - max(8px, var(--mobile-safe-area-bottom)));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -4981,19 +5007,29 @@ body.mobile-review-body {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-accent) 28%, transparent);
 }
 /* En el editor de nota se edita en su sitio: sin caja, borde ni anillo de foco
- * (misma sensación que el editor de Desktop). */
-.mobile-shell .mobile-page-editor .mobile-page-block-input {
-  border-color: transparent;
+ * (misma sensación que el editor de Desktop). Se cubren también :focus y
+ * :focus-visible porque el WebView de Android pinta el fondo nativo del campo
+ * al enfocarlo si alguna regla queda sin anular. */
+.mobile-page-editor .mobile-page-block-input,
+.mobile-page-editor .mobile-page-block-input:focus,
+.mobile-page-editor .mobile-page-block-input:focus-visible {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
   background: transparent;
   box-shadow: none;
+  outline: none;
 }
 /* El título es texto editable, no un campo con marco, también al enfocarlo. */
 #mobile-page-title,
 #mobile-page-title:focus,
 #mobile-page-title:focus-visible {
-  border-color: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
   background: transparent;
   box-shadow: none;
+  outline: none;
 }
 
 /* Métricas y columnas de tareas con un toque de color. */

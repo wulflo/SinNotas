@@ -350,13 +350,14 @@ Una tarjeta nace de un bullet. Hay tres formas principales:
    separarlas). En **Modo** puedes elegir *ocultar uno, pedir uno* o *ocultar
    todos, pedir uno* (equivalente a *Hide One / Hide All, Guess One*).
 
-También puedes usar los atajos **Alt + R** (crear tarjeta básica) y
+También puedes usar los atajos **Alt + R** (crear tarjeta básica),
+**Alt + C** (hueco cloze), **Alt + Mayús + C** (huecos cloze individuales) y
 **Alt + T** (quitar marcadores) con el cursor en un bullet o con
 varios bullets seleccionados; si hay selección, se marca el bullet de mayor
 jerarquía. Si no hay selección, se usa el bullet con el foco (o el último cursor),
 así que el atajo actúa sobre el bullet en el que estás escribiendo. `Shift + Tab`
 desangra de forma fiable aunque el teclado envíe la combinación como
-`ISO_Left_Tab`. Ambos atajos aparecen en el grupo **Flashcards** del diálogo de
+`ISO_Left_Tab`. Todos estos atajos aparecen en el grupo **Flashcards** del diálogo de
 atajos. No se añade `#card` a un bullet que ya genera tarjeta con `::`, `==…==`,
 `{{…}}` o una oclusión: el aviso distingue ese caso de un bullet vacío.
 

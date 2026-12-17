@@ -78,6 +78,7 @@ describe("asignación de atajos", () => {
   it("devuelve los valores por defecto sin personalizaciones", () => {
     expect(getBinding("createCard")).toBe("Alt+R");
     expect(getBinding("createClozeCard")).toBe("Alt+C");
+    expect(getBinding("createIndividualClozeCard")).toBe("Alt+Shift+C");
     expect(getBinding("removeCards")).toBe("Alt+Shift+T");
     expect(getBinding("insertTemplate")).toBe("Alt+T");
     expect(getBinding("searchPage")).toBe("Alt+S");

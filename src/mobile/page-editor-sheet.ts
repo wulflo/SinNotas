@@ -3,11 +3,15 @@
  * Extraída de `review-app.ts`.
  */
 import type { PageData } from "../types";
+import { applyNoteListNumbering } from "./page-blocks";
+import { readListMarkerStyle, writeListMarkerStyle } from "../views/list-numbering";
 
 export interface PageEditorRefs {
   pageSheet: HTMLElement;
   pageTitle: HTMLInputElement;
   pageBlocks: HTMLElement;
+  /** Botón que alterna bullets ↔ lista numerada. */
+  pageListToggle: HTMLButtonElement;
 }
 
 export interface PageEditorHost {
@@ -43,6 +47,22 @@ export function openPageEditor(
   };
   refs.pageBlocks.replaceChildren();
   host.renderBlocks(refs.pageBlocks, page);
+
+  const syncListToggle = (): void => {
+    refs.pageListToggle.setAttribute(
+      "aria-pressed",
+      String(readListMarkerStyle() === "ordered")
+    );
+  };
+  applyNoteListNumbering(refs.pageBlocks, page.blocks, readListMarkerStyle());
+  syncListToggle();
+  refs.pageListToggle.onclick = () => {
+    const next = readListMarkerStyle() === "ordered" ? "bullets" : "ordered";
+    writeListMarkerStyle(next);
+    applyNoteListNumbering(refs.pageBlocks, page.blocks, next);
+    syncListToggle();
+  };
+
   refs.pageSheet.hidden = false;
   host.syncOverlayState();
 }
@@ -53,6 +73,7 @@ export function closePageEditor(refs: PageEditorRefs, host: PageEditorHost): voi
   // cambio de app inmediato recargue desde disco antes de que se escriba.
   void host.flush();
   refs.pageSheet.hidden = true;
+  refs.pageListToggle.onclick = null;
   host.setEditingId(null);
   host.clearImageSizes();
   host.refreshSection();

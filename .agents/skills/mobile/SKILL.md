@@ -204,7 +204,7 @@ El editor completo de nota vive en módulos propios (no en `review-app.ts` a pel
 
 | Módulo | Responsabilidad |
 | :--- | :--- |
-| `src/mobile/page-blocks.ts` (`PageBlocksHost`) | Render de un bullet (`renderNoteBlock`), árbol anidado (`renderNoteBlockTree`) y división con Enter (`addBlockAfterBlock`) con guardado diferido. |
+| `src/mobile/page-blocks.ts` (`PageBlocksHost`) | Render de un bullet (`renderNoteBlock`), árbol anidado (`renderNoteBlockTree`), división con Enter (`addBlockAfterBlock`) con guardado diferido y marcadores bullets/lista numerada (`applyNoteListNumbering`, comparte `listNumberingLabels` con Desktop). |
 | `src/mobile/page-editor-sheet.ts` | Flujo de la hoja del editor (montar/cerrar, renombrar, refrescar). |
 | `src/mobile/language-options.ts` | Opción de idioma activa y aviso de traducciones sin revisar (`showsTranslationWarning`, `syncLanguageNotice`). |
 | `src/mobile/contrast.ts` | Contraste WCAG (`bestTextOn`) para el texto del logo sobre el degradado de acento. |
@@ -214,8 +214,9 @@ Comportamiento del outliner Mobile (paridad con Desktop):
 - **Backspace al inicio** del bullet vacío lo borra y fusiona con el anterior (`deleteOrMergeBlock`); al inicio de uno con texto, se lo lleva al anterior.
 - **Suprimir al final** absorbe el siguiente bullet si no tiene hijos.
 - **Doble Enter** en un bullet vacío lo **desindenta** (en Mobile no hay Shift para Shift+Tab).
-- El título y los bullets se editan **sin caja de campo** (sin fondo, borde ni anillo).
+- El título y los bullets se editan **sin caja de campo** (sin fondo, borde ni anillo), también al enfocar.
+- La hoja respeta la barra de estado de Android (`--mobile-safe-area-top`) y la cabecera alterna bullets ↔ lista numerada con la misma preferencia que Desktop.
 - KaTeX conserva su layout: el ajuste de texto de la página no debe alcanzar sus spans.
 
-Tests de cierre de esta área: `page-blocks.test.ts`, `note-block-render.test.ts`,
-`language-options.test.ts` y `contrast.test.ts`.
+Tests de cierre de esta área: `page-blocks.test.ts`, `page-editor-sheet.test.ts`,
+`note-block-render.test.ts`, `language-options.test.ts` y `contrast.test.ts`.

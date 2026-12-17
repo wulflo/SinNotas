@@ -17,4 +17,13 @@ describe("barra de búsqueda dentro de la nota", () => {
   it("los botones son pequeños y no tienen borde propio", () => {
     expect(css).toMatch(/\.note-find-button\s*\{[^}]*width:\s*20px[^}]*border:\s*0/m);
   });
+
+  it("se mantiene visible al desplazar una nota larga", () => {
+    expect(css).toMatch(/\.note-find-bar\s*\{[^}]*position:\s*sticky[^}]*top:\s*8px/m);
+    // Si el wrapper se estira al alto del scrollport, sticky se limita a esa
+    // primera pantalla y la barra desaparece al bajar por una nota larga.
+    expect(css).toMatch(
+      /#view-editor > \.content-scroll > \.canvas-wrapper\s*\{[^}]*align-self:\s*flex-start/m
+    );
+  });
 });

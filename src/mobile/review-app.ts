@@ -295,6 +295,7 @@ class MobileReviewApp {
     pageSheet: HTMLElement;
     pageTitle: HTMLInputElement;
     pageBlocks: HTMLElement;
+    pageListToggle: HTMLButtonElement;
     sectionChip: HTMLElement;
     sectionChipName: HTMLElement;
     sectionChipStatus: HTMLElement;
@@ -543,6 +544,7 @@ class MobileReviewApp {
         <section class="mobile-editor mobile-page-editor" role="dialog" aria-modal="true" aria-label="${translate("Renombrar nota")}">
           <header class="mobile-editor-header">
             <input id="mobile-page-title" type="text" class="mobile-page-title-input" data-page-rename aria-label="${translate("Nombre de la nota")}" placeholder="${translate("Nombre de la nota")}" />
+            <button class="mobile-icon-button" type="button" data-page-list-toggle aria-label="${translate("Alternar bullets y lista numerada")}" aria-pressed="false">${MOBILE_ICONS.list}</button>
             <button class="mobile-icon-button" type="button" data-action="close-page" aria-label="${translate("Cerrar nota")}">${MOBILE_ICONS.close}</button>
           </header>
           <div class="mobile-editor-scroll" data-page-blocks></div>
@@ -720,6 +722,7 @@ class MobileReviewApp {
       pageSheet: requireElement(this.root, "[data-page-sheet]"),
       pageTitle: requireElement(this.root, "#mobile-page-title"),
       pageBlocks: requireElement(this.root, "[data-page-blocks]"),
+      pageListToggle: requireElement(this.root, "[data-page-list-toggle]"),
       sectionChip: requireElement(this.root, ".mobile-section-chip"),
       sectionChipName: requireElement(this.root, "[data-section-chip-name]"),
       sectionChipStatus: requireElement(this.root, "[data-section-chip-status]"),
@@ -1979,6 +1982,7 @@ class MobileReviewApp {
         pageSheet: this.refs.pageSheet,
         pageTitle: this.refs.pageTitle,
         pageBlocks: this.refs.pageBlocks,
+        pageListToggle: this.refs.pageListToggle,
       },
       this.pageEditorHost()
     );
@@ -1990,6 +1994,7 @@ class MobileReviewApp {
         pageSheet: this.refs.pageSheet,
         pageTitle: this.refs.pageTitle,
         pageBlocks: this.refs.pageBlocks,
+        pageListToggle: this.refs.pageListToggle,
       },
       this.pageEditorHost()
     );

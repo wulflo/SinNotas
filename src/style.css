@@ -366,6 +366,15 @@ html[data-font="sans"] {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
+/* Los controles nativos no heredan la fuente del usuario por defecto (quedan
+ * en la fuente del sistema). Las reglas de clase con monoespaciada siguen
+ * ganando por especificidad. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
 #app {
   display: flex;
   height: 100vh;
@@ -2706,6 +2715,12 @@ body.editor-split-active .note-scroll-nav {
 .canvas-wrapper {
   width: 100%;
   max-width: var(--ls-page-width, 100%);
+}
+/* El wrapper mide lo que su contenido, no el alto del scrollport: con el
+ * stretch por defecto, `position: sticky` (buscador de la nota) solo dura la
+ * primera pantalla y desaparece al bajar en notas largas. */
+#view-editor > .content-scroll > .canvas-wrapper {
+  align-self: flex-start;
 }
 .page-title-row {
   display: flex;
@@ -16687,9 +16702,16 @@ body .history-modal-footer {
 #app .all-pages-table :is(th, td),
 #app .all-pages-table :is(th, td) :is(span, div, button, a, strong, small, em, b, i) {
   font-family: inherit;
-  /* 15 % menos que el tamaño base del sistema, +5 % de ajuste fino. */
-  font-size: calc(0.85rem * 1.05);
+  /* Mismo tamaño que el listado de Recientes de la barra lateral. */
+  font-size: calc(13px * var(--ls-font-scale, 1));
   font-style: normal;
+}
+/* Etiquetas y enlaces entrantes/salientes (y el «+» de la fila): 80 % del
+ * texto de la tabla para que no compitan con el título de la página. */
+#app .all-pages-table .all-pages-tag-chip,
+#app .all-pages-table .all-pages-link-chip,
+#app .all-pages-table .all-pages-list-toggle {
+  font-size: 0.8em;
 }
 
 

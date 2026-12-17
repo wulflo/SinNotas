@@ -66,6 +66,7 @@ export interface EditorShortcutsHost {
   propertyValueSuggestions(key: string, query: string, limit?: number): string[];
   createBasicCardFromSelection(page: PageData): boolean;
   createClozeCardFromSelection(page: PageData): boolean;
+  createIndividualClozeCardFromSelection(page: PageData): boolean;
   openTemplatePicker(blockId: string): void;
   deleteFlashcardsInSelection(page: PageData): boolean;
   renderBlocks(): void;
@@ -178,6 +179,13 @@ export function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: Pag
   if (matchesShortcut(e, "createClozeCard")) {
     e.preventDefault();
     getHost().createClozeCardFromSelection(page);
+    return;
+  }
+
+  // Crear cloze individual ({{…}}): una tarjeta por hueco, hermanas del bloque.
+  if (matchesShortcut(e, "createIndividualClozeCard")) {
+    e.preventDefault();
+    getHost().createIndividualClozeCardFromSelection(page);
     return;
   }
 

@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockNode, PageData } from "../types";
 import {
   addBlockAfterBlock,
+  applyNoteListNumbering,
   configurePageBlocks,
   renderNoteBlock,
   renderNoteBlockTree,
@@ -51,6 +52,21 @@ describe("editor de nota Mobile: árbol de bullets", () => {
     expect(nested.classList.contains("block-children")).toBe(true);
   });
 
+  it("aplica la lista numerada jerárquica al árbol y la quita", () => {
+    const blocks = [block("b1", "Uno", [block("b2", "Hijo")]), block("b3", "Dos")];
+    const root = document.createElement("div");
+    renderNoteBlockTree(root, blocks, page(blocks), 0);
+
+    applyNoteListNumbering(root, blocks, "ordered");
+    expect(root.querySelector("ul.blocks-tree")!.classList.contains("is-ordered-list")).toBe(true);
+    const dots = [...root.querySelectorAll<HTMLElement>(".bullet-dot")];
+    expect(dots.map((dot) => dot.dataset.ordinal)).toEqual(["1", "1.1", "2"]);
+
+    applyNoteListNumbering(root, blocks, "bullets");
+    expect(root.querySelector("ul.blocks-tree")!.classList.contains("is-ordered-list")).toBe(false);
+    expect(root.querySelector<HTMLElement>(".bullet-dot")!.dataset.ordinal).toBeUndefined();
+  });
+
   it("renderiza un bullet editable y programa el guardado al escribir", () => {
     const wrapper = renderNoteBlock(block("b1", "Hola mundo"), page());
     expect(wrapper.dataset.blockId).toBe("b1");
@@ -58,6 +74,15 @@ describe("editor de nota Mobile: árbol de bullets", () => {
     textarea.value = "Hola mundo!";
     textarea.dispatchEvent(new Event("input"));
     expect(host.scheduleSavePage).toHaveBeenCalled();
+  });
+
+  it("al entrar en edición no deja el bloque entero seleccionado", () => {
+    const wrapper = renderNoteBlock(block("b1", "Hola mundo"), page());
+    const rendered = wrapper.querySelector<HTMLElement>(".mobile-page-block-render")!;
+    const textarea = wrapper.querySelector<HTMLTextAreaElement>("textarea")!;
+    textarea.setSelectionRange(0, textarea.value.length);
+    rendered.click();
+    expect(textarea.selectionStart).toBe(textarea.selectionEnd);
   });
 
   it("divide con Enter: inserta el resto en el siguiente bullet y guarda", async () => {

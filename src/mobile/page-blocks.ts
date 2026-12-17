@@ -22,6 +22,7 @@ import {
   replaceMobileNoteBlockText,
 } from "./note-block-render";
 import type { PageFormat } from "./page-format";
+import { listNumberingLabels, type ListMarkerStyle } from "../views/list-numbering";
 
 /** Funciones y estado de `MobileApp` de los que depende el editor de nota. */
 export interface PageBlocksHost {
@@ -166,6 +167,13 @@ export function renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
     textarea.hidden = false;
     autoGrow();
     textarea.focus({ preventScroll: true });
+    // En Android, enfocar un textarea recién mostrado puede seleccionarlo
+    // entero y el resaltado nativo se ve como un recuadro gris sobre el
+    // bloque: se colapsa la selección al extremo más cercano del caret.
+    if (textarea.selectionStart !== textarea.selectionEnd) {
+      const caret = textarea.selectionEnd ?? 0;
+      textarea.setSelectionRange(caret, caret);
+    }
   });
   rendered.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
@@ -392,4 +400,29 @@ export function renderNoteBlockTree(
   for (const block of blocks) list.appendChild(renderNoteBlock(block, page));
   if (list.children.length === 0) return;
   if (list !== container) container.appendChild(list);
+}
+
+/**
+ * Aplica el modo de marcadores al árbol ya renderizado, igual que el outliner
+ * de Desktop: en lista numerada cada bullet recibe su ruta jerárquica
+ * («1.2.a.») como `data-ordinal` y el CSS la pinta en lugar del punto.
+ */
+export function applyNoteListNumbering(
+  container: HTMLElement,
+  blocks: readonly BlockNode[],
+  style: ListMarkerStyle
+): void {
+  const ordered = style === "ordered";
+  container
+    .querySelector(".blocks-tree")
+    ?.classList.toggle("is-ordered-list", ordered);
+  container
+    .querySelectorAll<HTMLElement>(".bullet-dot")
+    .forEach((dot) => dot.removeAttribute("data-ordinal"));
+  if (!ordered) return;
+  const labels = listNumberingLabels(blocks);
+  container.querySelectorAll<HTMLElement>(".block-item[data-id]").forEach((item) => {
+    const label = labels.get(item.dataset.id || "");
+    if (label) item.querySelector<HTMLElement>(".bullet-dot")?.setAttribute("data-ordinal", label);
+  });
 }

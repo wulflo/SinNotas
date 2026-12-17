@@ -4186,6 +4186,22 @@ function createBasicCardFromSelection(page: PageData = getSelectionPage()): bool
  * principal: genera una tarjeta cloze por bloque, sin añadir `#card`.
  */
 function createClozeCardFromSelection(page: PageData = getSelectionPage()): boolean {
+  return wrapSelectionAsCloze(page, "==", "==");
+}
+
+/**
+ * Envuelve la selección en `{{…}}`: cada hueco genera su propia tarjeta
+ * (hermanas del mismo bloque), sin añadir `#card`.
+ */
+function createIndividualClozeCardFromSelection(page: PageData = getSelectionPage()): boolean {
+  return wrapSelectionAsCloze(page, "{{", "}}");
+}
+
+function wrapSelectionAsCloze(
+  page: PageData,
+  opening: string,
+  closing: string
+): boolean {
   const ids = cardTargetIds(page);
   if (ids.size === 0) {
     showToast(translate("Selecciona un bullet o coloca el cursor en él para crear una tarjeta."));
@@ -4215,8 +4231,8 @@ function createClozeCardFromSelection(page: PageData = getSelectionPage()): bool
   setVisibleBlockContent(
     target,
     end > start && end <= visible.length
-      ? `${visible.slice(0, start)}==${visible.slice(start, end)}==${visible.slice(end)}`
-      : `==${visible}==`
+      ? `${visible.slice(0, start)}${opening}${visible.slice(start, end)}${closing}${visible.slice(end)}`
+      : `${opening}${visible}${closing}`
   );
   ensureBlockCreatedAt(target);
   void vault.savePage(page);
@@ -4270,6 +4286,7 @@ configureEditorShortcuts({
   propertyValueSuggestions: (key, query, limit) => propertyValueSuggestions(key, query, limit),
   createBasicCardFromSelection: (page) => createBasicCardFromSelection(page),
   createClozeCardFromSelection: (page) => createClozeCardFromSelection(page),
+  createIndividualClozeCardFromSelection: (page) => createIndividualClozeCardFromSelection(page),
   openTemplatePicker: (blockId) => openTemplatePickerFor(blockId),
   deleteFlashcardsInSelection: (page) => deleteFlashcardsInSelection(page),
   renderBlocks: () => renderBlocksTree(),
@@ -4586,6 +4603,11 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
   if (matchesShortcut(event, "createClozeCard")) {
     event.preventDefault();
     createClozeCardFromSelection();
+    return;
+  }
+  if (matchesShortcut(event, "createIndividualClozeCard")) {
+    event.preventDefault();
+    createIndividualClozeCardFromSelection();
     return;
   }
   if (matchesShortcut(event, "removeCards")) {
