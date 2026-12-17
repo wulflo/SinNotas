@@ -223,7 +223,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 
 | Archivo | Responsabilidad / símbolos |
 | :--- | :--- |
-| `flashcards-manager.ts` | `FlashcardsManager`: escaneo, cola, FSRS, oclusiones agrupadas, due-time. Ver §7. |
+| `flashcards-manager.ts` | `FlashcardsManager`: escaneo, cola, FSRS, oclusiones agrupadas, due-time. Ver §7. Su graduación con fechas simuladas en los 3 tipos de tarjeta se prueba en `flashcard-graduation.test.ts`. |
 | `flashcard-loader.ts` | `FlashcardLoader` con lotes adaptativos y rendering diferido. |
 | `flashcard-maintenance.ts` | `runFlashcardMaintenance()` por lotes con abort y progreso. |
 | `flashcard-index-contract.ts` / `flashcard-index-loader.ts` / `flashcard-index-loader.test.ts` | Contrato y carga del índice derivado (ventanas, epochs); prueba la carga de una ventana y el escaneo único por nota. Ver §7.4. |

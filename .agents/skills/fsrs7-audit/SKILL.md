@@ -40,7 +40,8 @@ Propósito: verificar que el algoritmo y su persistencia sigan siendo correctos.
 ```bash
 npx tsc --noEmit
 npm test -- src/editor/fsrs.test.ts src/editor/fsrs-settings.test.ts \
-  src/views/flashcards-manager.test.ts src/store/review-progress.test.ts \
+  src/views/flashcards-manager.test.ts src/views/flashcard-graduation.test.ts \
+  src/store/review-progress.test.ts \
   src/editor/rating-keys.test.ts src/editor/flashcard-target.test.ts \
   src/editor/flashcard-markers.test.ts src/views/flashcard-image-layout.test.ts
 npm test
