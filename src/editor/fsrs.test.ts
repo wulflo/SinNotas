@@ -213,6 +213,13 @@ describe("FSRS-7 - Hard con 3 o más pasos", () => {
     expect(last.intervalText).toBe("1h");
     expect(last.item.learningStep).toBe(2);
   });
+
+  it("con un único paso, Hard lo alarga 1,5× como Anki", () => {
+    const engine = new FSRSEngine({ ...defaultFSRSParams, learningSteps: [10 / 1440] });
+    const decision = engine.previewRatings(newItem)[2];
+    expect(decision.intervalText).toBe("15m");
+    expect(decision.item.learningStep).toBe(0);
+  });
 });
 
 describe("FSRS-7 - pasos de reaprendizaje vacíos", () => {

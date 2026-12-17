@@ -278,6 +278,7 @@ export class FSRSEngine {
    *
    * Again  -> first step.
    * Hard   -> first step: average of the first two steps; later: repeat step.
+   *           With a single step, Anki extends it 1.5× (at most +1 day).
    * Good   -> next step, or graduate when there is none left.
    * Easy   -> graduate immediately.
    */
@@ -306,8 +307,14 @@ export class FSRSEngine {
       // Solo el primer paso promedia con el siguiente. En los demás pasos
       // "Difícil" repite el paso actual; antes, con 3+ pasos, un Hard en 10m
       // dentro de "1m 10m 1h" saltaba a 35m y alargaba el aprendizaje.
+      // Con un único paso se aplica la regla de Anki: 1,5× el paso, con tope
+      // de un día más.
       const intervalDays =
-        step === 0 && steps.length > 1 ? (steps[0] + steps[1]) / 2 : steps[step];
+        steps.length === 1
+          ? Math.min(steps[0] * 1.5, steps[0] + 1)
+          : step === 0
+            ? (steps[0] + steps[1]) / 2
+            : steps[step];
       return { state: learningState, learningStep: step, graduated: false, intervalDays };
     }
 
