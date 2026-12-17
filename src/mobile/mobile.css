@@ -4513,8 +4513,7 @@ body.mobile-review-body {
   font-size: calc(19px * var(--mobile-font-scale,1));
   font-weight: 700;
 }
-.mobile-page-title-input:focus-visible { background: var(--mobile-bg-soft); }
-.mobile-page-title-input:focus-visible { border-color: var(--ls-accent); }
+.mobile-page-title-input:focus-visible { background: transparent; border-color: transparent; }
 .mobile-page-block-render[hidden] { display: none; }
 .mobile-page-block-input[hidden] { display: none; }
 
@@ -4910,6 +4909,21 @@ body.mobile-review-body {
   border-color: var(--mobile-accent);
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-accent) 28%, transparent);
+}
+/* En el editor de nota se edita en su sitio: sin caja, borde ni anillo de foco
+ * (misma sensación que el editor de Desktop). */
+.mobile-shell .mobile-page-editor .mobile-page-block-input {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+/* El título es texto editable, no un campo con marco, también al enfocarlo. */
+#mobile-page-title,
+#mobile-page-title:focus,
+#mobile-page-title:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 /* Métricas y columnas de tareas con un toque de color. */

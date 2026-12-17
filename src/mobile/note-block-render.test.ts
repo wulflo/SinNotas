@@ -156,6 +156,11 @@ describe("editor de nota Mobile: estilos propios", () => {
     expect(pageEditorMarkup).not.toContain('class="mobile-editor-actions"');
   });
 
+  it("edita el título y los bullets sin caja de campo", () => {
+    expect(css).toMatch(/#mobile-page-title:focus-visible\s*\{[^}]*border-color:\s*transparent/m);
+    expect(css).toMatch(/\.mobile-shell \.mobile-page-editor \.mobile-page-block-input\s*\{[^}]*box-shadow:\s*none/m);
+  });
+
   it("no pinta la guía de sangría en la lista raíz del editor", () => {
     const renderTree = pageBlocksApp.slice(
       pageBlocksApp.indexOf("export function renderNoteBlockTree")
