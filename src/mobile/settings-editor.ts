@@ -9,6 +9,7 @@ import {
   LANGUAGE_AUTO_LABEL,
   type LanguagePreference,
 } from "../i18n";
+import { showsTranslationWarning, syncLanguageNotice } from "./language-options";
 import {
   ACCENT_COLORS,
   isAccentColor,
@@ -44,7 +45,6 @@ export function settingsEditorTemplate(): string {
                 </div>
                 <button class="mobile-carousel-arrow" type="button" data-action="theme-next" aria-label="Tema siguiente">${MOBILE_ICONS.arrowRight}</button>
               </div>
-              <p class="mobile-editor-hint mobile-theme-hint">Elige el tema de la app. Se guarda solo en este dispositivo.</p>
             </div>
 
             <div class="mobile-appearance-block">
@@ -61,7 +61,6 @@ export function settingsEditorTemplate(): string {
                 </div>
                 <button class="mobile-carousel-arrow" type="button" data-action="accent-next" aria-label="Color siguiente">${MOBILE_ICONS.arrowRight}</button>
               </div>
-              <p class="mobile-editor-hint">El color se guarda solo en este dispositivo.</p>
             </div>
           </div>
 
@@ -70,15 +69,13 @@ export function settingsEditorTemplate(): string {
             <input id="mobile-font-size" type="range" min="${fontSizeDefinition("ui").min}" max="${fontSizeDefinition("ui").max}" step="${fontSizeDefinition("ui").step}" value="${readFontSize("ui")}" data-mobile-font-size />
             <output data-mobile-font-size-value for="mobile-font-size">${readFontSize("ui")} px</output>
           </label>
-          <p class="mobile-editor-hint">Todos los textos de la app se adaptan a este tamaño.</p>
 
           <h3 class="mobile-appearance-title">Idioma</h3>
           <div class="mobile-lang-options">
             <button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="auto">${LANGUAGE_AUTO_LABEL}</button>
-            ${INTERFACE_LANGUAGE_OPTIONS.map((option) => '<button class="mobile-lang-option" type="button" data-action="set-lang" data-lang="' + option.id + '">' + option.label + '</button>').join("")}
+            ${INTERFACE_LANGUAGE_OPTIONS.map((option) => '<button class="mobile-lang-option" type="button" data-action="set-lang" data-i18n-skip data-lang="' + option.id + '">' + option.label + '</button>').join("")}
           </div>
-          <p class="mobile-editor-hint">El idioma se guarda en este dispositivo.</p>
-          <p class="mobile-editor-hint" lang="en" data-i18n-skip>“Some translations may contain errors. English and Spanish are the reference languages.”</p>
+          <p class="mobile-editor-hint" lang="en" data-i18n-skip data-language-notice ${showsTranslationWarning() ? "" : "hidden"}>“Some translations may contain errors. English and Spanish are the reference languages.”</p>
 
           <div data-update-block>
             <h3 class="mobile-appearance-title">Actualizaciones</h3>
@@ -226,6 +223,7 @@ export class SettingsEditorController {
       if (lang === "auto" || lang === "es" || lang === "en" || lang === "zh" || lang === "ko" || lang === "hi") {
         host.language.setPreference(lang as LanguagePreference);
         host.language.updateButtons();
+        syncLanguageNotice(host.root);
       }
     } else if (action === "accent-prev" || action === "accent-next") {
       host.appearance.cycleOption("[data-accent-option]", action === "accent-next" ? 1 : -1);

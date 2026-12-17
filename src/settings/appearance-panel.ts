@@ -7,7 +7,7 @@
  */
 import { settingsElement } from "./settings-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { translate } from "../i18n";
+import { currentLanguage, onLanguageChange, translate } from "../i18n";
 import type { TypographyType } from "../types";
 import {
   isAccentColor,
@@ -92,6 +92,13 @@ export function configureAppearancePanel(next: AppearancePanelHost): void {
   btnResetTypography = settingsElement("btn-reset-typography") as HTMLButtonElement | null;
   systemFontSelect = settingsElement("system-font-select") as HTMLSelectElement | null;
   wireAppearanceActions();
+  // Aviso de calidad de traducción: solo para idiomas sin revisión nativa.
+  const updateLanguageNotice = (): void => {
+    const notice = settingsElement("language-notice");
+    if (notice) notice.hidden = !["ko", "zh", "hi"].includes(currentLanguage());
+  };
+  updateLanguageNotice();
+  onLanguageChange(updateLanguageNotice);
 }
 
 /** Enumera fuentes nativas solo cuando el usuario abre Apariencia. */

@@ -48,8 +48,7 @@ describe("traducciones de Ajustes > Avanzado", () => {
     expect(translate("Revisando")).toBe("审阅中");
   });
 
-  it("conserva el español original cuando la preferencia es es", () => {
-    setLanguagePreference("es");
+  it("conserva el español original cuando la preferencia es es", () => {    setLanguagePreference("es");
     for (const fragment of advancedHelpFragments) {
       expect(translate(fragment), fragment).toBe(fragment);
     }
@@ -62,5 +61,19 @@ describe("traducciones de Ajustes > Avanzado", () => {
     expect(translate("1 de 1")).toBe("1 of 1");
     setLanguagePreference("zh");
     expect(translate("1 de 1")).toBe("1 / 1");
+  });
+
+  it("no traduce el contenido marcado con data-i18n-skip", () => {
+    const skipped = document.createElement("span");
+    skipped.setAttribute("data-i18n-skip", "");
+    skipped.textContent = "Español";
+    const translated = document.createElement("span");
+    translated.textContent = "Español";
+    document.body.append(skipped, translated);
+    setLanguagePreference("zh");
+    expect(skipped.textContent).toBe("Español");
+    expect(translated.textContent).toBe("西班牙语");
+    skipped.remove();
+    translated.remove();
   });
 });

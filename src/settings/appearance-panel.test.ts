@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLanguagePreference } from "../i18n";
 import {
   configureAppearancePanel,
   ensureSystemFontsLoaded,
@@ -24,6 +25,7 @@ const fixture = `
     <select id="system-font-select"><option value="">--</option></select>
     <button class="font-option-btn" data-font="sans"></button>
     <button class="font-option-btn" data-font="serif"></button>
+    <p id="language-notice" hidden></p>
   </div>
 `;
 
@@ -109,5 +111,14 @@ describe("panel Apariencia", () => {
     expect(
       document.querySelector<HTMLOptionElement>('#system-font-select option[data-system-font]')?.value
     ).toBe("Arial");
+  });
+
+  it("muestra el aviso de traducción solo para ko/zh/hi", () => {
+    const notice = document.getElementById("language-notice") as HTMLElement;
+    for (const [language, expected] of [["es", true], ["en", true], ["ko", false], ["zh", false], ["hi", false]] as const) {
+      setLanguagePreference(language);
+      expect(notice.hidden, `idioma ${language}`).toBe(expected);
+    }
+    setLanguagePreference("es");
   });
 });

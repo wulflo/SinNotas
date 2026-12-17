@@ -3069,6 +3069,9 @@ const excludedContentSelector = [
   ".mobile-occlusion-stage",
   "[contenteditable='true']",
   ".bib-user-data",
+  // Texto marcado como no traducible (p. ej. los nombres de idioma, que se
+  // muestran siempre en su propio idioma).
+  "[data-i18n-skip]",
 ].join(",");
 
 let language: InterfaceLanguage = "es";
@@ -3492,6 +3495,8 @@ export function initializeLocalization(selector: HTMLSelectElement | null = null
     for (const option of INTERFACE_LANGUAGE_OPTIONS) {
       const element = document.createElement("option");
       element.value = option.id;
+      // El nombre de un idioma se muestra en su propio idioma: no se traduce.
+      element.setAttribute("data-i18n-skip", "");
       element.textContent = option.label;
       selector.appendChild(element);
     }
