@@ -64,6 +64,15 @@ git diff --check
 - `Flashcard.dueMs` / `lastReviewedMs` se sincronizan en el scan, en `rate()` y en `updateCardInSession()`; `isDue()`, `orderReviewCards()` y el orden del explorador deben usarlos antes que `Date.parse` (el fallback queda solo para tarjetas creadas fuera del scan).
 - El índice se actualiza al guardar nota / watcher, **nunca al abrir la vista**. Si algún paso obliga a procesar toda la colección, la fase no está terminada.
 
+## 3.6 Arnés de bóveda grande (humo a escala)
+
+`src/views/large-vault-smoke.test.ts` sintetiza **5.000 notas** y hace humo de las rutas sensibles a escala: índice derivado de tarjetas y sus ventanas, búsqueda de contenido y etiquetas de la omnibar, filtro de Todas las páginas, escaneo del manager, árbol de colecciones, conversión/desconversión de plantillas en `VaultStore`, inserción jerárquica en una nota de miles de bloques, numeración y exportación masiva por lotes.
+
+- **Suite normal**: 4 tarjetas por nota (20.000), rápido en CI.
+- **Estrés**: `SINNOTAS_PERF_STRESS=1 npx vitest run src/views/large-vault-smoke.test.ts` simula **200 tarjetas por nota (1.000.000)**. En estrés se omite el escaneo completo del manager porque materializa un objeto por tarjeta; el índice derivado (entradas por bloque + `card_count`) es la representación escalable.
+- Los presupuestos (`BUDGET_MS`) detectan comportamiento **cuadrático**, no son benchmarks: no ajustarlos a la baja con medidas de una máquina.
+- Al añadir una ruta nueva sensible a escala (buscador, lista, conversión), añádela a este arnés antes de cerrar la fase.
+
 ## 4. Checklist antes de responder
 
 - [ ] ¿El cambio lee toda la bóveda o la recorre sin límite? → proponer ventana/paginación/índice.

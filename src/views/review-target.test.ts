@@ -154,6 +154,12 @@ describe("reviewCardIdForBlock", () => {
     expect(reviewCardIdForBlock("fc-cloze-p-a-b-3", "b-3", "b-9")).toBe("fc-cloze-p-a-b-9");
     expect(reviewCardIdForBlock("fc-cloze-p-a-b-3", "b-4", "b-9")).toBe("fc-cloze-p-a-b-3");
   });
+
+  it("conserva el índice cuando el bloque genera varias tarjetas", () => {
+    expect(reviewCardIdForBlock("fc-cloze-p-a-b-3-2", "b-3", "b-9")).toBe("fc-cloze-p-a-b-9-2");
+    expect(reviewCardIdForBlock("fc-image-p-a-b-3-1", "b-3", "b-9")).toBe("fc-image-p-a-b-9-1");
+    expect(reviewCardIdForBlock("fc-cloze-p-a-b-3-2", "b-4", "b-9")).toBe("fc-cloze-p-a-b-3-2");
+  });
 });
 
 describe("findReviewCardTarget — huella de oclusión agrupada", () => {

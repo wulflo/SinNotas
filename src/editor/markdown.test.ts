@@ -212,6 +212,43 @@ describe("renderMarkdownToHtml ReDoS resistance", () => {
   });
 });
 
+describe("renderMarkdownToHtml cloze", () => {
+  it("==…== oculta todos los huecos en la pregunta y los revela en la respuesta", () => {
+    const text = "La ==estabilidad== y la {{dificultad}} importan";
+    const question = renderMarkdownToHtml(text, { cloze: "gap" });
+    const answer = renderMarkdownToHtml(text, { cloze: "reveal" });
+    expect((question.match(/cloze-gap/g) || [])).toHaveLength(2);
+    expect(question).not.toContain("estabilidad");
+    expect(answer).not.toContain("cloze-gap");
+    expect((answer.match(/cloze-revealed/g) || [])).toHaveLength(2);
+  });
+
+  it("clozeTarget oculta solo la eliminación objetivo y revela las demás", () => {
+    const text = "La {{estabilidad}} y la {{dificultad}} importan";
+    const first = renderMarkdownToHtml(text, { clozeTarget: 1 });
+    expect(first).toContain("cloze-gap");
+    expect(first).toContain("dificultad");
+    expect(first).not.toContain("estabilidad");
+    const second = renderMarkdownToHtml(text, { clozeTarget: 2 });
+    expect(second).toContain("estabilidad");
+    expect(second).not.toContain("dificultad");
+  });
+
+  it("clozeTarget numera en orden aunque la llave esté dentro de negrita", () => {
+    const text = "**{{uno}}** y {{dos}}";
+    const second = renderMarkdownToHtml(text, { clozeTarget: 2 });
+    expect(second).toContain("uno");
+    expect(second).not.toContain("dos");
+  });
+
+  it("en una tarjeta por llaves, ==…== se muestra revelado", () => {
+    const html = renderMarkdownToHtml("==visible== y {{objetivo}}", { clozeTarget: 1 });
+    expect(html).toContain("visible");
+    expect(html).toContain("cloze-gap");
+    expect(html).not.toContain(">objetivo<");
+  });
+});
+
 describe("precedencia de código en línea sobre matemáticas de bloque", () => {
   it("un $$ dentro de backticks no se convierte en bloque de matemáticas", () => {
     const html = renderMarkdownToHtml("Texto `$$x$$` y más");

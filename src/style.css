@@ -2999,6 +2999,47 @@ la viñeta y el Markdown comparten renglón (igual que en la
 .bullet-dot.has-collapsed-children {
   box-shadow: 0 0 0 2px var(--ls-accent);
 }
+
+/* Modo lista numerada: el punto se convierte en el marcador jerárquico
+   («1.2.a.») que calcula list-numbering.ts. */
+.blocks-tree.is-ordered-list .bullet-dot {
+  width: auto;
+  height: auto;
+  min-width: 1.4em;
+  border-radius: 0;
+  background: transparent;
+  /* El punto original usa el acento: el marcador numerado lo conserva. */
+  color: var(--ls-accent);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.blocks-tree.is-ordered-list .bullet-dot::before {
+  display: none;
+}
+.blocks-tree.is-ordered-list .bullet-dot::after {
+  content: attr(data-ordinal);
+}
+.blocks-tree.is-ordered-list .bullet-dot:hover {
+  transform: none;
+  background: transparent;
+  color: var(--ls-accent);
+  filter: brightness(1.15);
+}
+
+/* Lista numerada: el marcador puede ser ancho («1.1.a.a.1.») y el handle
+   reconoce ese ancho en vez de desbordarlo sobre el texto. El indicador de
+   propiedades reserva su hueco a la derecha en lugar de superponerse. */
+.blocks-tree.is-ordered-list .block-bullet-handle {
+  width: auto;
+  min-width: 42px;
+}
+.blocks-tree.is-ordered-list .bullet-dot {
+  flex: none;
+}
+.blocks-tree.is-ordered-list .block-bullet-handle:has(.block-properties) {
+  padding-right: 13px;
+}
 .block-editor-wrap {
   flex: 1;
   min-width: 0;
@@ -11038,7 +11079,7 @@ DIARIOS Y TARJETAS ==================== */
   min-width: 0;
   white-space: nowrap;
 }
-.all-pages-table .page-link-cell > span:last-child {
+.all-pages-table .page-link-cell > .all-pages-title-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -12436,11 +12477,217 @@ label[for="system-font-select"] .custom-select {
   color: var(--ls-accent);
 }
 
+.all-pages-table .all-pages-actions-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
 .all-pages-table .all-pages-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
+}
+
+/* Indicador de plantilla en la fila de Todas las páginas. Anclado a la tabla
+   para ganar a las reglas genéricas de celdas y al flex del último span. */
+#app .all-pages-table .page-link-cell > .all-pages-template-badge {
+  flex: none;
+  width: fit-content;
+  align-self: center;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: var(--ma-radius-sm);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill, 22%), transparent);
+  color: var(--pnb-text, var(--ls-accent));
+  font-size: calc(10px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* Selector y gestor de plantillas: superficie grande, PNB y colecciones.
+   Doble clase para ganar el ancho de `.all-pages-modal`. */
+.all-pages-modal.template-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(1100px, 94vw);
+  height: min(760px, 88vh);
+  padding: 18px;
+  overflow: hidden;
+}
+
+/* El selector queda por debajo del diálogo global (2500) para que los prompts
+   de nombre se apilen encima. */
+.all-pages-modal-overlay.template-picker-overlay {
+  z-index: 2400;
+}
+
+/* PNB: campo hundido en la superficie, sin borde ni sombra. */
+.template-picker-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ls-control-height-md);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: var(--ls-font-size-control);
+  box-shadow: none;
+}
+.template-picker-search:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: 1px;
+}
+
+.template-picker-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.template-picker-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: var(--ma-radius-md);
+  color: var(--ls-text-title);
+  font-weight: 650;
+}
+.template-picker-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.template-picker-group-count {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ls-accent) 14%, transparent);
+  color: var(--ls-accent);
+  font-size: 0.78em;
+}
+.template-picker-group-actions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  opacity: 0;
+}
+.template-picker-group:hover .template-picker-group-actions,
+.template-picker-group:focus-within .template-picker-group-actions {
+  opacity: 1;
+}
+
+.template-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--ma-radius-md);
+}
+.template-picker-item:hover {
+  background: var(--ls-bg-hover);
+}
+.template-picker-insert {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: transparent;
+  color: var(--ls-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.template-picker-insert:focus-visible {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: -2px;
+}
+.template-picker-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.template-picker-item-actions {
+  display: inline-flex;
+  gap: 2px;
+  padding-right: 4px;
+  opacity: 0;
+}
+.template-picker-item:hover .template-picker-item-actions,
+.template-picker-item:focus-within .template-picker-item-actions {
+  opacity: 1;
+}
+
+/* PNB: botones de icono sin borde; el contraste lo da el fondo al pasar. */
+.template-picker-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--ls-control-height-sm);
+  height: var(--ls-control-height-sm);
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: var(--ls-text-muted);
+  box-shadow: none;
+  cursor: pointer;
+}
+.template-picker-icon-btn svg {
+  width: var(--ls-icon-size-sm);
+  height: var(--ls-icon-size-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.template-picker-icon-btn:hover,
+.template-picker-icon-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) 16%, transparent);
+  color: var(--ls-accent);
+}
+.template-picker-empty {
+  padding: 12px;
+  color: var(--ls-text-muted);
+}
+
+/* PNB en el pie: sin borde ni sombra, contraste por fondo. */
+.template-picker .app-dialog-actions .font-option-btn {
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--pnb-text);
+  box-shadow: none;
+}
+.template-picker .app-dialog-actions .font-option-btn:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--pnb-text);
+}
+.template-picker .app-dialog-actions .template-picker-new-collection {
+  margin-right: auto;
+}
+
+/* Arrastre de plantillas entre colecciones. */
+.template-picker-item[draggable="true"] {
+  cursor: grab;
+}
+.template-picker-item.is-dragging {
+  opacity: 0.45;
+}
+.template-picker-group.is-drop-target {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--ls-accent) 10%, transparent);
 }
 
 /* Una sola barra visible en Todas las páginas: la vertical se oculta (la
@@ -12753,6 +13000,102 @@ label[for="system-font-select"] .custom-select {
   display: grid;
   gap: 14px;
   min-width: 0;
+}
+
+/* Orden manual de exportación: rejilla de columnas con arrastre. */
+.all-pages-export-order-modal {
+  width: min(1100px, 94vw);
+  max-width: min(1100px, 94vw);
+}
+
+/* Flujo por columnas: se llena la columna hasta el fondo antes de pasar a la
+   siguiente (`grid-auto-flow: column` + filas explícitas que fija
+   all-pages-view.ts según la altura disponible). */
+.all-pages-export-order {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(220px, 1fr);
+  gap: 3px 10px;
+  max-height: min(62vh, 560px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  /* 10 % más que el ajuste anterior (−20 %): queda un 12 % menos que el control. */
+  font-size: calc(var(--ls-font-size-control) * 0.88);
+}
+
+.all-pages-export-order-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: calc(var(--ls-control-height-md) * 0.72);
+  padding: 1px 6px;
+  border-radius: var(--ma-radius-md);
+  cursor: grab;
+}
+
+.all-pages-export-order-item:hover {
+  background: var(--ls-bg-hover, color-mix(in srgb, currentColor 6%, transparent));
+}
+
+.all-pages-export-order-item.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.all-pages-export-order-item.is-drop-target {
+  outline: 2px solid var(--ls-accent);
+  outline-offset: -2px;
+}
+
+.all-pages-export-order-item.is-drop-below {
+  box-shadow: inset 0 -3px 0 0 var(--ls-accent);
+}
+
+.all-pages-export-order-grip {
+  flex: none;
+  opacity: 0.5;
+  user-select: none;
+}
+
+.all-pages-export-order-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* PNB en este diálogo: sin borde ni sombra, contraste por fondo. */
+.all-pages-export-order-modal .app-dialog-actions .font-option-btn,
+.all-pages-export-order-modal .app-dialog-actions .btn-primary {
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--ma-radius-md);
+  font-weight: 600;
+}
+
+.all-pages-export-order-modal .app-dialog-actions .font-option-btn {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--pnb-text);
+}
+
+.all-pages-export-order-modal .app-dialog-actions .font-option-btn:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  border-color: transparent;
+  color: var(--pnb-text);
+}
+
+.all-pages-export-order-modal .app-dialog-actions .btn-primary {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+
+.all-pages-export-order-modal .app-dialog-actions .btn-primary:hover {
+  background: color-mix(in srgb, var(--ls-accent) 88%, var(--ls-text-title));
+  filter: none;
 }
 
 .all-pages-filter-builder {
@@ -16357,18 +16700,25 @@ body .history-modal-footer {
   max-width: 44px;
 }
 
-/* Acciones y «+» quedan fijos a la derecha cuando la tabla desborda. */
-.all-pages-table :is(th, td)[data-col="actions"] {
-  position: sticky;
-  right: 44px;
-  z-index: 2;
-  background: var(--ls-bg-primary);
+/* Las columnas Acciones y «+» fluyen con la tabla: sin posición fija, para no
+   solaparse con las demás al desplazar horizontalmente. */
+#all-pages-pagination {
+  /* La fila final de la tabla ya dibuja su borde: no repetir la línea. */
+  border-top: 0;
 }
-.all-pages-table th[data-col="add-column"] {
-  position: sticky;
-  right: 0;
-  z-index: 2;
-  background: var(--ls-bg-primary);
+
+/* PNB en la paginación de Todas las páginas: sin borde ni sombra. */
+#all-pages-pagination .btn-pagination {
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  color: var(--pnb-text);
+}
+#all-pages-pagination .btn-pagination:hover:not(:disabled),
+#all-pages-pagination .btn-pagination:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  color: var(--pnb-text);
 }
 
 /* Una sola marca: la casilla propia del Listado no hereda el check global
@@ -16622,4 +16972,43 @@ body .history-modal-footer {
 .sync-box:has(#flashcard-key-again) .settings-row input {
   width: 64px;
   flex: 0 0 auto;
+}
+
+/* ==================== RADIO COMÚN DE SUPERFICIES FLOTANTES ====================
+ * Todos los menús y diálogos flotantes de Desktop comparten el radio de
+ * Configuración (`--ma-radius-2xl`, 16 px): menús contextuales, desplegables
+ * de búsqueda/exportación, slash menu, autocompletado, selectores, modales de
+ * exportación en masa, editor de oclusiones, mantenimiento, historial,
+ * bóveda, atajos, ecuación y mapa conceptual. Va al final para ganar los
+ * empates de especificidad de la capa de tema. */
+:root {
+  --ls-floating-radius: var(--ma-radius-2xl);
+}
+
+:is(
+  .custom-context-menu,
+  .custom-context-menu.m3-surface,
+  .table-context-menu,
+  .flashcard-explorer-menu,
+  .search-results-dropdown,
+  .page-export-dropdown,
+  .slash-command-menu,
+  .wikilink-autocomplete,
+  .custom-select-menu,
+  .all-pages-columns-menu,
+  .app-dialog,
+  .image-occlusion-dialog,
+  .card-editor-dialog,
+  .shortcuts-modal,
+  .vault-manager,
+  .concept-map-modal,
+  .history-modal,
+  .equation-modal
+) {
+  border-radius: var(--ls-floating-radius);
+}
+
+/* La hoja de repaso de oclusión se ancla abajo: conserva el corte inferior. */
+.image-occlusion-overlay.is-review-occlusion .image-occlusion-dialog {
+  border-radius: var(--ls-floating-radius) var(--ls-floating-radius) 0 0;
 }

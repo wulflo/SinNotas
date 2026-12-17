@@ -305,6 +305,15 @@
               </svg>
             </button>
 
+            <button class="btn-icon note-toolbar-action" id="btn-list-style-toggle" type="button" title="Alternar bullets y lista numerada" aria-label="Alternar bullets y lista numerada" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 6h12M9 12h12M9 18h12"></path>
+                <circle cx="4" cy="6" r="1"></circle>
+                <circle cx="4" cy="12" r="1"></circle>
+                <circle cx="4" cy="18" r="1"></circle>
+              </svg>
+            </button>
+
             <div class="page-export-menu">
               <button class="btn-icon" id="btn-open-page-export" type="button" title="Exportar página actual" aria-label="Exportar página actual" aria-expanded="false">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -978,6 +987,7 @@
                   <button class="font-option-btn" id="btn-clear-bullet-properties" type="button">Borrar propiedades de los bullets</button>
                   <button class="font-option-btn" id="btn-clean-unused-attachments" type="button">Eliminar imágenes no usadas de assets</button>
                   <button class="font-option-btn" id="btn-clear-cache" type="button">Borrar caché</button>
+                  <button class="font-option-btn" id="btn-purge-obsolete-paths" type="button">Limpiar rutas obsoletas de .sinnotas</button>
                   <button class="font-option-btn snapshot-danger" id="btn-delete-all-snapshots" type="button">Borrar todos los snapshots</button>
                   <button class="font-option-btn" id="btn-detect-progress-corruption" type="button" data-i18n="Detectar archivos de progreso corruptos">Detectar archivos de progreso corruptos</button>
                   <button class="font-option-btn" id="btn-repair-progress-corruption" type="button" data-i18n="Regenerar archivos de progreso">Regenerar archivos de progreso</button>
@@ -986,6 +996,7 @@
                 <p class="settings-help" data-i18n="La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.">La regeneración repara la sintaxis si los números sobreviven; NO recupera contadores perdidos.</p>
                 <p class="settings-help" id="unused-attachments-status" role="status" aria-live="polite"></p>
                 <p class="settings-help" id="progress-maintenance-status" role="status" aria-live="polite"></p>
+                <p class="settings-help" id="obsolete-paths-status" role="status" aria-live="polite"></p>
               </section>
 
               <section class="settings-tab-panel" role="tabpanel" data-settings-panel="shortcuts" hidden>
@@ -1640,6 +1651,7 @@
                   <span class="all-pages-property-filter-count" id="all-pages-property-filter-count" aria-hidden="true"></span>
                 </button>
                 <button class="all-pages-selection-button" id="all-pages-selection-button" type="button" hidden></button>
+                <button class="all-pages-selection-button" id="all-pages-export-selection" type="button" hidden></button>
                 <div class="all-pages-property-filter-chips" id="all-pages-property-filter-chips"></div>
                 <div class="all-pages-search">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1925,7 +1937,7 @@
             <h3 class="shortcuts-group-title" id="shortcuts-navigation-title">Navegación</h3>
             <div class="shortcut-row"><span>Abrir o cerrar esta lista</span><kbd data-shortcut-id="shortcuts">Ctrl/Cmd+/</kbd></div>
             <div class="shortcut-row"><span>Mostrar u ocultar la barra lateral</span><kbd data-shortcut-id="sidebar">Ctrl/Cmd+B</kbd></div>
-            <div class="shortcut-row"><span>Buscar o crear una página</span><kbd data-shortcut-id="searchPage">Ctrl/Cmd+K</kbd></div>
+            <div class="shortcut-row"><span>Buscar o crear una página</span><kbd data-shortcut-id="searchPage">Alt+S</kbd></div>
             <div class="shortcut-row"><span>Cerrar ventanas y menús</span><kbd data-shortcut-id="escape">Esc</kbd></div>
           </section>
 
@@ -1951,7 +1963,9 @@
           <section class="shortcuts-group" aria-labelledby="shortcuts-flashcards-title">
             <h3 class="shortcuts-group-title" id="shortcuts-flashcards-title">Flashcards</h3>
             <div class="shortcut-row"><span>Crear tarjeta básica desde la selección</span><kbd data-shortcut-id="createCard">Alt+R</kbd></div>
-            <div class="shortcut-row"><span>Quitar flashcards de la selección</span><kbd data-shortcut-id="removeCards">Alt+T</kbd></div>
+            <div class="shortcut-row"><span>Crear tarjeta cloze desde la selección</span><kbd data-shortcut-id="createClozeCard">Alt+C</kbd></div>
+            <div class="shortcut-row"><span>Quitar flashcards de la selección</span><kbd data-shortcut-id="removeCards">Alt+Shift+T</kbd></div>
+            <div class="shortcut-row"><span>Insertar plantilla</span><kbd data-shortcut-id="insertTemplate">Alt+T</kbd></div>
             <div class="shortcut-row"><span>Mostrar la respuesta</span><kbd data-shortcut-id="revealAnswer">Space</kbd></div>
             <div class="shortcut-row"><span>Calificar la tarjeta</span><kbd>1 / 2 / 3 / 4</kbd></div>
             <p class="shortcuts-note">Las teclas de calificación se configuran en Ajustes → Flashcards.</p>
@@ -2044,6 +2058,10 @@
         <span data-i18n="Añadir ecuación">Añadir ecuación</span>
       </button>
 
+      <button class="menu-item" id="ctx-insert-template" type="button">
+        <span data-i18n="Insertar plantilla">Insertar plantilla</span>
+      </button>
+
       <button class="menu-item" id="ctx-clear-format" type="button">
         <span>Limpiar formato</span>
       </button>
@@ -2055,6 +2073,7 @@
         </button>
         <div class="context-submenu-panel" role="menu">
           <button class="menu-item" id="ctx-cloze" type="button"><span>Hueco Cloze (==...==)</span></button>
+          <button class="menu-item" id="ctx-cloze-individual" type="button"><span>Huecos Cloze individuales ({{...}})</span></button>
           <button class="menu-item" id="ctx-flashcard" type="button"><span>Crear Flashcard (#card)</span></button>
           <button class="menu-item danger" id="ctx-remove-flashcard" type="button"><span>Quitar flashcard (conserva el contenido)</span></button>
           <button class="menu-item" id="ctx-image-occlusion" type="button" hidden><span>Oclusión de imagen</span></button>
@@ -2158,6 +2177,12 @@
       </div>
       <div class="menu-item" id="sctx-pin">
         <span id="sctx-pin-label">Fijar nota</span>
+      </div>
+      <div class="menu-item" id="sctx-template">
+        <span id="sctx-template-label">Convertir en plantilla</span>
+      </div>
+      <div class="menu-item" id="sctx-template-collection" hidden>
+        <span>Colección de plantilla…</span>
       </div>
       <div class="menu-divider"></div>
       <div class="menu-item danger" id="sctx-delete">

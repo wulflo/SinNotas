@@ -77,7 +77,10 @@ describe("asignación de atajos", () => {
 
   it("devuelve los valores por defecto sin personalizaciones", () => {
     expect(getBinding("createCard")).toBe("Alt+R");
-    expect(getBinding("removeCards")).toBe("Alt+T");
+    expect(getBinding("createClozeCard")).toBe("Alt+C");
+    expect(getBinding("removeCards")).toBe("Alt+Shift+T");
+    expect(getBinding("insertTemplate")).toBe("Alt+T");
+    expect(getBinding("searchPage")).toBe("Alt+S");
     expect(loadCustomBindings()).toEqual({});
   });
 
@@ -114,7 +117,7 @@ describe("asignación de atajos", () => {
   });
 
   it("no guarda una combinación en conflicto", () => {
-    expect(assignBinding("findInNote", "Mod+K")).toMatchObject({ ok: false, reason: "duplicate" });
+    expect(assignBinding("findInNote", "Alt+S")).toMatchObject({ ok: false, reason: "duplicate" });
     expect(getBinding("findInNote")).toBe("Mod+F");
   });
 

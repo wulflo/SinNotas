@@ -6,8 +6,9 @@ import type { BlockNode, Flashcard, PageData } from "../types";
 /**
  * Graduación con fechas simuladas: el programador debe mover la tarjeta por
  * New → Learning → Review y, al fallar en Review, a Relearning y de vuelta.
- * Se prueba con los tres tipos de tarjeta que existen (básica, cloze y
- * oclusión), persistiendo en Markdown entre cada repaso como hace la app.
+ * Se prueba con todos los tipos de tarjeta (básica, cloze por bloque `==…==`,
+ * cloze por eliminación `{{…}}` y oclusión), persistiendo en Markdown entre
+ * cada repaso como hace la app.
  */
 
 const START = new Date(2026, 2, 1, 9, 0, 0); // 1 mar 2026, 09:00 local
@@ -27,9 +28,14 @@ const cardTypes = [
     content: "Pregunta :: Respuesta #card",
   },
   {
-    name: "cloze",
+    name: "cloze por bloque",
     expectedType: "cloze",
     content: "La capital de Francia es ==París==",
+  },
+  {
+    name: "cloze por eliminación",
+    expectedType: "cloze",
+    content: "La capital de Francia es {{París}} y la de Italia es {{Roma}}",
   },
   {
     name: "oclusión",
@@ -168,6 +174,24 @@ describe("graduación del programador con fechas simuladas", () => {
     // Una vez madura, más aciertos no la devuelven a joven.
     const firstMature = buckets.indexOf("mature");
     expect(buckets.slice(firstMature).every((bucket) => bucket === "mature")).toBe(true);
+  });
+
+  it.each(cardTypes)("$name: secuencia exacta de estados hasta madura", ({ content }) => {
+    const { outcomes } = simulate(content, [3, 3, 3, 3, 3, 3]);
+    const states = outcomes.map((outcome) => outcome.state);
+    // New → Learning (1) y desde ahí siempre Review (2).
+    expect(states[0]).toBe(1);
+    expect(states.slice(1).every((state) => state === 2)).toBe(true);
+
+    const intervals = outcomes.map((outcome) => outcome.intervalDays);
+    for (let index = 1; index < intervals.length; index += 1) {
+      expect(intervals[index]).toBeGreaterThanOrEqual(intervals[index - 1]);
+    }
+
+    const buckets = outcomes.map((outcome) => outcome.bucket);
+    const firstMature = buckets.indexOf("mature");
+    expect(firstMature).toBeGreaterThanOrEqual(2);
+    expect(intervals[firstMature]).toBeGreaterThanOrEqual(MATURE_INTERVAL_DAYS);
   });
 
   it("el umbral de madura es 21 días de intervalo", () => {

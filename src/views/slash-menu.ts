@@ -30,6 +30,7 @@ export const SLASH_COMMANDS = [
   { id: "image", label: "Insertar imagen / adjunto", keywords: "imagen image archivo adjunto" },
   { id: "task", label: "Alternar tarea (TODO / DOING / DONE)", keywords: "tarea task todo" },
   { id: "cloze", label: "Crear hueco Cloze", keywords: "flashcard cloze hueco" },
+  { id: "insert-template", label: "Insertar plantilla", keywords: "plantilla template" },
   { id: "flashcard", label: "Crear Flashcard (#card)", keywords: "flashcard tarjeta card" },
   { id: "clear-properties", label: "Borrar propiedades del bullet", keywords: "propiedades properties clear borrar" },
   { id: "query", label: "Insertar query / consulta", keywords: "query consulta buscar búsqueda search tag etiqueta" },

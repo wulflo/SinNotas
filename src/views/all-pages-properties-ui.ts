@@ -77,7 +77,8 @@ export function makeModal(
   title: string,
   description?: string,
   acceptLabel = translate("Guardar"),
-  acceptType: "submit" | "button" = "submit"
+  acceptType: "submit" | "button" = "submit",
+  onClose?: () => void
 ): {
   overlay: HTMLDivElement;
   form: HTMLFormElement;
@@ -121,6 +122,7 @@ export function makeModal(
     });
     overlay.remove();
     if (activeModalClose === close) activeModalClose = null;
+    onClose?.();
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   };
   activeModalClose = close;

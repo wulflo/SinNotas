@@ -212,6 +212,11 @@ export function writePomodoroStateCmd(contents: string): Promise<string> {
   return invoke<string>("write_pomodoro_state", { contents });
 }
 
+/** Limpia las rutas internas obsoletas de `.sinnotas/` y devuelve las retiradas. */
+export function purgeObsoleteInternalPathsCmd(): Promise<string[]> {
+  return invoke<string[]>("purge_obsolete_internal_paths");
+}
+
 /** Archivo interno de mazos: ruta relativa validada por Rust + contenido. */
 export interface FlashcardDeckFilePayload {
   path: string;

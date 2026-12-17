@@ -16,6 +16,7 @@ import {
   stripTaskStatus,
 } from "../editor/markdown";
 import { occlusionGroupKey, parseImageOcclusions, parseOcclusionMode } from "../editor/image-occlusion";
+import { countBraceClozeDeletions } from "../editor/flashcard-markers";
 import { isLeechPage, isSuspendedBlock, isSuspendedPage } from "../editor/leech";
 import { getAllBlocksFlat } from "../editor/tree-engine";
 
@@ -1085,7 +1086,11 @@ export class FlashcardsManager {
         if (questionHtml === undefined) {
           questionHtml = renderMarkdownToHtml(
             source.question,
-            source.cloze ? { cloze: "gap" } : undefined
+            source.cloze
+              ? { cloze: "gap" }
+              : source.clozeTarget !== undefined
+                ? { clozeTarget: source.clozeTarget }
+                : undefined
           );
         }
         return questionHtml;
@@ -1103,7 +1108,7 @@ export class FlashcardsManager {
             ? source.answer
             : renderMarkdownToHtml(
                 source.answer,
-                source.cloze ? { cloze: "reveal" } : undefined
+                source.cloze || source.clozeTarget !== undefined ? { cloze: "reveal" } : undefined
               );
           if (source.extraHtml) answerHtml += source.extraHtml;
           if (!answerHtml && source.fallback) answerHtml = renderMarkdownToHtml(source.fallback);
@@ -1254,12 +1259,13 @@ export class FlashcardsManager {
         const raw = stripSystemProperties(block.content).trim();
         const occlusions = this.parseImageOcclusions(block.content);
         const occlusionGroups = new Set(occlusions.map((region) => occlusionGroupKey(region))).size;
-        if (
-          occlusionGroups > 0 ||
-          /#card\b/i.test(raw) ||
-          /==[^=\n]{1,500}==/.test(raw)
-        ) {
-          total += Math.max(1, occlusionGroups);
+        if (occlusionGroups > 0) {
+          total += occlusionGroups;
+        } else if (/==[^=\n]{1,500}==/.test(raw)) {
+          total += 1;
+        } else {
+          const braceDeletions = countBraceClozeDeletions(raw);
+          total += braceDeletions > 0 ? braceDeletions : /#card\b/i.test(raw) ? 1 : 0;
         }
         walk(block.children || []);
       }
@@ -1296,6 +1302,9 @@ export class FlashcardsManager {
         const hasCardTag = /#card\b/i.test(rawContent);
         // Solo cloze `==…==`; el formato inline `::` ya no genera tarjeta.
         const hasMdCloze = /==[^=\n]{1,500}==/.test(rawContent);
+        // Cloze por llaves: una tarjeta por eliminación (hermanas del bloque).
+        // El resaltado manda: con `==…==` se conserva la tarjeta única histórica.
+        const braceDeletions = hasMdCloze ? 0 : countBraceClozeDeletions(rawContent);
         const createdAt = this.parseCreatedAt(block.content);
         const parentContent = this.describeParentBlock(parent);
 
@@ -1344,8 +1353,10 @@ export class FlashcardsManager {
 
         const cardContent = stripCardTag(stripTaskStatus(rawContent)).trim();
 
-        // A. CLOZE DELETION CARD
-        if (hasMdCloze) {
+        // A. CLOZE CARD(S): `==…==` es UNA tarjeta por bloque; `{{…}}` es una
+        // tarjeta por eliminación, hermanas entre sí (comparten bloque y
+        // programación en Markdown, como las regiones de una oclusión).
+        if (hasMdCloze || braceDeletions > 0) {
           // Render bajo demanda: el scan guarda solo el Markdown; el HTML se
           // produce al mostrar la tarjeta (o la fila visible del explorador).
           let extraHtml = "";
@@ -1357,27 +1368,35 @@ export class FlashcardsManager {
             }
           }
 
-          detected.push({
-            id: `fc-cloze-${page.id}-${block.id}`,
-            pageTitle: page.title,
-            blockId: block.id,
-            cardType: "cloze",
-            fingerprint: FlashcardsManager.cardFingerprint(block.content, "cloze"),
-            question: "",
-            answer: "",
-            renderSource: {
-              question: cardContent,
-              answer: cardContent,
-              cloze: true,
-              extraHtml: extraHtml || undefined,
-            },
-            fsrs: this.parseBlockFSRS(block.content),
-            lastIntervalDays: this.parseIntervalDays(block.content),
-            easeFactor: this.parseEaseFactor(block.content),
-            createdAt,
-            dueDate: this.parseDueDate(block.content),
-            parentContent,
-          });
+          const totalDeletions = hasMdCloze ? 1 : braceDeletions;
+          for (let deletion = 1; deletion <= totalDeletions; deletion += 1) {
+            detected.push({
+              id: hasMdCloze
+                ? `fc-cloze-${page.id}-${block.id}`
+                : `fc-cloze-${page.id}-${block.id}-${deletion}`,
+              pageTitle: page.title,
+              blockId: block.id,
+              cardType: "cloze",
+              // La huella identifica el BLOQUE (para relocalizarlo si cambia el
+              // b-N); las eliminaciones se distinguen por el id de la tarjeta.
+              fingerprint: FlashcardsManager.cardFingerprint(block.content, "cloze"),
+              question: "",
+              answer: "",
+              renderSource: {
+                question: cardContent,
+                answer: cardContent,
+                cloze: hasMdCloze ? true : undefined,
+                clozeTarget: hasMdCloze ? undefined : deletion,
+                extraHtml: extraHtml || undefined,
+              },
+              fsrs: this.parseBlockFSRS(block.content),
+              lastIntervalDays: this.parseIntervalDays(block.content),
+              easeFactor: this.parseEaseFactor(block.content),
+              createdAt,
+              dueDate: this.parseDueDate(block.content),
+              parentContent,
+            });
+          }
         }
         // B. BASIC CARD (:: or #card)
         else if (hasCardTag) {
@@ -1809,7 +1828,7 @@ export class FlashcardsManager {
     const chosen = decideSchedule(this.fsrs, card.fsrs, rating, {
       elapsedDays: this.elapsedDays(card),
     });
-    // Las hermanas de la misma nota no vuelven a salir en esta sesión.
+    // Las regiones hermanas de la misma oclusión no vuelven a salir en esta sesión.
     this.burySiblings(card);
 
     if (persist) {
@@ -1822,19 +1841,17 @@ export class FlashcardsManager {
         chosen.intervalDays
       );
       this.syncNumericDates(card);
-      // Un bloque con varias regiones de oclusión tiene UNA sola línea de
-      // programación en Markdown. Sincronizar las tarjetas hermanas en memoria
-      // evita que la región 2 calcule desde un estado obsoleto y sobrescriba
-      // la programación recién escrita.
-      if (card.cardType === "image-occlusion") {
-        for (const sibling of this.allCards) {
-          if (sibling === card || sibling.cardType !== "image-occlusion") continue;
-          if (sibling.pageTitle !== card.pageTitle || sibling.blockId !== card.blockId) continue;
-          sibling.fsrs = chosen.item;
-          sibling.lastIntervalDays = chosen.intervalDays;
-          sibling.dueDate = card.dueDate;
-          this.syncNumericDates(sibling);
-        }
+      // Un bloque con varias tarjetas (regiones de oclusión o eliminaciones
+      // cloze) tiene UNA sola línea de programación en Markdown. Sincronizar
+      // las hermanas en memoria evita que la siguiente calcule desde un estado
+      // obsoleto y sobrescriba la programación recién escrita.
+      for (const sibling of this.allCards) {
+        if (sibling === card) continue;
+        if (sibling.pageTitle !== card.pageTitle || sibling.blockId !== card.blockId) continue;
+        sibling.fsrs = chosen.item;
+        sibling.lastIntervalDays = chosen.intervalDays;
+        sibling.dueDate = card.dueDate;
+        this.syncNumericDates(sibling);
       }
     }
 
@@ -1850,15 +1867,22 @@ export class FlashcardsManager {
   }
 
   /**
-   * Entierra las tarjetas hermanas (misma nota) tras responder una, para no
-   * verlas seguidas. El entierro dura la sesión y se limpia al reiniciar.
+   * Entierra las hermanas reales tras responder una tarjeta: las demás
+   * tarjetas del mismo bloque (regiones de oclusión o eliminaciones `{{…}}`),
+   * que comparten una única línea de programación en Markdown. Básicas y
+   * `==…==` producen una sola tarjeta por bloque, así que nunca tienen
+   * hermanas; dos bullets de la misma nota sí son independientes y no se
+   * entierran (una página-tema no se limita a una tarjeta por sesión).
+   * El entierro dura la sesión y se limpia al reiniciar.
    */
   private burySiblings(card: Flashcard): void {
     const siblings = new Set(
       this.allCards
         .filter(
           (candidate) =>
-            candidate.id !== card.id && candidate.pageTitle === card.pageTitle
+            candidate.id !== card.id &&
+            candidate.pageTitle === card.pageTitle &&
+            candidate.blockId === card.blockId
         )
         .map((candidate) => candidate.id)
     );

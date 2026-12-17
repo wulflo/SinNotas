@@ -3,6 +3,8 @@ import type { PageData, ViewType } from "../types";
 import { migrateSelect, syncCustomSelect } from "./custom-select";
 import { currentLanguage, translate } from "../i18n";
 import { createPageIcon } from "./page-icon";
+import { movePageBelow, sortPagesForExport, swapPage } from "../services/page-export";
+import { isTemplatePage } from "./templates";
 import {
   filterAllPages,
   formatPageDate,
@@ -82,6 +84,11 @@ export interface AllPagesHost {
   notify(message: string): void;
   /** Exporta la nota como texto plano (diálogo nativo en Tauri). */
   exportPageAsText(page: PageData): Promise<void>;
+  /** Exporta varias notas como un único .txt combinado, con progreso de precarga. */
+  exportPagesAsText(
+    pages: PageData[],
+    onProgress?: (done: number, total: number) => void
+  ): Promise<void>;
   /** Crea una nota nueva (título único) con las propiedades indicadas. */
   createPage(
     title: string,
@@ -595,6 +602,14 @@ function updateAllPagesSelectionUi(): void {
     button.textContent = label;
     button.setAttribute("title", label);
   }
+  const exportButton = document.getElementById("all-pages-export-selection");
+  if (exportButton) {
+    const count = selectedPageIds.size;
+    exportButton.hidden = count === 0;
+    const label = `${translate("Exportar")} (${count})`;
+    exportButton.textContent = label;
+    exportButton.setAttribute("title", label);
+  }
   const header = document.getElementById("all-pages-select-all") as HTMLInputElement | null;
   if (header) {
     const boxes = [
@@ -685,6 +700,147 @@ function openAddPropertyToSelectionDialog(): void {
 
 document.getElementById("all-pages-selection-button")?.addEventListener("click", () => {
   openAddPropertyToSelectionDialog();
+});
+
+/** Tope de notas seleccionadas para ofrecer reordenación manual antes de exportar. */
+const MANUAL_EXPORT_ORDER_LIMIT = 100;
+
+/**
+ * Diálogo de orden de exportación (solo con selecciones pequeñas): rejilla de
+ * notas que se reordena arrastrando. Resuelve con el orden elegido o `null` si
+ * se cancela.
+ */
+function openExportOrderDialog(pages: PageData[]): Promise<PageData[] | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: PageData[] | null): void => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const { form, body, close } = makeModal(
+      translate("Orden de exportación"),
+      translate("Arrastra las notas para reordenarlas: suelta sobre otra para intercambiarlas o con Shift para colocarla debajo."),
+      translate("Exportar"),
+      "submit",
+      () => finish(null)
+    );
+    form.classList.add("all-pages-export-order-modal");
+    let order = sortPagesForExport(pages);
+    const list = document.createElement("ol");
+    list.className = "all-pages-export-order";
+    let dragIndex: number | null = null;
+    const clearDropTarget = (): void => {
+      list
+        .querySelectorAll(".is-drop-target, .is-drop-below")
+        .forEach((element) => element.classList.remove("is-drop-target", "is-drop-below"));
+    };
+    // Flujo por columnas: se fijan las filas al máximo que cabe en la altura
+    // del diálogo, para que la columna 1 se llene hasta abajo antes de que la
+    // 2 empiece. El alto de fila se mide tras pintar (fuente y padding reales).
+    const syncRows = (): void => {
+      const style = getComputedStyle(list);
+      const rowGap = parseFloat(style.rowGap) || 0;
+      const item = list.querySelector<HTMLElement>(".all-pages-export-order-item");
+      const rowHeight = item?.getBoundingClientRect().height || 24;
+      const declaredMax = parseFloat(style.maxHeight);
+      const budget = Number.isFinite(declaredMax)
+        ? declaredMax
+        : Math.min(window.innerHeight * 0.62, 560);
+      const maxRows = Math.max(1, Math.floor((budget + rowGap) / (rowHeight + rowGap)));
+      const rows = Math.max(1, Math.min(order.length, maxRows));
+      list.style.gridTemplateRows = `repeat(${rows}, auto)`;
+    };
+    const render = (): void => {
+      list.replaceChildren();
+      order.forEach((page, index) => {
+        const item = document.createElement("li");
+        item.className = "all-pages-export-order-item";
+        item.draggable = true;
+        const grip = document.createElement("span");
+        grip.className = "all-pages-export-order-grip";
+        grip.textContent = "⠿";
+        grip.setAttribute("aria-hidden", "true");
+        const title = document.createElement("span");
+        title.className = "all-pages-export-order-title";
+        title.textContent = host.pageDisplayTitle(page);
+        title.title = title.textContent;
+        item.append(grip, title);
+
+        item.addEventListener("dragstart", (event) => {
+          dragIndex = index;
+          item.classList.add("is-dragging");
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", String(index));
+          }
+        });
+        item.addEventListener("dragend", () => {
+          dragIndex = null;
+          item.classList.remove("is-dragging");
+          clearDropTarget();
+        });
+        item.addEventListener("dragover", (event) => {
+          if (dragIndex === null || dragIndex === index) return;
+          event.preventDefault();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+          clearDropTarget();
+          // Shift = insertar debajo; sin modificador = intercambiar posiciones.
+          item.classList.add(event.shiftKey ? "is-drop-below" : "is-drop-target");
+        });
+        item.addEventListener("drop", (event) => {
+          event.preventDefault();
+          const from = dragIndex ?? Number(event.dataTransfer?.getData("text/plain"));
+          if (!Number.isInteger(from)) return;
+          order = event.shiftKey
+            ? movePageBelow(order, from, index)
+            : swapPage(order, from, index);
+          dragIndex = null;
+          render();
+        });
+        list.appendChild(item);
+      });
+      if (list.isConnected) syncRows();
+    };
+    body.appendChild(list);
+    render();
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      finish([...order]);
+      close();
+    });
+  });
+}
+
+document.getElementById("all-pages-export-selection")?.addEventListener("click", (event) => {
+  const exportButton = event.currentTarget as HTMLButtonElement;
+  void (async () => {
+    const selected = host.getPages().filter((page) => selectedPageIds.has(page.id));
+    if (selected.length === 0) return;
+    // Con selecciones pequeñas se puede reordenar a mano; con muchas, alfabético.
+    const pages =
+      selected.length > 1 && selected.length < MANUAL_EXPORT_ORDER_LIMIT
+        ? await openExportOrderDialog(selected)
+        : sortPagesForExport(selected);
+    if (!pages) return;
+    // El botón hace de indicador de precarga: «Exportando… N/M».
+    exportButton.disabled = true;
+    try {
+      await host.exportPagesAsText(pages, (done, total) => {
+        exportButton.textContent = `${translate("Exportando")}… ${done}/${total}`;
+      });
+    } catch (error) {
+      console.error("No se pudieron exportar las páginas:", error);
+      host.notify(
+        error instanceof Error
+          ? error.message
+          : translate("No se pudo exportar la página. Revisa la consola para más detalles.")
+      );
+    } finally {
+      exportButton.disabled = false;
+      updateAllPagesSelectionUi();
+    }
+  })();
 });
 
 document.getElementById("all-pages-columns-menu")?.addEventListener("click", (event) => {
@@ -1211,10 +1367,20 @@ export function renderAllPagesView() {
     const iconWrap = createPageIcon(Boolean(p.isJournal));
 
     const title = document.createElement("span");
+    title.className = "all-pages-title-text";
     const displayTitle = host.pageDisplayTitle(p);
     title.textContent = displayTitle;
     title.title = displayTitle;
     linkCell.append(iconWrap, title);
+    if (isTemplatePage(p)) {
+      // Indicador compacto de plantilla (la nota vive en templates/).
+      const badge = document.createElement("span");
+      badge.className = "all-pages-template-badge";
+      badge.textContent = "P";
+      badge.title = translate("Plantilla");
+      badge.setAttribute("aria-label", translate("Plantilla"));
+      linkCell.appendChild(badge);
+    }
     nameCell.appendChild(linkCell);
 
     const updatedCell = document.createElement("td");
@@ -1223,7 +1389,7 @@ export function renderAllPagesView() {
     updatedCell.textContent = formatPageDate(pageUpdatedMs(p), currentLanguage());
 
     const actionsCell = document.createElement("td");
-    actionsCell.className = "all-pages-actions";
+    actionsCell.className = "all-pages-actions-cell";
 
     const exportButton = createTableActionButton(
       "Exportar como texto (.txt)",
@@ -1250,7 +1416,13 @@ export function renderAllPagesView() {
       ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"]
     );
     deleteButton.dataset.id = p.id;
-    actionsCell.append(exportButton, deleteButton);
+    // Los botones van en un envoltorio flex dentro del <td>: poner
+    // `display:flex` en la celda la saca del layout de tabla y se solapa con
+    // las columnas vecinas.
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "all-pages-actions";
+    actionsWrap.append(exportButton, deleteButton);
+    actionsCell.appendChild(actionsWrap);
 
     const cells: Partial<Record<AllPagesColumnId, HTMLTableCellElement>> = {
       title: nameCell,

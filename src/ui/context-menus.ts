@@ -96,6 +96,8 @@ export interface ContextMenusHost {
   getPageById(pageId: string): PageData | undefined;
   /** Guarda el objetivo del menú de sidebar para sus acciones. */
   setSidebarContextPage(pageId: string, pageTitle: string): void;
+  /** Abre el selector de plantillas para insertar en ese bloque. */
+  openTemplatePicker(blockId: string): void;
 
   showToast(message: string): void;
   runModalBoundary(modalName: string, fallback: () => void, render: () => void): void;
@@ -563,6 +565,11 @@ function wireContextMenuActions(): void {
     void pasteContextSelection(false);
   });
   document.getElementById("ctx-text-equation")?.addEventListener("click", openEquationEditorFromContext);
+  document.getElementById("ctx-insert-template")?.addEventListener("click", () => {
+    const blockId = h.getTargetBlockId();
+    hideAllContextMenus();
+    if (blockId) h.openTemplatePicker(blockId);
+  });
 
   // Format toolbar in context menu
   contextMenu.querySelectorAll<HTMLButtonElement>(".fmt-btn").forEach((btn) => {
@@ -609,6 +616,30 @@ function wireContextMenuActions(): void {
       if (!isFlashcardBlockContent(node.content)) {
         setVisibleBlockContent(node, `${getVisibleBlockContent(node.content)} #card`);
       }
+      h.ensureBlockCreatedAt(node);
+      void h.savePage(page);
+      h.renderBlocks();
+    }
+    hideAllContextMenus();
+  });
+
+  // Cloze individual: cada {{...}} genera su propia tarjeta (hermanas del bloque).
+  document.getElementById("ctx-cloze-individual")?.addEventListener("click", () => {
+    const blockId = h.getTargetBlockId();
+    if (!blockId) return;
+    const page = h.getContextPage();
+    const loc = findNodeLocation(page.blocks, blockId);
+    if (loc) {
+      const node = loc.parentList[loc.index];
+      const { start, end } = h.getSelectionRange();
+      const text = getVisibleBlockContent(node.content);
+      if (end > start && end <= text.length) {
+        const selected = text.slice(start, end);
+        setVisibleBlockContent(node, text.slice(0, start) + `{{${selected}}}` + text.slice(end));
+      } else {
+        setVisibleBlockContent(node, `{{${text}}}`);
+      }
+      // `{{...}}` ya genera tarjeta por sí mismo: no se añade `#card`.
       h.ensureBlockCreatedAt(node);
       void h.savePage(page);
       h.renderBlocks();

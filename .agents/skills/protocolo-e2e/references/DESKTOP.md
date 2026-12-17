@@ -52,6 +52,8 @@ tienen id se describen por su flujo.
   `btn-concept-map-reset`, `btn-close-concept-map-node` responden.
 - [ ] `btn-split-view` abre/cierra referencias, con `aria-pressed` correcto y
   flecha como único icono.
+- [ ] `btn-list-style-toggle` alterna bullets ↔ lista numerada jerárquica
+  (1. / 1.1. / 1.1.a.…), con `aria-pressed` y persistencia entre recargas.
 - [ ] `btn-open-page-export` despliega el menú; `btn-export-current-text`
   exporta `.txt`; `btn-open-current-with-app` abre con la app del sistema
   (deshabilitado fuera de Desktop).
@@ -80,9 +82,10 @@ tienen id se describen por su flujo.
 - [ ] `ctx-indent`, `ctx-outdent`, `ctx-clear-format`, `ctx-clear-heading`,
   `ctx-clear-color` cambian el bloque.
 - [ ] `ctx-text-equation` abre el editor de ecuaciones.
-- [ ] `ctx-cloze` envuelve en `==`, `ctx-flashcard` añade `#card`,
-  `ctx-remove-flashcard` quita marcadores, `ctx-image-occlusion` abre el editor
-  de oclusión.
+- [ ] `ctx-cloze` envuelve en `==`, `ctx-cloze-individual` envuelve en `{{…}}`
+  (una tarjeta por eliminación), `ctx-flashcard` añade `#card`,
+  `ctx-remove-flashcard` quita marcadores, `ctx-insert-template` abre el
+  selector de plantillas y `ctx-image-occlusion` abre el editor de oclusión.
 
 ### Formato y comandos
 - [ ] Negrita, cursiva, subrayado, resaltado, código en línea, tachado y
@@ -151,8 +154,10 @@ tienen id se describen por su flujo.
   durante el guardado (`busy`).
 - [ ] Calificaciones 1-4 (Otra vez rojo, Difícil ámbar, Bien verde, Fácil azul)
   avanzan, guardan y aceptan teclas del mapeo.
-- [ ] Tras calificar, la hermana de la misma nota se entierra SOLO si queda otra
-  pendiente; con una sola hermana pendiente, sigue.
+- [ ] Tras calificar, las demás regiones de oclusión del mismo bloque se
+  entierran SOLO si queda otra pendiente; con una sola región pendiente, sigue.
+  Las tarjetas básicas/cloze de bullets distintos de la misma nota NO se
+  entierran.
 - [ ] Cola: nuevas, repasos y pasos intradía/interday en orden; reentrar en la
   vista conserva la tarjeta actual.
 - [ ] Los 3 tipos (básica, cloze, oclusión) se responden y califican; la
@@ -208,7 +213,11 @@ tienen id se describen por su flujo.
 - [ ] `all-pages-property-filter-button` abre el constructor de filtros
   (grupos AND/OR, propiedades, vistas guardadas).
 - [ ] `all-pages-selection-button` y `all-pages-select-all` seleccionan filas;
-  acciones por lotes (añadir propiedad, borrar) funcionan.
+  acciones por lotes (añadir propiedad, exportar, borrar) funcionan;
+  `all-pages-export-selection` combina las notas seleccionadas en un único .txt.
+- [ ] El menú contextual de una fila convierte la nota en plantilla (se mueve a
+  `templates/` y la fila muestra «P»), edita su colección o la devuelve a notas;
+  con menos de 100 seleccionadas, exportar abre el diálogo de orden por arrastre.
 - [ ] `all-pages-search` filtra por título, propiedades y valores.
 - [ ] `all-pages-view-switcher` cambia de vista guardada.
 - [ ] `all-pages-add-column` añade columna de propiedad.
@@ -319,7 +328,8 @@ tienen id se describen por su flujo.
   `flashcard-clear-target` + `flashcard-clear-search` +
   `flashcard-clear-prev` + `flashcard-clear-next` + `btn-clear-all-flashcards`,
   `btn-clear-bullet-properties`, `btn-clean-unused-attachments`,
-  `btn-clear-cache`, `btn-delete-all-snapshots`, `btn-detect-progress-corruption`,
+  `btn-clear-cache`, `btn-purge-obsolete-paths`, `btn-delete-all-snapshots`,
+  `btn-detect-progress-corruption`,
   `btn-repair-progress-corruption`, `btn-reload-app`.
 - [ ] **Acerca de**: versión, creador y licencia correctos.
 - [ ] Las acciones de mantenimiento piden confirmación y dejan mensaje de

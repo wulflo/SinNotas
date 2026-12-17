@@ -126,7 +126,15 @@ export function reviewCardIdForBlock(
   currentBlockId: string
 ): string {
   const oldSuffix = `-${blockId}`;
-  return cardId.endsWith(oldSuffix)
-    ? `${cardId.slice(0, -oldSuffix.length)}-${currentBlockId}`
-    : cardId;
+  // Tarjeta única del bloque: `fc-cloze-<page>-<block>`.
+  if (cardId.endsWith(oldSuffix)) {
+    return `${cardId.slice(0, -oldSuffix.length)}-${currentBlockId}`;
+  }
+  // Varias tarjetas del mismo bloque (oclusión `-1`, cloze `{{…}}` `-2`):
+  // se conserva el índice final y solo se sustituye el bloque.
+  const indexed = cardId.match(/^(.*)-(\d+)$/);
+  if (indexed && indexed[1].endsWith(oldSuffix)) {
+    return `${indexed[1].slice(0, -oldSuffix.length)}-${currentBlockId}-${indexed[2]}`;
+  }
+  return cardId;
 }

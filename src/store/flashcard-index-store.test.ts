@@ -53,6 +53,18 @@ describe("índice derivado web/Mobile", () => {
     expect(entriesFromPage(page("Texto sin tarjeta"))).toHaveLength(0);
   });
 
+  it("cuenta las eliminaciones cloze {{…}} en card_count", () => {
+    const [braces] = entriesFromPage(page("La {{a}} y la {{b}} importan"));
+    expect(braces.card_type).toBe("cloze");
+    expect(braces.card_count).toBe(2);
+    // Con resaltado manda la tarjeta única histórica.
+    expect(entriesFromPage(page("==a== y {{b}}"))[0].card_count).toBe(1);
+    // Una sola llave también es una tarjeta.
+    expect(entriesFromPage(page("La {{a}} importa"))[0].card_count).toBe(1);
+    // Una consulta del editor no es una eliminación cloze.
+    expect(entriesFromPage(page("{{query prop:estado=hecho}}"))).toHaveLength(0);
+  });
+
   it("consulta solo IDs, con total y paginación", () => {
     const store = new FlashcardIndexStore();
     store.load();

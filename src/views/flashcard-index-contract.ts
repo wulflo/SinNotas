@@ -12,7 +12,11 @@
  * `src-tauri/src/repetition_index.rs`.
  */
 
-export const CARD_INDEX_SCHEMA_VERSION = 3;
+/**
+ * v4: `card_count` cuenta también las eliminaciones cloze `{{…}}` (antes solo
+ * grupos de oclusión); un caché v3 se descarta y se reconstruye desde los `.md`.
+ */
+export const CARD_INDEX_SCHEMA_VERSION = 4;
 export const CARD_INDEX_STORAGE_KEY = "sinnotas-repetition-index-v1";
 /** Ruta antigua dentro de la bóveda; el índice actual vive en datos de la app. */
 export const CARD_INDEX_RELATIVE_PATH = ".sinnotas/repetition/cards-index.bin";
@@ -44,7 +48,7 @@ export interface CardIndexEntry {
   step: number;
   /** Bits de estado: ver FLAG_*. */
   flags: number;
-  /** Tarjetas que produce el bloque (grupos de oclusión; 1 en el resto). */
+  /** Tarjetas que produce el bloque (grupos de oclusión o eliminaciones cloze; 1 en el resto). */
   card_count: number;
   search_text: string;
 }

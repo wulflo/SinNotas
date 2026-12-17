@@ -10,6 +10,14 @@ import {
 
 export interface MarkdownRenderOptions {
   cloze?: "gap" | "reveal";
+  /**
+   * Eliminación `{{...}}` que se oculta (1-based) mientras las demás se
+   * muestran reveladas. Es lo que convierte un bloque con varias llaves en
+   * varias tarjetas cloze hermanas.
+   */
+  clozeTarget?: number;
+  /** Interno: contador compartido entre renders recursivos para numerar las eliminaciones en orden. */
+  clozeSeen?: { count: number };
   /** Añade `data-page` al wikilink para poder navegar desde snippets de solo lectura. */
   wikilinkTarget?: boolean;
 }
@@ -249,10 +257,19 @@ function renderInline(text: string, options: MarkdownRenderOptions): string {
         break;
       }
       case "cloze": {
+        // Cada {{...}} es una eliminación numerada en orden de aparición. El
+        // contador viaja en options para no reiniciarse en renders recursivos
+        // (p. ej. una llave dentro de **negrita**).
+        const deletion = options.clozeSeen ? (options.clozeSeen.count += 1) : 0;
         if (options.cloze === "gap") {
           html += '<span class="cloze-gap">[ ... ]</span>';
         } else if (options.cloze === "reveal") {
           html += `<mark class="cloze-revealed">${renderInline(g1!, {})}</mark>`;
+        } else if (options.clozeTarget !== undefined) {
+          html +=
+            deletion === options.clozeTarget
+              ? '<span class="cloze-gap">[ ... ]</span>'
+              : `<mark class="cloze-revealed">${renderInline(g1!, {})}</mark>`;
         } else {
           html += renderInline(g1!, options);
         }
@@ -270,7 +287,8 @@ function renderInline(text: string, options: MarkdownRenderOptions): string {
       case "highlight": {
         if (options.cloze === "gap") {
           html += '<span class="cloze-gap">[ ... ]</span>';
-        } else if (options.cloze === "reveal") {
+        } else if (options.cloze === "reveal" || options.clozeTarget !== undefined) {
+          // En una tarjeta por eliminación `{{}}`, los `==` no son el objetivo: se muestran.
           html += `<mark class="cloze-revealed">${renderInline(g1!, {})}</mark>`;
         } else {
           html += `<mark>${renderInline(g1!, options)}</mark>`;
@@ -440,6 +458,12 @@ export function renderMarkdownToHtml(
   text: string,
   options: MarkdownRenderOptions = {}
 ): string {
-  const rendered = renderBlockContent(text.replace(/\r\n?/g, "\n"), options);
+  // El contador de eliminaciones es único por render: el mismo objeto cruza
+  // todas las llamadas a renderInline (líneas, recursión por formato).
+  const effectiveOptions: MarkdownRenderOptions =
+    options.clozeTarget !== undefined && !options.clozeSeen
+      ? { ...options, clozeSeen: { count: 0 } }
+      : options;
+  const rendered = renderBlockContent(text.replace(/\r\n?/g, "\n"), effectiveOptions);
   return sanitizeHtml(rendered);
 }

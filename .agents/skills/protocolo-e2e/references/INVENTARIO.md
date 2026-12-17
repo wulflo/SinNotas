@@ -17,7 +17,7 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 
 `btn-toggle-sidebar`, `btn-history-back`, `btn-history-forward`,
 `headbar-pomodoro-clock`, `btn-note-find-open`, `btn-shortcuts`,
-`btn-concept-map`, `btn-split-view`, `btn-open-page-export`,
+`btn-concept-map`, `btn-split-view`, `btn-list-style-toggle`, `btn-open-page-export`,
 `btn-export-current-text`, `btn-open-current-with-app`, `btn-page-history`,
 `btn-delete-page`, `btn-window-minimize`, `btn-window-maximize`,
 `btn-window-close`.
@@ -34,8 +34,8 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 
 `ctx-text-copy`, `ctx-text-cut`, `ctx-text-delete`, `ctx-indent`, `ctx-outdent`,
 `ctx-copy-bullets`, `ctx-text-paste`, `ctx-text-paste-plain`, `ctx-text-equation`,
-`ctx-clear-format`, `ctx-cloze`, `ctx-flashcard`, `ctx-remove-flashcard`,
-`ctx-image-occlusion`, `ctx-clear-heading`, `ctx-clear-color`.
+`ctx-clear-format`, `ctx-cloze`, `ctx-cloze-individual`, `ctx-flashcard`, `ctx-remove-flashcard`,
+`ctx-insert-template`, `ctx-image-occlusion`, `ctx-clear-heading`, `ctx-clear-color`.
 
 ## Panel de referencias
 
@@ -65,8 +65,8 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 
 `all-pages-new-note-button`, `all-pages-columns-button`,
 `all-pages-property-filter-button`, `all-pages-selection-button`,
-`all-pages-search`, `all-pages-view-switcher`, `all-pages-select-all`,
-`all-pages-add-column`, `all-pages-prev`, `all-pages-next`.
+`all-pages-export-selection`, `all-pages-search`, `all-pages-view-switcher`,
+`all-pages-select-all`, `all-pages-add-column`, `all-pages-prev`, `all-pages-next`.
 
 ## Grafo
 
@@ -143,7 +143,8 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 `fsrs-clear-prev`, `fsrs-clear-next`, `btn-clear-fsrs-properties`,
 `flashcard-clear-target`, `flashcard-clear-search`, `flashcard-clear-prev`,
 `flashcard-clear-next`, `btn-clear-all-flashcards`, `btn-clear-bullet-properties`,
-`btn-clean-unused-attachments`, `btn-clear-cache`, `btn-delete-all-snapshots`,
+`btn-clean-unused-attachments`, `btn-clear-cache`, `btn-purge-obsolete-paths`,
+`btn-delete-all-snapshots`,
 `btn-detect-progress-corruption`, `btn-repair-progress-corruption`,
 `btn-reload-app`.
 

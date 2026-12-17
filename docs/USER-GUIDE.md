@@ -96,14 +96,13 @@ delay so typing is not blocked.
     ├── chronos/                # snapshots (version history)
     ├── progress/
     │   ├── reviews/YYYY/MM.txt # anonymous review counters per month
-    │   ├── focus/YYYY/MM.txt   # focus minutes per month
-    │   └── pomodoro-state.txt  # shared Pomodoro state
+    │   └── focus/YYYY/MM.txt   # focus minutes per month
     └── documents/links.json    # linked PDFs
 ```
 
 The review undo/redo history does **not** live in the vault: it is a local
-device cache (like the card index). An old `review-ring.txt` is kept only to be
-migrated once.
+device cache (like the card index and the Pomodoro state). An old
+`review-ring.txt` or `pomodoro-state.txt` is kept only to be migrated once.
 
 The `.sinnotas/` folder is internal: you can back it up, but you never need to
 edit it by hand.
@@ -266,7 +265,21 @@ filter's properties so it stays visible under that filter.
 Property filters use a search box with paged results: type to find a property
 and press **Show more properties** when there are many.
 Each row has a selection checkbox: with several marked, **Add property (N)**
-applies a YAML property to all of them at once.
+applies a YAML property to all of them at once, and **Export (N)** combines the
+selected notes into a single `.txt` (each note keeps its title). With fewer
+than 100 selected notes a multi-column dialog lets you reorder them by dragging
+(drop on another to swap; hold **Shift** to place it below); with 100 or more the
+export is alphabetical. The button shows the preload progress
+(“Exporting… N/M”) and works in batches, so a vault with thousands of notes
+does not block the interface.
+
+The row context menu offers **Convert to template** (the note moves to
+`templates/` and the row shows a **P**), **Template collection…** (a
+`template-collection` frontmatter property) and **Remove from templates**
+(returns it to the notes root). Templates are inserted from the editor with
+**Insert template**: in the text menu, by typing `/`, or with **Alt+P**
+(configurable in Settings › Shortcuts). Picking one clones its bullet tree,
+keeping its hierarchy.
 Click **+** to add a YAML column: choose the property and its type (**Text** or
 **Checklist (yes/no)**; checklists are edited with a checkbox). Edit values in
 the cells; they are saved to each page's frontmatter.
@@ -329,8 +342,11 @@ A card is born from a bullet. There are three main ways:
    left side is the question and the right side is the answer.
 2. **Basic with a separator:** `Question? :: Answer` also creates a card, even
    without `#card`.
-3. **Cloze:** text highlighted with `==...==` or the `{{c1::text}}` syntax is
-   hidden and asked. Add `#card` so the bullet becomes a card.
+3. **Cloze:** text highlighted with `==...==` is hidden and asked, with all its
+   gaps together in a single card per bullet. Each `{{text}}` (also
+   `{{c1::text}}` or `{{cloze text}}`) creates its own card: only that deletion
+   is hidden and the rest are shown revealed. If a bullet mixes both,
+   `==...==` wins and it stays a single card.
 4. **Image occlusion:** insert an image and draw rectangular, elliptical or
    polygonal areas to hide parts of it. Each area can have a hint. Select several
    drag from outside the image (or, with the **Select** tool, from anywhere on
@@ -352,8 +368,10 @@ with `::`, `==…==`, `{{…}}` or an occlusion: the notice distinguishes that c
 from an empty bullet.
 
 You can also select several bullets and use **Create basic card** or **Convert to
-flashcard** from the context menu. To remove the markers without deleting the
-content, use **Remove flashcard**.
+flashcard** from the context menu. The **Flashcards** submenu of the text menu
+has **Cloze deletion (==...==)** (one card with every gap) and **Individual
+cloze deletions ({{...}})** (one card per deletion). To remove the markers
+without deleting the content, use **Remove flashcard**.
 
 ### Card types
 
@@ -579,7 +597,8 @@ At the top of this section there is a link to this guide.
   removal (with a paged picker of pages/decks and review history). None of these
   actions change the text of your notes.
 - **Maintenance:** clear bullet properties, remove unused images, clear cache,
-  erase review statistics, delete snapshots and reload the app.
+  clean obsolete `.sinnotas` paths, erase review statistics, delete snapshots
+  and reload the app.
 - **Flashcards:** remove card markers across the whole vault without deleting the
   content.
 - Every text in this section is translated to English and Chinese; choose the

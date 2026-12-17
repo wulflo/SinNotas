@@ -31,6 +31,7 @@ import {
   writePageRevisionsCmd,
   loadFocusStatsMonthlyCmd,
   loadReviewStatsMonthlyCmd,
+  purgeObsoleteInternalPathsCmd,
 } from "./commands";
 
 describe("adaptador tipado de comandos Tauri", () => {
@@ -163,6 +164,7 @@ describe("adaptador tipado de comandos Tauri", () => {
     await clearFocusScopeCmd("previous", 2025);
     await readPomodoroStateCmd();
     await writePomodoroStateCmd("state");
+    await purgeObsoleteInternalPathsCmd();
     expect(invokeMock).toHaveBeenNthCalledWith(1, "clear_review_scope", {
       scope: "current",
       year: 2026,
@@ -183,6 +185,7 @@ describe("adaptador tipado de comandos Tauri", () => {
     });
     expect(invokeMock).toHaveBeenNthCalledWith(6, "read_pomodoro_state");
     expect(invokeMock).toHaveBeenNthCalledWith(7, "write_pomodoro_state", { contents: "state" });
+    expect(invokeMock).toHaveBeenNthCalledWith(8, "purge_obsolete_internal_paths");
   });
 
 

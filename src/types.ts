@@ -157,6 +157,8 @@ export interface Flashcard {
     answer: string;
     answerIsHtml?: boolean;
     cloze?: boolean;
+    /** Eliminación `{{...}}` objetivo (1-based) cuando el bloque genera una tarjeta por llave. */
+    clozeTarget?: number;
     extraHtml?: string;
     fallback?: string;
   };

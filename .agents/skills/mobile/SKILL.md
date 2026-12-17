@@ -48,7 +48,7 @@ en código o en una captura `adb logcat` real.
 | `src/store/vault.ts` — `savePage`, `deletePage`, `renamePage`, `enqueueFileOperation` | Cola de escrituras; quita la página del array **antes** del IPC |
 | `src/store/review-progress.ts` + `src/editor/review-ring.ts`, `review-stats.ts` | Ring de 10 y estadísticas; `record()` hace varias escrituras |
 | `src-tauri/src/lib.rs` — `VaultStorage`, `FsStorage`, `SafStorage`, `write_file_truncating`, `write_progress_file`, `active_root`, `active_storage`, `delete_page`, `rename_page` | Abstracción de almacenamiento; punto donde se originan los `.json` y el error de borrado |
-| `src-tauri/src/{review_ring,review_stats,pomodoro_stats,pomodoro_state}.rs` | Constantes `RELATIVE_PATH` de los `.txt` de progreso |
+| `src-tauri/src/{review_ring,review_stats,pomodoro_stats,pomodoro_state}.rs` | Constantes `RELATIVE_PATH` y contratos de los `.txt` de progreso; `review_ring` y `pomodoro_state` ya solo migran desde la bóveda a la caché local (sus rutas quedan para la limpieza de mantenimiento) |
 | `scripts/patch-android-safe-area.mjs`, `scripts/patch-android-documentfile.mjs`, `src-tauri/gen/android/app/src/main/AndroidManifest.xml` | Puente de insets, dependencia SAF `androidx.documentfile` y configuración Android generada |
 | `src-tauri/tauri.conf.json` | `minSdkVersion`, CSP, recursos y bundle Android |
 
@@ -161,8 +161,9 @@ Si se tocó código: `npx tsc --noEmit`, `npm test`, tests de Rust
   aplica además la lista blanca/negra global (`readPageScopeSettings` de
   `src/store/flashcard-page-scope.ts`) y los límites diarios del mazo. Las
   tarjetas con `suspended: true` no entran en la cola (`card.suspended`); las
-  sanguijuelas sí, marcadas. Tras responder, las hermanas de la misma nota se
-  entierran en la sesión.
+  sanguijuelas sí, marcadas. Tras responder, las demás regiones de oclusión
+  del mismo bloque se entierran en la sesión (las básicas y cloze de la misma
+  nota no: cada bullet es una tarjeta independiente).
 
 ## 7. Permisos y compatibilidad Android 13+ (revisión 2026-12-13)
 

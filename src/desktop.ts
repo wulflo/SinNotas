@@ -76,7 +76,7 @@ import {
 } from "./views/task-due";
 import { formatDuration, timestampImageFileName } from "./views/time-format";
 import { describeSnapshotState, parseSnapshotFormValues } from "./views/snapshot-state";
-import { exportPageAsPlainText as exportPageAsPlainTextView } from "./services/page-export";
+import { exportPageAsPlainText as exportPageAsPlainTextView, exportPagesAsPlainText as exportPagesAsPlainTextView } from "./services/page-export";
 import { initNoteFindBar } from "./views/note-find-bar";
 import { initOmnibar } from "./views/omnibar";
 import { ReferencePaneController } from "./views/reference-pane";
@@ -257,6 +257,20 @@ import {
   resetAllPagesPage,
 } from "./views/all-pages-view";
 import { pagePropertyValue, updateAllPagesYamlProperty } from "./views/all-pages-properties";
+import {
+  TEMPLATE_COLLECTION_PROPERTY,
+  TEMPLATES_DIR,
+  insertTemplateTree,
+  isTemplatePage,
+  removeTemplateCollection,
+  templateCollection,
+} from "./views/templates";
+import { openTemplatePicker } from "./views/template-picker";
+import {
+  listNumberingLabels,
+  readListMarkerStyle,
+  writeListMarkerStyle,
+} from "./views/list-numbering";
 import {
   configureGraphSettingsUi,
   syncGraphSettingsUi,
@@ -697,6 +711,9 @@ let sidebarContextPageTitle: string | null = null;
 
 // DOM Elements
 const blocksContainer = document.getElementById("blocks-container") as HTMLDivElement;
+const btnListStyleToggle = document.getElementById("btn-list-style-toggle") as HTMLButtonElement | null;
+/** Modo de marcadores del outliner: bullets clásicos o lista numerada. */
+let listMarkerStyle = readListMarkerStyle();
 const sidebarLeft = document.getElementById("sidebar-left") as HTMLElement;
 const sidebarResizer = document.getElementById("sidebar-resizer") as HTMLElement;
 const sidebarPagesList = document.getElementById("sidebar-pages-list") as HTMLDivElement;
@@ -1492,32 +1509,38 @@ configureAboutPanel({
 });
 
 const settingsTabNames = ["appearance", "flashcards", "focus", "saved", "shortcuts", "advanced", "about"];
-// "Pomodoro" pasó de Flashcards a su propia pestaña Enfoque; "Repaso" sigue
-// en Flashcards y "Grafo" vive en su vista. Migrar las preferencias antiguas.
-const storedSettingsTab = localStorage.getItem("sinnotas-settings-tab");
-if (storedSettingsTab === "graph") {
-  localStorage.setItem("sinnotas-settings-tab", "appearance");
-} else if (storedSettingsTab === "pomodoro") {
-  localStorage.setItem("sinnotas-settings-tab", "focus");
-  localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, "pomodoro");
-  switchFocusSettingsSection("pomodoro", false);
-} else if (storedSettingsTab === "review") {
-  localStorage.setItem("sinnotas-settings-tab", "flashcards");
-  localStorage.setItem(FLASHCARD_SETTINGS_SECTION_KEY, "review");
-  switchFlashcardSettingsSection("review", false);
-}
-if (localStorage.getItem(FLASHCARD_SETTINGS_SECTION_KEY) === "pomodoro") {
-  localStorage.setItem(FLASHCARD_SETTINGS_SECTION_KEY, "general");
-  localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, "pomodoro");
-  switchFlashcardSettingsSection("general", false);
-  switchFocusSettingsSection("pomodoro", false);
-}
-const initialSettingsTab = localStorage.getItem("sinnotas-settings-tab");
-switchSettingsTab(
-  initialSettingsTab && settingsTabNames.includes(initialSettingsTab)
-    ? initialSettingsTab
-    : "appearance"
-);
+// Restaurar la pestaña guardada de Ajustes toca paneles que aún no se han
+// configurado en este punto del módulo (`renderFlashcardPagesFilter` exige
+// `configureFlashcardDecksPanel`, que corre más abajo). Se difiere al final:
+// el microtask se ejecuta cuando el módulo ya terminó de evaluarse.
+queueMicrotask(() => {
+  // "Pomodoro" pasó de Flashcards a su propia pestaña Enfoque; "Repaso" sigue
+  // en Flashcards y "Grafo" vive en su vista. Migrar las preferencias antiguas.
+  const storedSettingsTab = localStorage.getItem("sinnotas-settings-tab");
+  if (storedSettingsTab === "graph") {
+    localStorage.setItem("sinnotas-settings-tab", "appearance");
+  } else if (storedSettingsTab === "pomodoro") {
+    localStorage.setItem("sinnotas-settings-tab", "focus");
+    localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, "pomodoro");
+    switchFocusSettingsSection("pomodoro", false);
+  } else if (storedSettingsTab === "review") {
+    localStorage.setItem("sinnotas-settings-tab", "flashcards");
+    localStorage.setItem(FLASHCARD_SETTINGS_SECTION_KEY, "review");
+    switchFlashcardSettingsSection("review", false);
+  }
+  if (localStorage.getItem(FLASHCARD_SETTINGS_SECTION_KEY) === "pomodoro") {
+    localStorage.setItem(FLASHCARD_SETTINGS_SECTION_KEY, "general");
+    localStorage.setItem(FOCUS_SETTINGS_SECTION_KEY, "pomodoro");
+    switchFlashcardSettingsSection("general", false);
+    switchFocusSettingsSection("pomodoro", false);
+  }
+  const initialSettingsTab = localStorage.getItem("sinnotas-settings-tab");
+  switchSettingsTab(
+    initialSettingsTab && settingsTabNames.includes(initialSettingsTab)
+      ? initialSettingsTab
+      : "appearance"
+  );
+});
 
 
 // Tamaño de texto de la tarjeta: 0.8em (mínimo) a 3em (máximo), 1em por defecto.
@@ -2006,15 +2029,15 @@ const pageExportMenu = new PageExportMenu({
 });
 
 /**
- * Exporta una nota como texto plano: diálogo nativo en Tauri y descarga en web.
- * La usan el menú «Exportar» del editor y la columna Acciones de Todas las páginas.
+ * Host de exportación de texto: diálogo nativo en Tauri y descarga en web.
+ * Lo comparten la exportación individual y la de una selección de notas.
  */
-async function exportPageAsPlainText(page: PageData): Promise<void> {
-  await exportPageAsPlainTextView(page, {
+function pageExportHost() {
+  return {
     saveNative: isTauri()
-      ? (contents, fileName) => invoke<string | null>("export_page_text", { contents, fileName })
+      ? (contents: string, fileName: string) => invoke<string | null>("export_page_text", { contents, fileName })
       : undefined,
-    download: (contents, fileName) => {
+    download: (contents: string, fileName: string) => {
       const url = URL.createObjectURL(new Blob([contents], { type: "text/plain;charset=utf-8" }));
       const link = document.createElement("a");
       link.href = url;
@@ -2024,8 +2047,16 @@ async function exportPageAsPlainText(page: PageData): Promise<void> {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
-    notify: (message) => showToast(message),
-  });
+    notify: (message: string) => showToast(message),
+  };
+}
+
+/**
+ * Exporta una nota como texto plano: diálogo nativo en Tauri y descarga en web.
+ * La usan el menú «Exportar» del editor y la columna Acciones de Todas las páginas.
+ */
+async function exportPageAsPlainText(page: PageData): Promise<void> {
+  await exportPageAsPlainTextView(page, pageExportHost());
 }
 
 document.getElementById("btn-export-current-text")?.addEventListener("click", async () => {
@@ -4150,6 +4181,52 @@ function createBasicCardFromSelection(page: PageData = getSelectionPage()): bool
   return true;
 }
 
+/**
+ * Envuelve en `==…==` la selección de texto (o el bullet completo) del bloque
+ * principal: genera una tarjeta cloze por bloque, sin añadir `#card`.
+ */
+function createClozeCardFromSelection(page: PageData = getSelectionPage()): boolean {
+  const ids = cardTargetIds(page);
+  if (ids.size === 0) {
+    showToast(translate("Selecciona un bullet o coloca el cursor en él para crear una tarjeta."));
+    return false;
+  }
+  const target = getHighestSelectedRoot(page.blocks, ids);
+  if (!target || target.type === "image") {
+    showToast(translate("El bloque principal no puede convertirse en tarjeta."));
+    return false;
+  }
+  const visible = getVisibleBlockContent(target.content);
+  if (!visible.trim()) {
+    showToast(translate("El bullet está vacío; escribe algo antes de crear la tarjeta."));
+    return false;
+  }
+  const focusedEditor =
+    document.activeElement instanceof HTMLElement &&
+    document.activeElement.classList.contains("block-editor")
+      ? document.activeElement
+      : null;
+  const selection =
+    focusedEditor && focusedEditor.dataset.id === target.id
+      ? readEditorSelection(focusedEditor, target.id)
+      : null;
+  const start = selection?.start ?? 0;
+  const end = selection?.end ?? 0;
+  setVisibleBlockContent(
+    target,
+    end > start && end <= visible.length
+      ? `${visible.slice(0, start)}==${visible.slice(start, end)}==${visible.slice(end)}`
+      : `==${visible}==`
+  );
+  ensureBlockCreatedAt(target);
+  void vault.savePage(page);
+  invalidateChasquiIndex();
+  renderBlocksTree();
+  refreshBulletSelection();
+  showToast(translate("Tarjeta cloze creada en el bloque principal."));
+  return true;
+}
+
 /** El marcador del bullet se centra verticalmente cuando el bloque lleva tabla. */
 function syncBlockTableAlignment(editor: HTMLElement, row: HTMLElement): void {
   row.classList.toggle(
@@ -4192,6 +4269,8 @@ configureEditorShortcuts({
   getReferencePaneController: () => referencePaneController,
   propertyValueSuggestions: (key, query, limit) => propertyValueSuggestions(key, query, limit),
   createBasicCardFromSelection: (page) => createBasicCardFromSelection(page),
+  createClozeCardFromSelection: (page) => createClozeCardFromSelection(page),
+  openTemplatePicker: (blockId) => openTemplatePickerFor(blockId),
   deleteFlashcardsInSelection: (page) => deleteFlashcardsInSelection(page),
   renderBlocks: () => renderBlocksTree(),
   setHeadbarTitle: (title) => setHeadbarTitle(title),
@@ -4274,6 +4353,33 @@ configureBlockRender({
 });
 
 let scrollRestoreToken = 0;
+/**
+ * Aplica el modo de marcadores al árbol ya renderizado. En modo lista, cada
+ * bullet recibe su ruta jerárquica («1.2.a.») como `data-ordinal`; el CSS la
+ * pinta en lugar del punto.
+ */
+function applyListNumbering(): void {
+  const ordered = listMarkerStyle === "ordered";
+  blocksContainer.classList.toggle("is-ordered-list", ordered);
+  btnListStyleToggle?.setAttribute("aria-pressed", String(ordered));
+  blocksContainer
+    .querySelectorAll<HTMLElement>(".bullet-dot")
+    .forEach((dot) => dot.removeAttribute("data-ordinal"));
+  if (!ordered) return;
+  const labels = listNumberingLabels(currentPage.blocks);
+  blocksContainer.querySelectorAll<HTMLElement>(".block-item[data-id]").forEach((item) => {
+    const label = labels.get(item.dataset.id || "");
+    if (!label) return;
+    item.querySelector<HTMLElement>(".bullet-dot")?.setAttribute("data-ordinal", label);
+  });
+}
+
+btnListStyleToggle?.addEventListener("click", () => {
+  listMarkerStyle = listMarkerStyle === "ordered" ? "bullets" : "ordered";
+  writeListMarkerStyle(listMarkerStyle);
+  renderBlocksTree();
+});
+
 function renderBlocksTree(forcedScrollTop?: number) {
   // Vaciar el árbol colapsa el contenido y reinicia el scroll del contenedor.
   // Guardamos y restauramos la posición para que acciones como crear una
@@ -4315,6 +4421,7 @@ function renderBlocksTree(forcedScrollTop?: number) {
     }
   });
   refreshBulletSelection();
+  applyListNumbering();
 
   if (cursorState) {
     const target = blocksContainer.querySelector<HTMLElement>(
@@ -4476,9 +4583,28 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
     createBasicCardFromSelection();
     return;
   }
+  if (matchesShortcut(event, "createClozeCard")) {
+    event.preventDefault();
+    createClozeCardFromSelection();
+    return;
+  }
   if (matchesShortcut(event, "removeCards")) {
     event.preventDefault();
     deleteFlashcardsInSelection();
+    return;
+  }
+  if (matchesShortcut(event, "insertTemplate")) {
+    event.preventDefault();
+    const focused =
+      event.target instanceof HTMLElement
+        ? event.target.closest<HTMLElement>(".block-item[data-id]")?.dataset.id
+        : undefined;
+    const blockId =
+      focused ||
+      (cursorState?.blockId && findNodeLocation(currentPage.blocks, cursorState.blockId)
+        ? cursorState.blockId
+        : "");
+    if (blockId) openTemplatePickerFor(blockId);
     return;
   }
 
@@ -4808,6 +4934,14 @@ async function executeSlashCommand(commandId: string): Promise<void> {
     imageFileInput.click();
     return;
   }
+  if (commandId === "insert-template") {
+    // Quita el «/…» tecleado y abre el listado de plantillas.
+    setVisibleBlockContent(node, withoutCommand);
+    await vault.savePage(page);
+    renderBlocksTree();
+    openTemplatePickerFor(state.blockId);
+    return;
+  }
   if (commandId === "table") {
     const prefix = withoutCommand.trim();
     const table = "| Columna 1 | Columna 2 |\n| --- | --- |\n| Celda | Celda |";
@@ -4992,6 +5126,23 @@ configureAllPagesView({
     const target = vault.getPages().find((candidate) => candidate.id === page.id) ?? page;
     const loaded = await vault.ensurePageLoaded(target, { pin: true });
     await exportPageAsPlainText(loaded);
+  },
+  exportPagesAsText: async (pages, onProgress) => {
+    await exportPagesAsPlainTextView(
+      pages,
+      {
+        ...pageExportHost(),
+        // Sin `pin`: el LRU queda acotado (MAX_LOADED_PAGES) aunque se
+        // exporten miles de notas; cada página se serializa y se suelta.
+        loadPage: async (page) => {
+          const target = vault.getPages().find((candidate) => candidate.id === page.id) ?? page;
+          return vault.ensurePageLoaded(target);
+        },
+        onProgress,
+      },
+      // Lotes pequeños: una hidratación IPC a la vez y cesión del hilo frecuente.
+      { batchSize: 20 }
+    );
   },
   createPage: async (title, properties) => {
     const page = vault.createPage(uniquePageTitle(title));
@@ -6095,7 +6246,19 @@ configureContextMenus({
   setSidebarContextPage: (pageId, pageTitle) => {
     sidebarContextPageId = pageId;
     sidebarContextPageTitle = pageTitle;
+    // El menú de página muestra convertir/desconvertir según dónde viva la nota.
+    const page = vault.getPages().find((item) => item.id === pageId);
+    const isTemplate = page ? isTemplatePage(page) : false;
+    const templateLabel = document.getElementById("sctx-template-label");
+    if (templateLabel) {
+      templateLabel.textContent = isTemplate
+        ? translate("Dejar de ser plantilla")
+        : translate("Convertir en plantilla");
+    }
+    const collectionItem = document.getElementById("sctx-template-collection");
+    if (collectionItem) collectionItem.hidden = !isTemplate;
   },
+  openTemplatePicker: (blockId) => openTemplatePickerFor(blockId),
   showToast,
   runModalBoundary,
 });
@@ -7243,6 +7406,119 @@ document.getElementById("sctx-pin")?.addEventListener("click", async () => {
   bibliographyView.onPagesChanged();
   showToast(page.pinned ? `Página "${pageTitle}" fijada` : `Página "${pageTitle}" desfijada`);
 });
+
+document.getElementById("sctx-template")?.addEventListener("click", async () => {
+  if (!sidebarContextPageId || !sidebarContextPageTitle) return;
+  const pageId = sidebarContextPageId;
+  const pageTitle = sidebarContextPageTitle;
+  hideAllContextMenus();
+  const found = vault.getPages().find((item) => item.id === pageId);
+  if (!found) return;
+  const page = await vault.ensurePageLoaded(found, { pin: true });
+  if (isTemplatePage(page)) {
+    // Desconvertir: vuelve a la raíz de la bóveda como nota normal.
+    const moved = await vault.movePageToDirectory(pageId, "");
+    if (!moved) {
+      showToast(translate("No se pudo mover la nota: ya existe otra con ese nombre fuera de templates."));
+      return;
+    }
+    page.frontmatter = removeTemplateCollection(page.frontmatter);
+    await vault.savePage(page);
+    showToast(`${translate("La nota")} "${pageTitle}" ${translate("ya no es plantilla")}`);
+  } else {
+    const collection = await showTextDialog(
+      translate("Convertir en plantilla"),
+      translate("Colección (opcional)"),
+      "",
+      { allowEmpty: true }
+    );
+    if (collection === null) return;
+    const moved = await vault.movePageToDirectory(pageId, TEMPLATES_DIR);
+    if (!moved) {
+      showToast(translate("No se pudo convertir en plantilla: ya existe otra con ese nombre en templates."));
+      return;
+    }
+    if (collection.trim()) {
+      page.frontmatter = updateAllPagesYamlProperty(
+        page.frontmatter,
+        TEMPLATE_COLLECTION_PROPERTY,
+        collection.trim()
+      );
+    }
+    await vault.savePage(page);
+    showToast(`${translate("La nota")} "${pageTitle}" ${translate("ahora es plantilla")}`);
+  }
+  renderSidebar();
+  if (currentView === "all-pages") renderAllPagesView();
+});
+
+document.getElementById("sctx-template-collection")?.addEventListener("click", async () => {
+  if (!sidebarContextPageId) return;
+  const pageId = sidebarContextPageId;
+  hideAllContextMenus();
+  const found = vault.getPages().find((item) => item.id === pageId);
+  if (!found) return;
+  const page = await vault.ensurePageLoaded(found, { pin: true });
+  const value = await showTextDialog(
+    translate("Colección de plantilla"),
+    translate("Colección"),
+    templateCollection(page) ?? "",
+    { allowEmpty: true }
+  );
+  if (value === null) return;
+  page.frontmatter = value.trim()
+    ? updateAllPagesYamlProperty(page.frontmatter, TEMPLATE_COLLECTION_PROPERTY, value.trim())
+    : removeTemplateCollection(page.frontmatter);
+  await vault.savePage(page);
+  if (currentView === "all-pages") renderAllPagesView();
+  showToast(translate("Colección de la plantilla actualizada."));
+});
+
+/* ==================== PLANTILLAS ==================== */
+/** Abre el selector de plantillas e inserta la elegida en el bloque indicado. */
+function openTemplatePickerFor(blockId: string): void {
+  openTemplatePicker({
+    pages: vault.getPages(),
+    onPick: (template) => {
+      void insertTemplateIntoBlock(template, blockId);
+    },
+    savePage: (page) => vault.savePage(page),
+    deletePage: async (page) => {
+      const wasCurrent = currentPage.id === page.id;
+      vault.deletePage(page.id);
+      if (wasCurrent) {
+        const remaining = vault.getPages();
+        loadPage(remaining[0]?.title || "Bienvenido");
+      }
+      renderSidebar();
+      if (currentView === "all-pages") renderAllPagesView();
+      showToast(`${translate("Plantilla eliminada")}: ${page.title}`);
+    },
+    notify: showToast,
+    confirm: (message, label) => confirmAction(message, label),
+    promptCollection: (initial, title) =>
+      showTextDialog(title, translate("Colección"), initial, { allowEmpty: true }),
+  });
+}
+
+/** Clona la plantilla en el bloque destino conservando su jerarquía. */
+async function insertTemplateIntoBlock(template: PageData, blockId: string): Promise<void> {
+  const page = findPageForBlock(blockId) || currentPage;
+  const templateLoaded = await vault.ensurePageLoaded(template);
+  const insertion = insertTemplateTree(page.blocks, blockId, templateLoaded.blocks);
+  if (!insertion) {
+    showToast(translate("No se pudo insertar la plantilla."));
+    return;
+  }
+  page.blocks = insertion.blocks;
+  await vault.savePage(page);
+  cursorState = { blockId: insertion.cursorId, offset: 0 };
+  renderBlocksTree();
+  document
+    .querySelector<HTMLElement>(`.block-editor[data-id="${insertion.cursorId}"]`)
+    ?.focus({ preventScroll: true });
+  showToast(`${translate("Plantilla insertada")}: ${template.title}`);
+}
 
 document.getElementById("sctx-delete")?.addEventListener("click", async () => {
   if (!sidebarContextPageId || !sidebarContextPageTitle) return;

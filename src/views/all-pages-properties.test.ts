@@ -107,6 +107,16 @@ describe("all-pages-properties", () => {
     expect(pagePropertyValue(page(updated), "tags")).toBe("work, reading");
   });
 
+  it("normaliza un YAML de flujo «{…}» a bloque al escribir", () => {
+    const updated = updateAllPagesYamlProperty(
+      ["{ template-collection: X }"],
+      "template-collection",
+      "Y"
+    );
+    expect(updated).toEqual(["template-collection: Y"]);
+    expect(pagePropertyValue(page(updated), "template-collection")).toBe("Y");
+  });
+
   it("descarta filtros guardados incompletos o con operadores desconocidos", () => {
     expect(normalizeAllPagesPropertyFilters([
       { key: "status", operator: "equals", value: "active" },

@@ -99,14 +99,14 @@ en disco con una pequeña demora para no bloquear la escritura.
     ├── chronos/                # snapshots (historial de versiones)
     ├── progress/
     │   ├── reviews/AAAA/MM.txt  # contadores anónimos de repaso por mes
-    │   ├── focus/AAAA/MM.txt    # minutos de enfoque por mes
-    │   └── pomodoro-state.txt   # estado compartido del Pomodoro
+    │   └── focus/AAAA/MM.txt    # minutos de enfoque por mes
     └── documents/links.json    # PDFs enlazados
 ```
 
 El historial de deshacer/rehacer de repasos **no vive en la bóveda**: es caché
-local del dispositivo (como el índice de tarjetas). Un `review-ring.txt` antiguo
-solo se conserva para migrarlo una vez.
+local del dispositivo (como el índice de tarjetas y el estado del Pomodoro). Un
+`review-ring.txt` o `pomodoro-state.txt` antiguos solo se conservan para
+migrarlos una vez.
 
 La carpeta `.sinnotas/` es interna: puedes hacer copia de seguridad de ella,
 pero no necesitas editarla a mano.
@@ -256,8 +256,22 @@ buscador de ancho corto y esquinas suaves. **Nueva nota** crea una nota con las
 propiedades del filtro activo, para que siga visible bajo ese filtro.
 Para filtrar por propiedades, escribe en el buscador del diálogo: los resultados
 se muestran por tandas y **Mostrar más propiedades** amplía la lista.
-Cada fila tiene una casilla de selección: con varias marcadas aparece
-**Añadir propiedad (N)**, que aplica una propiedad YAML a todas a la vez.
+Cada fila tiene una casilla de selección: con varias marcadas aparecen
+**Añadir propiedad (N)**, que aplica una propiedad YAML a todas a la vez, y
+**Exportar (N)**, que combina las notas seleccionadas en un único `.txt` (cada
+nota conserva su título). Con menos de 100 notas seleccionadas se abre antes un
+diálogo en varias columnas para reordenarlas arrastrando (soltar sobre otra las
+intercambia; con **Shift** se coloca debajo); con 100 o más se exporta en orden
+alfabético. El botón muestra el progreso de la precarga («Exportando… N/M») y
+procesa por lotes, así que una bóveda de miles de notas no bloquea la interfaz.
+
+El menú contextual de una fila permite **Convertir en plantilla** (la nota se
+mueve a `templates/` y la fila muestra una **P**), **Colección de plantilla…**
+(propiedad `template-collection` del frontmatter) y **Dejar de ser plantilla**
+(la devuelve a la raíz de notas). Las plantillas se insertan desde el editor con
+**Insertar plantilla**: en el menú de texto, escribiendo `/`, o con el atajo
+**Alt+P** (configurable en Ajustes › Atajos). Al elegir una se clona su árbol de
+bullets conservando la jerarquía.
 Para añadir una columna YAML, pulsa **+**, elige la propiedad y su tipo
 (**Texto** o **Checklist (sí/no)**; la checklist se edita con una casilla).
 Edita los valores desde las celdas; se guardan en el frontmatter de cada nota.
@@ -320,8 +334,11 @@ Una tarjeta nace de un bullet. Hay tres formas principales:
    la parte izquierda es la pregunta y la derecha la respuesta.
 2. **Básica con separador:** `¿Pregunta? :: Respuesta` también crea una tarjeta,
    aunque no lleve `#card`.
-3. **Cloze:** el texto resaltado con `==...==` o la sintaxis `{{c1::texto}}` se
-   oculta y se pregunta. Añade `#card` para que el bullet sea una tarjeta.
+3. **Cloze:** el texto resaltado con `==...==` se oculta y se pregunta, con todos
+   sus huecos juntos en una sola tarjeta por bullet. Cada `{{texto}}` (también
+   `{{c1::texto}}` o `{{cloze texto}}`) genera su propia tarjeta: se oculta solo
+   esa eliminación y las demás se muestran reveladas. Si un bullet mezcla ambos,
+   manda `==...==` y sigue siendo una única tarjeta.
 4. **Oclusión de imagen:** inserta una imagen y dibuja zonas rectangulares,
    elípticas o poligonales para ocultar partes. Cada zona puede tener una pista.
    Arrastra desde fuera de la imagen (o, con la herramienta **Seleccionar**,
@@ -344,8 +361,10 @@ atajos. No se añade `#card` a un bullet que ya genera tarjeta con `::`, `==…=
 `{{…}}` o una oclusión: el aviso distingue ese caso de un bullet vacío.
 
 También puedes seleccionar varios bullets y usar **Crear tarjeta básica** o
-**Convertir en flashcard** desde el menú contextual. Para quitar los marcadores
-sin borrar el contenido, usa **Eliminar flashcard**.
+**Convertir en flashcard** desde el menú contextual. En el submenú **Flashcards**
+del menú de texto tienes **Hueco Cloze (==...==)** (una tarjeta con todos los
+huecos) y **Huecos Cloze individuales ({{...}})** (una tarjeta por eliminación).
+Para quitar los marcadores sin borrar el contenido, usa **Eliminar flashcard**.
 
 ### Tipos de tarjeta
 
@@ -593,8 +612,8 @@ Al principio de esta sección hay un enlace a esta guía de uso.
   borrado centralizado de flashcards (con selector paginado de notas o mazos e
   historial de repasos). Estas acciones no cambian el texto de las notas.
 - **Mantenimiento:** borrar propiedades de bullets, eliminar imágenes no usadas,
-  borrar caché, borrar estadísticas de repaso, borrar snapshots y recargar la
-  aplicación.
+  borrar caché, limpiar rutas obsoletas de `.sinnotas`, borrar estadísticas de
+  repaso, borrar snapshots y recargar la aplicación.
 - **Flashcards:** quitar los marcadores de tarjeta de todo el vault sin borrar el
   contenido.
 - Todos los textos de esta sección están traducidos al inglés y al chino; la

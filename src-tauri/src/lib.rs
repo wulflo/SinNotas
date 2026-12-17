@@ -28,6 +28,7 @@ use walkdir::WalkDir;
 pub mod bibliography_lookup;
 pub mod content_search;
 pub mod escaped_fields;
+pub mod obsolete_paths;
 pub mod pomodoro_state;
 pub mod pomodoro_stats;
 pub mod remote_image;
@@ -1723,6 +1724,9 @@ fn validate_legacy_progress_path(relative_path: &str) -> Result<(), String> {
 /// El borrado de mantenimiento alcanza tanto a las rutas legacy permitidas
 /// como a los archivos mensuales; nunca a rutas arbitrarias del vault.
 fn validate_deletable_progress_path(relative_path: &str) -> Result<(), String> {
+    if obsolete_paths::is_obsolete_path(relative_path) {
+        return Ok(());
+    }
     if is_valid_monthly_progress_path(relative_path) || is_valid_monthly_year_dir(relative_path) {
         return Ok(());
     }
@@ -4201,33 +4205,94 @@ async fn clear_focus_scope(
     delete_monthly_scope_in_storage(storage.as_ref(), "focus", &scope, year).await
 }
 
-/// Lee el estado compartido del Pomodoro.
+/// Ruta del estado del Pomodoro en la caché local del dispositivo.
+///
+/// Es estado efímero del temporizador, no un dato de la bóveda: no viaja ni
+/// genera conflictos de sincronización. Se separa por bóveda con una huella
+/// corta de su raíz, igual que el ring de deshacer.
+fn pomodoro_state_cache_path(
+    app: &tauri::AppHandle,
+    storage: &dyn VaultStorage,
+) -> Result<PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|err| err.to_string())?;
+    let key = repetition_index::fingerprint(&storage.root_path().to_string_lossy());
+    Ok(base
+        .join("pomodoro")
+        .join(format!("{key:016x}"))
+        .join("state.txt"))
+}
+
+/// Lee el estado compartido del Pomodoro desde la caché local.
+///
+/// Si la caché aún no existe, importa una sola vez el estado antiguo de
+/// `.sinnotas/progress/pomodoro-state.txt` (que se deja intacto: lo retira la
+/// limpieza de mantenimiento). Una caché existente, aunque esté vacía, no se
+/// pisa con el legacy para no resucitar estado ya borrado.
 #[tauri::command]
 async fn read_pomodoro_state(
+    app: tauri::AppHandle,
     state: tauri::State<'_, ActiveVault>,
 ) -> Result<Option<String>, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    storage.read_progress_file(POMODORO_STATE_PATH).await
+    let path = pomodoro_state_cache_path(&app, storage.as_ref())?;
+    if path.exists() {
+        let bytes = fs::read(&path).map_err(|error| error.to_string())?;
+        if bytes.len() > MAX_POMODORO_STATE_BYTES {
+            return Err("El estado del Pomodoro supera el límite permitido.".to_string());
+        }
+        return String::from_utf8(bytes)
+            .map(Some)
+            .map_err(|_| "El estado del Pomodoro no es UTF-8 válido.".to_string());
+    }
+    let legacy = storage.read_progress_file(POMODORO_STATE_PATH).await?;
+    let Some(raw) = legacy.filter(|value| !value.trim().is_empty()) else {
+        return Ok(None);
+    };
+    write_file_atomically(&path, &raw)?;
+    Ok(Some(raw))
 }
 
-/// Fusiona y escribe el estado compartido del Pomodoro (último escritor gana).
+/// Fusiona y escribe el estado compartido del Pomodoro (último escritor gana)
+/// en la caché local, no en la bóveda.
 #[tauri::command]
 async fn write_pomodoro_state(
     contents: String,
+    app: tauri::AppHandle,
     state: tauri::State<'_, ActiveVault>,
 ) -> Result<String, String> {
     let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
     let storage = active_storage(&state)?;
-    let existing = storage.read_progress_file(POMODORO_STATE_PATH).await?;
+    let path = pomodoro_state_cache_path(&app, storage.as_ref())?;
+    let existing = if path.exists() {
+        fs::read_to_string(&path).ok()
+    } else {
+        None
+    };
     let merged = pomodoro_state::merge_text(existing.as_deref(), &contents)?;
     if merged.len() > MAX_POMODORO_STATE_BYTES {
         return Err("El estado del Pomodoro supera el límite permitido.".to_string());
     }
-    storage
-        .write_progress_file(POMODORO_STATE_PATH, &merged)
-        .await?;
+    write_file_atomically(&path, &merged)?;
     Ok(merged)
+}
+
+/// Limpia las rutas internas obsoletas de `.sinnotas/` (ya migradas a la caché
+/// local de la app o a `.sinnotas/chronos/`). No toca los `.md` ni los mazos.
+/// Devuelve las rutas que se intentaron retirar.
+#[tauri::command]
+async fn purge_obsolete_internal_paths(
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Vec<String>, String> {
+    let _write_guard = REVIEW_PROGRESS_WRITE_LOCK.lock().await;
+    let storage = active_storage(&state)?;
+    for path in obsolete_paths::OBSOLETE_PATHS {
+        storage.delete_progress_path(path).await?;
+    }
+    Ok(obsolete_paths::OBSOLETE_PATHS
+        .iter()
+        .map(|path| (*path).to_string())
+        .collect())
 }
 
 /// Archivo interno de texto: ruta relativa validada por Rust + contenido.
@@ -5675,13 +5740,11 @@ fn software_rendering_enabled() -> bool {
 /// wry siempre fija `AdditionalBrowserArguments` y eso tiene prioridad sobre la
 /// variable de entorno de WebView2.
 fn configure_webview_rendering() {
-    if !software_rendering_enabled() {
-        return;
-    }
-
     #[cfg(target_os = "linux")]
     {
-        if std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
+        if software_rendering_enabled()
+            && std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none()
+        {
             std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
         }
     }
@@ -5803,6 +5866,7 @@ pub fn run() {
             load_review_stats_monthly,
             read_pomodoro_state,
             write_pomodoro_state,
+            purge_obsolete_internal_paths,
             purge_legacy_review_logs,
             read_flashcard_deck_files,
             write_flashcard_deck_file,
@@ -7419,6 +7483,56 @@ mod tests {
         assert!(validate_progress_relative_path("../reviews.json").is_err());
         assert!(validate_progress_relative_path("progress/other.json").is_err());
         assert!(validate_progress_relative_path(".sinnotas/flashcards/other.json").is_err());
+    }
+
+    #[test]
+    fn obsolete_internal_paths_are_deletable_and_never_arbitrary() {
+        for path in obsolete_paths::OBSOLETE_PATHS {
+            assert!(obsolete_paths::is_obsolete_path(path), "{path}");
+            assert!(validate_deletable_progress_path(path).is_ok(), "{path}");
+        }
+        // Las stats mensuales vigentes y rutas arbitrarias no son obsoletas.
+        assert!(!obsolete_paths::is_obsolete_path(".sinnotas/progress/reviews/2026/12.txt"));
+        assert!(validate_deletable_progress_path("../fuera").is_err());
+        assert!(validate_deletable_progress_path(".sinnotas/notas").is_err());
+    }
+
+    #[tokio::test]
+    async fn obsolete_paths_are_removed_from_disk() {
+        let dir = std::env::temp_dir().join(format!(
+            "sinnotas-obsolete-paths-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(".sinnotas/revisions/pages")).unwrap();
+        fs::create_dir_all(dir.join(".sinnotas/incremental")).unwrap();
+        fs::create_dir_all(dir.join(".sinnotas/repetition")).unwrap();
+        fs::create_dir_all(dir.join(".sinnotas/progress")).unwrap();
+        fs::write(dir.join(".sinnotas/revisions/pages/a.md.json"), "[]").unwrap();
+        fs::write(dir.join(".sinnotas/incremental/.sinnotas_cache.bin"), "x").unwrap();
+        fs::write(dir.join(".sinnotas/repetition/cards-index.bin"), "x").unwrap();
+        for path in [
+            review_stats::RELATIVE_PATH,
+            pomodoro_stats::RELATIVE_PATH,
+            review_ring::RELATIVE_PATH,
+            pomodoro_state::RELATIVE_PATH,
+        ] {
+            fs::write(dir.join(path), "contenido").unwrap();
+        }
+        // Stats mensuales vigentes que NO deben tocarse.
+        fs::create_dir_all(dir.join(".sinnotas/progress/reviews/2026")).unwrap();
+        fs::write(dir.join(".sinnotas/progress/reviews/2026/12.txt"), "stats").unwrap();
+
+        let storage = FsStorage::new(dir.clone(), "test".into(), "Test".into());
+        for path in obsolete_paths::OBSOLETE_PATHS {
+            storage.delete_progress_path(path).await.unwrap();
+        }
+
+        for path in obsolete_paths::OBSOLETE_PATHS {
+            assert!(!dir.join(path).exists(), "{path} debería haberse borrado");
+        }
+        assert!(dir.join(".sinnotas/progress/reviews/2026/12.txt").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

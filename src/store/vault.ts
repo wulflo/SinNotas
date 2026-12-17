@@ -1258,6 +1258,51 @@ export class VaultStore {
   }
 
   /**
+   * Mueve una nota a otra carpeta de la bóveda conservando su nombre de
+   * archivo. La usan las plantillas (`templates/`): convertir y desconverter
+   * solo cambia la ubicación, no el título ni los enlaces. Devuelve `false`
+   * si la nota no existe o si ya hay otra con esa ruta.
+   */
+  public async movePageToDirectory(pageId: string, directory: string): Promise<boolean> {
+    const page = this.pages.find((p) => p.id === pageId);
+    if (!page) return false;
+    const normalizedDir = directory.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+    const fileName = page.path.split(/[\\/]/).pop() || `${page.title}.md`;
+    const newPath = normalizedDir ? `${normalizedDir}/${fileName}` : fileName;
+    if (newPath === page.path) return false;
+    if (this.pages.some((p) => p.id !== pageId && p.path === newPath)) return false;
+
+    const epochBeforeHydration = this.mutationVersion;
+    // Igual que el renombrado: con arranque de metadatos la nota se hidrata
+    // antes de mover para que la caché de Rust conozca su contenido.
+    if (isMetadataOnlyBoot() && isTauri() && page.blocksLoaded === false) {
+      await this.ensurePageLoaded(page);
+      if (isStaleMutation(epochBeforeHydration, this.mutationVersion)) return false;
+    }
+
+    const oldPath = page.path;
+    page.path = newPath;
+    this.bumpMutationVersion();
+    // El historial de revisiones viaja con la nota: actualizar la clave de caché.
+    const cachedRevisions = this.revisionCache.get(oldPath);
+    if (cachedRevisions) {
+      this.revisionCache.delete(oldPath);
+      this.revisionCache.set(newPath, cachedRevisions);
+    }
+    this.persist();
+
+    if (isTauri()) {
+      void this.enqueueFileOperation([oldPath, newPath], "move markdown file", () =>
+        renamePageCmd(oldPath, newPath).then(() => {
+          this.markOwnWrite();
+        })
+      );
+      void this.savePage(page);
+    }
+    return true;
+  }
+
+  /**
    * FASE 4-D: reescritura de los `[[TítuloAntiguo]]` del vault tras un
    * rename.
    * - Modo completo (flag OFF, SAF, web): escaneo JS de todas las páginas,

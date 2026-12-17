@@ -85,6 +85,7 @@ beforeAll(() => {
     sanitizePastedHtmlToMarkdown: vi.fn((html: string) => html),
     getPageById: vi.fn(() => undefined),
     setSidebarContextPage: vi.fn(),
+    openTemplatePicker: vi.fn(),
     showToast: vi.fn(),
     runModalBoundary: vi.fn((_name, _fallback, render) => render()),
   };

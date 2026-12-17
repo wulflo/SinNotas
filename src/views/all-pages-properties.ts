@@ -267,6 +267,14 @@ export function updateAllPagesYamlProperty(
   if (value.trim()) document.set(normalizedKey, value);
   else document.delete(normalizedKey);
 
+  // Un frontmatter antiguo en estilo de flujo (`{ clave: valor }`) se
+  // reserializaría igual y el lector de propiedades (línea a línea) no lo
+  // entendería: la raíz siempre se escribe como bloque.
+  const contents = document.contents;
+  if (contents && typeof contents === "object" && "flow" in contents) {
+    (contents as { flow?: boolean }).flow = false;
+  }
+
   const serialized = document.toString().replace(/\n+$/, "");
   return serialized ? serialized.split("\n") : [];
 }

@@ -19,11 +19,16 @@ describe("isFlashcardBlockContent", () => {
   it("detecta #card, cloze, resaltado, separador y oclusiones", () => {
     expect(isFlashcardBlockContent("Texto #card")).toBe(true);
     expect(isFlashcardBlockContent("Pregunta #card")).toBe(true);
-    expect(isFlashcardBlockContent("{{c1::Respuesta}}")).toBe(false);
-    expect(isFlashcardBlockContent("==Respuesta==")).toBe(true);
+    expect(isFlashcardBlockContent("{{c1::Respuesta}}")).toBe(true);
     expect(isFlashcardBlockContent("==Respuesta==")).toBe(true);
     expect(isFlashcardBlockContent("image-occlusions:: []")).toBe(true);
     expect(isFlashcardBlockContent("Texto normal")).toBe(false);
+  });
+
+  it("una consulta {{query …}} no es una tarjeta", () => {
+    expect(isFlashcardBlockContent("{{query prop:estado=hecho}}")).toBe(false);
+    expect(isFlashcardBlockContent("{{query}}")).toBe(false);
+    expect(isFlashcardBlockContent("{{queryx}}")).toBe(true);
   });
 
   it("el formato inline :: ya no genera tarjeta", () => {
@@ -47,6 +52,11 @@ describe("removeFlashcardMarkers", () => {
   it("mantiene las líneas en blanco intermedias", () => {
     const input = "{{c1::Pregunta}}\n\n  - Hijo";
     expect(removeFlashcardMarkers(input)).toBe("Pregunta\n\n  - Hijo");
+  });
+
+  it("quita las llaves de tarjeta pero conserva las consultas {{query …}}", () => {
+    expect(removeFlashcardMarkers("La {{a}} y la {{b}} #card")).toBe("La a y la b");
+    expect(removeFlashcardMarkers("{{query Motor}} #card")).toBe("{{query Motor}}");
   });
 
   it("conserva las propiedades que no son de programación", () => {

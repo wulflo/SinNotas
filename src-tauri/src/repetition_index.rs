@@ -23,7 +23,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Debe coincidir con `CARD_INDEX_SCHEMA_VERSION` del contrato TS.
 /// v3 añade las subvariables de FSRS-7 y el estado de la tarjeta.
-pub const SCHEMA_VERSION: u32 = 3;
+/// v4 cuenta también las eliminaciones cloze `{{…}}` en `card_count`.
+pub const SCHEMA_VERSION: u32 = 4;
 /// Ubicación antigua dentro de la bóveda; el índice actual vive en el
 /// directorio de datos de la app. Se conserva para mediciones y limpieza.
 pub const RELATIVE_PATH: &str = ".sinnotas/repetition/cards-index.bin";
@@ -503,6 +504,10 @@ impl CardIndexFile {
 
 static CLOZE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"==[^=\n]{1,500}==").expect("cloze regex"));
+/// Eliminaciones `{{…}}`: espejo de `BRACE_CLOZE_PATTERN` en TS.
+static BRACE_CLOZE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\{\{(?:c\d+::|cloze\s+)?[^}\n]{1,500}\}\}").expect("brace cloze regex")
+});
 static PROPERTY_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?im)^[\t ]*([a-z0-9-]+)::[\t ]*(.*)$").expect("property regex"));
 static OCCLUSIONS_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -689,7 +694,7 @@ pub fn entries_from_blocks(
         let lower = content.to_ascii_lowercase();
         let card_type = if lower.contains("image-occlusions::") {
             CardIndexCardType::ImageOcclusion
-        } else if CLOZE_RE.is_match(&visible) {
+        } else if CLOZE_RE.is_match(&visible) || brace_cloze_count(&visible) > 0 {
             CardIndexCardType::Cloze
         } else if visible.to_ascii_lowercase().contains("#card") {
             CardIndexCardType::Basic
@@ -731,6 +736,9 @@ pub fn entries_from_blocks(
         };
         let card_count = if matches!(card_type, CardIndexCardType::ImageOcclusion) {
             occlusion_group_count(content).min(u16::MAX as usize) as u16
+        } else if matches!(card_type, CardIndexCardType::Cloze) && !CLOZE_RE.is_match(&visible) {
+            // Solo llaves: una tarjeta por eliminación (mismo criterio que TS).
+            brace_cloze_count(&visible).clamp(1, u16::MAX as usize) as u16
         } else {
             1
         };
@@ -766,6 +774,23 @@ pub fn entries_from_blocks(
         }
     }
     result
+}
+
+/// Cuántas tarjetas cloze produce un bloque con llaves `{{…}}` (una por
+/// eliminación; `{{query …}}` es una consulta y no cuenta). Espejo de
+/// `countBraceClozeDeletions()` en TS.
+pub fn brace_cloze_count(content: &str) -> usize {
+    BRACE_CLOZE_RE
+        .find_iter(content)
+        .filter(|matched| {
+            let text = matched.as_str();
+            let inner = &text[2..text.len() - 2];
+            let lower = inner.to_ascii_lowercase();
+            !(lower == "query"
+                || (lower.starts_with("query")
+                    && lower.as_bytes().get(5).is_some_and(u8::is_ascii_whitespace)))
+        })
+        .count()
 }
 
 /// Huella barata del estado del vault; si cambia, se reconstruye el índice.
@@ -942,15 +967,25 @@ mod tests {
             block("b-2", "La ==estabilidad== crece #card"),
             block("b-3", "![img](assets/x.png)\nimage-occlusions:: []"),
             block("b-4", "Texto sin tarjeta"),
+            block("b-5", "La {{estabilidad}} y la {{dificultad}} importan"),
+            block("b-6", "Mezcla ==resaltado== y {{llave}} #card"),
+            block("b-7", "{{query prop:estado=hecho}}"),
         ];
         let entries = entries_from_blocks("pages/x.md", "x", &blocks);
-        assert_eq!(entries.len(), 3);
+        assert_eq!(entries.len(), 5);
         assert_eq!(entries[0].0, card_id("pages/x.md", "b-1"));
         assert_eq!(entries[0].1.card_type, CardIndexCardType::Basic);
         assert!(entries[0].1.due > 0);
         assert!((entries[0].1.stability - 4.8).abs() < f64::EPSILON);
         assert_eq!(entries[1].1.card_type, CardIndexCardType::Cloze);
+        assert_eq!(entries[1].1.card_count, 1);
         assert_eq!(entries[2].1.card_type, CardIndexCardType::ImageOcclusion);
+        // Las llaves sueltas son cloze con una tarjeta por eliminación.
+        assert_eq!(entries[3].1.card_type, CardIndexCardType::Cloze);
+        assert_eq!(entries[3].1.card_count, 2);
+        // Con resaltado manda la tarjeta única histórica.
+        assert_eq!(entries[4].1.card_type, CardIndexCardType::Cloze);
+        assert_eq!(entries[4].1.card_count, 1);
     }
 
     #[test]

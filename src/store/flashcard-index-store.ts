@@ -7,7 +7,7 @@
  * las páginas al guardarlas y se descarta si la versión del esquema cambia.
  */
 
-import { splitBlockProperties } from "../editor/flashcard-markers";
+import { countBraceClozeDeletions, splitBlockProperties } from "../editor/flashcard-markers";
 import { occlusionGroupKey, parseImageOcclusions } from "../editor/image-occlusion";
 import { getAllBlocksFlat } from "../editor/tree-engine";
 import type { BlockNode, FlashcardType, PageData } from "../types";
@@ -42,6 +42,8 @@ function propertyMap(properties: readonly string[]): Map<string, string> {
 function cardTypeOf(content: string, visible: string): FlashcardType | null {
   if (/image-occlusions::/i.test(content)) return "image-occlusion";
   if (CLOZE_RE.test(visible)) return "cloze";
+  // Una llave suelta también genera tarjeta cloze (una por eliminación).
+  if (countBraceClozeDeletions(visible) > 0) return "cloze";
   if (/#card\b/i.test(visible)) return "basic";
   return null;
 }
@@ -101,7 +103,9 @@ export function entriesFromPage(page: PageData): CardIndexEntry[] {
               1,
               new Set(parseImageOcclusions(block.content).map(occlusionGroupKey)).size
             )
-          : 1,
+          : cardType === "cloze" && !CLOZE_RE.test(text)
+            ? Math.max(1, countBraceClozeDeletions(text))
+            : 1,
       search_text: text
         .replace(STATUS_RE, "")
         .replace(/#card/gi, "")

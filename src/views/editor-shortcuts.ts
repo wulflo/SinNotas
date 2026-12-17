@@ -65,6 +65,8 @@ export interface EditorShortcutsHost {
   getReferencePaneController(): ReferencePaneController;
   propertyValueSuggestions(key: string, query: string, limit?: number): string[];
   createBasicCardFromSelection(page: PageData): boolean;
+  createClozeCardFromSelection(page: PageData): boolean;
+  openTemplatePicker(blockId: string): void;
   deleteFlashcardsInSelection(page: PageData): boolean;
   renderBlocks(): void;
   setHeadbarTitle(title: string): void;
@@ -169,6 +171,20 @@ export function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: Pag
   if (matchesShortcut(e, "createCard")) {
     e.preventDefault();
     getHost().createBasicCardFromSelection(page);
+    return;
+  }
+
+  // Crear tarjeta cloze (==…==) desde la selección (o el bullet actual).
+  if (matchesShortcut(e, "createClozeCard")) {
+    e.preventDefault();
+    getHost().createClozeCardFromSelection(page);
+    return;
+  }
+
+  // Abrir el selector de plantillas para insertar en este bloque.
+  if (matchesShortcut(e, "insertTemplate")) {
+    e.preventDefault();
+    getHost().openTemplatePicker(blockId);
     return;
   }
 

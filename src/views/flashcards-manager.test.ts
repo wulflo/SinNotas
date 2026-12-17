@@ -1856,7 +1856,7 @@ describe("prioridad de la cola", () => {
 });
 
 describe("entierro de hermanas", () => {
-  it("no vuelve a mostrar otra tarjeta de la misma nota si hay más pendientes", () => {
+  it("no entierra bullets independientes de la misma nota", () => {
     const page: PageData = {
       id: "p-two",
       title: "Dos tarjetas",
@@ -1873,9 +1873,119 @@ describe("entierro de hermanas", () => {
     manager.reveal();
     manager.rate(3);
 
-    // La hermana queda enterrada: no se repite la misma nota seguida.
+    // Básicas de bullets distintos no son hermanas: la segunda sigue pendiente.
+    expect(manager.getPendingCount()).toBe(2);
+    expect(manager.getCurrentCard()?.pageTitle).toBe("Dos tarjetas");
+  });
+
+  it("no entierra las cloze por bloque ==…== de la misma nota", () => {
+    const page: PageData = {
+      id: "p-eq",
+      title: "Resaltados",
+      path: "notes/Resaltados.md",
+      blocks: [
+        { id: "b1", type: "text", content: "==Uno==", children: [] },
+        { id: "b2", type: "text", content: "==Dos==", children: [] },
+      ],
+    };
+    const manager = new FlashcardsManager();
+    manager.scanVault([page, makePage("p-other", "Otra", "Tres #card")], "new-first");
+    expect(manager.getPendingCount()).toBe(3);
+
+    manager.reveal();
+    manager.rate(3);
+
+    // Cada `==…==` es una tarjeta única de su bloque: sin hermanas que enterrar.
+    expect(manager.getPendingCount()).toBe(2);
+    expect(manager.getCurrentCard()?.pageTitle).toBe("Resaltados");
+  });
+
+  it("entierra las regiones de la misma oclusión", () => {
+    const regions = [
+      { source: "assets/x.png", x: 0.1, y: 0.1, width: 0.3, height: 0.3 },
+      { source: "assets/x.png", x: 0.6, y: 0.6, width: 0.3, height: 0.3 },
+    ];
+    const occlusionPage = makePage(
+      "p-occ-bury",
+      "Oclusión",
+      `![[assets/x.png]]\nimage-occlusions:: ${JSON.stringify(regions)}`
+    );
+    const manager = new FlashcardsManager();
+    manager.scanVault(
+      [occlusionPage, makePage("p-other", "Otra", "Tres #card")],
+      "new-first"
+    );
+    expect(manager.getPendingCount()).toBe(3);
+
+    manager.reveal();
+    manager.rate(3);
+
+    // La otra región del mismo bloque comparte programación: se entierra.
     expect(manager.getPendingCount()).toBe(1);
     expect(manager.getCurrentCard()?.pageTitle).toBe("Otra");
+  });
+
+  it("entierra las eliminaciones cloze hermanas del mismo bloque", () => {
+    const manager = new FlashcardsManager();
+    manager.scanVault(
+      [
+        makePage("p-brace", "Llaves", "La {{a}} y la {{b}} importan"),
+        makePage("p-other", "Otra", "Tres #card"),
+      ],
+      "new-first"
+    );
+    expect(manager.getPendingCount()).toBe(3);
+
+    manager.reveal();
+    manager.rate(3);
+
+    expect(manager.getPendingCount()).toBe(1);
+    expect(manager.getCurrentCard()?.pageTitle).toBe("Otra");
+  });
+});
+
+describe("cloze por llaves {{…}}", () => {
+  it("genera una tarjeta por eliminación y la pregunta oculta solo la suya", () => {
+    const page = makePage("p-brace", "Llaves", "La {{a}} y la {{b}} importan");
+    const manager = new FlashcardsManager();
+    manager.scanVault([page], "new-first");
+    const blockId = page.blocks[0].id;
+    const cards = manager.getAllCards();
+
+    expect(cards).toHaveLength(2);
+    expect(cards.map((card) => card.id)).toEqual([
+      `fc-cloze-${page.id}-${blockId}-1`,
+      `fc-cloze-${page.id}-${blockId}-2`,
+    ]);
+    expect(cards.every((card) => card.cardType === "cloze")).toBe(true);
+
+    const firstQuestion = cards[0].question;
+    expect(firstQuestion).toContain("cloze-gap");
+    expect(firstQuestion).toContain("cloze-revealed");
+    expect(firstQuestion).toContain("b");
+    expect(firstQuestion).not.toContain(">a<");
+
+    const secondQuestion = cards[1].question;
+    expect(secondQuestion).toContain(">a<");
+    expect(secondQuestion).not.toContain(">b<");
+  });
+
+  it("sincroniza la programación de todas las eliminaciones del bloque", () => {
+    const manager = new FlashcardsManager();
+    manager.scanVault([makePage("p-brace", "Llaves", "La {{a}} y la {{b}}")], "new-first");
+    manager.reveal();
+    manager.rate(3);
+    const [first, second] = manager.getAllCards();
+    expect(second.fsrs.lastReviewDate).toBe(first.fsrs.lastReviewDate);
+    expect(second.dueDate).toBe(first.dueDate);
+  });
+
+  it("==…== manda sobre las llaves: una sola tarjeta por bloque", () => {
+    const page = makePage("p-both", "Ambas", "==a== y {{b}}");
+    const manager = new FlashcardsManager();
+    manager.scanVault([page], "new-first");
+    expect(manager.getAllCards()).toHaveLength(1);
+    expect(manager.getAllCards()[0].id).toBe(`fc-cloze-${page.id}-${page.blocks[0].id}`);
   });
 });
 

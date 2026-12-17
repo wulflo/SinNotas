@@ -37,7 +37,7 @@ describe("contrato del índice de flashcards", () => {
   it("fija la ruta del binario y la clave web (espejo con Rust)", () => {
     expect(CARD_INDEX_RELATIVE_PATH).toBe(".sinnotas/repetition/cards-index.bin");
     expect(CARD_INDEX_STORAGE_KEY).toBe("sinnotas-repetition-index-v1");
-    expect(CARD_INDEX_SCHEMA_VERSION).toBe(3);
+    expect(CARD_INDEX_SCHEMA_VERSION).toBe(4);
   });
 
   it("ID y fingerprint coinciden con el espejo Rust", () => {

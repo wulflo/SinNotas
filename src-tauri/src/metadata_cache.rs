@@ -642,14 +642,12 @@ fn migrate_legacy_cache_file(root: &Path, directory: &Path, name: &str) -> Resul
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.to_string()),
     }
-    if legacy_metadata.file_type().is_file() {
-        if fs::rename(&legacy_path, &destination).is_err() {
-            // Bóveda y datos de la app pueden estar en sistemas distintos
-            // (Android): si el rename falla, se copia y solo entonces se borra.
-            let bytes = fs::read(&legacy_path).map_err(|error| error.to_string())?;
-            fs::write(&destination, &bytes).map_err(|error| error.to_string())?;
-            let _ = fs::remove_file(&legacy_path);
-        }
+    if legacy_metadata.file_type().is_file() && fs::rename(&legacy_path, &destination).is_err() {
+        // Bóveda y datos de la app pueden estar en sistemas distintos
+        // (Android): si el rename falla, se copia y solo entonces se borra.
+        let bytes = fs::read(&legacy_path).map_err(|error| error.to_string())?;
+        fs::write(&destination, &bytes).map_err(|error| error.to_string())?;
+        let _ = fs::remove_file(&legacy_path);
     }
     Ok(())
 }

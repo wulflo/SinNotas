@@ -7764,6 +7764,15 @@ html body .mobile-shell
 .mobile-shell .mobile-size-button:hover {
   background: color-mix(in srgb, var(--mobile-accent) var(--pnb-fill-hover, 32%), var(--mobile-bg-soft));
 }
+
+/* La tarjeta de página ya es el contenedor con superficie, borde y esquinas:
+ * el botón interno que la abre no debe pintar otro recuadro (quedaba cuadrado
+ * dentro de la tarjeta redondeada). */
+.mobile-shell .mobile-page-open,
+.mobile-shell .mobile-page-open:hover {
+  border-radius: var(--ls-radius-sm, 10px);
+  background: transparent;
+}
 .mobile-shell .mobile-page-delete {
   color: var(--mobile-danger);
 }

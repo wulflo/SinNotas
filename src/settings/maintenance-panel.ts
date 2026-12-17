@@ -59,6 +59,8 @@ let btnClearBulletProperties: HTMLButtonElement | null = null;
 let btnCleanUnusedAttachments: HTMLButtonElement | null = null;
 let unusedAttachmentsStatus: HTMLElement | null = null;
 let btnClearCache: HTMLButtonElement | null = null;
+let btnPurgeObsoletePaths: HTMLButtonElement | null = null;
+let obsoletePathsStatus: HTMLElement | null = null;
 
 /** Quita las propiedades de todos los bullets y las cuenta. */
 function clearBlockProperties(blocks: BlockNode[]): number {
@@ -88,6 +90,8 @@ export function configureMaintenancePanel(next: MaintenancePanelHost): void {
   btnCleanUnusedAttachments = settingsElement("btn-clean-unused-attachments") as HTMLButtonElement | null;
   unusedAttachmentsStatus = settingsElement("unused-attachments-status") as HTMLElement | null;
   btnClearCache = settingsElement("btn-clear-cache") as HTMLButtonElement | null;
+  btnPurgeObsoletePaths = settingsElement("btn-purge-obsolete-paths") as HTMLButtonElement | null;
+  obsoletePathsStatus = settingsElement("obsolete-paths-status") as HTMLElement | null;
   wireMaintenanceActions();
 }
 
@@ -290,4 +294,34 @@ function wireMaintenanceActions(): void {
       h.showToast("No se pudo borrar toda la caché temporal. Revisa la consola para más detalles.");
     }
   });
+
+  if (btnPurgeObsoletePaths) {
+    const purgeButton = btnPurgeObsoletePaths;
+    purgeButton.addEventListener("click", async () => {
+      if (!h.isTauri()) {
+        h.showToast(translate("Esta limpieza solo está disponible en la aplicación de escritorio."));
+        return;
+      }
+      const confirmed = await h.confirmAction(
+        "Se eliminarán las rutas internas obsoletas de .sinnotas (historial antiguo de revisiones, caché incremental, índice antiguo de tarjetas, stats planas y estado del ring/Pomodoro ya migrados a la caché local). Las notas .md no se tocan. ¿Continuar?",
+        "Limpiar rutas"
+      );
+      if (!confirmed) return;
+      purgeButton.disabled = true;
+      if (obsoletePathsStatus) obsoletePathsStatus.textContent = translate("Limpiando rutas obsoletas…");
+      try {
+        const removed = await h.invoke<string[]>("purge_obsolete_internal_paths");
+        const message = `${translate("Rutas obsoletas limpiadas:")} ${removed.length}`;
+        if (obsoletePathsStatus) obsoletePathsStatus.textContent = message;
+        h.showToast(message);
+      } catch (error) {
+        console.error("No se pudieron limpiar las rutas obsoletas:", error);
+        const message = translate("No se pudieron limpiar las rutas obsoletas. Revisa la consola.");
+        if (obsoletePathsStatus) obsoletePathsStatus.textContent = message;
+        h.showToast(message);
+      } finally {
+        purgeButton.disabled = false;
+      }
+    });
+  }
 }
