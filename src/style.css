@@ -14414,6 +14414,7 @@ input[type="checkbox"]:disabled {
   gap: 12px;
 }
 .equation-mode-option {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -14431,11 +14432,18 @@ input[type="checkbox"]:disabled {
   background: var(--ls-accent);
   color: var(--ls-accent-foreground, var(--md-on-primary));
 }
+/* El relleno ya comunica la selección: el radio queda solo para lectores de
+ * pantalla y teclado, sin esfera visible. */
 .equation-mode-option input {
-  width: 10px;
-  height: 10px;
-  margin: 0;
-  accent-color: currentColor;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .equation-mode-option:has(input:focus-visible) {
   outline: 2px solid var(--ls-accent);
