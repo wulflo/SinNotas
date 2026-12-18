@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-18
+
+### Añadido
+
+- **Callouts nativos:** un bloque puede llevar icono, título y color propios (`callout::`, `callout-title::`, `callout-icon::`, `callout-color::`) y se pinta como caja tintada en Desktop y Mobile. Se insertan desde **Insertar › Insertar callout** del menú de texto o con **Alt+K**: el selector lista los tipos integrados y los creados por el usuario, permite crear nuevos con nombre, icono vectorial y color, borrar los creados y quitar el callout del bloque.
+- **Transiciones suaves:** el cambio de tema o acento usa View Transitions (crossfade de 180 ms) sin animar miles de propiedades a la vez, y al cambiar de sección el panel entra con un fundido (260 ms en Desktop, 240 ms en Mobile), respetando movimiento reducido.
+
+### Cambiado
+
+- **Menú de texto del editor:** «Indentación» agrupa Aumentar/Disminuir sangría e «Insertar» agrupa ecuación, plantilla y callout, en lugar de cinco entradas sueltas.
+- **Bibliografía:** la valoración aparece en la esquina de la portada (número + estrella), la píldora de estado pasa a la izquierda con fondo opaco y el icono central crece a 44 px.
+
+### Corregido
+
+- **Imágenes de tarjeta (Mobile):** la URL se valida por esquema antes de asignarla a `img.src` (alertas CodeQL #32 y #33).
+
+### Herramientas
+
+- **Release:** `npm run release:bump -- X.Y.Z` sincroniza todas las fuentes de versión, `src/version-sync.test.ts` lo vigila, el empaquetado Snap/Flatpak se deriva de `package.json` y el `User-Agent` se deriva de la versión del crate.
+
 ## [0.8.3] - 2026-12-17
 
 ### Corregido

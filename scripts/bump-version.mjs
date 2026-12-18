@@ -109,7 +109,7 @@ if (!changelog.includes(`## [${version}]`)) {
   const today = new Date().toISOString().slice(0, 10);
   write(
     "CHANGELOG.md",
-    changelog.replace(/(## \[Unreleased\]\s*\n)/, `$1\n## [${version}] - ${today}\n`)
+    changelog.replace(/(## \[Unreleased\]\s*\n)/, `$1\n## [${version}] - ${today}\n\n`)
   );
 }
 
