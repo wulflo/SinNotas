@@ -80,6 +80,8 @@ export const part2: Record<string, string> = {
   "Huecos Cloze individuales ({{...}})": "개별 클로즈 빈칸 ({{...}})",
   "Plantilla": "템플릿",
   "Insertar plantilla": "템플릿 삽입",
+  "Insertar callout": "콜아웃 삽입",
+  "Indentación": "들여쓰기",
   "Buscar plantilla…": "템플릿 검색…",
   "Convertir en plantilla": "템플릿으로 변환",
   "Dejar de ser plantilla": "템플릿 해제",

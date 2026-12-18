@@ -10,6 +10,7 @@ import {
   writeThemePreference,
   type AccentColor,
 } from "../store/appearance-preference";
+import { applyThemeChange } from "../theme-transition";
 import { hexToHsl } from "./review-helpers";
 import { bestTextOn } from "./contrast";
 import {
@@ -52,20 +53,25 @@ export class MobileAppearance {
   }
 
   applyTheme(theme: MobileTheme, persist = true): void {
-    if (theme === "light") {
-      document.documentElement.setAttribute("data-theme", "light");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-    if (persist) {
-      try {
-        writeThemePreference(localStorage, theme);
-      } catch {
-        // El cambio visual sigue funcionando aunque no se pueda persistir.
+    const apply = (): void => {
+      if (theme === "light") {
+        document.documentElement.setAttribute("data-theme", "light");
+      } else {
+        document.documentElement.removeAttribute("data-theme");
       }
-    }
-    this.host.refreshDrawerTones();
-    this.applyOnAccentColor();
+      if (persist) {
+        try {
+          writeThemePreference(localStorage, theme);
+        } catch {
+          // El cambio visual sigue funcionando aunque no se pueda persistir.
+        }
+      }
+      this.host.refreshDrawerTones();
+      this.applyOnAccentColor();
+    };
+    // Solo el cambio interactivo se anima; el arranque aplica el tema directo.
+    if (persist) applyThemeChange(apply);
+    else apply();
     this.elements.themeOptions
       .querySelectorAll<HTMLButtonElement>("[data-theme-option]")
       .forEach((button) => {
@@ -110,16 +116,21 @@ export class MobileAppearance {
 
   applyAccent(accent: AccentColor, persist = true): void {
     this.accent = accent;
-    document.documentElement.setAttribute("data-accent", accent);
-    if (persist) {
-      try {
-        writeAccentPreference(localStorage, accent);
-      } catch {
-        // El cambio visual sigue funcionando aunque no se pueda persistir.
+    const apply = (): void => {
+      document.documentElement.setAttribute("data-accent", accent);
+      if (persist) {
+        try {
+          writeAccentPreference(localStorage, accent);
+        } catch {
+          // El cambio visual sigue funcionando aunque no se pueda persistir.
+        }
       }
-    }
-    this.host.refreshDrawerTones();
-    this.applyOnAccentColor();
+      this.host.refreshDrawerTones();
+      this.applyOnAccentColor();
+    };
+    // Solo el cambio interactivo se anima; el arranque aplica el acento directo.
+    if (persist) applyThemeChange(apply);
+    else apply();
     this.elements.accentGrid
       .querySelectorAll<HTMLButtonElement>("[data-accent-option]")
       .forEach((button) => {

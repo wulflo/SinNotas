@@ -1967,6 +1967,7 @@
             <div class="shortcut-row"><span>Crear cloze individual desde la selección</span><kbd data-shortcut-id="createIndividualClozeCard">Alt+Shift+C</kbd></div>
             <div class="shortcut-row"><span>Quitar flashcards de la selección</span><kbd data-shortcut-id="removeCards">Alt+Shift+T</kbd></div>
             <div class="shortcut-row"><span>Insertar plantilla</span><kbd data-shortcut-id="insertTemplate">Alt+T</kbd></div>
+            <div class="shortcut-row"><span>Insertar callout</span><kbd data-shortcut-id="insertCallout">Alt+K</kbd></div>
             <div class="shortcut-row"><span>Mostrar la respuesta</span><kbd data-shortcut-id="revealAnswer">Space</kbd></div>
             <div class="shortcut-row"><span>Calificar la tarjeta</span><kbd>1 / 2 / 3 / 4</kbd></div>
             <p class="shortcuts-note">Las teclas de calificación se configuran en Ajustes → Flashcards.</p>
@@ -2030,14 +2031,22 @@
         </button>
       </div>
 
-      <button class="menu-item" id="ctx-indent" type="button">
-        <span>Aumentar sangría</span>
-        <span class="menu-shortcut">Tab</span>
-      </button>
-      <button class="menu-item" id="ctx-outdent" type="button">
-        <span>Disminuir sangría</span>
-        <span class="menu-shortcut">Shift+Tab</span>
-      </button>
+      <div class="context-submenu">
+        <button class="menu-item context-submenu-trigger" type="button" aria-haspopup="true" aria-expanded="false">
+          <span>Indentación</span>
+          <span class="context-submenu-arrow" aria-hidden="true">›</span>
+        </button>
+        <div class="context-submenu-panel" role="menu">
+          <button class="menu-item" id="ctx-indent" type="button">
+            <span>Aumentar sangría</span>
+            <span class="menu-shortcut">Tab</span>
+          </button>
+          <button class="menu-item" id="ctx-outdent" type="button">
+            <span>Disminuir sangría</span>
+            <span class="menu-shortcut">Shift+Tab</span>
+          </button>
+        </div>
+      </div>
       <div class="menu-divider"></div>
 
       <button class="menu-item" id="ctx-copy-bullets" type="button" hidden>
@@ -2055,13 +2064,23 @@
       </button>
       <div class="menu-divider"></div>
 
-      <button class="menu-item" id="ctx-text-equation" type="button">
-        <span data-i18n="Añadir ecuación">Añadir ecuación</span>
-      </button>
-
-      <button class="menu-item" id="ctx-insert-template" type="button">
-        <span data-i18n="Insertar plantilla">Insertar plantilla</span>
-      </button>
+      <div class="context-submenu">
+        <button class="menu-item context-submenu-trigger" type="button" aria-haspopup="true" aria-expanded="false">
+          <span>Insertar</span>
+          <span class="context-submenu-arrow" aria-hidden="true">›</span>
+        </button>
+        <div class="context-submenu-panel" role="menu">
+          <button class="menu-item" id="ctx-text-equation" type="button">
+            <span data-i18n="Añadir ecuación">Añadir ecuación</span>
+          </button>
+          <button class="menu-item" id="ctx-insert-template" type="button">
+            <span data-i18n="Insertar plantilla">Insertar plantilla</span>
+          </button>
+          <button class="menu-item" id="ctx-insert-callout" type="button">
+            <span data-i18n="Insertar callout">Insertar callout</span>
+          </button>
+        </div>
+      </div>
 
       <button class="menu-item" id="ctx-clear-format" type="button">
         <span>Limpiar formato</span>

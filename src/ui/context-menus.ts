@@ -98,6 +98,8 @@ export interface ContextMenusHost {
   setSidebarContextPage(pageId: string, pageTitle: string): void;
   /** Abre el selector de plantillas para insertar en ese bloque. */
   openTemplatePicker(blockId: string): void;
+  /** Abre el selector de callouts para insertar en ese bloque. */
+  openCalloutPicker(blockId: string): void;
 
   showToast(message: string): void;
   runModalBoundary(modalName: string, fallback: () => void, render: () => void): void;
@@ -569,6 +571,11 @@ function wireContextMenuActions(): void {
     const blockId = h.getTargetBlockId();
     hideAllContextMenus();
     if (blockId) h.openTemplatePicker(blockId);
+  });
+  document.getElementById("ctx-insert-callout")?.addEventListener("click", () => {
+    const blockId = h.getTargetBlockId();
+    hideAllContextMenus();
+    if (blockId) h.openCalloutPicker(blockId);
   });
 
   // Format toolbar in context menu

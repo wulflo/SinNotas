@@ -216,6 +216,7 @@ Comportamiento del outliner Mobile (paridad con Desktop):
 - **Doble Enter** en un bullet vacío lo **desindenta** (en Mobile no hay Shift para Shift+Tab).
 - El título y los bullets se editan **sin caja de campo** (sin fondo, borde ni anillo), también al enfocar.
 - La hoja respeta la barra de estado de Android (`--mobile-safe-area-top`) y la cabecera alterna bullets ↔ lista numerada con la misma preferencia que Desktop.
+- Imágenes de tarjeta: `src/mobile/card-image-preview.ts` → `isSafeImageUrl()` valida el esquema antes de asignar `img.src` (`http(s)`, `blob:`, `asset:`, `tauri:`, `data:image/…` y rutas locales; rechaza `javascript:`, `vbscript:` y `data:` no-imagen). Pruebas: `card-image-preview.test.ts`.
 - KaTeX conserva su layout: el ajuste de texto de la página no debe alcanzar sus spans.
 
 Tests de cierre de esta área: `page-blocks.test.ts`, `page-editor-sheet.test.ts`,

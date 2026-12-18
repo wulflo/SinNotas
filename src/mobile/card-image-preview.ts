@@ -19,6 +19,25 @@ import type { Flashcard } from "../types";
 import { createImageBlobUrl, decodeImageSource } from "../views/image-source";
 import { MOBILE_ICONS } from "./mobile-icons";
 
+/**
+ * ¿Es una URL segura para `img.src`? Se permiten rutas locales sin esquema,
+ * `http(s)`, `blob:`, `asset:`, `tauri:` y `data:` de imagen. Se descartan
+ * `javascript:`, `vbscript:` y `data:` que no sea imagen (los esquemas con
+ * riesgo de ejecución si algún día cambia el elemento destino).
+ */
+export function isSafeImageUrl(value: string): boolean {
+  const url = value.trim();
+  if (!url) return false;
+  if (/^[a-z]:[\\/]/i.test(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url)) return true;
+  if (/^data:/i.test(url)) return /^data:image\//i.test(url);
+  return /^(?:https?|blob|asset|tauri):/i.test(url);
+}
+
+/** Asigna la fuente solo si pasa la validación de esquema. */
+function setImageSource(image: HTMLImageElement, url: string): void {
+  if (isSafeImageUrl(url)) image.src = url;
+}
+
 export class CardImagePreview {
   private readonly imageUrls = new Map<string, string>();
   private readonly imageFallbackUrls = new Map<string, string>();
@@ -179,7 +198,7 @@ export class CardImagePreview {
 
     void this.resolveImageUrl(card.imageSource)
       .then((url) => {
-        if (url) image.src = url;
+        if (url) setImageSource(image, url);
         else preview.classList.add("has-error");
       })
       .catch((error: unknown) => {
@@ -197,7 +216,7 @@ export class CardImagePreview {
       const source = image.dataset.imageSource;
       if (!source) continue;
       void this.resolveImageUrl(source).then(
-        (url) => { if (url) image.src = url; },
+        (url) => { if (url) setImageSource(image, url); },
         (error: unknown) => console.debug("No se pudo cargar una imagen de la tarjeta:", source, error)
       );
     }

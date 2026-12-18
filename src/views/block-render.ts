@@ -63,6 +63,7 @@ import { applyTableEditToBlockTable, selectTableCell } from "./table-cells";
 import { createTableToolbar } from "./table-toolbar";
 import { translate } from "../i18n";
 import { showToast } from "../ui/toast";
+import { createCalloutIcon, parseCalloutProperties } from "./callouts";
 
 export interface BlockRenderHost {
   getCurrentPage(): PageData;
@@ -150,6 +151,12 @@ export function renderBlockNode(node: BlockNode, parent: HTMLElement, page: Page
   handle.title = "Mantén pulsado y arrastra para mover; suelta sobre otro bullet para anidar";
 
   const { text: contentWithoutProperties, properties } = splitBlockProperties(node.content);
+  const callout = node.type === "image" ? null : parseCalloutProperties(properties);
+  if (callout) {
+    item.classList.add("is-callout");
+    item.dataset.callout = callout.id;
+    item.style.setProperty("--callout-color", callout.color);
+  }
   if (properties.length > 0) {
     const propertyDetails = document.createElement("details");
     propertyDetails.className = "block-properties";
@@ -704,6 +711,18 @@ export function renderBlockNode(node: BlockNode, parent: HTMLElement, page: Page
 
     editorWrap.appendChild(editor);
     row.appendChild(editorWrap);
+  }
+  if (callout) {
+    const header = document.createElement("div");
+    header.className = "callout-header";
+    const icon = document.createElement("span");
+    icon.className = "callout-header-icon";
+    icon.appendChild(createCalloutIcon(callout.icon, 17));
+    const title = document.createElement("span");
+    title.className = "callout-header-title";
+    title.textContent = callout.title;
+    header.append(icon, title);
+    item.appendChild(header);
   }
   item.appendChild(row);
 

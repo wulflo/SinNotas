@@ -58,7 +58,7 @@ Los idiomas soportados son `es`, `en`, `zh`, `ko` y `hi` (además de `auto`), ge
 
 | Qué | Dónde |
 | :--- | :--- |
-| Diccionarios y `translate()` | `src/i18n.ts`; `src/i18n-ko.ts` e `src/i18n-hi.ts` para coreano e hindi |
+| Diccionarios y `translate()` | `src/i18n.ts`; `src/i18n-ko.ts` e `src/i18n-hi.ts` para coreano e hindi (repartidos en partes `i18n-ko.part*.ts` / `i18n-hi.part*.ts`, p. ej. `i18n-ko.part7.ts` e `i18n-hi.part7.ts`) |
 | Test de cobertura | `src/i18n-coverage.test.ts` |
 | Deuda de literales | `src/i18n-coverage.test.ts` (lista de avisos dinámicos a ampliar); la evidencia externa antigua en `~/Descargas/evidencia-refactor-contratos/` ya no existe |
 | Estructura de Ajustes | `index.html` → `data-settings-panel="advanced"` |

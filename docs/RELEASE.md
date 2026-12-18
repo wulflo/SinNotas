@@ -4,31 +4,26 @@ Guía mínima para publicar una nueva versión sin fallos de CI.
 
 ## 1. Sincronizar la versión
 
-Antes de crear el tag, la versión debe coincidir en todos los sitios:
-
-- `package.json` → `"version"`
-- `package-lock.json` → `"version"` y `packages[""].version`
-- `src-tauri/tauri.conf.json` → `"version"`
-- `src-tauri/Cargo.toml` → `version`
-- `src-tauri/Cargo.lock` → entrada del paquete `sin-notas`
-- `snapcraft.yaml` → `version` (el Snap se publica con este número)
-- `packaging/flatpak/com.sinnotas.desktop.metainfo.xml` → `<release version="…">`
-- `src-tauri/src/remote_image.rs` → `USER_AGENT` (`SinNotas/X.Y.Z`)
-- `README.md`, `README.es.md`, `docs/SinNotas.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
-  `docs/GUIA-DE-USO.md`, `docs/USER-GUIDE.md` y `.agents/skills/estructure/references/Estructure.md`
-  cuando citan la versión actual
-
-Después de cambiar `Cargo.toml`, regenerar el lock:
+El proceso es un solo comando:
 
 ```bash
-cargo update -p sin-notas --manifest-path src-tauri/Cargo.toml
+npm run release:bump -- X.Y.Z
 ```
 
-Verificar que el lock quedó actualizado:
+Actualiza `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`,
+`src-tauri/Cargo.toml`, la entrada `sin-notas` de `src-tauri/Cargo.lock`,
+`snapcraft.yaml`, el metainfo de Flatpak, los badges de `README.md`/`README.es.md`,
+`docs/SinNotas.md`, `CONTRIBUTING.md`, `Estructure.md` y añade una sección vacía
+al `CHANGELOG.md`. Después:
 
-```bash
-grep -A1 'name = "sin-notas"' src-tauri/Cargo.lock
-```
+- Escribe la entrada del CHANGELOG y las novedades del README.
+- Revisa el diff: `git diff`.
+- El `User-Agent` de `remote_image.rs` se deriva de `CARGO_PKG_VERSION`; no es
+  una fuente que actualizar.
+
+`src/version-sync.test.ts` falla si alguna fuente no coincide con
+`package.json`, así que un despiste se detecta antes del tag. Si solo cambió el
+empaquetado, `npm run version:sync` resincroniza snap y Flatpak.
 
 ## 2. Validar localmente
 

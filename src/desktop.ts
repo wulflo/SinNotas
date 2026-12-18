@@ -266,6 +266,12 @@ import {
   templateCollection,
 } from "./views/templates";
 import { openTemplatePicker } from "./views/template-picker";
+import { openCalloutPicker } from "./views/callout-picker";
+import {
+  parseCalloutProperties,
+  setCalloutOnBlock,
+  type CalloutDefinition,
+} from "./views/callouts";
 import {
   listNumberingLabels,
   readListMarkerStyle,
@@ -2252,6 +2258,7 @@ document.addEventListener("pointerdown", (event) => {
 /* ==================== NAVIGATION & VIEWS ==================== */
 function switchView(view: ViewType, options: { pdfSplit?: boolean } = {}) {
   // Antes de cambiar de vista/nota, persistir las ediciones de texto pendientes.
+  const previousView = currentView;
   void vault.flushPendingSaves();
   if (view !== "flashcards") setFlashcardFocusMode(false);
   if (view !== "flashcards") clearFlashcardDueRecheck();
@@ -2356,6 +2363,22 @@ function switchView(view: ViewType, options: { pdfSplit?: boolean } = {}) {
   renderSidebar();
   recordNavigationHistory();
   noteScrollNav?.refresh();
+  if (previousView !== view) animateActiveView();
+}
+
+/**
+ * Fundido corto de la sección recién activada: el cambio de vista se percibía
+ * como un corte seco. Solo anima el panel visible; sin costo para el contenido.
+ */
+function animateActiveView(): void {
+  document.querySelectorAll<HTMLElement>(".view-panel.active-view").forEach((panel) => {
+    panel.classList.remove("view-enter");
+    void panel.offsetWidth;
+    panel.classList.add("view-enter");
+    panel.addEventListener("animationend", () => panel.classList.remove("view-enter"), {
+      once: true,
+    });
+  });
 }
 
 navEditor.addEventListener("click", () => {
@@ -4297,6 +4320,7 @@ configureEditorShortcuts({
   createClozeCardFromSelection: (page) => createClozeCardFromSelection(page),
   createIndividualClozeCardFromSelection: (page) => createIndividualClozeCardFromSelection(page),
   openTemplatePicker: (blockId) => openTemplatePickerFor(blockId),
+  openCalloutPicker: (blockId) => openCalloutPickerFor(blockId),
   deleteFlashcardsInSelection: (page) => deleteFlashcardsInSelection(page),
   renderBlocks: () => renderBlocksTree(),
   setHeadbarTitle: (title) => setHeadbarTitle(title),
@@ -4636,6 +4660,21 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
         ? cursorState.blockId
         : "");
     if (blockId) openTemplatePickerFor(blockId);
+    return;
+  }
+
+  if (matchesShortcut(event, "insertCallout")) {
+    event.preventDefault();
+    const focused =
+      event.target instanceof HTMLElement
+        ? event.target.closest<HTMLElement>(".block-item[data-id]")?.dataset.id
+        : undefined;
+    const blockId =
+      focused ||
+      (cursorState?.blockId && findNodeLocation(currentPage.blocks, cursorState.blockId)
+        ? cursorState.blockId
+        : null);
+    openCalloutPickerFor(blockId);
     return;
   }
 
@@ -6290,6 +6329,7 @@ configureContextMenus({
     if (collectionItem) collectionItem.hidden = !isTemplate;
   },
   openTemplatePicker: (blockId) => openTemplatePickerFor(blockId),
+  openCalloutPicker: (blockId) => openCalloutPickerFor(blockId),
   showToast,
   runModalBoundary,
 });
@@ -7504,6 +7544,72 @@ document.getElementById("sctx-template-collection")?.addEventListener("click", a
   if (currentView === "all-pages") renderAllPagesView();
   showToast(translate("Colección de la plantilla actualizada."));
 });
+
+/* ==================== CALLOUTS ==================== */
+/** Aplica un callout al bloque indicado (o al del cursor si no hay id). */
+function applyCalloutToBlock(blockId: string | null, callout: CalloutDefinition): void {
+  const targetId = blockId ?? cursorState?.blockId ?? null;
+  if (!targetId) {
+    showToast(translate("Selecciona un bullet para insertar el callout."));
+    return;
+  }
+  const location = findNodeLocation(currentPage.blocks, targetId);
+  if (!location) return;
+  const node = location.parentList[location.index];
+  if (node.type === "image") {
+    showToast(translate("El bloque principal no puede ser un callout."));
+    return;
+  }
+  setCalloutOnBlock(node, {
+    id: callout.id,
+    title: callout.name,
+    icon: callout.icon,
+    color: callout.color,
+  });
+  ensureBlockCreatedAt(node);
+  void vault
+    .savePage(currentPage)
+    .then(() => {
+      renderBlocksTree();
+      showToast(`${translate("Callout insertado:")} ${callout.name}`);
+    })
+    .catch((error: unknown) => {
+      console.error("No se pudo insertar el callout:", error);
+      showToast(translate("No se pudo insertar el callout."));
+    });
+}
+
+function openCalloutPickerFor(blockId: string | null): void {
+  const targetId = blockId ?? cursorState?.blockId ?? null;
+  const location = targetId ? findNodeLocation(currentPage.blocks, targetId) : null;
+  const node = location ? location.parentList[location.index] : null;
+  const hasCallout = node
+    ? parseCalloutProperties(splitBlockProperties(node.content).properties) !== null
+    : false;
+  openCalloutPicker({
+    onInsert: (callout) => applyCalloutToBlock(targetId, callout),
+    ...(hasCallout ? { onRemove: () => clearCalloutFromBlock(targetId) } : {}),
+  });
+}
+
+/** Quita las propiedades `callout*::` conservando el texto del bloque. */
+function clearCalloutFromBlock(blockId: string | null): void {
+  const targetId = blockId ?? cursorState?.blockId ?? null;
+  if (!targetId) return;
+  const location = findNodeLocation(currentPage.blocks, targetId);
+  if (!location) return;
+  setCalloutOnBlock(location.parentList[location.index], null);
+  void vault
+    .savePage(currentPage)
+    .then(() => {
+      renderBlocksTree();
+      showToast(translate("Callout quitado."));
+    })
+    .catch((error: unknown) => {
+      console.error("No se pudo quitar el callout:", error);
+      showToast(translate("No se pudo insertar el callout."));
+    });
+}
 
 /* ==================== PLANTILLAS ==================== */
 /** Abre el selector de plantillas e inserta la elegida en el bloque indicado. */

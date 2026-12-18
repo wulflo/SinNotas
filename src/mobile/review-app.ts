@@ -2813,6 +2813,13 @@ class MobileReviewApp {
     if (!view) return;
     this.closeSidebar();
     view.hidden = false;
+    // Entrada suave: el cambio de sección se percibía como un corte seco.
+    view.classList.remove("section-enter");
+    void view.offsetWidth;
+    view.classList.add("section-enter");
+    view.addEventListener("animationend", () => view.classList.remove("section-enter"), {
+      once: true,
+    });
     this.root.classList.add("has-section");
     this.root.querySelector<HTMLElement>(".mobile-main")?.classList.add("has-section");
     const sectionButton = this.root.querySelector<HTMLElement>(`[data-section="${name}"]`);

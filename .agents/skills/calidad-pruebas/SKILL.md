@@ -22,6 +22,8 @@ git diff --check
 
 Los recuentos cambian con cada fase: **`npm test` es la fuente autorizada**, no un número copiado en una skill. Si difiere, ejecútalo y actualiza la cifra aquí y en la checklist de la fase. Nota: `ci.yml` fija `dtolnay/rust-toolchain` a la revisión que instala Rust 1.100.0; reproduce el clippy del CI con `cargo clippy --locked -- -D warnings`.
 
+Sincronía de release: `src/version-sync.test.ts` falla si `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `snapcraft.yaml` o el metainfo de Flatpak no coinciden entre sí; `npm run release:bump -- X.Y.Z` las actualiza todas de una vez (ver `docs/RELEASE.md`).
+
 ## 2. Vitest en este repo
 
 - Los tests puros van junto al módulo: `src/editor/*.test.ts`, `src/views/*.test.ts`, `src/store/*.test.ts`, `src/shortcuts.test.ts`, `src/i18n.test.ts`.
@@ -34,7 +36,7 @@ Los recuentos cambian con cada fase: **`npm test` es la fuente autorizada**, no 
 - La misma invariante aplica **después** de cargar: `replaceVault([])` seguido de `ensureNonEmpty()` debe dejar una nota, y una bóveda no vacía no debe provocar escrituras. Probar ambos lados.
 - Si el cambio es en i18n, comprobar las tres claves (es/en/zh) con `translate()` tras `setLanguagePreference()` (`src/i18n-coverage.test.ts` vigila la cobertura).
 - **Tarjetas y modos:** todo cambio en flashcards, imágenes en bullets, tablas o CSS de repaso se prueba con la matriz `src/views/flashcard-test-matrix.ts` desde `src/views/flashcard-image-layout.test.ts`: 3 tipos (`basic #card`, `cloze ==…==`, `oclusión`) y 2 superficies (**Desktop** = `src/desktop.ts` + `src/style.css`, **Mobile** = `src/mobile/review-app.ts` + `src/mobile/mobile.css`). Añadir la nueva aserción a esa matriz, no un test suelto de un solo caso. El formato inline `Pregunta :: Respuesta` ya no genera tarjeta.
-- Los cambios de comportamiento visual sin motor de layout se cubren comprobando la regla CSS con regex sobre el archivo, como hacen `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts`, `src/find-bar-layout.test.ts` y `src/views/all-pages-table-typography.test.ts` (no `security-innerhtml.test.ts`, que revisa asignaciones `innerHTML`).
+- Los cambios de comportamiento visual sin motor de layout se cubren comprobando la regla CSS con regex sobre el archivo, como hacen `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts`, `src/dialog-layout.test.ts`, `src/find-bar-layout.test.ts` y `src/views/all-pages-table-typography.test.ts` (no `security-innerhtml.test.ts`, que revisa asignaciones `innerHTML`).
 - **No inducir el bug con el propio test:** para medir scroll/foco usar `focus({preventScroll:true})`; un `focus()` normal mueve el scroll y hace creer que hay una regresión.
 
 ## 3. Rust (`src-tauri`)
@@ -98,7 +100,7 @@ la antigua skill `verificacion-manual`). Lo esencial:
 | :--- | :--- |
 | Índice técnico | skill `estructure` → `references/Estructure.md` §15; desvío docs/código: `node scripts/check-doc-drift.mjs` |
 | Matriz de tarjetas | `src/views/flashcard-test-matrix.ts`, `flashcard-image-layout.test.ts` |
-| CSS por regex | `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts`, `src/find-bar-layout.test.ts`, `src/views/all-pages-table-typography.test.ts` |
+| CSS por regex | `src/settings-layout.test.ts`, `src/headbar-layout.test.ts`, `src/kanban-layout.test.ts`, `src/dialog-layout.test.ts`, `src/find-bar-layout.test.ts`, `src/views/all-pages-table-typography.test.ts` |
 | Verificación manual y matriz Tauri | `references/VERIFICACION-MANUAL.md` |
 | Fases y decisiones | `docs/SinNotas.md` |
 

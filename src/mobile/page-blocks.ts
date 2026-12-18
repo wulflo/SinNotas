@@ -16,6 +16,8 @@ import {
   outdentBlock,
 } from "../editor/tree-engine";
 import { sanitizeHtml } from "../editor/markdown";
+import { splitBlockProperties } from "../editor/flashcard-markers";
+import { createCalloutIcon, parseCalloutProperties } from "../views/callouts";
 import {
   parseMobileNoteBlock,
   renderNoteBlockHtml,
@@ -58,6 +60,15 @@ export function renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
   wrapper.className = "block-item mobile-page-block";
   wrapper.dataset.id = block.id;
   wrapper.dataset.blockId = block.id;
+
+  const callout = block.type === "image"
+    ? null
+    : parseCalloutProperties(splitBlockProperties(block.content).properties);
+  if (callout) {
+    wrapper.classList.add("is-callout");
+    wrapper.dataset.callout = callout.id;
+    wrapper.style.setProperty("--callout-color", callout.color);
+  }
 
   const row = document.createElement("div");
   row.className = "block-row";
@@ -283,6 +294,18 @@ export function renderNoteBlock(block: BlockNode, page: PageData): HTMLElement {
   textarea.addEventListener("blur", () => { reRender(); rendered.hidden = false; textarea.hidden = true; });
 
   row.append(rendered, textarea);
+  if (callout) {
+    const header = document.createElement("div");
+    header.className = "callout-header";
+    const icon = document.createElement("span");
+    icon.className = "callout-header-icon";
+    icon.appendChild(createCalloutIcon(callout.icon, 16));
+    const title = document.createElement("span");
+    title.className = "callout-header-title";
+    title.textContent = callout.title;
+    header.append(icon, title);
+    wrapper.appendChild(header);
+  }
   wrapper.appendChild(row);
 
   // hijos: <ul> anidado con sangria

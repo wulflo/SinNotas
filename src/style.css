@@ -4985,7 +4985,9 @@ sin el
 }
 .image-occlusion-overlay,
 .app-dialog-overlay {
-  z-index: 2500;
+  /* Por encima de cualquier modal que pueda abrir el confirm: el editor de
+   * recurso de Bibliografía llega a 3200 y su nota anidada a 3300. */
+  z-index: 3500;
 }
 .image-occlusion-overlay[hidden],
 .app-dialog-overlay[hidden] {
@@ -17033,4 +17035,395 @@ body .history-modal-footer {
 /* La hoja de repaso de oclusión se ancla abajo: conserva el corte inferior. */
 .image-occlusion-overlay.is-review-occlusion .image-occlusion-dialog {
   border-radius: var(--ls-floating-radius) var(--ls-floating-radius) 0 0;
+}
+
+/* ==================== PNB: GESTOR DE BÓVEDAS ====================
+ * Controles sin borde: la fila de bóveda es una superficie de acento, la
+ * activa sube un nivel de relleno y la insignia marca el estado en sólido.
+ * `--pnb-surface` es el fondo del diálogo, no un color global. */
+#vault-manager-overlay .vault-manager {
+  --pnb-surface: var(--ls-bg-primary);
+}
+#vault-manager-overlay .vault-manager-item {
+  border: 0;
+  background: transparent;
+}
+#vault-manager-overlay .vault-manager-open {
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--pnb-surface));
+  color: var(--pnb-text);
+}
+#vault-manager-overlay .vault-manager-open:hover,
+#vault-manager-overlay .vault-manager-open:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
+  outline: none;
+}
+#vault-manager-overlay .vault-manager-item.is-active .vault-manager-open {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+}
+#vault-manager-overlay .vault-manager-item.is-active .vault-manager-open:hover,
+#vault-manager-overlay .vault-manager-item.is-active .vault-manager-open:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+}
+#vault-manager-overlay .vault-manager-icon {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), transparent);
+  color: var(--pnb-text);
+}
+#vault-manager-overlay .vault-manager-name {
+  color: var(--pnb-text);
+}
+#vault-manager-overlay .vault-manager-path {
+  color: color-mix(in srgb, var(--pnb-text) 72%, transparent);
+}
+#vault-manager-overlay .vault-manager-badge {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+#vault-manager-overlay .vault-manager-remove {
+  border-radius: var(--ma-radius-sm);
+  color: var(--pnb-text);
+}
+#vault-manager-overlay .vault-manager-remove:hover,
+#vault-manager-overlay .vault-manager-remove:focus-visible {
+  background: color-mix(in srgb, #dc2626 16%, var(--pnb-surface));
+  color: #f87171;
+}
+#vault-manager-overlay .vault-manager-footer .btn-primary {
+  min-height: var(--ls-control-height-md);
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--pnb-text);
+  box-shadow: none;
+}
+#vault-manager-overlay .vault-manager-footer .btn-primary:hover:not(:disabled),
+#vault-manager-overlay .vault-manager-footer .btn-primary:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  box-shadow: none;
+  transform: none;
+}
+
+/* ==================== CALLOUTS ====================
+ * Un bloque con propiedades `callout*::` se pinta como caja con icono, título
+ * y color propios. Los hijos siguen siendo bullets normales dentro de la caja. */
+.block-item.is-callout {
+  --callout-color: var(--ls-accent);
+  /* Tinte de la caja y superficie interior del cuerpo: el texto normal del
+   * editor mantiene su contraste y el encabezado mezcla el color con el título. */
+  --callout-tint: color-mix(in srgb, var(--callout-color) 18%, var(--ls-bg-secondary));
+  --callout-body: color-mix(in srgb, var(--callout-color) 8%, var(--ls-bg-primary));
+  --callout-ink: color-mix(in srgb, var(--callout-color) 55%, var(--ls-text-title));
+  margin: 6px 0;
+  padding: 8px 10px 10px;
+  border-radius: 12px;
+  background: var(--callout-tint);
+}
+.block-item.is-callout > .block-row {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--callout-body);
+}
+.block-item.is-callout > .block-row .bullet-dot {
+  display: none;
+}
+.block-item.is-callout > .block-children {
+  margin: 4px 0 0;
+  padding: 6px 8px 2px;
+  border-left: 0;
+  border-radius: 8px;
+  background: var(--callout-body);
+}
+.callout-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0 6px 2px;
+  color: var(--callout-ink);
+  font-size: calc(12px * var(--ls-font-scale, 1));
+  font-weight: 700;
+}
+.callout-header-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+.callout-header-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Selector de callouts */
+.callout-picker-overlay {
+  z-index: 3100;
+}
+.callout-picker {
+  --pnb-surface: var(--ls-bg-secondary);
+  width: min(720px, 100%);
+  max-height: min(82vh, 680px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  padding: 16px 18px;
+}
+.callout-picker:has(.callout-creator:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 330px);
+}
+.callout-picker > .settings-dialog-header,
+.callout-picker > .callout-picker-actions {
+  grid-column: 1 / -1;
+}
+.callout-picker > .callout-picker-body {
+  grid-column: 1;
+  grid-row: 2;
+}
+.callout-picker:not(:has(.callout-creator:not([hidden]))) > .callout-picker-body {
+  grid-column: 1 / -1;
+}
+.callout-picker > .callout-creator {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
+}
+.callout-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.callout-picker-search {
+  width: 100%;
+  height: var(--ls-control-height-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: calc(13px * var(--ls-font-scale, 1));
+  -webkit-appearance: none;
+  appearance: none;
+  box-shadow: none;
+  outline: none;
+}
+.callout-picker-search:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ls-accent) 45%, transparent);
+  outline-offset: 0;
+}
+.callout-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  width: fit-content;
+  max-width: 100%;
+  gap: 6px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.callout-picker-empty {
+  grid-column: 1 / -1;
+  margin: 8px 0;
+  color: var(--ls-text-muted);
+  font-size: calc(12.5px * var(--ls-font-scale, 1));
+}
+.callout-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--callout-color) calc(var(--pnb-fill) / 2), var(--pnb-surface));
+  color: var(--callout-color);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+.callout-option:hover,
+.callout-option:focus-visible {
+  background: color-mix(in srgb, var(--callout-color) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
+  outline: none;
+}
+.callout-option-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.callout-option-wrap > .callout-option {
+  flex: 1 1 auto;
+}
+.callout-option-remove {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ls-text-muted);
+  font-size: calc(14px * var(--ls-font-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+.callout-option-remove:hover,
+.callout-option-remove:focus-visible {
+  background: color-mix(in srgb, #dc2626 16%, transparent);
+  color: #f87171;
+  outline: none;
+}
+.callout-option-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.callout-option-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ls-text-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.callout-picker-actions {
+  justify-content: flex-start;
+}
+.callout-picker-actions .font-option-btn {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--pnb-text);
+  box-shadow: none;
+}
+.callout-picker-actions .font-option-btn:hover,
+.callout-picker-actions .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  outline: none;
+}
+.callout-creator {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+.callout-creator[hidden] {
+  display: none;
+}
+.callout-creator input[type="text"] {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: var(--md-surface-container-highest, var(--ls-bg-tertiary));
+  color: var(--ls-text-primary);
+  font: inherit;
+  box-shadow: none;
+}
+.callout-creator .btn-primary {
+  min-height: 34px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--pnb-text);
+  box-shadow: none;
+}
+.callout-creator .btn-primary:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  box-shadow: none;
+  transform: none;
+}
+.callout-creator-label {
+  color: var(--ls-text-muted);
+  font-size: calc(11.5px * var(--ls-font-scale, 1));
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.callout-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 2px;
+}
+.callout-icon-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ls-text-primary);
+  cursor: pointer;
+}
+.callout-icon-option[aria-pressed="true"] {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary));
+}
+.callout-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.callout-color-option {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--callout-color);
+  cursor: pointer;
+}
+.callout-color-option[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ls-text-title);
+}
+.callout-color-row input[type="color"] {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.callout-creator-error {
+  margin: 0;
+  color: #f87171;
+  font-size: calc(12px * var(--ls-font-scale, 1));
+}
+
+/* Cambio de tema/acento: se apagan las transiciones globales mientras se
+ * aplican los atributos (miles de elementos animando a la vez parecían un
+ * freeze). Con View Transitions el cambio se pinta como un crossfade corto. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+/* Entrada suave al cambiar de sección: fundido corto con un leve desplazamiento
+ * en vez de un corte seco. Solo el panel activo, y respetando movimiento
+ * reducido. */
+@media (prefers-reduced-motion: no-preference) {
+  .view-panel.active-view.view-enter {
+    animation: view-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

@@ -81,6 +81,7 @@ describe("asignación de atajos", () => {
     expect(getBinding("createIndividualClozeCard")).toBe("Alt+Shift+C");
     expect(getBinding("removeCards")).toBe("Alt+Shift+T");
     expect(getBinding("insertTemplate")).toBe("Alt+T");
+    expect(getBinding("insertCallout")).toBe("Alt+K");
     expect(getBinding("searchPage")).toBe("Alt+S");
     expect(loadCustomBindings()).toEqual({});
   });
@@ -105,9 +106,9 @@ describe("asignación de atajos", () => {
   });
 
   it("guarda, aplica y restablece una combinación válida", () => {
-    expect(assignBinding("createCard", "Alt+K")).toEqual({ ok: true });
-    expect(getBinding("createCard")).toBe("Alt+K");
-    expect(matchesShortcut(key({ key: "k", code: "KeyK", altKey: true }), "createCard"))
+    expect(assignBinding("createCard", "Alt+J")).toEqual({ ok: true });
+    expect(getBinding("createCard")).toBe("Alt+J");
+    expect(matchesShortcut(key({ key: "j", code: "KeyJ", altKey: true }), "createCard"))
       .toBe(true);
     expect(matchesShortcut(key({ key: "r", code: "KeyR", altKey: true }), "createCard"))
       .toBe(false);

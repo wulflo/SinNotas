@@ -880,6 +880,20 @@ declara `runFullTrust`.
 - La actualización automática de `.deb` no se probó de extremo a extremo en
   hardware real: requiere `pkexec`/`sudo` y una instalación 0.2.2 previa.
 
+## Implementaciones pendientes
+
+- **Frontera IPC completa (pospuesta, no para ahora).** `src/tauri/commands.ts`
+  centraliza parte de las llamadas `invoke`; el resto sigue disperso en
+  `desktop.ts`, `views/pdf-view.ts`, `settings/maintenance-panel.ts`,
+  `mobile/review-app.ts`, `views/omnibar.ts`, `services/updater.ts`,
+  `mobile/card-image-preview.ts` y tres módulos sueltos (2026-12-18: 31 dentro
+  del módulo y 51 fuera). Es mecánico y de bajo riesgo semántico comparado con
+  la modularización de Desktop/Mobile, pero ancho y fácil de romper por nombres
+  de comando o claves de payload que `tsc` no valida. Plan acordado al
+  retomarlo: prohibir `invoke` fuera de `commands.ts` solo para archivos nuevos,
+  migrar por área (PDF, Mobile, Ajustes y el resto) y dejar `desktop.ts` para el
+  final por subsistemas, con la suite completa entre tandas.
+
 ## Compatibilidad con versiones antiguas
 
 - Una app v0.2.0 instalada no puede autoactualizarse por el bug del
@@ -890,16 +904,16 @@ declara `runFullTrust`.
 ## Verificación actual
 
 - `npx tsc --noEmit`: correcto.
-- `npm test`: **465 pruebas en 45 archivos**; incluye los pesos oficiales de
-  FSRS-7, los vectores dorados de intervalos y las regresiones de oclusión.
-  Además de mazos con ajustes de FSRS por mazo, los selectores desplegables de
-  la app usan `CustomSelect` (estilo de tema de la app).
+- `npm test`: **1814 pruebas en 250 archivos** (2026-12-18); incluye los pesos
+  oficiales de FSRS-7, los vectores dorados de intervalos y las regresiones de
+  oclusión. Además de mazos con ajustes de FSRS por mazo, los selectores
+  desplegables de la app usan `CustomSelect` (estilo de tema de la app).
 - Ajustes de interfaz 0.4.3 (mapa conceptual, oclusión, tareas canvas y scroll
   de flashcards): solo CSS; `npx tsc --noEmit`, `npm test` y `npm run build`
   pasan. Falta la comprobación manual en la app Tauri, no solo en modo web.
 - Regresiones de repaso (imágenes, selector de mazo y rueda del ratón):
   implementadas y verificadas en navegador; `npx tsc --noEmit`, `npm test`
-  (465 pruebas en 45 archivos) y `npm run build` pasan. Falta abrir una tarjeta
+  (1814 pruebas en 250 archivos) y `npm run build` pasan. Falta abrir una tarjeta
   con imagen y probar la rueda en la app Tauri real.
 - `cargo check --manifest-path src-tauri/Cargo.toml --lib`: correcto.
 - Lector PDF Fases 1–4: 12 pruebas Rust (`cargo test ... pdf`), incluidas la

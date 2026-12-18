@@ -72,3 +72,11 @@ Los estilos por sección y el registro de decisiones viven en:
 - Índice técnico y mapa de vistas: skill `estructure`.
 - Navegador y capturas: skill `browser` y `calidad-pruebas` → `references/VERIFICACION-MANUAL.md`.
 - Controles específicos: `references/CONTROLES.md`; textos: skill `traducciones-ui`.
+
+## Callouts nativos (2026-12-18)
+
+`src/views/callouts.ts` define los tipos integrados, el registro de iconos vectoriales 24×24 y la persistencia de los personalizados (`sinnotas-callouts-v1`); `src/views/callout-picker.ts` es el selector: lista en 2 columnas `fit-content` y creador compacto con nombre, icono y color. El bloque guarda `callout::`, `callout-title::`, `callout-icon::` y `callout-color::` en su propio Markdown, así que la definición viaja con la nota. Estilo: caja tintada **sin borde lateral** con `--callout-tint` / `--callout-body` / `--callout-ink` en `style.css` y `mobile.css`; el encabezado mezcla el color del callout con el texto del tema para superar AA. Pruebas: `src/views/callouts.test.ts`.
+
+## Transición de tema y acento
+
+`src/theme-transition.ts` → `applyThemeChange` apaga las transiciones globales mientras se aplican `data-theme`/`data-accent` y usa View Transitions (crossfade de 180 ms) cuando el WebView las soporta; sin soporte o con movimiento reducido, el cambio es directo. Evita que miles de elementos animen a la vez (parecía un freeze). Lo usan `settings/appearance-panel.ts` y `mobile/appearance.ts`; el arranque aplica sin animación. Pruebas: `src/theme-transition.test.ts`.

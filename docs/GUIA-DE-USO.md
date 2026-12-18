@@ -272,6 +272,14 @@ mueve a `templates/` y la fila muestra una **P**), **Colección de plantilla…*
 **Insertar plantilla**: en el menú de texto, escribiendo `/`, o con el atajo
 **Alt+P** (configurable en Ajustes › Atajos). Al elegir una se clona su árbol de
 bullets conservando la jerarquía.
+
+También puedes insertar **callouts** (cajas con icono, título y color) desde el
+menú de texto: **Insertar › Insertar callout** o con el atajo **Alt+K**
+(configurable). El selector lista los tipos integrados y los que crees tú: elige
+uno para aplicarlo al bullet actual o crea uno nuevo con nombre, icono vectorial
+y color. Los callouts creados se pueden borrar desde el propio selector; los
+integrados no. Para quitarlo de un bullet, abre el selector y usa **Quitar
+callout**.
 Para añadir una columna YAML, pulsa **+**, elige la propiedad y su tipo
 (**Texto** o **Checklist (sí/no)**; la checklist se edita con una casilla).
 Edita los valores desde las celdas; se guardan en el frontmatter de cada nota.

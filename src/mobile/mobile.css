@@ -7842,3 +7842,79 @@ html body .mobile-shell
 .mobile-shell .mobile-page-button:hover {
   background: color-mix(in srgb, var(--mobile-accent) var(--pnb-fill-hover, 32%), var(--mobile-bg-soft));
 }
+
+/* Callouts en el editor de nota Mobile: mismas propiedades `callout*::` que
+ * Desktop, con los tokens de esta superficie. */
+.mobile-page-editor .block-item.is-callout {
+  --callout-color: var(--mobile-accent);
+  --callout-tint: color-mix(in srgb, var(--callout-color) 18%, var(--mobile-bg-elevated));
+  --callout-body: color-mix(in srgb, var(--callout-color) 8%, var(--mobile-bg));
+  --callout-ink: color-mix(in srgb, var(--callout-color) 55%, var(--mobile-title));
+  margin: 6px 0;
+  padding: 8px 10px 10px;
+  border-radius: 12px;
+  background: var(--callout-tint);
+}
+.mobile-page-editor .block-item.is-callout > .block-row {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--callout-body);
+}
+.mobile-page-editor .block-item.is-callout > .block-row .bullet-dot {
+  display: none;
+}
+.mobile-page-editor .block-item.is-callout > .block-children {
+  margin: 4px 0 0;
+  padding: 6px 8px 2px;
+  border-left: 0;
+  border-radius: 8px;
+  background: var(--callout-body);
+}
+.mobile-page-editor .callout-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px 2px;
+  color: var(--callout-ink);
+  font-size: calc(12px * var(--mobile-font-scale, 1));
+  font-weight: 700;
+}
+.mobile-page-editor .callout-header-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.mobile-page-editor .callout-header-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cambio de tema/acento en Mobile: sin animar cada control a la vez. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+/* Entrada suave al abrir una sección en Mobile. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-section-view].section-enter {
+    animation: mobile-section-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes mobile-section-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -326,7 +326,13 @@
 
 .bib-cover-icon {
   font-size: calc(30px * var(--ls-font-scale, 1));
-  opacity: 0.8;
+  opacity: 0.9;
+}
+
+/* El SVG de estado trae 14 px fijos: en la portada debe ser el icono central. */
+.bib-cover-icon svg {
+  width: calc(44px * var(--ls-font-scale, 1));
+  height: calc(44px * var(--ls-font-scale, 1));
 }
 
 .bib-cover-initial {
@@ -370,10 +376,33 @@
 
 .bib-card-cover > .bib-status-pill {
   position: absolute;
-  right: 10px;
+  left: 10px;
+  right: auto;
   bottom: 10px;
-  background: color-mix(in srgb, var(--ls-bg-primary) 78%, transparent);
-  backdrop-filter: blur(8px);
+  /* Fondo opaco: sobre la inicial de la portada el texto debe leerse siempre. */
+  background: color-mix(in srgb, currentColor 14%, var(--ls-bg-primary));
+  backdrop-filter: none;
+}
+
+/* Valoración en la esquina superior derecha de la portada. */
+.bib-card-rating {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: var(--ma-radius-sm, 6px);
+  background: var(--ls-bg-primary);
+  color: var(--ls-accent);
+  font-size: calc(10.5px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+}
+.bib-card-rating svg {
+  width: 12px;
+  height: 12px;
 }
 
 .bib-status--pending {

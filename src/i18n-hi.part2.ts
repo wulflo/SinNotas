@@ -80,6 +80,8 @@ export const part2: Record<string, string> = {
   "Huecos Cloze individuales ({{...}})": "व्यक्तिगत क्लोज़ रिक्तियाँ ({{...}})",
   "Plantilla": "टेम्पलेट",
   "Insertar plantilla": "टेम्पलेट डालें",
+  "Insertar callout": "कॉलआउट डालें",
+  "Indentación": "इंडेंटेशन",
   "Buscar plantilla…": "टेम्पलेट खोजें…",
   "Convertir en plantilla": "टेम्पलेट में बदलें",
   "Dejar de ser plantilla": "टेम्पलेट से हटाएँ",

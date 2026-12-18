@@ -341,6 +341,19 @@ export class BibliographyView {
       statusLabel(item.status)
     );
     cover.append(typeBadge, statusBadge);
+    if (item.rating > 0) {
+      // Indicador compacto en la esquina libre: número + estrella tokenizada.
+      const ratingBadge = el("span", "bib-card-rating");
+      ratingBadge.setAttribute(
+        "aria-label",
+        `${translate("Valoración")}: ${item.rating}/5`
+      );
+      ratingBadge.append(
+        document.createTextNode(String(item.rating)),
+        statusIcon("star")
+      );
+      cover.append(ratingBadge);
+    }
     if (item.cover) {
       const image = el("img", "bib-cover-image");
       image.alt = "";

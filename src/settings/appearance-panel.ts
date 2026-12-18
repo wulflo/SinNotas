@@ -6,6 +6,7 @@
  * refrescos de vistas que dependen de la tipografía.
  */
 import { settingsElement } from "./settings-dom";
+import { applyThemeChange } from "../theme-transition";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { currentLanguage, onLanguageChange, translate } from "../i18n";
 import type { TypographyType } from "../types";
@@ -199,24 +200,33 @@ function applySystemFont(fontFamily: string): void {
   getHost().refreshGraph();
 }
 
-function setTheme(isLight: boolean): void {
-  if (isLight) {
-    document.documentElement.setAttribute("data-theme", "light");
-    writeThemePreference(localStorage, "light");
-  } else {
-    document.documentElement.removeAttribute("data-theme");
-    writeThemePreference(localStorage, "dark");
-  }
+function setTheme(isLight: boolean, animate = true): void {
+  const apply = (): void => {
+    if (isLight) {
+      document.documentElement.setAttribute("data-theme", "light");
+      writeThemePreference(localStorage, "light");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+      writeThemePreference(localStorage, "dark");
+    }
+    syncNativeScrollbarTheme();
+  };
+  if (animate) applyThemeChange(apply);
+  else apply();
   // El switch es solo iconos (sol/luna): no escribir textContent desde JS,
   // borraría los SVG. El estado lo expone `aria-checked`.
   if (btnThemeSwitch) btnThemeSwitch.setAttribute("aria-checked", String(isLight));
-  syncNativeScrollbarTheme();
 }
 
-function setAccent(accent: AccentColor): void {
+function setAccent(accent: AccentColor, animate = true): void {
   const menu = getHost().getSettingsMenu();
-  document.documentElement.setAttribute("data-accent", accent);
-  writeAccentPreference(localStorage, accent);
+  const apply = (): void => {
+    document.documentElement.setAttribute("data-accent", accent);
+    writeAccentPreference(localStorage, accent);
+    syncNativeScrollbarTheme();
+  };
+  if (animate) applyThemeChange(apply);
+  else apply();
   menu.querySelectorAll<HTMLButtonElement>("[data-accent-option]").forEach((button) => {
     const selected = button.dataset.accentOption === accent;
     button.setAttribute("aria-pressed", String(selected));
@@ -229,7 +239,6 @@ function setAccent(accent: AccentColor): void {
         .querySelector<HTMLElement>(`[data-accent-option="${accent}"]`)
         ?.getAttribute("aria-label") ?? accent;
   }
-  syncNativeScrollbarTheme();
 }
 
 function setFont(font: TypographyType): void {
@@ -418,14 +427,14 @@ export function initAppearanceSettings(): void {
   // Una instalación nueva arranca en claro; las preferencias ya guardadas
   // por el usuario se respetan.
   const savedTheme = readThemePreference(localStorage) ?? "light";
-  setTheme(savedTheme === "light");
+  setTheme(savedTheme === "light", false);
 
   // Preferencia obsoleta retirada: se limpia el valor heredado.
   localStorage.removeItem("sinnotas-visual");
   document.documentElement.removeAttribute("data-visual");
 
   const savedAccent = readAccentPreference(localStorage);
-  setAccent(savedAccent ?? "blue");
+  setAccent(savedAccent ?? "blue", false);
 
   const savedFont = (localStorage.getItem("sinnotas-font") as TypographyType) || "sans";
   if (savedFont === "system") {

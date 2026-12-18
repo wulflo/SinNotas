@@ -280,6 +280,13 @@ The row context menu offers **Convert to template** (the note moves to
 **Insert template**: in the text menu, by typing `/`, or with **Alt+P**
 (configurable in Settings › Shortcuts). Picking one clones its bullet tree,
 keeping its hierarchy.
+
+You can also insert **callouts** (boxes with an icon, title and color) from the
+text menu: **Insert › Insert callout** or with **Alt+K** (configurable). The
+picker lists built-in types and the ones you create: pick one to apply it to the
+current bullet, or create a new one with a name, vector icon and color. Created
+callouts can be deleted from the picker itself; built-in ones cannot. To remove
+it from a bullet, open the picker and use **Remove callout**.
 Click **+** to add a YAML column: choose the property and its type (**Text** or
 **Checklist (yes/no)**; checklists are edited with a checkbox). Edit values in
 the cells; they are saved to each page's frontmatter.

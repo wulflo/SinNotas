@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import type { Flashcard } from "../types";
-import { CardImagePreview } from "./card-image-preview";
+import { CardImagePreview, isSafeImageUrl } from "./card-image-preview";
 
 function card(overrides: Partial<Flashcard> = {}): Flashcard {
   return {
@@ -38,5 +38,25 @@ describe("CardImagePreview", () => {
     expect(element.querySelector("img")).toBeTruthy();
     expect(element.querySelector(".mobile-image-mask-layer")).toBeTruthy();
     expect(element.querySelector(".mobile-image-zoom-controls")?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("solo admite esquemas de imagen seguros para img.src", () => {
+    for (const url of [
+      "https://example.com/a.png",
+      "blob:https://app/abc",
+      "data:image/png;base64,AA",
+      "assets/foto.png",
+      "C:\\vault\\foto.png",
+    ]) {
+      expect(isSafeImageUrl(url), url).toBe(true);
+    }
+    for (const url of [
+      "javascript:alert(1)",
+      "vbscript:msgbox(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "   ",
+    ]) {
+      expect(isSafeImageUrl(url), url).toBe(false);
+    }
   });
 });

@@ -35,7 +35,7 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 `ctx-text-copy`, `ctx-text-cut`, `ctx-text-delete`, `ctx-indent`, `ctx-outdent`,
 `ctx-copy-bullets`, `ctx-text-paste`, `ctx-text-paste-plain`, `ctx-text-equation`,
 `ctx-clear-format`, `ctx-cloze`, `ctx-cloze-individual`, `ctx-flashcard`, `ctx-remove-flashcard`,
-`ctx-insert-template`, `ctx-image-occlusion`, `ctx-clear-heading`, `ctx-clear-color`.
+`ctx-insert-template`, `ctx-insert-callout`, `ctx-image-occlusion`, `ctx-clear-heading`, `ctx-clear-color`.
 
 ## Panel de referencias
 

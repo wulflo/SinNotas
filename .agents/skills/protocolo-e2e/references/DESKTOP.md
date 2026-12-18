@@ -85,7 +85,9 @@ tienen id se describen por su flujo.
 - [ ] `ctx-cloze` envuelve en `==`, `ctx-cloze-individual` envuelve en `{{…}}`
   (una tarjeta por eliminación), `ctx-flashcard` añade `#card`,
   `ctx-remove-flashcard` quita marcadores, `ctx-insert-template` abre el
-  selector de plantillas y `ctx-image-occlusion` abre el editor de oclusión.
+  selector de plantillas, `ctx-insert-callout` abre el selector de callouts
+  (inserta el elegido en el bloque y permite quitarlo) y `ctx-image-occlusion`
+  abre el editor de oclusión.
 
 ### Formato y comandos
 - [ ] Negrita, cursiva, subrayado, resaltado, código en línea, tachado y

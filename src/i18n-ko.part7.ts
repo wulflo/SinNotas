@@ -183,5 +183,19 @@ export const part7: Record<string, string> = {
   "días con repasos": "복습일",
   "días": "일",
   "Continuar": "계속",
-  "Abrir Repaso": "복습 열기"
+  "Abrir Repaso": "복습 열기",
+  "Buscar callout…": "콜아웃 검색…",
+  "Nuevo callout": "새 콜아웃",
+  "Nombre del callout": "콜아웃 이름",
+  "Icono": "아이콘",
+  "Crear callout": "콜아웃 만들기",
+  "No se encontraron callouts.": "콜아웃을 찾지 못했습니다.",
+  "Escribe un nombre de callout válido.": "유효한 콜아웃 이름을 입력하세요.",
+  "Selecciona un bullet para insertar el callout.": "콜아웃을 삽입할 글머리 기호를 선택하세요.",
+  "El bloque principal no puede ser un callout.": "기본 블록은 콜아웃이 될 수 없습니다.",
+  "Callout insertado:": "콜아웃 삽입됨:",
+  "No se pudo insertar el callout.": "콜아웃을 삽입하지 못했습니다.",
+  "Quitar callout": "콜아웃 제거",
+  "Callout quitado.": "콜아웃이 제거되었습니다.",
+  "Eliminar callout": "콜아웃 삭제"
 };

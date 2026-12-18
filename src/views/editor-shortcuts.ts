@@ -68,6 +68,8 @@ export interface EditorShortcutsHost {
   createClozeCardFromSelection(page: PageData): boolean;
   createIndividualClozeCardFromSelection(page: PageData): boolean;
   openTemplatePicker(blockId: string): void;
+  /** Abre el selector de callouts para insertar en ese bloque. */
+  openCalloutPicker(blockId: string): void;
   deleteFlashcardsInSelection(page: PageData): boolean;
   renderBlocks(): void;
   setHeadbarTitle(title: string): void;
@@ -193,6 +195,13 @@ export function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: Pag
   if (matchesShortcut(e, "insertTemplate")) {
     e.preventDefault();
     getHost().openTemplatePicker(blockId);
+    return;
+  }
+
+  // Abrir el selector de callouts para insertar en este bloque.
+  if (matchesShortcut(e, "insertCallout")) {
+    e.preventDefault();
+    getHost().openCalloutPicker(blockId);
     return;
   }
 
