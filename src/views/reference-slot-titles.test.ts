@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_REFERENCE_NOTES,
   normalizeReferenceTitles,
+  parseReferenceActiveTab,
   persistReferenceTitles,
   readReferenceTitles,
+  serializeReferenceActiveTab,
   type ReferenceTitlesStorage,
 } from "./reference-slot-titles";
 
@@ -27,10 +29,13 @@ const LIST = "refs";
 const LEGACY = "ref";
 
 describe("normalizeReferenceTitles", () => {
-  it("recorta, deduplica, descarta vacíos y acota", () => {
-    expect(normalizeReferenceTitles(["  A ", "A", "", 3, "B", "C"])).toEqual(["A", "B"]);
+  it("conserva las ranuras vacías, deduplica y acota al máximo", () => {
+    expect(normalizeReferenceTitles(["  A ", "A", "", 3, "B"])).toEqual(["A", "", "", "", "B"]);
     expect(normalizeReferenceTitles(["A", "B", "C"], 3)).toEqual(["A", "B", "C"]);
-    expect(MAX_REFERENCE_NOTES).toBe(2);
+    expect(
+      normalizeReferenceTitles(Array.from({ length: 12 }, (_, index) => `N${index}`))
+    ).toHaveLength(10);
+    expect(MAX_REFERENCE_NOTES).toBe(10);
   });
 });
 
@@ -56,7 +61,18 @@ describe("persistReferenceTitles", () => {
   it("guarda normalizado y borra la clave antigua", () => {
     const store = storage({ [LEGACY]: "Antigua" });
     persistReferenceTitles(store, LIST, LEGACY, [" A ", "A", "B", "C"]);
-    expect(store.data.get(LIST)).toBe(JSON.stringify(["A", "B"]));
+    expect(store.data.get(LIST)).toBe(JSON.stringify(["A", "", "B", "C"]));
     expect(store.data.has(LEGACY)).toBe(false);
+  });
+});
+
+describe("pestaña activa de referencias", () => {
+  it("interpreta graph o un índice válido y cae a la primera", () => {
+    expect(parseReferenceActiveTab("graph", 3)).toBe("graph");
+    expect(parseReferenceActiveTab("2", 3)).toBe(2);
+    expect(parseReferenceActiveTab("5", 3)).toBe(0);
+    expect(parseReferenceActiveTab(null, 0)).toBe("graph");
+    expect(serializeReferenceActiveTab("graph")).toBe("graph");
+    expect(serializeReferenceActiveTab(1)).toBe("1");
   });
 });

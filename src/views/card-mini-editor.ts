@@ -84,29 +84,48 @@ export function applyCardMiniEditor(
 
 const MINI_EDITOR_TEXTAREA_MIN_HEIGHT = 44;
 
+/** Ajusta la altura de un textarea del minieditor a su contenido. */
+function applyMiniEditorHeight(textarea: HTMLTextAreaElement): void {
+  textarea.style.boxSizing = "border-box";
+  textarea.style.overflowY = "hidden";
+  // border-box evita que el padding se sume dos veces al medir; +2 px cubre
+  // el redondeo de line-height que recortaba la última línea de los cloze.
+  textarea.style.height = "auto";
+  textarea.style.height = `${Math.max(
+    textarea.scrollHeight + 2,
+    MINI_EDITOR_TEXTAREA_MIN_HEIGHT
+  )}px`;
+}
+
+let windowResizeInstalled = false;
+/** Al cambiar el ancho de la ventana cambia el wrap y la altura fijada queda
+ * corta: se reajustan todos los textareas visibles del minieditor. */
+function ensureMiniEditorResizeListener(): void {
+  if (windowResizeInstalled) return;
+  windowResizeInstalled = true;
+  window.addEventListener("resize", () => {
+    document
+      .querySelectorAll<HTMLTextAreaElement>("textarea.card-editor-mini-input")
+      .forEach((textarea) => applyMiniEditorHeight(textarea));
+  });
+}
+
 /**
  * Ajusta la altura de un textarea al contenido para que los bullets hijos con
  * texto largo no se truncen dentro de su propia caja. Debe llamarse después de
  * insertar el textarea en el DOM (donde `scrollHeight` ya es fiable).
  */
 export function resizeCardMiniEditorTextarea(textarea: HTMLTextAreaElement): void {
-  const apply = () => {
-    // border-box evita que el padding se sume dos veces al medir; +2 px cubre
-    // el redondeo de line-height que recortaba la última línea de los cloze.
-    textarea.style.boxSizing = "border-box";
-    textarea.style.overflowY = "hidden";
-    textarea.style.height = "auto";
-    textarea.style.height = `${Math.max(
-      textarea.scrollHeight + 2,
-      MINI_EDITOR_TEXTAREA_MIN_HEIGHT
-    )}px`;
-  };
-  apply();
-  // La primera medida puede haberse hecho antes de que el wrap/fuente estuviera
-  // listo: repetir en el siguiente frame evita que se corte la última línea.
+  applyMiniEditorHeight(textarea);
+  ensureMiniEditorResizeListener();
+  // La primera medida puede haberse hecho antes de que el wrap/fuente o el
+  // scrollbar del cuerpo estuvieran listos: repetir dos frames después evita
+  // que se corte la última línea o que sobre altura.
   if (typeof requestAnimationFrame === "function") {
     requestAnimationFrame(() => {
-      if (textarea.isConnected) apply();
+      requestAnimationFrame(() => {
+        if (textarea.isConnected) applyMiniEditorHeight(textarea);
+      });
     });
   }
 }
@@ -117,6 +136,7 @@ export function createCardMiniEditorTextarea(
   ariaLabel: string
 ): HTMLTextAreaElement {
   const textarea = document.createElement("textarea");
+  textarea.className = "card-editor-mini-input";
   // La altura la marca `resizeCardMiniEditorTextarea`; `rows=2` recortaba el
   // texto de los bullets hijos y dejaba huecos desiguales entre cajas.
   textarea.rows = 1;

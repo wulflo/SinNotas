@@ -342,8 +342,9 @@ tienen id se describen por su flujo.
 - [ ] `app-dialog-input`, `app-dialog-scope`, `app-dialog-cancel`,
   `app-dialog-accept` en un diálogo con campo y otro con ámbito.
 - [ ] Editor de tarjeta: `card-editor-question`, `card-editor-text`,
-  `btn-cancel-card-editor`, `btn-save-card-editor`, `btn-close-card-editor`;
-  guardar actualiza la tarjeta y cancelar no escribe.
+  `btn-open-card-in-note`, `btn-cancel-card-editor`, `btn-save-card-editor`,
+  `btn-close-card-editor`; guardar actualiza la tarjeta, cancelar no escribe y
+  `btn-open-card-in-note` abre la nota y enfoca el bloque.
 - [ ] Oclusión de imagen: `btn-close-image-occlusion`,
   `image-occlusion-tool-select`, `image-occlusion-tool-draw`,
   `image-occlusion-shape`, `image-occlusion-color`, `image-occlusion-mode`,

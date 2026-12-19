@@ -3,8 +3,8 @@
  * dispositivo. Extraído de `desktop.ts` para probarlo sin DOM.
  */
 
-/** Ranuras máximas del panel de referencias. */
-export const MAX_REFERENCE_NOTES = 2;
+/** Pestañas máximas del panel de referencias (10 R + el grafo). */
+export const MAX_REFERENCE_NOTES = 10;
 
 export interface ReferenceTitlesStorage {
   getItem(key: string): string | null;
@@ -12,7 +12,11 @@ export interface ReferenceTitlesStorage {
   removeItem(key: string): void;
 }
 
-/** Recorta, descarta vacíos y duplicados y acota al máximo de ranuras. */
+/**
+ * Recorta, deduplica (la repetida queda como ranura vacía), conserva las
+ * ranuras vacías intermedias y acota al máximo. La posición es la pestaña:
+ * descartar los vacíos desordenaría R1…Rn.
+ */
 export function normalizeReferenceTitles(
   values: readonly unknown[],
   max = MAX_REFERENCE_NOTES
@@ -20,9 +24,16 @@ export function normalizeReferenceTitles(
   const seen = new Set<string>();
   const titles: string[] = [];
   for (const value of values) {
-    if (typeof value !== "string") continue;
-    const title = value.trim();
-    if (!title || seen.has(title) || titles.length >= max) continue;
+    if (titles.length >= max) break;
+    const title = typeof value === "string" ? value.trim() : "";
+    if (!title) {
+      titles.push("");
+      continue;
+    }
+    if (seen.has(title)) {
+      titles.push("");
+      continue;
+    }
     seen.add(title);
     titles.push(title);
   }
@@ -70,4 +81,22 @@ export function persistReferenceTitles(
   } catch {
     // La selección sigue funcionando durante la sesión.
   }
+}
+
+/** Pestaña activa del panel: el grafo o una ranura de referencia. */
+export type ReferenceActiveTab = "graph" | number;
+
+/** Interpreta el valor guardado; fuera de rango cae a la primera pestaña. */
+export function parseReferenceActiveTab(
+  raw: string | null,
+  tabCount: number
+): ReferenceActiveTab {
+  if (raw === "graph") return "graph";
+  const index = raw === null ? Number.NaN : Number(raw);
+  if (Number.isInteger(index) && index >= 0 && index < tabCount) return index;
+  return tabCount > 0 ? 0 : "graph";
+}
+
+export function serializeReferenceActiveTab(tab: ReferenceActiveTab): string {
+  return tab === "graph" ? "graph" : String(tab);
 }

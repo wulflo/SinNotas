@@ -1126,6 +1126,8 @@ const englishBySpanish: Record<string, string> = {
   "Esta nota ya no existe en la bóveda.": "This page no longer exists in the vault.",
   "Quitar nota de referencia": "Remove reference page",
   "Añadir otra nota de referencia": "Add another reference page",
+  "Añadir nota de referencia": "Add reference note",
+  "Referencia vacía": "Empty reference",
   "Cerrar panel de referencia": "Close reference pane",
   // Ajustes de Flashcards: subsecciones y accesos rápidos.
   "General": "General",
@@ -2663,6 +2665,8 @@ const chineseBySpanish: Record<string, string> = {
   "Esta nota ya no existe en la bóveda.": "此页面已不在库中。",
   "Quitar nota de referencia": "移除参考页面",
   "Añadir otra nota de referencia": "添加另一个参考页面",
+  "Añadir nota de referencia": "添加参考笔记",
+  "Referencia vacía": "空参考",
   "Cerrar panel de referencia": "关闭参考面板",
   // Flashcards 设置：子分区与快捷入口。
   "General": "常规",

@@ -133,6 +133,8 @@ export const part6: Record<string, string> = {
   "Esta nota ya no existe en la bóveda.": "यह पेज अब वॉल्ट में मौजूद नहीं है।",
   "Quitar nota de referencia": "संदर्भ पेज हटाएँ",
   "Añadir otra nota de referencia": "एक और संदर्भ पेज जोड़ें",
+  "Añadir nota de referencia": "संदर्भ नोट जोड़ें",
+  "Referencia vacía": "खाली संदर्भ",
   "Cerrar panel de referencia": "संदर्भ पैनल बंद करें",
   "General": "सामान्य",
   "Subsecciones de Flashcards": "फ़्लैशकार्ड के उपखंड",

@@ -55,16 +55,14 @@ afterEach(() => {
 });
 
 describe("createReferenceSlot", () => {
-  it("pinta cabecera, índice y etiqueta accesible", () => {
+  it("marca el índice y la etiqueta accesible sin cabecera duplicada", () => {
     const slot = createReferenceSlot(2, "", createHost([]));
 
     expect(slot.tagName).toBe("SECTION");
     expect(slot.className).toBe("reference-slot");
     expect(slot.dataset.referenceIndex).toBe("2");
     expect(slot.getAttribute("aria-label")).toBe("Nota de referencia 3");
-    expect(slot.querySelector(".reference-slot-header .reference-slot-label")?.textContent).toBe(
-      "Referencia 3"
-    );
+    expect(slot.querySelector(".reference-slot-header")).toBeNull();
   });
 
   it("incluye el buscador y la × en la misma fila; la × pide quitar la ranura", () => {

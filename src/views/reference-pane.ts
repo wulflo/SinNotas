@@ -13,12 +13,10 @@ export interface ReferencePaneHost {
   getCurrentPageTitle(): string | null;
   loadPage(title: string): Promise<void> | void;
   buildGraphEdges(): Promise<Map<string, string[]> | null>;
-  /** Pinta las ranuras (y opcionalmente añade una nota). */
+  /** Asegura la pestaña del título (si viene) y repinta el panel. */
   renderSlots(title?: string): void;
-  /** Títulos de referencia actuales. */
-  getTitles(): string[];
-  /** Añade una ranura si cabe; devuelve true si lo hizo. */
-  addSlot(): boolean;
+  /** Marca el grafo como pestaña activa. */
+  activateGraphTab(): void;
   refreshScrollNav(): void;
 }
 
@@ -26,40 +24,25 @@ export interface ReferencePaneOptions {
   pane: HTMLElement;
   graphSection: HTMLElement;
   splitButton: HTMLButtonElement | null;
-  graphToggle: HTMLButtonElement | null;
   closeButton: HTMLButtonElement | null;
-  addButton: HTMLButtonElement | null;
   resizer: HTMLElement | null;
   storageKey: string;
   stackBreakpoint: number;
-  maxSlots: number;
   host: ReferencePaneHost;
 }
 
 export class ReferencePaneController {
   private graphView: GraphView | null = null;
   private graphRun = 0;
+  private graphResizeObserver: ResizeObserver | null = null;
   /** Última nota pintada en el grafo (evita renders redundantes). */
   private graphOrigin: string | null = null;
 
   constructor(private readonly options: ReferencePaneOptions) {
-    const { graphToggle, closeButton, addButton, splitButton, pane } = options;
-    graphToggle?.addEventListener("click", () => {
-      const collapsed = options.graphSection.classList.toggle("is-collapsed");
-      const label = options.host.translate(collapsed ? "Mostrar grafo" : "Ocultar grafo");
-      graphToggle.title = label;
-      graphToggle.setAttribute("aria-label", label);
-      graphToggle.setAttribute("aria-expanded", String(!collapsed));
-      if (!collapsed) void this.renderGraph();
-      options.host.refreshScrollNav();
-    });
+    const { closeButton, splitButton, pane } = options;
     closeButton?.addEventListener("click", () => this.close());
-    addButton?.addEventListener("click", () => {
-      if (options.host.getTitles().length >= options.maxSlots) return;
-      options.host.addSlot();
-    });
     splitButton?.addEventListener("click", () => {
-      // Una sola acción «Ver referencias»: abre con el grafo arriba.
+      // Una sola acción «Ver referencias»: abre con el grafo activo.
       if (pane.hidden) this.showGraph();
       else this.close();
     });
@@ -103,11 +86,35 @@ export class ReferencePaneController {
     host.refreshScrollNav();
   }
 
+  /** Activa o desactiva la pestaña del grafo (es el contenido del panel). */
+  setGraphActive(active: boolean): void {
+    const { graphSection, host } = this.options;
+    graphSection.hidden = !active;
+    if (active) {
+      this.observeGraphSize();
+      void this.renderGraph();
+    } else {
+      this.graphRun += 1; // descarta el render en curso
+    }
+    host.refreshScrollNav();
+  }
+
+  /** Reajusta el lienzo cuando cambia el tamaño real de la sección (ancho del
+   * panel arrastrado, alto tras montar las pestañas…). `resize()` ya compara
+   * tamaños, así que las llamadas redundantes son baratas. */
+  private observeGraphSize(): void {
+    if (this.graphResizeObserver || typeof ResizeObserver === "undefined") return;
+    this.graphResizeObserver = new ResizeObserver(() => {
+      if (this.options.graphSection.hidden) return;
+      this.graphView?.resize();
+    });
+    this.graphResizeObserver.observe(this.options.graphSection);
+  }
+
   /** Dibuja la vecindad de 1 salto de la nota abierta. */
   async renderGraph(): Promise<void> {
     const { graphSection, host } = this.options;
     if (graphSection.hidden) return;
-    if (graphSection.classList.contains("is-collapsed")) return;
     if (!this.graphView) {
       this.graphView = new GraphView("reference-graph-canvas", (title) => {
         void host.loadPage(title);
@@ -137,26 +144,22 @@ export class ReferencePaneController {
   refreshGraphForCurrentPage(): void {
     const { graphSection, host } = this.options;
     if (graphSection.hidden) return;
-    if (graphSection.classList.contains("is-collapsed")) return;
     if (host.getCurrentPageTitle() === this.graphOrigin) return;
     void this.renderGraph();
   }
 
-  /** Abre las referencias con el grafo en la parte superior. */
+  /** Abre las referencias con el grafo activo. */
   showGraph(): void {
-    const { graphSection, host } = this.options;
+    const { host } = this.options;
     if (!host.splitViewEnabled()) return;
     // Mismo guard que `open()`: el PDF lateral ya ocupa el costado.
     if (document.body.classList.contains("pdf-editor-split-active")) return;
     this.open();
-    graphSection.hidden = false;
-    void this.renderGraph();
-    host.refreshScrollNav();
+    this.options.host.activateGraphTab();
   }
 
   hideGraph(): void {
-    this.options.graphSection.hidden = true;
-    this.graphRun += 1;
+    this.setGraphActive(false);
   }
 
   /** Restaura el panel tras recargar; solo si el flag sigue activo. */

@@ -133,6 +133,8 @@ export const part6: Record<string, string> = {
   "Esta nota ya no existe en la bóveda.": "이 노트는 더 이상 볼트에 존재하지 않습니다.",
   "Quitar nota de referencia": "참조 노트 제거",
   "Añadir otra nota de referencia": "다른 참조 노트 추가",
+  "Añadir nota de referencia": "참조 노트 추가",
+  "Referencia vacía": "빈 참조",
   "Cerrar panel de referencia": "참조 패널 닫기",
   "General": "일반",
   "Subsecciones de Flashcards": "플래시카드 하위 섹션",

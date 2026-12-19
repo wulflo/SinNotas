@@ -1096,23 +1096,21 @@
             <aside class="reference-pane" id="reference-pane" aria-label="Notas de referencia" hidden>
               <header class="reference-pane-header">
                 <div class="reference-pane-title" id="reference-pane-title">Referencias</div>
-                <span class="reference-pane-count" id="reference-pane-count">1/2</span>
-                <button class="btn-icon reference-pane-add" id="btn-add-reference-pane" type="button" title="Añadir otra nota de referencia" aria-label="Añadir otra nota de referencia">+</button>
+                <span class="reference-pane-count" id="reference-pane-count">0/10</span>
                 <button class="btn-icon" id="btn-close-reference-pane" type="button" title="Cerrar panel de referencia" aria-label="Cerrar panel de referencia">×</button>
               </header>
-              <section class="reference-pane-graph" id="reference-pane-graph" hidden>
-                <div class="reference-pane-graph-header">
-                  <span>Grafo de notas conectadas</span>
-                  <button class="btn-icon reference-pane-graph-toggle" id="btn-toggle-reference-graph" type="button" title="Ocultar grafo" aria-label="Ocultar grafo" aria-expanded="true">
-                    <svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                    <svg class="icon-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"></path><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.2 6.2A17 17 0 0 0 2 12s3.5 6 10 6c1.3 0 2.5-.2 3.6-.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
-                  </button>
-                </div>
-                <div class="reference-pane-graph-body">
-                  <canvas id="reference-graph-canvas" aria-label="Grafo de la nota actual"></canvas>
-                </div>
-              </section>
-              <div class="reference-slots" id="reference-slots"></div>
+              <div class="reference-tabs-bar">
+                <div class="reference-tabs" id="reference-tabs" role="tablist" aria-label="Referencias"></div>
+                <button class="btn-icon reference-tab-add" id="btn-add-reference-pane" type="button" title="Añadir nota de referencia" aria-label="Añadir nota de referencia">+</button>
+              </div>
+              <div class="reference-pane-content">
+                <section class="reference-pane-graph" id="reference-pane-graph" role="tabpanel" hidden>
+                  <div class="reference-pane-graph-body">
+                    <canvas id="reference-graph-canvas" aria-label="Grafo de la nota actual"></canvas>
+                  </div>
+                </section>
+                <div class="reference-slots" id="reference-slots"></div>
+              </div>
             </aside>
           </div>
 
@@ -1981,7 +1979,10 @@
       <div class="card-editor-dialog m3-surface" role="dialog" aria-modal="true" aria-labelledby="card-editor-title">
         <div class="settings-dialog-header">
           <h2 class="m3-dialog-title" id="card-editor-title">Editar tarjeta</h2>
-          <button class="btn-icon" id="btn-close-card-editor" type="button" title="Cerrar editor de tarjeta" aria-label="Cerrar editor de tarjeta">×</button>
+          <div class="card-editor-header-actions">
+            <button class="btn-icon" id="btn-open-card-in-note" type="button" title="Ir al bloque en la nota" aria-label="Ir al bloque en la nota"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg></button>
+            <button class="btn-icon" id="btn-close-card-editor" type="button" title="Cerrar editor de tarjeta" aria-label="Cerrar editor de tarjeta"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+          </div>
         </div>
         <div class="card-editor-body">
           <label class="card-editor-field" id="card-editor-question-field">

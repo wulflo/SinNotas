@@ -5,7 +5,7 @@
  */
 import { settingsElement } from "./settings-dom";
 import { normalizeRatingKeys } from "../editor/rating-keys";
-import { migrateSelect } from "../views/custom-select";
+import { migrateSelect, syncCustomSelect } from "../views/custom-select";
 
 let selects: HTMLSelectElement[] = [];
 
@@ -23,6 +23,9 @@ export function configureRatingKeysPanel(): void {
       selects.forEach((field, index) => {
         field.value = keys[index];
         localStorage.setItem(`sinnotas-${field.id}`, keys[index]);
+        // El select nativo está oculto tras el botón de CustomSelect: sin este
+        // sync el botón conserva el valor anterior (o vacío).
+        syncCustomSelect(field);
       });
     });
   });
@@ -65,6 +68,9 @@ export function initRatingKeys(): void {
       select.prepend(option);
     }
     select.value = key;
+    // Las opciones se crean después de migrar el select: el botón visible debe
+    // releer el valor o se queda mostrando solo la flecha.
+    syncCustomSelect(select);
   });
 }
 

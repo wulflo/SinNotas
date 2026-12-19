@@ -60,17 +60,13 @@ describe("panel de referencias", () => {
     );
   });
 
-  it("el grafo se pliega y se vuelve a mostrar desde su cabecera", () => {
-    expect(html).toContain('id="btn-toggle-reference-graph"');
-    expect(html).not.toContain('id="btn-close-reference-graph"');
-    expect(html).toMatch(/id="btn-toggle-reference-graph"[^>]*aria-expanded="true"/);
-    expect(css).toMatch(
-      /\.reference-pane-graph\.is-collapsed canvas\s*\{\s*display:\s*none/m
-    );
-    expect(referencePaneSource).toContain('graphSection.classList.toggle("is-collapsed")');
-    expect(referencePaneSource).toMatch(
-      /graphToggle\.setAttribute\("aria-expanded", String\(!collapsed\)\)/
-    );
+  it("el grafo es una pestaña más, con tira compacta R1…Rn", () => {
+    expect(html).toContain('id="reference-tabs"');
+    expect(html).not.toContain('id="btn-toggle-reference-graph"');
+    expect(css).toMatch(/\.reference-tabs\s*\{[^}]*flex-wrap:\s*wrap/m);
+    expect(css).toMatch(/\.reference-tab\s*\{[^}]*min-width:\s*26px/m);
+    expect(source).toContain("tab.textContent = `R${index + 1}`");
+    expect(source).toContain('referenceNoteTitles.length > 2 ? "G" : "Grafo"');
   });
 
   it("el lienzo del grafo mide el alto restante y no lleva caja ni borde inferior", () => {
@@ -81,7 +77,6 @@ describe("panel de referencias", () => {
     expect(css).toMatch(/\.reference-pane-graph\s*\{[^}]*border:\s*0/m);
     expect(css).not.toMatch(/\.reference-pane-graph\s*\{[^}]*border-bottom/m);
     expect(css).toMatch(/\.reference-pane-graph canvas\s*\{[^}]*border-radius:\s*10px/m);
-    expect(css).toMatch(/\.reference-pane-graph-header\s*\{[^}]*text-transform:\s*uppercase/m);
   });
 
   it("las ranuras crecen con su contenido y comparten un solo scroll", () => {

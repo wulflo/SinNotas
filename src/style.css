@@ -2718,8 +2718,9 @@ body.editor-split-active .note-scroll-nav {
 }
 /* El wrapper mide lo que su contenido, no el alto del scrollport: con el
  * stretch por defecto, `position: sticky` (buscador de la nota) solo dura la
- * primera pantalla y desaparece al bajar en notas largas. */
-#view-editor > .content-scroll > .canvas-wrapper {
+ * primera pantalla y desaparece al bajar en notas largas. En vista dividida el
+ * wrapper ES el scroller de la nota, así que ahí debe seguir estirándose. */
+body:not(.editor-split-active) #view-editor > .content-scroll > .canvas-wrapper {
   align-self: flex-start;
 }
 .page-title-row {
@@ -5942,18 +5943,6 @@ y el carril de
   box-sizing: border-box;
   overflow-y: hidden;
   resize: none;
-}
-.card-editor-row-actions {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 2px;
-}
-.card-editor-row-actions .btn-icon {
-  min-width: var(--ls-control-height-sm);
-  min-height: var(--ls-control-height-sm);
-  padding: 4px;
 }
 .card-editor-row textarea[readonly] {
   opacity: 0.7;
@@ -9815,43 +9804,85 @@ body.reference-resizing * {
   font-size: calc(10.5px * var(--ls-font-scale, 1));
   font-variant-numeric: tabular-nums;
 }
-.reference-pane-add[hidden] {
-  display: none;
-}
-.reference-pane-add {
-  font-size: 17px;
-  line-height: 1;
-}/* Grafo de la nota actual,
-apilado encima de las notas de referencia. */
-.reference-pane-graph {
+/* Pestañas del panel: Grafo + R1…Rn. Etiquetas cortas para que las 10 quepan
+ * sin scroll; si el panel es estrecho, la tira envuelve en dos filas. */
+.reference-tabs-bar {
   flex: 0 0 auto;
   display: flex;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 0 0 8px;
+}
+.reference-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.reference-tab {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  color: var(--pnb-text);
+  font: inherit;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+}
+.reference-tab:hover,
+.reference-tab:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
+  outline: none;
+}
+.reference-tab[aria-selected="true"] {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+}
+.reference-tab-add {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  color: var(--pnb-text);
+  font-size: calc(14px * var(--ls-font-scale, 1));
+  line-height: 1;
+}
+.reference-tab-add:hover,
+.reference-tab-add:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
+  outline: none;
+}
+.reference-pane-content {
+  display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  margin-bottom: 8px;
-  padding-bottom: 8px;
-  /* Sin caja ni borde inferior: el grafo es una sección más del panel. */
+  min-height: 0;
+  overflow: hidden;
+}/* Grafo de la nota actual: es una pestaña del panel, así que ocupa el
+   contenido entero cuando está activo. */
+.reference-pane-graph {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Sin caja ni borde: el grafo es una sección más del panel. */
   border: 0;
   border-radius: 0;
   background: transparent;
   overflow: hidden;
-  /* Límite de altura para que el grafo de la nota actual no crezca sin
-   * control y ocupe toda la sidebar derecha. */
-  max-height: 240px;
 }
 .reference-pane-graph[hidden] {
   display: none;
-}
-.reference-pane-graph-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 2px 0 6px;
-  color: var(--ls-text-muted);
-  font-size: calc(10.5px * var(--ls-font-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 /* El lienzo ocupa el alto restante de la sección: GraphView.resize() mide su
    padre, así que la cabecera no puede quedar dentro de esa cuenta. */
@@ -9871,36 +9902,6 @@ apilado encima de las notas de referencia. */
   background: color-mix(in srgb, var(--ls-bg-secondary) 55%, transparent);
   touch-action: none;
 }
-/* El grafo se pliega/despliega desde su cabecera: ocultarlo nunca es
-   irreversible. */
-.reference-pane-graph-toggle svg {
-  display: block;
-  /* Más pequeño que el icono estándar: dentro del botón de 24 px se veía
-     desproporcionado. */
-  width: calc(11px * var(--ls-font-scale, 1));
-  height: calc(11px * var(--ls-font-scale, 1));
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.reference-pane-graph-toggle .icon-eye-off {
-  display: none;
-}
-.reference-pane-graph.is-collapsed .reference-pane-graph-toggle .icon-eye {
-  display: none;
-}
-.reference-pane-graph.is-collapsed .reference-pane-graph-toggle .icon-eye-off {
-  display: block;
-}
-.reference-pane-graph.is-collapsed {
-  max-height: none;
-}
-.reference-pane-graph.is-collapsed canvas {
-  display: none;
-}
-
 .reference-slots {
   display: flex;
   flex: 1 1 auto;
@@ -9910,6 +9911,22 @@ apilado encima de las notas de referencia. */
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 2px;
+}
+.reference-slots::-webkit-scrollbar {
+  width: 6px;
+}
+/* El `*` global fija scrollbar-width/color estándar, que en Chromium
+ * desactiva los pseudo-elementos: se devuelven a auto para poder afinarla. */
+.reference-slots {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.reference-slots::-webkit-scrollbar-track {
+  background: transparent;
+}
+.reference-slots::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ls-accent) 42%, transparent);
 }
 .reference-slot {
   display: flex;
@@ -9926,25 +9943,6 @@ apilado encima de las notas de referencia. */
 }
 .reference-slot + .reference-slot {
   border-top: 1px solid var(--ls-border-subtle);
-}
-.reference-slot-header {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 0 6px;
-}
-.reference-slot-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ls-text-muted);
-  font-size: calc(10.5px * var(--ls-font-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 .reference-slot-remove {
   flex: 0 0 auto;
@@ -17426,4 +17424,71 @@ html.theme-switching *::after {
     opacity: 1;
     transform: none;
   }
+}
+
+/* ==================== PNB: EDITOR DE TARJETA ====================
+ * Controles sin borde: campos hundidos en la superficie y acciones con
+ * relleno de acento. La × y las acciones de fila usan el mismo lenguaje. */
+#card-editor-overlay .card-editor-dialog {
+  --pnb-surface: var(--ls-bg-primary);
+}
+#card-editor-overlay .card-editor-field textarea,
+#card-editor-overlay .card-editor-row textarea {
+  border: 0;
+  /* En claro `--md-surface-container-low` casi iguala el fondo del diálogo;
+   * «highest» separa el campo en ambos temas. */
+  background: var(--md-surface-container-highest, var(--ls-bg-tertiary));
+  box-shadow: none;
+}
+#card-editor-overlay .card-editor-field textarea:focus-visible,
+#card-editor-overlay .card-editor-row textarea:focus-visible {
+  background: color-mix(
+    in srgb,
+    var(--ls-accent) 10%,
+    var(--md-surface-container-highest, var(--ls-bg-tertiary))
+  );
+  outline: none;
+  box-shadow: none;
+}
+#card-editor-overlay .settings-dialog-header .btn-icon {
+  flex: 0 0 auto;
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: transparent;
+  color: var(--ls-text-muted);
+  font-size: calc(20px * var(--ls-font-scale, 1));
+  line-height: 1;
+}
+#card-editor-overlay .settings-dialog-header .btn-icon:hover,
+#card-editor-overlay .settings-dialog-header .btn-icon:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
+  outline: none;
+}
+#card-editor-overlay .card-editor-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#card-editor-overlay .btn-secondary {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--pnb-surface));
+  color: var(--pnb-text);
+}
+#card-editor-overlay .btn-secondary:hover,
+#card-editor-overlay .btn-secondary:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
+  outline: none;
+}
+#card-editor-overlay .btn-primary {
+  border: 0;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--pnb-text);
+  box-shadow: none;
+}
+#card-editor-overlay .btn-primary:hover {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  box-shadow: none;
+  transform: none;
 }

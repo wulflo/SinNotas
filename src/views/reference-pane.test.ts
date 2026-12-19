@@ -56,8 +56,7 @@ function createHost(overrides: Partial<ReferencePaneHost> = {}): ReferencePaneHo
     loadPage: vi.fn(),
     buildGraphEdges: vi.fn(async () => null),
     renderSlots: vi.fn(),
-    getTitles: () => [],
-    addSlot: vi.fn(() => true),
+    activateGraphTab: vi.fn(),
     refreshScrollNav: vi.fn(),
     ...overrides,
   };
@@ -71,9 +70,7 @@ function createFixture(
   const graphSection = document.createElement("section");
   graphSection.hidden = true;
   const splitButton = document.createElement("button");
-  const graphToggle = document.createElement("button");
   const closeButton = document.createElement("button");
-  const addButton = document.createElement("button");
   const resizer = document.createElement("div");
   resizer.hidden = true;
   const host = createHost(overrides.host);
@@ -81,13 +78,10 @@ function createFixture(
     pane,
     graphSection,
     splitButton,
-    graphToggle,
     closeButton,
-    addButton,
     resizer,
     storageKey: STORAGE_KEY,
     stackBreakpoint: 960,
-    maxSlots: 2,
     host,
     ...overrides.options,
   });
@@ -97,9 +91,7 @@ function createFixture(
     pane,
     graphSection,
     splitButton,
-    graphToggle,
     closeButton,
-    addButton,
     resizer,
   };
 }
@@ -202,36 +194,57 @@ describe("ReferencePaneController", () => {
     expect(host.refreshScrollNav).toHaveBeenCalled();
   });
 
-  it("el botón de referencias alterna entre abrir el grafo y cerrar", async () => {
-    const { splitButton, pane, graphSection } = createFixture();
+  it("el botón de referencias alterna entre abrir y cerrar", () => {
+    const { splitButton, pane, host } = createFixture();
     expect(splitButton.getAttribute("aria-pressed")).toBe("false");
     splitButton.click();
     expect(pane.hidden).toBe(false);
-    expect(graphSection.hidden).toBe(false);
+    expect(host.activateGraphTab).toHaveBeenCalled();
     expect(splitButton.getAttribute("aria-pressed")).toBe("true");
-    await vi.waitFor(() => expect(graphMock.instances).toHaveLength(1));
     splitButton.click();
     expect(pane.hidden).toBe(true);
-    expect(graphSection.hidden).toBe(true);
     expect(splitButton.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("showGraph abre el panel, muestra el grafo y lo dibuja", async () => {
-    const { controller, pane, graphSection, host } = createFixture();
+  it("showGraph abre el panel y activa la pestaña del grafo", () => {
+    const { controller, pane, host } = createFixture();
     controller.showGraph();
     expect(pane.hidden).toBe(false);
-    expect(graphSection.hidden).toBe(false);
+    expect(host.activateGraphTab).toHaveBeenCalled();
     expect(host.refreshScrollNav).toHaveBeenCalled();
+  });
+
+  it("setGraphActive muestra el grafo y lo dibuja; al desactivarlo descarta el render", async () => {
+    const { controller, graphSection } = createFixture();
+    controller.setGraphActive(true);
+    expect(graphSection.hidden).toBe(false);
     await vi.waitFor(() => expect(graphMock.instances).toHaveLength(1));
+
+    let resolveEdges!: (edges: Map<string, string[]> | null) => void;
+    const buildGraphEdges = vi.fn(
+      () =>
+        new Promise<Map<string, string[]> | null>((resolve) => {
+          resolveEdges = resolve;
+        })
+    );
+    const second = createFixture({ host: { buildGraphEdges } });
+    second.graphSection.hidden = false;
+    const pending = second.controller.renderGraph();
+    second.controller.setGraphActive(false);
+    resolveEdges(null);
+    await pending;
+    expect(second.graphSection.hidden).toBe(true);
+    expect(graphMock.instances[1].updateData).not.toHaveBeenCalled();
   });
 
   it("showGraph no hace nada si la vista dividida está desactivada", () => {
-    const { controller, pane, graphSection } = createFixture({
+    const { controller, pane, graphSection, host } = createFixture({
       host: { splitViewEnabled: () => false },
     });
     controller.showGraph();
     expect(pane.hidden).toBe(true);
     expect(graphSection.hidden).toBe(true);
+    expect(host.activateGraphTab).not.toHaveBeenCalled();
     expect(graphMock.instances).toHaveLength(0);
   });
 
@@ -252,25 +265,6 @@ describe("ReferencePaneController", () => {
     await pending;
     expect(graphSection.hidden).toBe(true);
     expect(graphMock.instances[0].updateData).not.toHaveBeenCalled();
-  });
-
-  it("el toggle de colapso actualiza aria-expanded y la etiqueta", async () => {
-    const { graphToggle, graphSection, host } = createFixture();
-    graphSection.hidden = false;
-    graphToggle.click();
-    expect(graphSection.classList.contains("is-collapsed")).toBe(true);
-    expect(graphToggle.getAttribute("aria-expanded")).toBe("false");
-    expect(graphToggle.getAttribute("aria-label")).toBe("Mostrar grafo");
-    expect(graphToggle.title).toBe("Mostrar grafo");
-    expect(host.translate).toHaveBeenCalledWith("Mostrar grafo");
-    expect(graphMock.instances).toHaveLength(0);
-
-    graphToggle.click();
-    expect(graphSection.classList.contains("is-collapsed")).toBe(false);
-    expect(graphToggle.getAttribute("aria-expanded")).toBe("true");
-    expect(graphToggle.getAttribute("aria-label")).toBe("Ocultar grafo");
-    expect(host.translate).toHaveBeenCalledWith("Ocultar grafo");
-    await vi.waitFor(() => expect(graphMock.instances).toHaveLength(1));
   });
 
   it("renderGraph pinta la vecindad de la nota actual y conecta la selección", async () => {
@@ -307,17 +301,6 @@ describe("ReferencePaneController", () => {
     expect(buildGraphEdges).toHaveBeenCalledTimes(1);
   });
 
-  it("el botón de añadir respeta el máximo de ranuras", () => {
-    const titles = ["A", "B"];
-    const addSlot = vi.fn(() => true);
-    const { addButton } = createFixture({ host: { getTitles: () => titles, addSlot } });
-    addButton.click();
-    expect(addSlot).not.toHaveBeenCalled();
-    titles.pop();
-    addButton.click();
-    expect(addSlot).toHaveBeenCalledTimes(1);
-  });
-
   it("restore() no reabre sin el flag guardado", () => {
     const { controller, pane, graphSection } = createFixture();
     controller.restore();
@@ -326,13 +309,12 @@ describe("ReferencePaneController", () => {
     expect(graphMock.instances).toHaveLength(0);
   });
 
-  it("restore() reabre el panel cuando el flag está activo", async () => {
+  it("restore() reabre el panel cuando el flag está activo", () => {
     localStorage.setItem(STORAGE_KEY, "true");
-    const { controller, pane, graphSection } = createFixture();
+    const { controller, pane, host } = createFixture();
     controller.restore();
     expect(pane.hidden).toBe(false);
-    expect(graphSection.hidden).toBe(false);
-    await vi.waitFor(() => expect(graphMock.instances).toHaveLength(1));
+    expect(host.renderSlots).toHaveBeenCalled();
   });
 
   it("restore() no reabre en el editor completo de Android", () => {

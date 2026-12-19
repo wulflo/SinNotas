@@ -155,7 +155,7 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 ## Diálogos y modales
 
 `app-dialog-input`, `app-dialog-scope`, `app-dialog-cancel`, `app-dialog-accept`,
-`btn-close-card-editor`, `card-editor-question`, `card-editor-text`,
+`btn-open-card-in-note`, `btn-close-card-editor`, `card-editor-question`, `card-editor-text`,
 `btn-cancel-card-editor`, `btn-save-card-editor`, `btn-close-concept-map`,
 `btn-concept-map-zoom-out`, `btn-concept-map-zoom-in`, `btn-concept-map-reset`,
 `btn-close-concept-map-node`, `btn-close-shortcuts`, `btn-close-history`,

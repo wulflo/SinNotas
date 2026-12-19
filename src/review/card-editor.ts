@@ -1,4 +1,3 @@
-import { statusIcon } from "../ui/status-icons";
 import type { BlockNode, Flashcard, PageData } from "../types";
 import type { FlashcardReviewOrder } from "../views/flashcards-manager";
 import { FlashcardsManager } from "../views/flashcards-manager";
@@ -9,7 +8,6 @@ import { parseImageOcclusions } from "../editor/image-occlusion";
 import {
   applyCardMiniEditor,
   cardMiniEditorRows,
-  changeCardMiniEditorIndent,
   createCardMiniEditorTextarea,
   resizeCardMiniEditorTextarea,
   type CardMiniEditorRow,
@@ -29,6 +27,8 @@ export interface CardEditorHost {
   updateFlashcardUI(): void;
   mountOverlay(overlay: HTMLElement): void;
   unmountOverlay(overlay: HTMLElement): void;
+  /** Abre la nota del bloque en el editor y lo enfoca. */
+  openBlockInNote(page: PageData, blockId: string): void;
 }
 
 let host!: CardEditorHost;
@@ -49,6 +49,7 @@ const cardEditorRows = document.getElementById("card-editor-rows") as HTMLDivEle
 const btnSaveCardEditor = document.getElementById("btn-save-card-editor") as HTMLButtonElement | null;
 const btnCancelCardEditor = document.getElementById("btn-cancel-card-editor") as HTMLButtonElement | null;
 const btnCloseCardEditor = document.getElementById("btn-close-card-editor") as HTMLButtonElement | null;
+const btnOpenCardInNote = document.getElementById("btn-open-card-in-note") as HTMLButtonElement | null;
 
 
 interface CardEditorTarget {
@@ -102,34 +103,6 @@ function renderCardEditorRows(block: BlockNode, includeRoot: boolean): void {
     );
 
     line.append(bullet, textarea);
-
-    if (!row.isImage && row.depth > 0) {
-      const actions = document.createElement("div");
-      actions.className = "card-editor-row-actions";
-      (["in", "out"] as const).forEach((direction) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "btn-icon";
-        button.appendChild(statusIcon(direction === "in" ? "indentIn" : "indentOut"));
-        button.title = translate(direction === "in" ? "Indentar" : "Desindentar");
-        button.setAttribute("aria-label", button.title);
-        button.addEventListener("click", () => {
-          commitCardEditorFields();
-          if (!cardEditorTarget) return;
-          cardEditorTarget.currentBlock = changeCardMiniEditorIndent(
-            cardEditorTarget.currentBlock,
-            row.id,
-            direction
-          );
-          renderCardEditorRows(
-            cardEditorTarget.currentBlock,
-            cardEditorTarget.cardType !== "basic"
-          );
-        });
-        actions.appendChild(button);
-      });
-      line.appendChild(actions);
-    }
 
     cardEditorRows.appendChild(line);
     resizeCardMiniEditorTextarea(textarea);
@@ -251,6 +224,13 @@ async function saveCardEditor(): Promise<void> {
 btnEditFlashcard?.addEventListener("click", () => openCardEditor());
 btnCloseCardEditor?.addEventListener("click", closeCardEditor);
 btnCancelCardEditor?.addEventListener("click", closeCardEditor);
+btnOpenCardInNote?.addEventListener("click", () => {
+  if (!cardEditorTarget) return;
+  const page = host.getPages().find((candidate) => candidate.id === cardEditorTarget!.pageId);
+  const blockId = cardEditorTarget.blockId;
+  closeCardEditor();
+  if (page) host.openBlockInNote(page, blockId);
+});
 btnSaveCardEditor?.addEventListener("click", () => {
   void saveCardEditor();
 });

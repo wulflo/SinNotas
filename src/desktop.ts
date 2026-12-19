@@ -230,8 +230,11 @@ import {
 } from "./views/flashcard-explorer-format";
 import {
   MAX_REFERENCE_NOTES,
+  parseReferenceActiveTab,
   persistReferenceTitles,
   readReferenceTitles,
+  serializeReferenceActiveTab,
+  type ReferenceActiveTab,
 } from "./views/reference-slot-titles";
 import { createReferenceSlot, type ReferenceSlotHost } from "./views/reference-slots";
 import {
@@ -744,7 +747,7 @@ const btnCloseReferencePane = document.getElementById(
   "btn-close-reference-pane"
 ) as HTMLButtonElement | null;
 const referenceGraphSection = document.getElementById("reference-pane-graph") as HTMLElement | null;
-const btnToggleReferenceGraph = document.getElementById("btn-toggle-reference-graph") as HTMLButtonElement | null;
+const referenceTabs = document.getElementById("reference-tabs") as HTMLDivElement | null;
 const pagePropertiesContainer = document.getElementById("page-properties-container") as HTMLDivElement;
 const headbarBreadcrumb = document.getElementById("headbar-breadcrumb") as HTMLDivElement;
 
@@ -5101,6 +5104,33 @@ async function loadPage(title: string): Promise<void> {
   await showEditorPage();
 }
 
+/**
+ * Abre la nota del bloque en el editor y enfoca el bullet indicado. Expande
+ * los ancestros colapsados para que el bloque exista en el DOM.
+ */
+async function openBlockInNote(page: PageData, blockId: string): Promise<void> {
+  await loadPage(page.title);
+  const target = vault.getPageByTitle(page.title);
+  if (!target) return;
+  if (expandAncestorsToBlock(target.blocks, blockId)) {
+    currentPage = target;
+    renderBlocksTree();
+  }
+  // El render del editor puede diferirse un frame: reintentar acotado hasta
+  // que el bloque exista en el DOM.
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const editor = document.querySelector<HTMLElement>(
+      `.block-editor[data-id="${CSS.escape(blockId)}"]`
+    );
+    if (editor) {
+      editor.scrollIntoView({ block: "center", behavior: "smooth" });
+      editor.focus({ preventScroll: true });
+      return;
+    }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+}
+
 configureJournalsView({ vault, loadPage });
 configureCardEditor({
   findReviewCardBlock,
@@ -5115,6 +5145,9 @@ configureCardEditor({
   updateFlashcardUI,
   mountOverlay,
   unmountOverlay,
+  openBlockInNote: (page, blockId) => {
+    void openBlockInNote(page, blockId);
+  },
 });
 configureGraphSettingsUi({ getGraphView: () => graphView });
 configureOcclusionPreview({ resolveDisplayImageUrl });
@@ -10318,6 +10351,7 @@ const REFERENCE_STACK_BREAKPOINT = 960;
 const SPLIT_VIEW_FLAG_KEY = "sinnotas-split-view";
 const SPLIT_REFERENCE_KEY = "sinnotas-split-reference-page";
 const SPLIT_REFERENCE_LIST_KEY = "sinnotas-split-reference-pages";
+const SPLIT_REFERENCE_ACTIVE_KEY = "sinnotas-split-reference-active";
 const SPLIT_OPEN_KEY = "sinnotas-split-open";
 
 /** Flag de emergencia: `localStorage["sinnotas-split-view"] = "false"` lo oculta. */
@@ -10427,6 +10461,32 @@ referencePaneResizer?.addEventListener("keydown", (event) => {
   }
 });
 
+/** Pestaña activa: «graph» o el índice de la referencia. */
+let activeReferenceTab: ReferenceActiveTab = parseReferenceActiveTab(
+  localStorage.getItem(SPLIT_REFERENCE_ACTIVE_KEY),
+  referenceNoteTitles.length
+);
+
+function clampReferenceActiveTab(): ReferenceActiveTab {
+  return parseReferenceActiveTab(
+    serializeReferenceActiveTab(activeReferenceTab),
+    referenceNoteTitles.length
+  );
+}
+
+function persistReferenceState(): void {
+  persistReferenceTitles(
+    localStorage,
+    SPLIT_REFERENCE_LIST_KEY,
+    SPLIT_REFERENCE_KEY,
+    referenceNoteTitles
+  );
+  localStorage.setItem(
+    SPLIT_REFERENCE_ACTIVE_KEY,
+    serializeReferenceActiveTab(activeReferenceTab)
+  );
+}
+
 const referenceBlocksHost: ReferenceBlocksHost = {
   translate,
   scheduleSave: (page) => vault.scheduleSavePage(page),
@@ -10450,12 +10510,8 @@ const referenceSlotHost: ReferenceSlotHost = {
   onRemove: (index) => {
     referenceNoteTitles.splice(index, 1);
     if (referenceNoteTitles.length === 0) referenceNoteTitles = [""];
-    persistReferenceTitles(
-      localStorage,
-      SPLIT_REFERENCE_LIST_KEY,
-      SPLIT_REFERENCE_KEY,
-      referenceNoteTitles
-    );
+    activeReferenceTab = clampReferenceActiveTab();
+    persistReferenceState();
     renderReferenceSlots();
   },
   onSelect: (index, title) => selectReferenceNote(index, title),
@@ -10468,30 +10524,88 @@ function updateReferencePaneChrome(): void {
     referencePaneCount.textContent = `${count}/${MAX_REFERENCE_NOTES}`;
   }
   if (btnAddReferencePane) {
-    btnAddReferencePane.hidden = referenceNoteTitles.length >= MAX_REFERENCE_NOTES;
-    btnAddReferencePane.disabled = referenceNoteTitles.length >= MAX_REFERENCE_NOTES;
+    const full = referenceNoteTitles.length >= MAX_REFERENCE_NOTES;
+    btnAddReferencePane.hidden = full;
+    btnAddReferencePane.disabled = full;
   }
+}
+
+/** Tira de pestañas: Grafo + R1…Rn. «Grafo» se acorta a «G» con más de 2 R. */
+function renderReferenceTabs(): void {
+  if (!referenceTabs) return;
+  referenceTabs.replaceChildren();
+  const graph = document.createElement("button");
+  graph.type = "button";
+  graph.className = "reference-tab reference-tab-graph";
+  graph.setAttribute("role", "tab");
+  graph.dataset.referenceTab = "graph";
+  graph.textContent = referenceNoteTitles.length > 2 ? "G" : "Grafo";
+  const graphLabel = translate("Grafo de notas conectadas");
+  graph.title = graphLabel;
+  graph.setAttribute("aria-label", graphLabel);
+  graph.setAttribute("aria-selected", String(activeReferenceTab === "graph"));
+  graph.addEventListener("click", () => setActiveReferenceTab("graph"));
+  referenceTabs.appendChild(graph);
+
+  referenceNoteTitles.forEach((title, index) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "reference-tab";
+    tab.setAttribute("role", "tab");
+    tab.dataset.referenceTab = String(index);
+    tab.textContent = `R${index + 1}`;
+    const label = title || translate("Referencia vacía");
+    tab.title = label;
+    tab.setAttribute("aria-label", `R${index + 1}: ${label}`);
+    tab.setAttribute("aria-selected", String(activeReferenceTab === index));
+    tab.addEventListener("click", () => setActiveReferenceTab(index));
+    referenceTabs.appendChild(tab);
+  });
+}
+
+/** Pinta SOLO la ranura activa (el resto no monta editores). */
+function renderActiveReferenceSlot(index: number): void {
+  if (!referenceSlots) return;
+  referenceSlots.replaceChildren();
+  referenceSlots.appendChild(
+    createReferenceSlot(index, referenceNoteTitles[index] ?? "", referenceSlotHost)
+  );
+}
+
+function syncReferenceContent(): void {
+  const graphActive = activeReferenceTab === "graph";
+  referencePaneController.setGraphActive(graphActive);
+  if (graphActive) referenceSlots?.replaceChildren();
+  else renderActiveReferenceSlot(activeReferenceTab as number);
+  updateReferencePaneChrome();
+}
+
+function setActiveReferenceTab(tab: ReferenceActiveTab): void {
+  // La pestaña anterior puede tener cambios en el editor de la referencia.
+  void vault.flushPendingSaves();
+  activeReferenceTab = parseReferenceActiveTab(
+    serializeReferenceActiveTab(tab),
+    referenceNoteTitles.length
+  );
+  localStorage.setItem(
+    SPLIT_REFERENCE_ACTIVE_KEY,
+    serializeReferenceActiveTab(activeReferenceTab)
+  );
+  renderReferenceTabs();
+  syncReferenceContent();
 }
 
 function selectReferenceNote(index: number, title: string): void {
   if (index < 0 || index >= referenceNoteTitles.length) return;
   referenceNoteTitles[index] = title;
-  persistReferenceTitles(
-    localStorage,
-    SPLIT_REFERENCE_LIST_KEY,
-    SPLIT_REFERENCE_KEY,
-    referenceNoteTitles
-  );
+  activeReferenceTab = index;
+  persistReferenceState();
   renderReferenceSlots();
 }
 
 function renderReferenceSlots(): void {
-  if (!referenceSlots) return;
-  referenceSlots.replaceChildren();
-  referenceNoteTitles.forEach((title, index) => {
-    referenceSlots.appendChild(createReferenceSlot(index, title, referenceSlotHost));
-  });
-  updateReferencePaneChrome();
+  renderReferenceTabs();
+  syncReferenceContent();
 }
 
 /** Carga las notas de referencia elegidas en el panel derecho. */
@@ -10506,6 +10620,7 @@ function renderReferencePane(title?: string): void {
         referenceNoteTitles[0] = clean;
       } else if (referenceNoteTitles.length < MAX_REFERENCE_NOTES) {
         referenceNoteTitles.push(clean);
+        activeReferenceTab = referenceNoteTitles.length - 1;
       } else {
         referenceNoteTitles[0] = clean;
       }
@@ -10515,12 +10630,8 @@ function renderReferencePane(title?: string): void {
   if (referenceNoteTitles.length > MAX_REFERENCE_NOTES) {
     referenceNoteTitles = referenceNoteTitles.slice(0, MAX_REFERENCE_NOTES);
   }
-  persistReferenceTitles(
-    localStorage,
-    SPLIT_REFERENCE_LIST_KEY,
-    SPLIT_REFERENCE_KEY,
-    referenceNoteTitles
-  );
+  activeReferenceTab = clampReferenceActiveTab();
+  persistReferenceState();
   renderReferenceSlots();
 }
 
@@ -10528,13 +10639,10 @@ const referencePaneController = new ReferencePaneController({
   pane: referencePane as HTMLElement,
   graphSection: referenceGraphSection as HTMLElement,
   splitButton: btnSplitView,
-  graphToggle: btnToggleReferenceGraph,
   closeButton: btnCloseReferencePane,
-  addButton: btnAddReferencePane,
   resizer: referencePaneResizer,
   storageKey: SPLIT_OPEN_KEY,
   stackBreakpoint: REFERENCE_STACK_BREAKPOINT,
-  maxSlots: MAX_REFERENCE_NOTES,
   host: {
     translate,
     splitViewEnabled,
@@ -10543,15 +10651,15 @@ const referencePaneController = new ReferencePaneController({
     loadPage: (title) => loadPage(title),
     buildGraphEdges: () => buildGraphEdges(),
     renderSlots: (title) => renderReferencePane(title),
-    getTitles: () => referenceNoteTitles,
-    addSlot: () => {
-      if (referenceNoteTitles.length >= MAX_REFERENCE_NOTES) return false;
-      referenceNoteTitles.push("");
-      renderReferenceSlots();
-      return true;
-    },
+    activateGraphTab: () => setActiveReferenceTab("graph"),
     refreshScrollNav: () => noteScrollNav?.refresh(),
   },
+});
+
+btnAddReferencePane?.addEventListener("click", () => {
+  if (referenceNoteTitles.length >= MAX_REFERENCE_NOTES) return;
+  referenceNoteTitles.push("");
+  setActiveReferenceTab(referenceNoteTitles.length - 1);
 });
 
 

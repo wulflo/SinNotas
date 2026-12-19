@@ -37,13 +37,6 @@ export function createReferenceSlot(
   slot.dataset.referenceIndex = String(index);
   slot.setAttribute("aria-label", `${translate("Nota de referencia")} ${index + 1}`);
 
-  const header = document.createElement("header");
-  header.className = "reference-slot-header";
-
-  const label = document.createElement("span");
-  label.className = "reference-slot-label";
-  label.textContent = `${translate("Referencia")} ${index + 1}`;
-
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "btn-icon reference-slot-remove";
@@ -52,9 +45,8 @@ export function createReferenceSlot(
   remove.textContent = "×";
   remove.addEventListener("click", () => host.onRemove(index));
 
-  header.append(label);
-
-  // La × vive en la misma línea que el buscador, no en la cabecera.
+  // La pestaña (R1, R2…) ya identifica la ranura: sin cabecera duplicada.
+  // La × vive en la misma línea que el buscador.
   const picker = createReferenceNotePicker({
     pages: () => host.getPages(),
     getPageByTitle: (title) => host.getPageByTitle(title),
@@ -110,6 +102,6 @@ export function createReferenceSlot(
       });
   }
 
-  slot.append(header, picker, body);
+  slot.append(picker, body);
   return slot;
 }
