@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-19
+
+### Añadido
+
+- **Pestañas en el panel de referencias:** hasta 10 referencias (R1…Rn) más el grafo como pestaña propia (Grafo, o G cuando hay más de 2 R). Solo se monta el contenido de la pestaña activa, que se recuerda entre sesiones; la tira envuelve sin scroll y cada referencia sigue siendo editable.
+
+### Cambiado
+
+- **Editor de tarjeta (PNB):** campos sin borde con superficie hundida, acciones con relleno de acento y la × sin fondo en reposo. Los botones de indentar/desindentar de cada fila desaparecen y arriba queda «Ir al bloque en la nota». La altura del minieditor se ajusta al contenido (también al cambiar el ancho).
+- **Grafo de referencias:** ocupa todo el alto de la sección y se redimensiona al cambiar el panel.
+- **Scrollbar de referencias:** carril de 6 px en vez de 10.
+
+### Corregido
+
+- **Teclas de calificación:** los desplegables se sincronizan al restaurar los valores guardados, así que no vuelven a verse vacíos tras reiniciar.
+- **Scroll de la nota:** con el panel de referencias abierto, la nota principal vuelve a desplazarse.
+
 ## [0.8.5] - 2026-12-18
 
 ### Añadido

@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.5"><img src="https://img.shields.io/badge/version-0.8.5-4f7cff?style=flat-square" alt="Versión 0.8.5"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.6"><img src="https://img.shields.io/badge/version-0.8.6-4f7cff?style=flat-square" alt="Versión 0.8.6"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.8.5:** callouts nativos con icono, título y color propios, insertables desde el menú de texto o con **Alt+K** (tipos integrados y personalizados que puedes crear y borrar); transiciones más suaves al cambiar de tema, acento o sección; y la tarjeta de Bibliografía pulida (valoración en la portada, píldora de estado opaca e icono más grande). Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.5).
+> **Novedades en 0.8.6:** el panel de referencias ahora usa pestañas (R1…R10 más el grafo como pestaña propia, montando solo la activa), el editor de tarjeta sigue el protocolo PNB con la acción «Ir al bloque en la nota» arriba y campos que se ajustan al contenido, los desplegables de teclas de calificación quedan sincronizados tras reiniciar, y la nota principal vuelve a desplazarse con el panel abierto. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.6).
 
-> **Anterior (0.8.3):** la tabla de Todas las páginas iguala el tamaño del listado de Recientes (etiquetas, entrantes y salientes al 80 %), los controles nativos heredan la fuente de interfaz elegida, la barra de buscar/reemplazar se mantiene visible al desplazar notas largas, el editor de nota Mobile respeta la barra de estado de Android con botón de bullets ↔ lista numerada y edición sin recuadro, y **Alt+Mayús+C** crea tarjetas cloze individuales `{{…}}`.
+> **Anterior (0.8.5):** callouts nativos con icono, título y color propios, insertables desde el menú de texto o con **Alt+K** (tipos integrados y personalizados que puedes crear y borrar); transiciones más suaves al cambiar de tema, acento o sección; y la tarjeta de Bibliografía pulida (valoración en la portada, píldora de estado opaca e icono más grande).
 
 ---
 
