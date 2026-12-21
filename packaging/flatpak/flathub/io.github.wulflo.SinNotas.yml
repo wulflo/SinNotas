@@ -35,6 +35,7 @@ finish-args:
   - --share=network
 
 modules:
+  - gn.yml
   - pdfium.yml
   - name: sin-notas
     buildsystem: simple

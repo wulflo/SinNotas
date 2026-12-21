@@ -1,18 +1,42 @@
 # PDFium compilado desde fuente para el Flatpak.
 #
 # Nuestro crate `pdfium-render` usa la feature `pdfium_8125`, así que se fija la
-# rama `chromium/8125` de PDFium. Las revisiones de cada dependencia salen de su
-# archivo DEPS:
+# rama `chromium/8125`. Las revisiones de las dependencias que no están en el
+# runtime salen de su DEPS:
 #   https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/8125/DEPS
 #
-# No se descarga nada durante el build: todas las fuentes están declaradas.
-# GN se compila desde su propio repo y se usa el ninja del SDK.
+# Se usan las librerías del runtime GNOME (freetype, harfbuzz, ICU, lcms2,
+# libjpeg, libpng, OpenJPEG, zlib) y solo se compilan abseil, simdutf, dragonbox,
+# fast_float y highway, que no forman parte de él.
 name: pdfium
 buildsystem: simple
-build-options:
-  env:
-    # GN y ninja escriben aquí; el build dir de flatpak-builder ya es escribible.
-    GIT_DISCOVERY_ACROSS_FILESYSTEM: '1'
+build-commands:
+  # Abseil se enlaza dentro de libpdfium en vez de ser otra librería compartida.
+  - sed -i -e 's/component(/static_library(/' -e 's/is_component_build(/false/' third_party/abseil-cpp/BUILD.gn
+  # ICU del runtime: Chromium trae un BUILD.gn de "unbundle" para este caso.
+  - mkdir -p third_party/icu
+  - ln -sf ../../build/linux/unbundle/icu.gn third_party/icu/BUILD.gn
+  # Un checkout standalone no tiene gclient, que normalmente escribe este archivo.
+  - echo 'build_with_chromium = false' > build/config/gclient_args.gni
+  # Sin gclient tampoco existen las fuentes de test descargadas.
+  - sed -i '/"\\/\\/third_party\\/test_fonts",/s/^/#/' testing/BUILD.gn
+  # Los headers de libjpeg los pone el runtime, no el árbol de PDFium.
+  - sed -i '/public_deps +=.*libjpeg_headers/s/^/# /' core/fxcodec/BUILD.gn
+  - >-
+    gn gen out/Release --script-executable=python3 --args='is_clang=false
+    use_sysroot=false is_debug=false symbol_level=0 pdf_enable_v8=false
+    pdf_enable_xfa=false pdf_enable_brotli=false treat_warnings_as_errors=false
+    use_custom_libcxx=false pdf_is_standalone=true is_component_build=true
+    pdf_use_partition_alloc=false pdf_use_libyuv=false pdf_bundle_freetype=false
+    use_system_freetype=true use_system_harfbuzz=true use_system_lcms2=true
+    use_system_libjpeg=true use_system_libopenjpeg2=true use_system_libpng=true
+    use_system_zlib=true'
+  - ninja -C out/Release pdfium
+  - install -Dm755 out/Release/libpdfium.so "/app/lib/Sin Notas/resources/pdfium/linux-x86_64/libpdfium.so"
+  - install -Dm644 LICENSE "/app/share/licenses/io.github.wulflo.SinNotas/pdfium/LICENSE"
+  - >-
+    find third_party -maxdepth 3 \( -name 'LICENSE*' -o -name 'COPYING*' \) -type f
+    -exec install -Dm644 {} "/app/share/licenses/io.github.wulflo.SinNotas/pdfium/{}" \;
 sources:
   # PDFium: rama chromium/8125 (la que espera pdfium-render 0.9.5).
   - type: git
@@ -24,12 +48,7 @@ sources:
     url: https://chromium.googlesource.com/chromium/src/build
     commit: ebdaeefa62db7c40f27cacb0eb034db3a5cdb849
     dest: build
-  # GN (se compila abajo).
-  - type: git
-    url: https://gn.googlesource.com/gn
-    commit: 841e072bef419ae1116477dc75e8c5a662c0212c
-    dest: gn
-  # Dependencias fijadas por DEPS de PDFium.
+  # Dependencias de DEPS que no están en el runtime.
   - type: git
     url: https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp
     commit: a00d74bb55b38f213a3c6110b4bcab5bb565bd56
@@ -50,48 +69,3 @@ sources:
     url: https://chromium.googlesource.com/external/github.com/google/highway
     commit: 2607d3b5b0113992fe84d3848859eae13b3b52c1
     dest: third_party/highway/src
-  - type: git
-    url: https://chromium.googlesource.com/chromium/src/third_party/freetype2
-    commit: 891f904e2e7b4289f615598cd4b69832f87d2f3a
-    dest: third_party/freetype/src
-  - type: git
-    url: https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz
-    commit: ff36703b95013ec1d437e6038e1aa7c881275f4e
-    dest: third_party/harfbuzz/src
-  - type: git
-    url: https://chromium.googlesource.com/chromium/deps/icu
-    commit: 5aa526207171ecadf31597f0980a7b7ad8872f33
-    dest: third_party/icu
-  - type: git
-    url: https://chromium.googlesource.com/chromium/src/third_party/libpng
-    commit: 0179a807421cf96731cdfa10008bba04fda243c1
-    dest: third_party/libpng
-  - type: git
-    url: https://chromium.googlesource.com/chromium/deps/libjpeg_turbo
-    commit: 640f254ad0fa03f6b1f29f89b7dd9366f2f6e533
-    dest: third_party/libjpeg_turbo
-  - type: git
-    url: https://chromium.googlesource.com/chromium/src/third_party/zlib
-    commit: 456ae730017b9b4bd3371927abc82627fd51feef
-    dest: third_party/zlib
-build-commands:
-  # 1) GN desde fuente (no se usa depot_tools: no hay red en el build).
-  - |
-    cd gn
-    CC=gcc CXX=g++ python3 build/gen.py --no-last-commit-position --allow-warnings
-    # Sin depot_tools no hay git del que sacar la posición: GN usa el número y la cadena.
-    printf '#define LAST_COMMIT_POSITION_NUM 0\n#define LAST_COMMIT_POSITION "0"\n' > out/last_commit_position.h
-    ninja -C out
-  # 2) Configurar PDFium. Se usan las dependencias declaradas arriba.
-  - |
-    export PATH="$PWD/gn/out:$PATH"
-    gn gen out/Release --args="is_debug=false pdf_is_standalone=true pdf_enable_v8=false pdf_enable_xfa=false pdf_use_skia=false is_component_build=false use_custom_libcxx=false use_sysroot=false treat_warnings_as_errors=false symbol_level=0"
-  # 3) Compilar solo la biblioteca compartida.
-  - ninja -C out/Release pdfium
-  # 4) Instalarla donde Tauri resuelve los recursos: <prefix>/lib/<productName>.
-  - install -Dm755 out/Release/libpdfium.so "/app/lib/Sin Notas/resources/pdfium/linux-x86_64/libpdfium.so"
-  # 5) Licencias (PDFium y su árbol third_party).
-  - install -Dm644 LICENSE "/app/share/licenses/io.github.wulflo.SinNotas/pdfium/LICENSE"
-  - |
-    find third_party -maxdepth 3 \( -name 'LICENSE*' -o -name 'COPYING*' \) -type f \
-      -exec install -Dm644 {} "/app/share/licenses/io.github.wulflo.SinNotas/pdfium/{}" \;
