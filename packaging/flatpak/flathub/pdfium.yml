@@ -67,7 +67,7 @@ sources:
     commit: 0179a807421cf96731cdfa10008bba04fda243c1
     dest: third_party/libpng
   - type: git
-    url: https://chromium.googlesource.com/chromium/src/third_party/libjpeg_turbo
+    url: https://chromium.googlesource.com/chromium/deps/libjpeg_turbo
     commit: 640f254ad0fa03f6b1f29f89b7dd9366f2f6e533
     dest: third_party/libjpeg_turbo
   - type: git
