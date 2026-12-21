@@ -55,7 +55,7 @@ jobs:
 
       - name: Build Flatpak
         run: |
-          flatpak-builder --force-clean --repo=repo \
+          flatpak-builder --force-clean --disable-rofiles-fuse --repo=repo \
             --install-deps-from=flathub \
             builddir packaging/flatpak/flathub/io.github.wulflo.SinNotas.yml
 
