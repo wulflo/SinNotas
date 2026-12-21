@@ -78,7 +78,8 @@ build-commands:
   # 1) GN desde fuente (no se usa depot_tools: no hay red en el build).
   - |
     cd gn
-    CC=gcc CXX=g++ python3 build/gen.py --no-last-commit-position
+    CC=gcc CXX=g++ python3 build/gen.py --no-last-commit-position \
+      --extra-cflags="-Wno-error=comment"
     ninja -C out
   # 2) Configurar PDFium. Se usan las dependencias declaradas arriba.
   - |
