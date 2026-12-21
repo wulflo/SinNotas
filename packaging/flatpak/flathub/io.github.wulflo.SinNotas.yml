@@ -69,6 +69,6 @@ modules:
       - cargo build --release --locked --offline --manifest-path src-tauri/Cargo.toml
       - install -Dm755 src-tauri/target/release/sin-notas /app/bin/sin-notas
       - install -Dm644 io.github.wulflo.SinNotas.desktop /app/share/applications/io.github.wulflo.SinNotas.desktop
-      - install -Dm644 ../io.github.wulflo.SinNotas.metainfo.xml /app/share/metainfo/io.github.wulflo.SinNotas.metainfo.xml
-      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256/apps/io.github.wulflo.SinNotas.png
+      - install -Dm644 io.github.wulflo.SinNotas.metainfo.xml /app/share/metainfo/io.github.wulflo.SinNotas.metainfo.xml
+      - install -Dm644 128x128@2x.png /app/share/icons/hicolor/256x256/apps/io.github.wulflo.SinNotas.png
       - install -Dm644 LICENSE /app/share/licenses/io.github.wulflo.SinNotas/LICENSE
