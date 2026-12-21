@@ -56,6 +56,8 @@ jobs:
       - name: Build Flatpak
         run: |
           flatpak-builder --force-clean --disable-rofiles-fuse --repo=repo \
+            --compose-url-policy=full \
+            --mirror-screenshots-url=https://dl.flathub.org/media \
             --install-deps-from=flathub \
             builddir packaging/flatpak/flathub/io.github.wulflo.SinNotas.yml
 
