@@ -79,8 +79,8 @@ build-commands:
   - |
     cd gn
     CC=gcc CXX=g++ python3 build/gen.py --no-last-commit-position --allow-warnings
-    # Sin depot_tools no hay git del que sacar la posición: GN solo usa el número.
-    printf '#define LAST_COMMIT_POSITION_NUM 0\n' > out/last_commit_position.h
+    # Sin depot_tools no hay git del que sacar la posición: GN usa el número y la cadena.
+    printf '#define LAST_COMMIT_POSITION_NUM 0\n#define LAST_COMMIT_POSITION "0"\n' > out/last_commit_position.h
     ninja -C out
   # 2) Configurar PDFium. Se usan las dependencias declaradas arriba.
   - |
