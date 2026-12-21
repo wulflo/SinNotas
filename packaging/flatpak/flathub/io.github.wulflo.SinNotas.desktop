@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sin Notas
+Comment=Markdown outliner for notes and spaced repetition
+Exec=sin-notas %U
+Icon=io.github.wulflo.SinNotas
+Terminal=false
+Categories=Office;TextEditor;
+Keywords=notes;outliner;markdown;flashcards;pdf;
+StartupNotify=true

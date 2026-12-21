@@ -10,7 +10,7 @@
 #
 # Después:
 #   snapcraft pack
-#   flatpak-builder --force-clean --repo=repo flatpak_app packaging/flatpak/com.sinnotas.desktop.yml
+#   flatpak-builder --force-clean --repo=repo flatpak_app packaging/flatpak/io.github.wulflo.SinNotas.yml
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,4 +53,4 @@ test -f "$dest/usr/lib/Sin Notas/resources/pdfium/linux-x86_64/libpdfium.so"
 
 echo "Raíz del .deb lista en $dest"
 echo "  snap:     snapcraft pack"
-echo "  flatpak:  flatpak-builder --force-clean --repo=repo flatpak_app packaging/flatpak/com.sinnotas.desktop.yml"
+echo "  flatpak:  flatpak-builder --force-clean --repo=repo flatpak_app packaging/flatpak/io.github.wulflo.SinNotas.yml"

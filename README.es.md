@@ -266,7 +266,7 @@ Ambos paquetes envuelven el mismo binario generado para el `.deb`:
 scripts/package-linux.sh              # compila el .deb y lo extrae
 snapcraft pack                        # requiere snapcraft + LXD
 flatpak-builder --force-clean --repo=repo flatpak_app \
-  packaging/flatpak/com.sinnotas.desktop.yml
+  packaging/flatpak/io.github.wulflo.SinNotas.yml
 ```
 
 CI compila ambos en `.github/workflows/package-linux.yml` y adjunta el `.snap` y el `.flatpak` a cada release de GitHub. Se actualizan desde sus tiendas, no desde el actualizador de Tauri: la app detecta `SNAP`/`FLATPAK_ID` y oculta los controles de actualización internos para que el usuario actualice desde la tienda.

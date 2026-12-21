@@ -269,7 +269,7 @@ Both packages wrap the same binary produced for the `.deb`:
 scripts/package-linux.sh              # builds the .deb and extracts it
 snapcraft pack                        # needs snapcraft + LXD
 flatpak-builder --force-clean --repo=repo flatpak_app \
-  packaging/flatpak/com.sinnotas.desktop.yml
+  packaging/flatpak/io.github.wulflo.SinNotas.yml
 ```
 
 CI builds both in `.github/workflows/package-linux.yml` and attaches the `.snap` and `.flatpak` to every GitHub release. They update through their stores, not through Tauri's updater: the app detects `SNAP`/`FLATPAK_ID` and hides the built-in update controls so users update from the store instead.

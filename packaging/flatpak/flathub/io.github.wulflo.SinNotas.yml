@@ -1,0 +1,74 @@
+# Manifest de Flathub para Sin Notas (build desde fuente).
+#
+# Este manifest NO empaqueta el .deb: compila la app dentro del sandbox con
+# Node y Rust del SDK. Las fuentes de npm y Cargo se generan antes del build
+# (ver README.md de esta carpeta) y se incluyen como node-sources.json y
+# cargo-sources.json.
+#
+# Para el envío a Flathub, la fuente `dir` se sustituye por el tag git de la
+# release (mismo patrón que otros proyectos Tauri). El CI de este repo lo
+# valida con type: dir.
+id: io.github.wulflo.SinNotas
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: sin-notas
+
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node20
+  - org.freedesktop.Sdk.Extension.rust-stable
+
+build-options:
+  append-path: /usr/lib/sdk/node20/bin:/usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/sin-notas/cargo
+    XDG_CACHE_HOME: /run/build/sin-notas/flatpak-node/cache
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # La bóveda es una carpeta elegida por el usuario.
+  - --filesystem=home
+  # Búsqueda de metadatos bibliográficos y actualizador fuera de Flathub.
+  - --share=network
+
+modules:
+  - name: sin-notas
+    buildsystem: simple
+    build-options:
+      env:
+        HOME: /run/build/sin-notas
+        npm_config_cache: /run/build/sin-notas/flatpak-node/npm-cache
+        npm_config_offline: 'true'
+    sources:
+      # En el envío a Flathub: type: git + tag/commit de la release.
+      - type: dir
+        path: ../../..
+        skip:
+          - .git
+          - .flatpak-builder
+          - builddir
+          - dist
+          - node_modules
+          - repo
+          - src-tauri/target
+      - node-sources.json
+      - cargo-sources.json
+      - type: file
+        path: ../io.github.wulflo.SinNotas.metainfo.xml
+      - type: file
+        path: io.github.wulflo.SinNotas.desktop
+      - type: file
+        path: ../../../src-tauri/icons/128x128@2x.png
+      # PDFium: hoy binario; Flathub exige compilarlo desde fuente. Ver README.
+    build-commands:
+      - npm ci --offline --ignore-scripts
+      - npm run build
+      - cargo build --release --locked --offline --manifest-path src-tauri/Cargo.toml
+      - install -Dm755 src-tauri/target/release/sin-notas /app/bin/sin-notas
+      - install -Dm644 io.github.wulflo.SinNotas.desktop /app/share/applications/io.github.wulflo.SinNotas.desktop
+      - install -Dm644 ../io.github.wulflo.SinNotas.metainfo.xml /app/share/metainfo/io.github.wulflo.SinNotas.metainfo.xml
+      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256/apps/io.github.wulflo.SinNotas.png
+      - install -Dm644 LICENSE /app/share/licenses/io.github.wulflo.SinNotas/LICENSE

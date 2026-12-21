@@ -34,7 +34,7 @@ describe("sincronía de la versión de release", () => {
 
   it("snapcraft.yaml y el metainfo de Flatpak coinciden", () => {
     expect(read("snapcraft.yaml")).toMatch(new RegExp(`^version: '${escaped}'`, "m"));
-    expect(read("packaging/flatpak/com.sinnotas.desktop.metainfo.xml")).toContain(
+    expect(read("packaging/flatpak/io.github.wulflo.SinNotas.metainfo.xml")).toContain(
       `<release version="${pkg.version}"`
     );
   });

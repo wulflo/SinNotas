@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>com.sinnotas.desktop</id>
+  <id>io.github.wulflo.SinNotas</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Sin Notas</name>
-  <summary>Editor outliner local y sistema de notas personal</summary>
+  <summary>Local-first Markdown outliner</summary>
   <description>
     <p>
-      Sin Notas es un editor de notas tipo outliner, local y basado en archivos.
-      Organiza tus notas en bóvedas de Markdown y añade
-      búsqueda, flashcards, lector de PDF y gestión de bibliografía.
+      Sin Notas is a local-first, file-based outliner. It organises your notes
+      in Markdown vaults and adds search, flashcards with spaced repetition, a
+      native PDF reader and bibliography management.
     </p>
     <p>
-      Todo se guarda en tu disco: sin cuentas, sin nube y sin telemetría.
+      Everything is stored on your disk: no accounts, no cloud and no
+      telemetry.
     </p>
   </description>
-  <launchable type="desktop-id">com.sinnotas.desktop.desktop</launchable>
+  <launchable type="desktop-id">io.github.wulflo.SinNotas.desktop</launchable>
   <url type="homepage">https://github.com/wulflo/SinNotas</url>
   <url type="bugtracker">https://github.com/wulflo/SinNotas/issues</url>
   <url type="vcs-browser">https://github.com/wulflo/SinNotas</url>
@@ -23,6 +24,24 @@
     <name>Wulflo</name>
   </developer>
   <content_rating type="oars-1.1"/>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Outline with tags and linked references</caption>
+      <image type="source">https://raw.githubusercontent.com/wulflo/SinNotas/master/docs/screenshots/editor-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Flashcards and spaced repetition</caption>
+      <image type="source">https://raw.githubusercontent.com/wulflo/SinNotas/master/docs/screenshots/flashcards.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Graph of connected notes</caption>
+      <image type="source">https://raw.githubusercontent.com/wulflo/SinNotas/master/docs/screenshots/graph.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Kanban tasks</caption>
+      <image type="source">https://raw.githubusercontent.com/wulflo/SinNotas/master/docs/screenshots/kanban.png</image>
+    </screenshot>
+  </screenshots>
   <releases>
     <release version="0.8.6" date="2026-12-19"/>
     <release version="0.8.5" date="2026-12-18"/>

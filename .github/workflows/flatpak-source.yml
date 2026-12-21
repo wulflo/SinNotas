@@ -1,0 +1,78 @@
+name: Flatpak (Flathub source check)
+
+# Valida el manifest de envío a Flathub (build desde fuente) sin tocar los
+# workflows de release existentes. Se lanza a mano o al cambiar el empaquetado.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "packaging/flatpak/**"
+      - "package-lock.json"
+      - "src-tauri/Cargo.lock"
+      - ".github/workflows/flatpak-source.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-source-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build from source
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    # Imagen oficial de Flathub con flatpak-builder y el SDK de GNOME 51.
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install source generators
+        run: |
+          python3 -m pip install --user --break-system-packages aiohttp toml flatpak-node-generator
+          curl -fsSL -o "$RUNNER_TEMP/flatpak-cargo-generator.py" \
+            https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
+
+      - name: Generate dependency sources
+        working-directory: packaging/flatpak/flathub
+        run: |
+          flatpak-node-generator npm ../../../package-lock.json -o node-sources.json
+          python3 "$RUNNER_TEMP/flatpak-cargo-generator.py" ../../../src-tauri/Cargo.lock -o cargo-sources.json
+
+      - name: Ensure runtime and SDK extensions
+        run: |
+          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install -y --noninteractive flathub \
+            org.gnome.Sdk//51 org.gnome.Platform//51 \
+            org.freedesktop.Sdk.Extension.node20 \
+            org.freedesktop.Sdk.Extension.rust-stable
+
+      - name: Build Flatpak
+        run: |
+          flatpak-builder --force-clean --repo=repo \
+            --install-deps-from=flathub \
+            builddir packaging/flatpak/flathub/io.github.wulflo.SinNotas.yml
+
+      - name: Lint manifest
+        run: flatpak-builder-lint manifest packaging/flatpak/flathub/io.github.wulflo.SinNotas.yml
+
+      - name: Lint built repository
+        run: flatpak-builder-lint repo repo
+
+      - name: Export bundle
+        run: |
+          flatpak build-bundle repo SinNotas_x86_64.flatpak io.github.wulflo.SinNotas
+
+      - name: Upload Flatpak
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: flatpak-source-check
+          path: SinNotas_x86_64.flatpak
+          if-no-files-found: error
+          retention-days: 7

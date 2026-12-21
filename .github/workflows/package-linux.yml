@@ -197,7 +197,7 @@ jobs:
         uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6
         with:
           bundle: SinNotas_${{ needs.build-deb.outputs.version }}_x86_64.flatpak
-          manifest-path: packaging/flatpak/com.sinnotas.desktop.yml
+          manifest-path: packaging/flatpak/io.github.wulflo.SinNotas.yml
           upload-artifact: false
 
       - name: Upload Flatpak

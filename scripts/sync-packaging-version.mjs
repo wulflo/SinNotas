@@ -4,7 +4,7 @@
  * `package.json`:
  *
  *   - `snapcraft.yaml` → `version`
- *   - `packaging/flatpak/com.sinnotas.desktop.metainfo.xml` → entrada
+ *   - `packaging/flatpak/io.github.wulflo.SinNotas.metainfo.xml` → entrada
  *     `<release version="…" date="…">` (solo la añade si falta)
  *
  * Es idempotente. Lo llaman `scripts/bump-version.mjs` y el workflow de
@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const METAINFO = "packaging/flatpak/com.sinnotas.desktop.metainfo.xml";
+const METAINFO = "packaging/flatpak/io.github.wulflo.SinNotas.metainfo.xml";
 
 export function readPackageVersion() {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));

@@ -41,7 +41,7 @@ las dos arquitecturas de macOS antes de empaquetar.
 ## 3. Commit y tag
 
 ```bash
-git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock snapcraft.yaml packaging/flatpak/com.sinnotas.desktop.metainfo.xml README.md README.es.md CHANGELOG.md CONTRIBUTING.md docs/RELEASE.md docs/SinNotas.md docs/GUIA-DE-USO.md docs/USER-GUIDE.md src-tauri/src/remote_image.rs .agents/skills/estructure/references/Estructure.md
+git add -A
 git commit -m "chore: release vX.Y.Z"
 git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin master
@@ -82,7 +82,7 @@ En local:
 scripts/package-linux.sh             # compila el .deb y lo extrae
 snapcraft pack                       # genera el .snap
 flatpak-builder --force-clean --repo=repo flatpak_app \
-  packaging/flatpak/com.sinnotas.desktop.yml
+  packaging/flatpak/io.github.wulflo.SinNotas.yml
 ```
 
 Publicar en las tiendas es un paso aparte y opcional:
