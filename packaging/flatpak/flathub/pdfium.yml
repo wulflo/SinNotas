@@ -19,7 +19,7 @@ build-commands:
   # Un checkout standalone no tiene gclient, que normalmente escribe este archivo.
   - echo 'build_with_chromium = false' > build/config/gclient_args.gni
   # Sin gclient tampoco existen las fuentes de test descargadas.
-  - sed -i '/"\\/\\/third_party\\/test_fonts",/s/^/#/' testing/BUILD.gn
+  - sed -i '/test_fonts/s/^/#/' testing/BUILD.gn
   # Los headers de libjpeg los pone el runtime, no el árbol de PDFium.
   - sed -i '/public_deps +=.*libjpeg_headers/s/^/# /' core/fxcodec/BUILD.gn
   - >-
@@ -31,7 +31,7 @@ build-commands:
     use_system_freetype=true use_system_harfbuzz=true use_system_lcms2=true
     use_system_libjpeg=true use_system_libopenjpeg2=true use_system_libpng=true
     use_system_zlib=true'
-  - ninja -C out/Release pdfium
+  - ninja -k 0 -C out/Release pdfium
   - install -Dm755 out/Release/libpdfium.so "/app/lib/Sin Notas/resources/pdfium/linux-x86_64/libpdfium.so"
   - install -Dm644 LICENSE "/app/share/licenses/io.github.wulflo.SinNotas/pdfium/LICENSE"
   - >-
