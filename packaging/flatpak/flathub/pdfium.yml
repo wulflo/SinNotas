@@ -44,8 +44,8 @@ sources:
   # PDFium: rama chromium/8125 (la que espera pdfium-render 0.9.5).
   - type: git
     url: https://pdfium.googlesource.com/pdfium
-    branch: chromium/8125
     commit: 43d55e429cf72c21e9a1e60475b50feefa16fda9
+    disable-shallow-clone: true
   # Plantillas GN de Chromium que PDFium espera en //build.
   - type: git
     url: https://chromium.googlesource.com/chromium/src/build
