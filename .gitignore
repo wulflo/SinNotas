@@ -61,3 +61,6 @@ src-tauri/resources/pdfium/*/pdfium.dll
 # IDEs
 .cursor/
 .vscode/
+
+# Carpeta generada para copiar al fork de flathub/flathub (npm run flatpak:submission).
+packaging/flatpak/submission/

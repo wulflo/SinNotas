@@ -13,8 +13,9 @@ fuente**.
 | `io.github.wulflo.SinNotas.desktop` | Entrada de escritorio instalada con el App ID. |
 | `flathub.json` | Arquitecturas: solo `x86_64` (PDFium y los binarios de Linux son x86_64). |
 
-`node-sources.json` y `cargo-sources.json` **no se commitean todavía**: los
-genera el workflow de validación y deberán commitearse en el envío real.
+`node-sources.json` y `cargo-sources.json` están commiteados y el workflow de
+validación también los regenera. `npm run flatpak:submission` los copia al
+envío.
 
 ## Generar las fuentes de dependencias
 
@@ -34,15 +35,25 @@ python3 flatpak-cargo-generator.py ../../../src-tauri/Cargo.lock -o cargo-source
 de Flathub (GNOME 51), pasa `flatpak-builder-lint` y sube el bundle como
 artefacto. Se lanza a mano (`workflow_dispatch`) o al tocar estos archivos.
 
+## Preparar el envío
+
+```bash
+npm run flatpak:submission
+```
+
+Genera `packaging/flatpak/submission/` (ignorada por git) con:
+- `io.github.wulflo.SinNotas.yml` plano, con la fuente `git` del tag actual,
+- `gn.yml`, `pdfium.yml` y `generate_shim_headers.py`,
+- metainfo, `.desktop`, icono y las fuentes `*-sources.json`,
+- `PERMISSIONS.md` con la justificación de permisos para el PR.
+
+Copia esa carpeta al fork de `flathub/flathub` (rama desde `new-pr`).
+
 ## Pendiente antes de enviar
 
-1. **PDFium desde fuente.** El manifest actual no incluye `libpdfium.so`; el
-   build compila, pero el lector PDF no funcionaría en el Flatpak. Flathub exige
-   compilarlo desde fuente (hay precedentes que vendorizan PDFium y sus `DEPS`
-   como fuentes `git` con GN/Ninja). Es el bloqueo real del envío.
-2. Commitear `node-sources.json` y `cargo-sources.json`.
-3. Sustituir la fuente `dir` por el tag/commit de la release.
-4. Abrir el PR en `flathub/flathub` contra la rama `new-pr` (título
+1. Sustituir la fuente `dir` por el tag/commit de la release (lo hace
+   `npm run flatpak:submission`).
+2. Abrir el PR en `flathub/flathub` contra la rama `new-pr` (título
    `Add io.github.wulflo.SinNotas`). La política de IA de Flathub exige que el
    PR, su descripción y las respuestas a los revisores los escriba el autor, no
    un agente.

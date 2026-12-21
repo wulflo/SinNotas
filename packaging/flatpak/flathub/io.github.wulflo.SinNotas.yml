@@ -64,7 +64,6 @@ modules:
         path: io.github.wulflo.SinNotas.desktop
       - type: file
         path: ../../../src-tauri/icons/128x128@2x.png
-      # PDFium: hoy binario; Flathub exige compilarlo desde fuente. Ver README.
     build-commands:
       - npm ci --offline --ignore-scripts
       - npm run build
