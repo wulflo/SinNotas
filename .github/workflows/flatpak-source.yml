@@ -50,8 +50,8 @@ jobs:
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install -y --noninteractive flathub \
             org.gnome.Sdk//51 org.gnome.Platform//51 \
-            org.freedesktop.Sdk.Extension.node20//25.08 \
-            org.freedesktop.Sdk.Extension.rust-stable//25.08
+            org.freedesktop.Sdk.Extension.node22//26.08 \
+            org.freedesktop.Sdk.Extension.rust-stable//26.08
 
       - name: Build Flatpak
         run: |

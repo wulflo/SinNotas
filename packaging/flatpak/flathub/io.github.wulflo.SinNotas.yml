@@ -15,11 +15,11 @@ sdk: org.gnome.Sdk
 command: sin-notas
 
 sdk-extensions:
-  - org.freedesktop.Sdk.Extension.node20
+  - org.freedesktop.Sdk.Extension.node22
   - org.freedesktop.Sdk.Extension.rust-stable
 
 build-options:
-  append-path: /usr/lib/sdk/node20/bin:/usr/lib/sdk/rust-stable/bin
+  append-path: /usr/lib/sdk/node22/bin:/usr/lib/sdk/rust-stable/bin
   env:
     CARGO_HOME: /run/build/sin-notas/cargo
     XDG_CACHE_HOME: /run/build/sin-notas/flatpak-node/cache
