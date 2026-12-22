@@ -72,6 +72,10 @@ manifest = requireText(
         url: https://github.com/wulflo/SinNotas.git
         tag: ${tag}
         commit: ${commit}
+        x-checker-data:
+          type: git
+          tag-pattern: "^v([0-9.]+)$"
+          is-main-source: true
 `,
   "la fuente dir"
 );
