@@ -19,6 +19,10 @@ import { fileURLToPath } from "node:url";
 import { syncPackagingVersion } from "./sync-packaging-version.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Escapa todos los metacaracteres para construir un RegExp desde texto. */
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const version = process.argv[2];
 if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
   console.error("Uso: npm run release:bump -- X.Y.Z");
@@ -73,10 +77,10 @@ const packaged = syncPackagingVersion();
 
 // 4.1) README: badges, títulos de novedades y enlaces de release.
 for (const readme of ["README.md", "README.es.md"]) {
-  replaceIn(readme, new RegExp(`releases/tag/v${previous.replace(/\./g, "\\.")}`, "g"), `releases/tag/v${version}`);
-  replaceIn(readme, new RegExp(`version-${previous.replace(/\./g, "\\.")}-`, "g"), `version-${version}-`);
-  replaceIn(readme, new RegExp(`(Version|Versión) ${previous.replace(/\./g, "\\.")}`, "g"), `$1 ${version}`);
-  replaceIn(readme, new RegExp(`(New in|Novedades en) ${previous.replace(/\./g, "\\.")}:`, "g"), `$1 ${version}:`);
+  replaceIn(readme, new RegExp(`releases/tag/v${escapeRegExp(previous)}`, "g"), `releases/tag/v${version}`);
+  replaceIn(readme, new RegExp(`version-${escapeRegExp(previous)}-`, "g"), `version-${version}-`);
+  replaceIn(readme, new RegExp(`(Version|Versión) ${escapeRegExp(previous)}`, "g"), `$1 ${version}`);
+  replaceIn(readme, new RegExp(`(New in|Novedades en) ${escapeRegExp(previous)}:`, "g"), `$1 ${version}:`);
 }
 
 // 4.2) docs/SinNotas.md: cabecera, snippet de publicación y datos Android.
@@ -85,10 +89,10 @@ const versionCode =
   Number(version.split(".")[1]) * 1000 +
   Number(version.split(".")[2]);
 replaceIn("docs/SinNotas.md", /\*\*Versión:\*\* [\d.]+/, `**Versión:** ${version}`);
-replaceIn("docs/SinNotas.md", new RegExp(`Para publicar la \`${previous.replace(/\./g, "\\.")}\``), `Para publicar la \`${version}\``);
-replaceIn("docs/SinNotas.md", new RegExp(`chore: release v${previous.replace(/\./g, "\\.")}`, "g"), `chore: release v${version}`);
-replaceIn("docs/SinNotas.md", new RegExp(`-a v${previous.replace(/\./g, "\\.")} -m "v${previous.replace(/\./g, "\\.")}"`, "g"), `-a v${version} -m "v${version}"`);
-replaceIn("docs/SinNotas.md", new RegExp(`origin v${previous.replace(/\./g, "\\.")}`, "g"), `origin v${version}`);
+replaceIn("docs/SinNotas.md", new RegExp(`Para publicar la \`${escapeRegExp(previous)}\``), `Para publicar la \`${version}\``);
+replaceIn("docs/SinNotas.md", new RegExp(`chore: release v${escapeRegExp(previous)}`, "g"), `chore: release v${version}`);
+replaceIn("docs/SinNotas.md", new RegExp(`-a v${escapeRegExp(previous)} -m "v${escapeRegExp(previous)}"`, "g"), `-a v${version} -m "v${version}"`);
+replaceIn("docs/SinNotas.md", new RegExp(`origin v${escapeRegExp(previous)}`, "g"), `origin v${version}`);
 replaceIn(
   "docs/SinNotas.md",
   /- Última release publicada: `[\d.]+` \(`versionCode \d+`\)/,

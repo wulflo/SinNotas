@@ -11,7 +11,9 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (relative: string): string => readFileSync(`${root}${relative}`, "utf8");
 const pkg = JSON.parse(read("package.json")) as { version: string };
-const escaped = pkg.version.replace(/\./g, "\\.");
+/** Escapa todos los metacaracteres para construir un RegExp desde texto. */
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escaped = escapeRegExp(pkg.version);
 
 describe("sincronía de la versión de release", () => {
   it("package.json y package-lock.json coinciden", () => {
