@@ -15,7 +15,6 @@
     "android:icons": "node scripts/android-icons.mjs",
     "version:sync": "node scripts/sync-packaging-version.mjs",
     "release:bump": "node scripts/bump-version.mjs",
-    "flatpak:submission": "node scripts/flatpak-submission.mjs",
     "tauri": "tauri",
     "test": "vitest run",
     "test:watch": "vitest"

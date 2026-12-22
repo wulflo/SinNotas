@@ -14,7 +14,7 @@ fuente**.
 | `flathub.json` | Arquitecturas: solo `x86_64` (PDFium y los binarios de Linux son x86_64). |
 
 `node-sources.json` y `cargo-sources.json` están commiteados y el workflow de
-validación también los regenera. `npm run flatpak:submission` los copia al
+validación también los regenera. `scripts/flatpak-submission.mjs` los copia al
 envío.
 
 ## Generar las fuentes de dependencias
@@ -37,8 +37,12 @@ artefacto. Se lanza a mano (`workflow_dispatch`) o al tocar estos archivos.
 
 ## Preparar el envío
 
+> **Nota:** el alias `npm run flatpak:submission` está desactivado por ahora en
+> `package.json`. El script sigue en `scripts/flatpak-submission.mjs` y se puede
+> ejecutar directamente con Node (o reactivar el alias cuando se retome).
+
 ```bash
-npm run flatpak:submission
+node scripts/flatpak-submission.mjs
 ```
 
 Genera `packaging/flatpak/submission/` (ignorada por git) con:
@@ -52,7 +56,7 @@ Copia esa carpeta al fork de `flathub/flathub` (rama desde `new-pr`).
 ## Pendiente antes de enviar
 
 1. Sustituir la fuente `dir` por el tag/commit de la release (lo hace
-   `npm run flatpak:submission`).
+   `node scripts/flatpak-submission.mjs`).
 2. Abrir el PR en `flathub/flathub` contra la rama `new-pr` (título
    `Add io.github.wulflo.SinNotas`). La política de IA de Flathub exige que el
    PR, su descripción y las respuestas a los revisores los escriba el autor, no
