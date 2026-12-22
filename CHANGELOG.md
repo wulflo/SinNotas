@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-22
+
+### Corregido
+
+- **Flatpak de Flathub:** el binario arrancaba en modo dev e intentaba cargar `http://localhost:1420` («Connection refused») porque el manifest compilaba con `cargo build` sin `tauri/custom-protocol`. Ahora el frontend va incrustado en el ejecutable.
+
+### Añadido
+
+- **Envío a Flathub:** manifest de build desde fuente con módulos de GN y PDFium, fuentes de dependencias (`node-sources.json`, `cargo-sources.json`), `x-checker-data` para detectar releases nuevas y `npm run flatpak:submission` para generar la carpeta que se copia al PR.
+
 ## [0.8.6] - 2026-12-19
 
 ### Añadido

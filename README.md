@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.6"><img src="https://img.shields.io/badge/version-0.8.6-4f7cff?style=flat-square" alt="Version 0.8.6"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.7"><img src="https://img.shields.io/badge/version-0.8.7-4f7cff?style=flat-square" alt="Version 0.8.7"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -33,7 +33,7 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.8.6:** the reference panel now uses tabs (R1…R10 plus the graph as its own tab, with only the active one mounted), the card editor follows the PNB protocol with a top “go to block in the note” action and content-fitting fields, rating-key dropdowns stay in sync after a restart, and the main note scrolls again with the panel open. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.8.6).
+> **New in 0.8.7:** the Flatpak built from source now starts with the frontend embedded (it used to try to connect to `localhost` and fail), and the Flathub packaging is generated and validated in CI. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.8.7).
 
 > **Previous (0.8.5):** native callouts with their own icon, title and color, inserted from the text menu or with **Alt+K** (built-in and custom types you can create and delete); smoother transitions when switching theme, accent or section; and a polished Bibliography card (rating on the cover, opaque status pill and a larger icon).
 
