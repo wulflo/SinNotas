@@ -67,7 +67,10 @@ modules:
     build-commands:
       - npm ci --offline --ignore-scripts
       - npm run build
-      - cargo build --release --locked --offline --manifest-path src-tauri/Cargo.toml
+      # `tauri/custom-protocol` hace que generate_context!() incruste el dist en
+      # el binario. Sin ella (cargo directo, no `tauri build`) la app arranca en
+      # modo dev y el WebView intenta cargar devUrl → "localhost: Connection refused".
+      - cargo build --release --locked --offline --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
       - install -Dm755 src-tauri/target/release/sin-notas /app/bin/sin-notas
       - install -Dm644 io.github.wulflo.SinNotas.desktop /app/share/applications/io.github.wulflo.SinNotas.desktop
       - install -Dm644 io.github.wulflo.SinNotas.metainfo.xml /app/share/metainfo/io.github.wulflo.SinNotas.metainfo.xml
