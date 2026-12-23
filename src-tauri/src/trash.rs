@@ -131,7 +131,7 @@ pub fn list_entries(root: &Path) -> Result<Vec<TrashEntry>, String> {
             entries.push(entry);
         }
     }
-    entries.sort_by(|left, right| right.deleted_at_ms.cmp(&left.deleted_at_ms));
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.deleted_at_ms));
     Ok(entries)
 }
 
