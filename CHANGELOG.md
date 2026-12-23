@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.8] - 2026-12-23
+
+### Añadido
+
+- **Hábitos:** las propiedades YAML de tus diarios se siguen en el tiempo: alta por propiedad, siete tipos de gráfico (línea, área, barras, apiladas, calendario, pastel y medidor), selector de rango (30 días / 90 días / 1 año / Todo), estadísticas (total, media y racha) y borrado. En Mobile los gráficos aparecen bajo el calendario.
+- **Plantilla del diario:** una nota normal marcada con `daily-template: true`. El botón «Plantilla» la abre (o la recrea si se borró) y cada diario nuevo clona sus bullets, expande `{{date}}`/`{{title}}` y añade los hábitos activos como propiedades vacías. Es independiente de las plantillas de `templates/`.
+- **Papelera de notas:** lo borrado se conserva 7 días en datos de la app, con restaurar, borrar definitivamente y vaciar; buscador incremental y paginación en Ajustes › Avanzado.
+- **Bibliografía en Mobile:** botón junto a Calendario; los recursos se ven en tarjetas (portada, tipo, estado, valoración y progreso), una columna en vertical y varias en horizontal.
+- **Más atajos:** 32 en total, agrupados en Navegación, Editor, Bullets y selección, Flashcards e Insertar. Nuevos para atrás/adelante, Ajustes, Grafo, Flashcards, Diarios y abrir el diario de hoy; el modal de atajos se genera desde las definiciones.
+- **Variantes de tono del acento:** cada sección usa una rotación OKLCH (misma luminosidad y croma) en sus superficies y en los rellenos PNB, con degradados entre la variante y el acento base.
+- **Filtros de Páginas:** propiedades inmutables (Título, Ruta, Creación, Actualización y Etiquetas) y operador regex para el título.
+
+### Cambiado
+
+- **«Páginas»** sustituye a «Todas las páginas» y solo lista notas de `pages/`: ni diarios, ni bibliografía, ni la plantilla del diario.
+- **Vistas de filtros:** guardar actualiza la vista activa (con aviso de cambios sin guardar y nombre precargado) en vez de duplicarla; el último valor editado se confirma al guardar.
+- **Editor de tarjeta:** PNB en campos y acciones, × sin fondo en reposo, «Ir al bloque en la nota» arriba, sin botones de indentación por fila y minieditor con la altura ajustada al contenido.
+- **Callouts:** caja tintada sin borde lateral y selector PNB, con borrado de los tipos creados.
+
+### Corregido
+
+- **Teclas de calificación:** el desplegable se sincroniza al restaurar y ya no aparece vacío tras reiniciar.
+- **Scroll de la nota:** vuelve a desplazarse con el panel de referencias abierto.
+- **Grafo de referencias:** llena el alto de la sección y se redimensiona al cambiar el panel.
+- **Plantilla del diario:** no se restaura al arrancar ni aparece en Páginas.
+- **Buscador de la nota:** se mantiene visible al desplazar notas largas.
+
 ## [0.8.7] - 2026-12-22
 
 ### Corregido

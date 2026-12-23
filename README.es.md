@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.7"><img src="https://img.shields.io/badge/version-0.8.7-4f7cff?style=flat-square" alt="Versión 0.8.7"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.8"><img src="https://img.shields.io/badge/version-0.8.8-4f7cff?style=flat-square" alt="Versión 0.8.8"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,9 +33,9 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.8.7:** el Flatpak compilado desde fuente ya arranca con el frontend incrustado (antes intentaba conectarse a `localhost` y fallaba), y el empaquetado para Flathub queda generado y validado en CI. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.7).
+> **Novedades en 0.8.8:** hábitos seguidos desde propiedades YAML de tus diarios con siete tipos de gráfico y rangos de fechas (también bajo el calendario de Mobile), plantilla de diario que es una nota de bullets más, papelera de notas de 7 días con buscador y paginación, bibliografía en tarjetas en Mobile, 32 atajos agrupados, variantes de tono del acento por sección y filtros de Páginas con regex y propiedades inmutables. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.8).
 
-> **Anterior (0.8.5):** callouts nativos con icono, título y color propios, insertables desde el menú de texto o con **Alt+K** (tipos integrados y personalizados que puedes crear y borrar); transiciones más suaves al cambiar de tema, acento o sección; y la tarjeta de Bibliografía pulida (valoración en la portada, píldora de estado opaca e icono más grande).
+> **Anterior (0.8.7):** el Flatpak compilado desde fuente ya arranca con el frontend incrustado (antes intentaba conectarse a `localhost` y fallaba), y el empaquetado para Flathub queda generado y validado en CI.
 
 ---
 
