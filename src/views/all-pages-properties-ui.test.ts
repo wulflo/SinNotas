@@ -122,7 +122,8 @@ describe("all-pages-properties-ui", () => {
     const more = results.querySelector<HTMLButtonElement>(".all-pages-property-picker-more")!;
     expect(more).not.toBeNull();
     more.click();
-    expect(options()).toHaveLength(27);
+    // 27 claves YAML + las 5 propiedades inmutables del filtro.
+    expect(options()).toHaveLength(32);
     expect(results.querySelector(".all-pages-property-picker-more")).toBeNull();
   });
 

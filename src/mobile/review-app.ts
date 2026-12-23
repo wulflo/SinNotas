@@ -40,6 +40,16 @@ import { isSidebarOverlay, setSidebarLabel, syncSidebarActive } from "./sidebar-
 import { markActiveLanguageOption } from "./language-options";
 import { renderMobileJournalCalendar as renderMobileJournalCalendarView } from "./journal-calendar";
 import {
+  BIBLIOGRAPHY_STATUS_LABELS,
+  BIBLIOGRAPHY_TYPE_LABELS,
+  bibliographyItemFromPage,
+  bibliographyPages,
+  bibliographyProgress,
+  bibliographyUnitLabel,
+} from "../views/bibliography";
+import { renderHabitChart } from "../views/habit-charts";
+import { collectHabitSamples, habitStats, readHabits, trimHabitSamples } from "../editor/habits";
+import {
   applyLearningMode,
   readLearningMode,
   renderLearningSwitch,
@@ -71,6 +81,7 @@ import {
   type PomodoroDurations,
 } from "./pomodoro-transitions";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { purgeTrashedNotesCmd } from "../tauri/commands";
 import {
   isAndroidRuntime,
   requireElement,
@@ -2984,6 +2995,143 @@ class MobileReviewApp {
     });
   }
 
+  /** Bibliografía en tarjetas: misma información que la vista de Desktop,
+   * adaptada a pantalla vertical (una columna) y horizontal (varias). */
+  private renderMobileBibliography(container: HTMLElement): void {
+    const items = bibliographyPages(this.vault.getPages()).map(bibliographyItemFromPage);
+    container.replaceChildren();
+    if (items.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "mobile-section-empty";
+      empty.textContent = translate("Todavía no hay recursos en tu bibliografía.");
+      container.appendChild(empty);
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "mobile-bib-grid";
+    for (const item of items) {
+      const card = document.createElement("article");
+      card.className = "mobile-bib-card";
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-label", item.page.title);
+      const open = (): void => this.openPageEditor(item.page);
+      card.addEventListener("click", open);
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      });
+
+      const cover = document.createElement("div");
+      cover.className = "mobile-bib-cover";
+      if (item.cover) {
+        const image = document.createElement("img");
+        image.className = "mobile-bib-cover-image";
+        image.alt = "";
+        image.loading = "lazy";
+        cover.appendChild(image);
+        void this.resolveImageUrl(item.cover).then((url) => {
+          if (url) image.src = url;
+          else image.remove();
+        });
+      } else {
+        const initial = document.createElement("span");
+        initial.className = "mobile-bib-initial";
+        initial.textContent = (item.page.title.trim()[0] || "?").toUpperCase();
+        cover.appendChild(initial);
+      }
+      const type = document.createElement("span");
+      type.className = "mobile-bib-type";
+      type.textContent = translate(BIBLIOGRAPHY_TYPE_LABELS[item.type]);
+      const status = document.createElement("span");
+      status.className = "mobile-bib-status";
+      status.dataset.status = item.status;
+      status.textContent = translate(BIBLIOGRAPHY_STATUS_LABELS[item.status]);
+      cover.append(type, status);
+      if (item.rating > 0) {
+        const rating = document.createElement("span");
+        rating.className = "mobile-bib-rating";
+        rating.textContent = `★ ${item.rating}`;
+        cover.appendChild(rating);
+      }
+
+      const body = document.createElement("div");
+      body.className = "mobile-bib-body";
+      const title = document.createElement("strong");
+      title.className = "mobile-bib-title";
+      title.textContent = item.page.title;
+      const meta = document.createElement("span");
+      meta.className = "mobile-bib-meta";
+      meta.textContent = [item.author, item.year].filter(Boolean).join(" · ") || " ";
+      const progress = document.createElement("div");
+      progress.className = "mobile-bib-progress";
+      const track = document.createElement("span");
+      track.className = "mobile-bib-track";
+      const fill = document.createElement("span");
+      fill.className = "mobile-bib-fill";
+      fill.style.width = `${bibliographyProgress(item)}%`;
+      track.appendChild(fill);
+      const percent = document.createElement("span");
+      percent.className = "mobile-bib-percent";
+      percent.textContent = `${bibliographyProgress(item)}%`;
+      progress.append(track, percent);
+      const pages = document.createElement("span");
+      pages.className = "mobile-bib-pages";
+      pages.textContent =
+        item.total > 0
+          ? `${item.current} / ${item.total} ${translate(bibliographyUnitLabel(item.type))}`
+          : translate("Sin progreso definido");
+      body.append(title, meta, progress, pages);
+      card.append(cover, body);
+      grid.appendChild(card);
+    }
+    container.appendChild(grid);
+  }
+
+  /** Charts de hábitos bajo el calendario, como la sección de Desktop. */
+  private renderMobileHabits(container: HTMLElement): void {
+    const habits = readHabits();
+    container.replaceChildren();
+    if (habits.length === 0) return;
+    const heading = document.createElement("h3");
+    heading.className = "mobile-habits-title";
+    heading.textContent = translate("Hábitos");
+    container.appendChild(heading);
+    for (const habit of habits) {
+      const samples = collectHabitSamples(this.vault.getPages(), habit);
+      const trimmed = trimHabitSamples(samples);
+      const stats = habitStats(samples);
+      const card = document.createElement("div");
+      card.className = "mobile-habit-card";
+      const head = document.createElement("div");
+      head.className = "mobile-habit-head";
+      const name = document.createElement("strong");
+      name.textContent = habit.name;
+      const values = document.createElement("span");
+      values.textContent = `${translate("total")} ${stats.total} · ${translate("media")} ${stats.mean.toFixed(1)} · ${translate("racha")} ${stats.currentStreak}`;
+      head.append(name, values);
+      card.appendChild(head);
+      const chart = renderHabitChart(
+        habit.chart,
+        {
+          dates: trimmed.map((sample) => sample.date),
+          series: [
+            {
+              name: habit.name,
+              color: habit.color,
+              values: trimmed.map((sample) => sample.value),
+            },
+          ],
+        },
+        { goal: habit.goal, label: habit.name, width: 320, height: 100 }
+      );
+      if (chart) card.appendChild(chart);
+      container.appendChild(card);
+    }
+  }
+
   private renderSidebarSection(name: string, panel: HTMLElement | null): void {
     if (!panel) return;
     panel.replaceChildren();
@@ -3005,7 +3153,11 @@ class MobileReviewApp {
       calendarToggle.type = "button";
       calendarToggle.className = "mobile-secondary mobile-calendar-toggle";
       calendarToggle.textContent = translate("Calendario");
-      actions.append(newNote, pagesToggle, calendarToggle);
+      const bibliographyToggle = document.createElement("button");
+      bibliographyToggle.type = "button";
+      bibliographyToggle.className = "mobile-secondary mobile-bibliography-toggle";
+      bibliographyToggle.textContent = translate("Bibliografía");
+      actions.append(newNote, pagesToggle, calendarToggle, bibliographyToggle);
 
       const pagesContainer = document.createElement("div");
       pagesContainer.className = "mobile-pages-container";
@@ -3013,31 +3165,41 @@ class MobileReviewApp {
       const diariesContainer = document.createElement("div");
       diariesContainer.className = "mobile-diaries-container";
       diariesContainer.hidden = true;
+      // Calendario y charts se repintan por separado: cambiar de mes no debe
+      // borrar los charts de hábitos.
+      const calendarHost = document.createElement("div");
+      calendarHost.className = "mobile-journal-calendar-host";
+      const habitsHost = document.createElement("div");
+      habitsHost.className = "mobile-habits";
+      diariesContainer.append(calendarHost, habitsHost);
 
-      // Páginas y Calendario son dos botones independientes; no se oculta uno al pulsar el otro.
-      const syncToggles = (): void => {
-        const calendarOpen = !diariesContainer.hidden;
-        pagesToggle.classList.toggle("active", !calendarOpen);
-        pagesToggle.setAttribute("aria-pressed", String(!calendarOpen));
-        calendarToggle.classList.toggle("active", calendarOpen);
-        calendarToggle.setAttribute("aria-pressed", String(calendarOpen));
+      const bibliographyContainer = document.createElement("div");
+      bibliographyContainer.className = "mobile-bibliography-container";
+      bibliographyContainer.hidden = true;
+
+      type PagesPanel = "pages" | "calendar" | "bibliography";
+      const showPanel = (active: PagesPanel): void => {
+        pagesContainer.hidden = active !== "pages";
+        diariesContainer.hidden = active !== "calendar";
+        bibliographyContainer.hidden = active !== "bibliography";
+        for (const [button, panel] of [
+          [pagesToggle, "pages"],
+          [calendarToggle, "calendar"],
+          [bibliographyToggle, "bibliography"],
+        ] as const) {
+          button.classList.toggle("active", active === panel);
+          button.setAttribute("aria-pressed", String(active === panel));
+        }
+        if (active === "calendar") {
+          this.renderMobileJournalCalendar(calendarHost);
+          this.renderMobileHabits(habitsHost);
+        } else if (active === "bibliography") {
+          this.renderMobileBibliography(bibliographyContainer);
+        }
       };
-      const showPages = (): void => {
-        diariesContainer.hidden = true;
-        pagesContainer.hidden = false;
-        syncToggles();
-      };
-      const showCalendar = (): void => {
-        diariesContainer.hidden = false;
-        pagesContainer.hidden = true;
-        syncToggles();
-        this.renderMobileJournalCalendar(diariesContainer);
-      };
-      pagesToggle.setAttribute("aria-pressed", "true");
-      pagesToggle.classList.add("active");
-      calendarToggle.setAttribute("aria-pressed", "false");
-      pagesToggle.addEventListener("click", showPages);
-      calendarToggle.addEventListener("click", showCalendar);
+      pagesToggle.addEventListener("click", () => showPanel("pages"));
+      calendarToggle.addEventListener("click", () => showPanel("calendar"));
+      bibliographyToggle.addEventListener("click", () => showPanel("bibliography"));
 
       const search = document.createElement("input");
       search.type = "search";
@@ -3120,7 +3282,8 @@ class MobileReviewApp {
       };
       search.addEventListener("input", () => { pageIndex = 0; render(); });
       pagesContainer.append(search, list, pagination);
-      panel.append(actions, pagesContainer, diariesContainer);
+      panel.append(actions, pagesContainer, diariesContainer, bibliographyContainer);
+      showPanel("pages");
       render();
       return;
     }
@@ -3664,6 +3827,9 @@ class MobileReviewApp {
 /** Monta la experiencia de repaso exclusiva para la APK Android/iOS. */
 export function mountMobileReviewApp(): void {
   new MobileReviewApp().mount();
+  // Papelera: purga lo que supere la retención (7 días) al arrancar. En web no
+  // hay vault nativo y el comando falla: se ignora.
+  void purgeTrashedNotesCmd().catch(() => undefined);
   // El idioma guardado se aplica también en la vista móvil. El observador de
   // i18n traduce el contenido que se renderiza de forma dinámica.
   initializeLocalization();

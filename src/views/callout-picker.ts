@@ -5,6 +5,7 @@
  * modal.
  */
 import { translate } from "../i18n";
+import { statusIcon } from "../ui/status-icons";
 import {
   CALLOUT_COLORS,
   CALLOUT_ICONS,
@@ -43,7 +44,8 @@ export function openCalloutPicker(host: CalloutPickerHost): void {
   closeButton.className = "btn-icon";
   closeButton.type = "button";
   closeButton.setAttribute("aria-label", translate("Cerrar"));
-  closeButton.textContent = "×";
+  closeButton.className = "btn-icon dialog-close";
+  closeButton.appendChild(statusIcon("close"));
   header.append(title, closeButton);
 
   const body = document.createElement("div");

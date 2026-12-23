@@ -1,11 +1,13 @@
 import { parseDocument } from "yaml";
 import type { PageData } from "../types";
+import { pageTags } from "./page-links";
 
 export const ALL_PAGES_PROPERTY_FILTER_OPERATORS = [
   "equals",
   "not-equals",
   "contains",
   "not-contains",
+  "matches",
   "is-empty",
   "is-not-empty",
 ] as const;
@@ -190,6 +192,40 @@ export function pagePropertyValue(page: PageData, key: string): string | undefin
   return result;
 }
 
+/**
+ * Propiedades inmutables de una nota que también se pueden filtrar (no son
+ * YAML editable). El prefijo `$` las distingue de cualquier propiedad real.
+ */
+export const BUILTIN_FILTER_PROPERTIES = [
+  { key: "$title", label: "Título" },
+  { key: "$path", label: "Ruta" },
+  { key: "$updated", label: "Actualización" },
+  { key: "$created", label: "Creación" },
+  { key: "$tags", label: "Etiquetas" },
+] as const;
+
+export function builtinFilterPropertyLabel(key: string): string | null {
+  return BUILTIN_FILTER_PROPERTIES.find((property) => property.key === key)?.label ?? null;
+}
+
+/** Valor de una hoja de filtro: propiedad YAML o inmutable de la nota. */
+export function filterPropertyValue(page: PageData, key: string): string | undefined {
+  switch (key) {
+    case "$title":
+      return page.title;
+    case "$path":
+      return page.path;
+    case "$updated":
+      return page.updatedAtMs ? new Date(page.updatedAtMs).toISOString() : page.updatedAt;
+    case "$created":
+      return page.createdAtMs ? new Date(page.createdAtMs).toISOString() : undefined;
+    case "$tags":
+      return pageTags(page).join(", ");
+    default:
+      return pagePropertyValue(page, key);
+  }
+}
+
 export function matchesAllPagesPropertyFilters(
   page: PageData,
   filters: readonly AllPagesPropertyFilter[],
@@ -197,7 +233,7 @@ export function matchesAllPagesPropertyFilters(
 ): boolean {
   if (filters.length === 0) return true;
   const matches = (filter: AllPagesPropertyFilter): boolean => {
-    const actual = pagePropertyValue(page, filter.key);
+    const actual = filterPropertyValue(page, filter.key);
     const expected = filter.value.trim().toLocaleLowerCase();
     const normalized = actual?.toLocaleLowerCase() ?? "";
     switch (filter.operator) {
@@ -209,6 +245,15 @@ export function matchesAllPagesPropertyFilters(
         return actual !== undefined && normalized.includes(expected);
       case "not-contains":
         return actual === undefined || !normalized.includes(expected);
+      case "matches": {
+        if (actual === undefined) return false;
+        try {
+          // Sin distinguir mayúsculas; un patrón inválido no rompe la tabla.
+          return new RegExp(filter.value, "i").test(actual);
+        } catch {
+          return false;
+        }
+      }
       case "is-empty":
         return actual === undefined || actual.trim() === "";
       case "is-not-empty":

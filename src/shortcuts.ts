@@ -14,6 +14,13 @@ export const EDITABLE_SHORTCUT_IDS = [
   "searchPage",
   "escape",
   "findInNote",
+  "goBack",
+  "goForward",
+  "openSettings",
+  "openGraph",
+  "openFlashcards",
+  "openJournals",
+  "openTodayJournal",
   "newBullet",
   "indent",
   "outdent",
@@ -43,34 +50,59 @@ export interface ShortcutDefinition {
   /** Etiqueta canónica en español: el sistema i18n la traduce. */
   label: string;
   defaultBinding: string;
+  /** Sección del listado de atajos. */
+  group: ShortcutGroup;
 }
 
+/** Secciones del listado y de la configuración de atajos. */
+export type ShortcutGroup = "navigation" | "editor" | "bullets" | "flashcards" | "insert";
+
+export const SHORTCUT_GROUPS: ReadonlyArray<{ id: ShortcutGroup; label: string }> = [
+  { id: "navigation", label: "Navegación" },
+  { id: "editor", label: "Editor" },
+  { id: "bullets", label: "Bullets y selección" },
+  { id: "flashcards", label: "Flashcards" },
+  { id: "insert", label: "Insertar" },
+];
+
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
-  { id: "shortcuts", label: "Abrir o cerrar esta lista", defaultBinding: "Mod+/" },
-  { id: "sidebar", label: "Mostrar u ocultar la barra lateral", defaultBinding: "Mod+B" },
-  { id: "searchPage", label: "Buscar o crear una página", defaultBinding: "Alt+S" },
-  { id: "escape", label: "Cerrar ventanas y menús", defaultBinding: "Escape" },
-  { id: "findInNote", label: "Buscar dentro de la nota", defaultBinding: "Mod+F" },
-  { id: "newBullet", label: "Crear un bullet nuevo", defaultBinding: "Enter" },
-  { id: "indent", label: "Sangrar bullet", defaultBinding: "Tab" },
-  { id: "outdent", label: "Desangrar bullet", defaultBinding: "Shift+Tab" },
-  { id: "selectAdjacentUp", label: "Seleccionar bullets contiguos hacia arriba", defaultBinding: "Shift+ArrowUp" },
-  { id: "selectAdjacentDown", label: "Seleccionar bullets contiguos hacia abajo", defaultBinding: "Shift+ArrowDown" },
-  { id: "selectAll", label: "Seleccionar todos los bullets de la página", defaultBinding: "Mod+Shift+A" },
-  { id: "mergePrevious", label: "Unir con el bullet anterior", defaultBinding: "Backspace" },
-  { id: "copyBullets", label: "Copiar bullets", defaultBinding: "Mod+C" },
-  { id: "cutBullets", label: "Cortar bullets seleccionados", defaultBinding: "Mod+X" },
-  { id: "deleteBullets", label: "Borrar bullets seleccionados", defaultBinding: "Delete" },
-  { id: "createCard", label: "Crear tarjeta básica desde la selección", defaultBinding: "Alt+R" },
-  { id: "createClozeCard", label: "Crear tarjeta cloze desde la selección", defaultBinding: "Alt+C" },
-  { id: "createIndividualClozeCard", label: "Crear cloze individual desde la selección", defaultBinding: "Alt+Shift+C" },
-  { id: "removeCards", label: "Quitar flashcards de la selección", defaultBinding: "Alt+Shift+T" },
-  { id: "insertTemplate", label: "Insertar plantilla", defaultBinding: "Alt+T" },
-  { id: "insertCallout", label: "Insertar callout", defaultBinding: "Alt+K" },
-  { id: "undo", label: "Deshacer", defaultBinding: "Mod+Z" },
-  { id: "redo", label: "Rehacer", defaultBinding: "Mod+Y" },
-  { id: "pastePlain", label: "Pegar sin formato", defaultBinding: "Mod+Shift+V" },
-  { id: "revealAnswer", label: "Mostrar la respuesta", defaultBinding: "Space" },
+  // Navegación
+  { id: "shortcuts", label: "Abrir o cerrar esta lista", defaultBinding: "Mod+/", group: "navigation" },
+  { id: "sidebar", label: "Mostrar u ocultar la barra lateral", defaultBinding: "Mod+B", group: "navigation" },
+  { id: "searchPage", label: "Buscar o crear una página", defaultBinding: "Alt+S", group: "navigation" },
+  { id: "escape", label: "Cerrar ventanas y menús", defaultBinding: "Escape", group: "navigation" },
+  { id: "findInNote", label: "Buscar dentro de la nota", defaultBinding: "Mod+F", group: "navigation" },
+  { id: "goBack", label: "Ir atrás", defaultBinding: "Mod+Alt+ArrowLeft", group: "navigation" },
+  { id: "goForward", label: "Ir adelante", defaultBinding: "Mod+Alt+ArrowRight", group: "navigation" },
+  { id: "openSettings", label: "Abrir Ajustes", defaultBinding: "Mod+,", group: "navigation" },
+  { id: "openGraph", label: "Abrir la vista gráfica", defaultBinding: "Mod+G", group: "navigation" },
+  { id: "openFlashcards", label: "Abrir Flashcards", defaultBinding: "Mod+Alt+F", group: "navigation" },
+  { id: "openJournals", label: "Abrir Diarios", defaultBinding: "Mod+Alt+J", group: "navigation" },
+  { id: "openTodayJournal", label: "Abrir el diario de hoy", defaultBinding: "Alt+Shift+J", group: "navigation" },
+  // Editor
+  { id: "newBullet", label: "Crear un bullet nuevo", defaultBinding: "Enter", group: "editor" },
+  { id: "indent", label: "Sangrar bullet", defaultBinding: "Tab", group: "editor" },
+  { id: "outdent", label: "Desangrar bullet", defaultBinding: "Shift+Tab", group: "editor" },
+  { id: "selectAdjacentUp", label: "Seleccionar bullets contiguos hacia arriba", defaultBinding: "Shift+ArrowUp", group: "editor" },
+  { id: "selectAdjacentDown", label: "Seleccionar bullets contiguos hacia abajo", defaultBinding: "Shift+ArrowDown", group: "editor" },
+  { id: "selectAll", label: "Seleccionar todos los bullets de la página", defaultBinding: "Mod+Shift+A", group: "editor" },
+  { id: "mergePrevious", label: "Unir con el bullet anterior", defaultBinding: "Backspace", group: "editor" },
+  // Bullets y selección
+  { id: "copyBullets", label: "Copiar bullets", defaultBinding: "Mod+C", group: "bullets" },
+  { id: "cutBullets", label: "Cortar bullets seleccionados", defaultBinding: "Mod+X", group: "bullets" },
+  { id: "deleteBullets", label: "Borrar bullets seleccionados", defaultBinding: "Delete", group: "bullets" },
+  { id: "undo", label: "Deshacer", defaultBinding: "Mod+Z", group: "bullets" },
+  { id: "redo", label: "Rehacer", defaultBinding: "Mod+Y", group: "bullets" },
+  { id: "pastePlain", label: "Pegar sin formato", defaultBinding: "Mod+Shift+V", group: "bullets" },
+  // Flashcards
+  { id: "createCard", label: "Crear tarjeta básica desde la selección", defaultBinding: "Alt+R", group: "flashcards" },
+  { id: "createClozeCard", label: "Crear tarjeta cloze desde la selección", defaultBinding: "Alt+C", group: "flashcards" },
+  { id: "createIndividualClozeCard", label: "Crear cloze individual desde la selección", defaultBinding: "Alt+Shift+C", group: "flashcards" },
+  { id: "removeCards", label: "Quitar flashcards de la selección", defaultBinding: "Alt+Shift+T", group: "flashcards" },
+  { id: "revealAnswer", label: "Mostrar la respuesta", defaultBinding: "Space", group: "flashcards" },
+  // Insertar
+  { id: "insertTemplate", label: "Insertar plantilla", defaultBinding: "Alt+T", group: "insert" },
+  { id: "insertCallout", label: "Insertar callout", defaultBinding: "Alt+K", group: "insert" },
 ];
 
 /** Combinaciones que siguen perteneciendo al navegador o a otros flujos. */

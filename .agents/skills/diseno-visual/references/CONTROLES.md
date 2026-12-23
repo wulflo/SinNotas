@@ -47,6 +47,7 @@ su componente.
    - Regla base en `style.css`: `button { font: inherit; font-size: var(--ls-font-size-control); line-height: 1.25 }`. Los `<button>` no heredan fuente del UA; sin esto caen en Arial 13,33 px mientras sus vecinos usan 15–18 px (medido: 29 botones de Flashcards pasaron a la familia del sistema y a un solo tamaño de 15 px). `--ls-font-size-control` = `calc(13px * var(--ls-font-scale, 1))`. Las reglas específicas pueden ampliar el tamaño, pero no dejar px sueltos por conjunto.
    - Padding coherente con `.settings-row input`, `.font-option-btn` y `.custom-select` (aprox. 6–10 px verticales).
    - **Altura de botones: usar siempre la escala `--ls-control-height-sm|md|lg`** (`32 / 40 / 46 px`, definida en `:root` de `style.css`). `sm` para iconos, pestañas, selects y toolbars compactos; `md` para botones de acción; `lg` para diálogos y editor de tarjeta. No escribir alturas sueltas por conjunto: antes convivían 26, 28, 32, 34, 40 y 46 px y los iconos de la tarjeta quedaban en 26 px (medido en Flashcards). Al añadir un grupo de botones, reutiliza los tokens y comprueba el resultado con `getBoundingClientRect()`.
+   - **Cierre de diálogo**: el botón × de una cabecera de diálogo lleva la clase `.dialog-close` (objetivo táctil `--ls-control-height-md` de 40 px) y el icono es un SVG tokenizado, nunca el glifo `×`. Los cierres compactos de fila/chip pueden seguir en `sm` (32 px).
    - Si un contenedor se oculta con `element.hidden = true`, su CSS debe incluir `<selector>[hidden] { display:none }`: un `display:flex` de clase gana al `[hidden]` del navegador y deja campos fantasma (caso real: `.card-editor-field`). Igual para `.all-pages-property-picker-results` en el buscador de propiedades del diálogo de filtros de «Todas las páginas».
    - `box-sizing: border-box` cuando haya `width`/`height` fijos; si no, el borde ensancha el control y el icono se recorta.
    - `:focus-visible` con `outline` o `box-shadow` en color de acento; `:hover` con `--ls-bg-hover` o `--ls-accent-subtle`.
@@ -135,6 +136,8 @@ sección (`ESTILOS-MOBILE.md`).
     `--ls-accent-foreground` (fallback `--md-on-primary`). Esta capa va al final
     de `style.css` y su presupuesto de `!important` lo vigila
     `src/css-budget.test.ts`.
+**Acento por sección**: los tokens `--pnb-*` derivan de `--section-accent`, no de un acento global: cada vista fija su variante de tono en `style.css` (`--ls-section-hue-1|2|3|4`, rotaciones OKLCH que conservan luminosidad y croma) y `--pnb-text` se mezcla con ella. `--ls-accent` queda como fallback fuera de las vistas. Nunca escribir un tono literal.
+
 11. **Verificación**: `borderTopWidth: 0px`, `boxShadow: none`,
     `appearance: none`, fondo distinto del contenedor, texto ≥ 4.5:1, en claro
     y oscuro.

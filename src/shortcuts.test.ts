@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  SHORTCUT_DEFINITIONS,
+  SHORTCUT_GROUPS,
   assignBinding,
   formatShortcut,
   getBinding,
@@ -84,6 +86,17 @@ describe("asignación de atajos", () => {
     expect(getBinding("insertCallout")).toBe("Alt+K");
     expect(getBinding("searchPage")).toBe("Alt+S");
     expect(loadCustomBindings()).toEqual({});
+  });
+
+  it("cada atajo tiene sección y los valores por defecto no se repiten", () => {
+    const groups = new Set(SHORTCUT_GROUPS.map((group) => group.id));
+    for (const definition of SHORTCUT_DEFINITIONS) {
+      expect(groups.has(definition.group), definition.id).toBe(true);
+    }
+    const bindings = SHORTCUT_DEFINITIONS.map((definition) => definition.defaultBinding);
+    expect(new Set(bindings).size).toBe(bindings.length);
+    expect(getBinding("openSettings")).toBe("Mod+,");
+    expect(getBinding("openTodayJournal")).toBe("Alt+Shift+J");
   });
 
   it("detecta un atajo ya usado por otra acción", () => {

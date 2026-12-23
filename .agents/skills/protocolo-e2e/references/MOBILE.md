@@ -109,3 +109,17 @@ Las acciones citadas son `data-action` reales (ver `INVENTARIO.md`).
 - [ ] Un archivo de progreso corrupto no bloquea el repaso (aviso + recuperación).
 - [ ] No aparecen `*.txt.json` ni `*.txt (N).json` en `.sinnotas/progress/`.
 - [ ] La memoria no crece sin límite al abrir/cerrar hojas repetidamente.
+
+## Nuevas funciones (2026-12-23)
+
+- [ ] **Páginas y diarios**: los botones Páginas / Calendario / Bibliografía
+  alternan el panel visible.
+- [ ] **Bibliografía en tarjetas**: portada o inicial, tipo, estado, valoración,
+  progreso y páginas; una columna en vertical y varias en horizontal; pulsar
+  abre el editor de la nota.
+- [ ] **Calendario con charts de hábitos**: bajo el calendario se pintan los
+  mismos gráficos que Desktop; cambiar de mes no los borra.
+- [ ] **Editor de nota**: los callouts (`callout*::`) se ven como caja tintada
+  con icono y título.
+- [ ] **Papelera**: al arrancar se purga lo que supere los 7 días (datos de la
+  app); no hay UI de restauración en Mobile.

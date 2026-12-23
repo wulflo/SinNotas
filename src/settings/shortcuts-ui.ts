@@ -2,23 +2,61 @@ import { onLanguageChange, translate } from "../i18n";
 import { showToast } from "../ui/toast";
 import {
   SHORTCUT_DEFINITIONS,
+  SHORTCUT_GROUPS,
   assignBinding,
   formatShortcut,
   getBinding,
   normalizeShortcutEvent,
   resetBinding,
   type EditableShortcutId,
+  type ShortcutDefinition,
 } from "../shortcuts";
 
 const shortcutsModalOverlay = document.getElementById("shortcuts-modal-overlay") as HTMLElement;
 
 let capturingShortcutId: EditableShortcutId | null = null;
 
+/** Lista de atajos del modal (secciones + combinaciones vigentes). */
+export function renderShortcutModal(): void {
+  const list = shortcutsModalOverlay.querySelector("#shortcuts-modal-list");
+  if (!list) return;
+  list.replaceChildren();
+  for (const group of SHORTCUT_GROUPS) {
+    const definitions = SHORTCUT_DEFINITIONS.filter((definition) => definition.group === group.id);
+    if (definitions.length === 0) continue;
+    const section = document.createElement("section");
+    section.className = "shortcuts-group";
+    const title = document.createElement("h3");
+    title.className = "shortcuts-group-title";
+    title.textContent = translate(group.label);
+    section.appendChild(title);
+    for (const definition of definitions) {
+      const row = document.createElement("div");
+      row.className = "shortcut-row";
+      const label = document.createElement("span");
+      label.textContent = translate(definition.label);
+      const kbd = document.createElement("kbd");
+      kbd.textContent = formatShortcut(getBinding(definition.id));
+      row.append(label, kbd);
+      section.appendChild(row);
+    }
+    list.appendChild(section);
+  }
+  const note = document.createElement("p");
+  note.className = "shortcuts-note";
+  note.textContent = translate(
+    "El salto de línea con Shift+Enter y las combinaciones alternativas (Alt+←/→, Backspace para borrar, Ctrl/Cmd+Shift+Z) son fijas del editor. El resto se puede cambiar en Ajustes → Atajos."
+  );
+  const ratingNote = document.createElement("p");
+  ratingNote.className = "shortcuts-note";
+  ratingNote.textContent = translate(
+    "Las teclas de calificación se configuran en Ajustes → Flashcards."
+  );
+  list.append(note, ratingNote);
+}
+
 export function refreshShortcutModalBindings(): void {
-  shortcutsModalOverlay.querySelectorAll<HTMLElement>("[data-shortcut-id]").forEach((kbd) => {
-    const id = kbd.dataset.shortcutId as EditableShortcutId | undefined;
-    if (id) kbd.textContent = formatShortcut(getBinding(id));
-  });
+  renderShortcutModal();
 }
 
 export function renderShortcutSettings(): void {
@@ -27,7 +65,8 @@ export function renderShortcutSettings(): void {
   const list = document.getElementById("shortcuts-settings-list");
   if (!list) return;
   list.replaceChildren();
-  for (const definition of SHORTCUT_DEFINITIONS) {
+
+  const appendRow = (definition: ShortcutDefinition, target: HTMLElement): void => {
     const row = document.createElement("div");
     row.className = "settings-row";
 
@@ -75,7 +114,23 @@ export function renderShortcutSettings(): void {
     }
 
     row.append(label, actions);
-    list.append(row);
+    target.append(row);
+  };
+
+  // Por secciones, en el mismo orden que el modal de atajos.
+  for (const group of SHORTCUT_GROUPS) {
+    const definitions = SHORTCUT_DEFINITIONS.filter((definition) => definition.group === group.id);
+    if (definitions.length === 0) continue;
+    const section = document.createElement("div");
+    section.className = "shortcut-group";
+    const heading = document.createElement("div");
+    heading.className = "settings-section-title shortcut-group-heading";
+    heading.textContent = translate(group.label);
+    const rows = document.createElement("div");
+    rows.className = "shortcut-group-rows";
+    section.append(heading, rows);
+    list.append(section);
+    definitions.forEach((definition) => appendRow(definition, rows));
   }
 }
 

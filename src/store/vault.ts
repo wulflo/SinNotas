@@ -1570,6 +1570,13 @@ export class VaultStore {
     return newPage;
   }
 
+  /**
+   * Hook opcional al crear un diario (antes de guardarlo): la superficie le
+   * aplica su plantilla de diario y hábitos activos sin que el vault conozca
+   * esas features.
+   */
+  public onJournalCreated: ((page: PageData) => void) | null = null;
+
   public createJournal(date: string): PageData {
     const existing = this.pages.find((page) => page.isJournal && page.journalDate === date);
     if (existing) return existing;
@@ -1608,6 +1615,7 @@ export class VaultStore {
       ],
     };
 
+    this.onJournalCreated?.(page);
     this.savePage(page);
     return page;
   }

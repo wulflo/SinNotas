@@ -3,6 +3,7 @@ import type { PageData, ViewType } from "../types";
 import { migrateSelect, syncCustomSelect } from "./custom-select";
 import { currentLanguage, translate } from "../i18n";
 import { createPageIcon } from "./page-icon";
+import { isDailyTemplatePage } from "../editor/daily-template";
 import { movePageBelow, sortPagesForExport, swapPage } from "../services/page-export";
 import { isTemplatePage } from "./templates";
 import {
@@ -98,6 +99,16 @@ export interface AllPagesHost {
 }
 
 let host!: AllPagesHost;
+
+/** Notas de la vista: solo las de `pages/` (Diarios, Bibliografía y
+ * plantillas tienen su propia sección), y nunca un diario ni la plantilla del diario. */
+function visiblePages(): PageData[] {
+  return host.getPages().filter((page) => {
+    if (page.isJournal || isDailyTemplatePage(page)) return false;
+    const normalized = (page.path || "").replace(/\\/g, "/");
+    return /(^|\/)pages\//.test(normalized);
+  });
+}
 
 /** Notas marcadas con la casilla de selección múltiple (persiste entre renders). */
 let selectedPageIds = new Set<string>();
@@ -204,8 +215,8 @@ export function configureAllPagesView(nextHost: AllPagesHost): void {
     getFilterTree: () => allPagesViewConfig.filterTree,
     setFilterTree: (tree) => {
       allPagesViewConfig.filterTree = normalizeFilterTree(tree);
-      // Un ajuste manual deja de coincidir con la vista guardada.
-      allPagesViewConfig.activeViewId = null;
+      // La vista activa se conserva: editarla y volver a guardar es el flujo
+      // normal (antes cualquier retoque la deseleccionaba y se perdía).
       persistAllPagesViewConfig(allPagesViewConfig);
       allPagesCurrentPage = 1;
       renderAllPagesView();
@@ -228,13 +239,28 @@ export function configureAllPagesView(nextHost: AllPagesHost): void {
     saveCurrentView: (name) => {
       const trimmed = name.trim().slice(0, 80);
       if (!trimmed) return;
-      const view = {
-        id: createFilterId(),
-        name: trimmed,
-        filter: normalizeFilterTree(pruneFilterDrafts(allPagesViewConfig.filterTree)),
-      };
-      allPagesViewConfig.savedViews = [...allPagesViewConfig.savedViews, view];
-      allPagesViewConfig.activeViewId = view.id;
+      const filter = normalizeFilterTree(pruneFilterDrafts(allPagesViewConfig.filterTree));
+      // Guardar sobre la vista activa (o una con el mismo nombre) la ACTUALIZA;
+      // antes cada guardado creaba un duplicado y no había forma de editarla.
+      const target =
+        (allPagesViewConfig.activeViewId
+          ? allPagesViewConfig.savedViews.find(
+              (view) => view.id === allPagesViewConfig.activeViewId
+            )
+          : undefined) ??
+        allPagesViewConfig.savedViews.find(
+          (view) => view.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase()
+        );
+      if (target) {
+        target.name = trimmed;
+        target.filter = filter;
+        allPagesViewConfig.activeViewId = target.id;
+      } else {
+        const view = { id: createFilterId(), name: trimmed, filter };
+        allPagesViewConfig.savedViews = [...allPagesViewConfig.savedViews, view];
+        allPagesViewConfig.activeViewId = view.id;
+      }
+      allPagesViewConfig.filterTree = filter;
       persistAllPagesViewConfig(allPagesViewConfig);
       renderAllPagesView();
     },
@@ -638,7 +664,7 @@ document.getElementById("all-pages-select-all")?.addEventListener("change", (eve
 /** Añade una propiedad a todas las notas seleccionadas. */
 function openAddPropertyToSelectionDialog(): void {
   if (selectedPageIds.size === 0) return;
-  const keys = allPagesPropertyKeys(host.getPages()).sort((left, right) =>
+  const keys = allPagesPropertyKeys(visiblePages()).sort((left, right) =>
     left.localeCompare(right, undefined, { sensitivity: "base", numeric: true })
   );
   const { form, body, error, close } = makeModal(translate("Añadir propiedad"));
@@ -881,7 +907,7 @@ const FIT_SCAN_LIMIT = 1000;
  * entre su cabecera y sus celdas, sin truncar nada en una línea.
  */
 function fitAllPagesColumnWidth(id: AllPagesColumnId): number {
-  const all = host.getPages();
+  const all = visiblePages();
   const pages = all.length > FIT_SCAN_LIMIT ? all.slice(0, FIT_SCAN_LIMIT) : all;
   const key = allPagesPropertyKeyFromColumnId(id);
   if (key !== null) {
@@ -1268,7 +1294,7 @@ export function renderAllPagesView() {
   applyAllPagesColumnWidths();
   syncAllPagesSortHeaders();
 
-  const allPages = host.getPages();
+  const allPages = visiblePages();
   const visibleColumnIds = visibleAllPagesColumns();
   // Índice inverso de enlaces solo si la columna se muestra; se apoya en la
   // caché por nota para no reescanear cientos de bullets por página.

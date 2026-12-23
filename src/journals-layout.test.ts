@@ -28,4 +28,11 @@ describe("lista de diarios", () => {
     expect(css).toMatch(/\.journals-carousel-arrow\s*\{[^}]*width:\s*24px[^}]*height:\s*24px/m);
     expect(css).toMatch(/\.journals-carousel-value\s*\{[^}]*height:\s*24px/m);
   });
+
+  it("cada paginador es un solo grupo y el de páginas se oculta con una sola", () => {
+    expect(css).toMatch(
+      /\.journals-size-group,\s*\n\.journals-pagination\s*\{[^}]*border-radius/m
+    );
+    expect(css).toMatch(/\.journals-pagination\[hidden\]\s*\{[^}]*display:\s*none/m);
+  });
 });

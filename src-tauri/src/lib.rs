@@ -34,6 +34,7 @@ pub mod pomodoro_stats;
 pub mod remote_image;
 pub mod review_ring;
 pub mod review_stats;
+pub mod trash;
 #[cfg(test)]
 use content_search::{count_folded_occurrences, folded_bytes_to_utf16_index};
 use content_search::{
@@ -5123,13 +5124,112 @@ fn note_ops_delegate_to_storage(storage_id: &str) -> bool {
     storage_id == "saf"
 }
 
+/// Carpeta de la papelera de la bóveda activa.
+fn trash_root_for(app: &tauri::AppHandle, storage: &dyn VaultStorage) -> Result<PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|error| error.to_string())?;
+    Ok(trash::trash_root(
+        &base,
+        repetition_index::fingerprint(&storage.root_path().to_string_lossy()),
+    ))
+}
+
+/// Notas en la papelera (7 días de retención).
+#[tauri::command]
+async fn list_trashed_notes(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<Vec<trash::TrashEntry>, String> {
+    let storage = active_storage(&state)?;
+    let root = trash_root_for(&app, storage.as_ref())?;
+    trash::list_entries(&root)
+}
+
+/// Restaura una nota de la papelera y devuelve la ruta final en la bóveda.
+#[tauri::command]
+async fn restore_trashed_note(
+    app: tauri::AppHandle,
+    file: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<String, String> {
+    let storage = active_storage(&state)?;
+    let root = trash_root_for(&app, storage.as_ref())?;
+    let (entry, content) = trash::read_entry(&root, &file)?;
+    let mut target = entry.original_path.clone();
+    if storage.note_exists(&target).await? {
+        let stem = target.strip_suffix(".md").unwrap_or(&target).to_string();
+        let mut counter = 2;
+        loop {
+            let candidate = format!("{stem} ({counter}).md");
+            if !storage.note_exists(&candidate).await? {
+                target = candidate;
+                break;
+            }
+            counter += 1;
+            if counter > 999 {
+                return Err("No hay nombre libre para restaurar la nota.".to_string());
+            }
+        }
+    }
+    if storage.note_exists(&target).await? {
+        storage.write_note(&target, &content).await?;
+    } else {
+        storage.create_note(&target, &content).await?;
+    }
+    trash::remove_entry(&root, &file)?;
+    Ok(target)
+}
+
+/// Borra definitivamente una entrada de la papelera.
+#[tauri::command]
+async fn delete_trashed_note(
+    app: tauri::AppHandle,
+    file: String,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<(), String> {
+    let storage = active_storage(&state)?;
+    let root = trash_root_for(&app, storage.as_ref())?;
+    trash::remove_entry(&root, &file)
+}
+
+/// Purga lo que supere la retención (7 días) y devuelve cuántas entradas borró.
+#[tauri::command]
+async fn purge_trashed_notes(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, ActiveVault>,
+) -> Result<usize, String> {
+    let storage = active_storage(&state)?;
+    let root = trash_root_for(&app, storage.as_ref())?;
+    trash::purge_expired(&root, now_millis()?, trash::RETENTION_MS)
+}
+
 #[tauri::command]
 async fn delete_page(
+    app: tauri::AppHandle,
     file_path: String,
     state: tauri::State<'_, ActiveVault>,
     cache_state: tauri::State<'_, VaultCacheState>,
 ) -> Result<(), String> {
     let storage = active_storage(&state)?;
+    // Papelera: copia best-effort antes de borrar; nunca impide el borrado.
+    if let Ok(content) = storage.read_note(&file_path).await {
+        if let Ok(base) = app.path().app_data_dir() {
+            let root = trash::trash_root(
+                &base,
+                repetition_index::fingerprint(&storage.root_path().to_string_lossy()),
+            );
+            let title = Path::new(&file_path)
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "nota".to_string());
+            let _ = trash::keep_entry(
+                &root,
+                &title,
+                &file_path,
+                &content,
+                now_millis().unwrap_or(0),
+            );
+        }
+    }
     if note_ops_delegate_to_storage(storage.storage_id()) {
         storage.delete_note(&file_path).await?;
         return Ok(());
@@ -5903,6 +6003,10 @@ pub fn run() {
             find_backlinks,
             find_backlinks_page,
             delete_page,
+            list_trashed_notes,
+            restore_trashed_note,
+            delete_trashed_note,
+            purge_trashed_notes,
             open_note_with_default_app,
             rename_page,
             save_android_apk,

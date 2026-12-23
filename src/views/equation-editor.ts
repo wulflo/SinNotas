@@ -11,6 +11,7 @@
  */
 import katex from "katex";
 import { translate } from "../i18n";
+import { statusIcon } from "../ui/status-icons";
 import {
   EQUATION_CATALOG,
   type EquationCategoryId,
@@ -121,8 +122,8 @@ export function openEquationEditor(options: EquationEditorOptions = {}): void {
   title.textContent = translate("Añadir ecuación");
   const closeButton = document.createElement("button");
   closeButton.type = "button";
-  closeButton.className = "btn-icon equation-close";
-  closeButton.textContent = "×";
+  closeButton.className = "btn-icon equation-close dialog-close";
+  closeButton.appendChild(statusIcon("close"));
   closeButton.title = translate("Cerrar");
   closeButton.setAttribute("aria-label", translate("Cerrar"));
   header.append(title, closeButton);

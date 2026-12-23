@@ -667,6 +667,11 @@ export function renderEditor() {
     });
 
     renderRows();
+    // En los diarios las propiedades son los campos de los hábitos: se abren
+    // desplegadas para editarlas sin un clic extra.
+    if (getHost().getCurrentPage()?.isJournal && rows.length > 0) {
+      properties.open = true;
+    }
     properties.append(summary, rowsContainer, status);
     getHost().getPagePropertiesContainer().appendChild(properties);
   }

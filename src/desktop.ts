@@ -341,13 +341,15 @@ import { VirtualList } from "./views/virtual-list";
 import { ConceptMapView } from "./views/concept-map-view";
 import { migrateSelect, syncCustomSelect } from "./views/custom-select";
 import { getVisibleBlockContent, runQuery, type QueryResult } from "./views/query-results";
-import { fetchRemoteImageCmd, findBacklinksPageCmd } from "./tauri/commands";
+import { fetchRemoteImageCmd, findBacklinksPageCmd, purgeTrashedNotesCmd } from "./tauri/commands";
 import {
   isFlashcardBlockContent,
   removeFlashcardMarkers,
   splitBlockProperties,
 } from "./editor/flashcard-markers";
 import { resolveCardTargetIds } from "./editor/flashcard-target";
+import { readHabits } from "./editor/habits";
+import { applyDailyTemplateToJournal, findDailyTemplatePage } from "./editor/daily-template";
 import { FSRSRating, type FSRSParameters } from "./editor/fsrs";
 import { loadFSRSParameters } from "./editor/fsrs-settings";
 import {
@@ -5132,6 +5134,10 @@ async function openBlockInNote(page: PageData, blockId: string): Promise<void> {
 }
 
 configureJournalsView({ vault, loadPage });
+
+// Cada diario nuevo recibe los hábitos activos y la plantilla del diario.
+vault.onJournalCreated = (page) =>
+  applyDailyTemplateToJournal(page, findDailyTemplatePage(vault.getPages()), readHabits());
 configureCardEditor({
   findReviewCardBlock,
   getPages: () => vault.getPages(),
@@ -10717,6 +10723,43 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
     return;
   }
 
+  // Navegación rápida entre superficies y de la pestaña abierta.
+  if (matchesShortcut(e, "goBack")) {
+    e.preventDefault();
+    document.getElementById("btn-history-back")?.click();
+    return;
+  }
+  if (matchesShortcut(e, "goForward")) {
+    e.preventDefault();
+    document.getElementById("btn-history-forward")?.click();
+    return;
+  }
+  if (matchesShortcut(e, "openSettings")) {
+    e.preventDefault();
+    document.getElementById("btn-settings-toggle")?.click();
+    return;
+  }
+  if (matchesShortcut(e, "openGraph")) {
+    e.preventDefault();
+    switchView("graph");
+    return;
+  }
+  if (matchesShortcut(e, "openFlashcards")) {
+    e.preventDefault();
+    switchView("flashcards");
+    return;
+  }
+  if (matchesShortcut(e, "openJournals")) {
+    e.preventDefault();
+    switchView("journals");
+    return;
+  }
+  if (matchesShortcut(e, "openTodayJournal")) {
+    e.preventDefault();
+    void openPage(vault.createJournal(localDateKey()));
+    return;
+  }
+
   if (matchesShortcut(e, "escape")) {
     closeAllModalOverlays();
     hideAllContextMenus();
@@ -11225,6 +11268,10 @@ async function initializeDesktopApp(): Promise<void> {
   initSidebarState();
   await installVaultCacheDeltaListener();
   await initializeNativeVault();
+  // Papelera: purga lo que supere la retención (7 días) al arrancar.
+  void purgeTrashedNotesCmd().catch((error: unknown) =>
+    console.warn("No se pudo purgar la papelera:", error)
+  );
   await migrateWebDataUrlAttachments();
   await ensureSeedImage();
   // La bóveda (web o nativa) ya está activa: cargar el registro de recientes

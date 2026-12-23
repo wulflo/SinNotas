@@ -6403,24 +6403,24 @@ pero
 #app .flashcard-toolbar .custom-select {
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
   box-shadow: none;
   color: var(--ls-accent);
 }
 #app .flashcard-toolbar .custom-select:hover,
 #app .flashcard-toolbar .custom-select[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
 }
 #app .flashcard-toolbar .font-option-btn {
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-accent);
   box-shadow: none;
 }
 #app .flashcard-toolbar .font-option-btn:hover,
 #app .flashcard-toolbar .font-option-btn:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-accent);
 }
 #app .flashcard-toolbar .font-option-btn:disabled {
@@ -6440,7 +6440,7 @@ pero
   border: 0;
   border-radius: var(--ma-radius-md);
   /* Mismo nivel de contraste que los botones de la cabecera de Flashcards. */
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-accent);
   box-shadow: none;
 }
@@ -6448,7 +6448,7 @@ pero
 #app .flashcard-card-tools .btn-icon:focus-visible,
 #app .flashcard-size-button:hover:not(:disabled),
 #app .flashcard-size-button:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-accent);
 }
 #app #btn-show-answer {
@@ -6694,7 +6694,7 @@ la barra y la lista forman la misma superficie
 }
 #app .flashcards-container .flashcard-explorer-filters-toggle:hover,
 #app .flashcards-container .flashcard-explorer-filters-toggle:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface, var(--ls-bg-primary)));
   outline: none;
 }
 #app .flashcards-container .flashcard-explorer-filters-toggle.active {
@@ -6743,21 +6743,21 @@ la barra y la lista forman la misma superficie
 }
 #app .flashcard-explorer-filters .custom-select {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-text-title);
 }
 #app .flashcard-explorer-filters .custom-select:hover,
 #app .flashcard-explorer-filters .custom-select[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
 }
 #app .flashcard-explorer-filters .font-option-btn {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .flashcard-explorer-filters .font-option-btn:hover,
 #app .flashcard-explorer-filters .font-option-btn:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 .flashcard-explorer-search {
@@ -7763,8 +7763,8 @@ se parte en palabras dentro de su propia píldula en vez de
 }/* Variantes del acento por giro de tono (no solo brillo/saturación). Cada
  * el tema ajusta el giro para dar personalidad sin salir de la paleta. */
 :root {
-  --ls-accent-hue-1: oklch(from var(--ls-accent) l c calc(h + 26));
-  --ls-accent-hue-2: oklch(from var(--ls-accent) l c calc(h - 26));
+  --ls-accent-hue-1: oklch(from var(--ls-accent) l c calc(h + 10));
+  --ls-accent-hue-2: oklch(from var(--ls-accent) l c calc(h - 10));
 }
 :root:is([data-theme], :not([data-theme])) {
   --ls-accent-hue-1: oklch(from var(--ls-accent) l c calc(h + 12));
@@ -8881,7 +8881,7 @@ en color accent */
   justify-content: flex-start;
   gap: 24px;
   margin: 12px 0 10px;
-  padding: 4px 13px;
+  padding: 4px 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -9827,7 +9827,7 @@ body.reference-resizing * {
   padding: 0 7px;
   border: 0;
   border-radius: var(--ma-radius-sm);
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
   color: var(--pnb-text);
   font: inherit;
   font-size: calc(11px * var(--ls-font-scale, 1));
@@ -9837,11 +9837,11 @@ body.reference-resizing * {
 }
 .reference-tab:hover,
 .reference-tab:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
   outline: none;
 }
 .reference-tab[aria-selected="true"] {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent) var(--pnb-fill), var(--ls-bg-primary));
 }
 .reference-tab-add {
   flex: 0 0 auto;
@@ -9852,14 +9852,14 @@ body.reference-resizing * {
   padding: 0;
   border: 0;
   border-radius: var(--ma-radius-sm);
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
   color: var(--pnb-text);
   font-size: calc(14px * var(--ls-font-scale, 1));
   line-height: 1;
 }
 .reference-tab-add:hover,
 .reference-tab-add:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
   outline: none;
 }
 .reference-pane-content {
@@ -12513,7 +12513,7 @@ label[for="system-font-select"] .custom-select {
   margin-left: 6px;
   padding: 0 5px;
   border-radius: var(--ma-radius-sm);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill, 22%), transparent);
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill, 22%), transparent);
   color: var(--pnb-text, var(--ls-accent));
   font-size: calc(10px * var(--ls-font-scale, 1));
   font-weight: 700;
@@ -12679,13 +12679,13 @@ label[for="system-font-select"] .custom-select {
 .template-picker .app-dialog-actions .font-option-btn {
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--pnb-text);
   box-shadow: none;
 }
 .template-picker .app-dialog-actions .font-option-btn:hover {
   border-color: transparent;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--pnb-text);
 }
 .template-picker .app-dialog-actions .template-picker-new-collection {
@@ -13093,12 +13093,12 @@ label[for="system-font-select"] .custom-select {
 }
 
 .all-pages-export-order-modal .app-dialog-actions .font-option-btn {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--pnb-text);
 }
 
 .all-pages-export-order-modal .app-dialog-actions .font-option-btn:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   border-color: transparent;
   color: var(--pnb-text);
 }
@@ -14640,7 +14640,7 @@ input[type="checkbox"]:disabled {
 .equation-canvas-actions .font-option-btn {
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   box-shadow: none;
 }
@@ -14648,7 +14648,7 @@ input[type="checkbox"]:disabled {
 .equation-canvas-actions .btn-icon:focus-visible,
 .equation-canvas-actions .font-option-btn:hover,
 .equation-canvas-actions .font-option-btn:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
 }
 .equation-search {
@@ -14753,14 +14753,14 @@ input[type="checkbox"]:disabled {
   overflow: hidden;
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   font-size: calc(16px * var(--ls-font-scale, 1));
   cursor: pointer;
 }
 .equation-palette-button:hover,
 .equation-palette-button:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   outline: none;
 }
@@ -14818,13 +14818,13 @@ input[type="checkbox"]:disabled {
   gap: 6px;
   padding: 6px 12px;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   font-size: var(--ls-font-size-control);
   cursor: pointer;
 }
 .equation-mode-option:hover {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
 }
 .equation-mode-option:has(input:checked) {
   background: var(--ls-accent);
@@ -14865,13 +14865,13 @@ input[type="checkbox"]:disabled {
 }
 .equation-footer-actions .font-option-btn {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill, 22%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
   color: var(--ls-text-primary);
   box-shadow: none;
 }
 .equation-footer-actions .font-option-btn:hover,
 .equation-footer-actions .font-option-btn:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover, 32%) / 2), var(--pnb-surface, var(--ls-bg-primary)));
 }
 .equation-footer-actions .btn-primary {
   border: 0;
@@ -15112,7 +15112,7 @@ input[type="checkbox"]:disabled {
 #app .sidebar-nav .nav-item:hover,
 #app .sidebar-nav .nav-item:focus-visible {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
 }
 #app .sidebar-panel-tab {
   border: 0;
@@ -15123,7 +15123,7 @@ input[type="checkbox"]:disabled {
 #app .sidebar-panel-tab:hover,
 #app .sidebar-panel-tab:focus-visible {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--ls-accent);
   outline: none;
 }
@@ -15152,7 +15152,7 @@ input[type="checkbox"]:disabled {
 }
 #app .vault-switch-button:hover {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
 }
 
 /* PNB en el panel de búsqueda de la sidebar: contenedores y filas por
@@ -15172,18 +15172,18 @@ input[type="checkbox"]:disabled {
 }
 #app .search-dropdown-item:hover,
 #app .search-dropdown-item.selected {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--ls-text-title);
 }
 #app .search-dropdown-item.create-new {
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--ls-accent);
 }
 #app .search-dropdown-item.create-new:hover,
 #app .search-dropdown-item.create-new.selected {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
   color: var(--ls-accent);
 }
 #app .search-dropdown-more {
@@ -15197,13 +15197,13 @@ input[type="checkbox"]:disabled {
 }
 #app .reference-pane .btn-icon {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--ls-accent);
   box-shadow: none;
 }
 #app .reference-pane .btn-icon:hover,
 #app .reference-pane .btn-icon:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
   color: var(--ls-accent);
 }
 #app .reference-note-search-input {
@@ -15231,13 +15231,13 @@ input[type="checkbox"]:disabled {
 /* PNB en el editor de propiedades de la nota. */
 #app .page-properties summary {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   box-shadow: none;
 }
 #app .page-properties summary:hover {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .page-properties-rows {
@@ -15267,12 +15267,12 @@ input[type="checkbox"]:disabled {
 }
 #app .property-row-add {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .property-row-add:hover,
 #app .property-row-add:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .property-row-suggestions {
@@ -15286,7 +15286,7 @@ input[type="checkbox"]:disabled {
 }
 #app .property-row-suggestion:hover,
 #app .property-row-suggestion.is-active {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 
@@ -15299,25 +15299,25 @@ input[type="checkbox"]:disabled {
 }
 #app .ref-count-badge {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--ls-accent);
 }
 #app .backlink-card {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--pnb-surface));
   box-shadow: none;
 }
 #app .backlink-card:hover {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
 }
 #app .note-scroll-nav-button {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .note-scroll-nav-button:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 
@@ -15328,23 +15328,23 @@ input[type="checkbox"]:disabled {
 }
 #app .journals-size-chip {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .journals-size-chip:hover,
 #app .journals-size-chip.active {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .journals-pagination .btn-pagination,
 #app .journals-pagination .font-option-btn {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .journals-pagination .btn-pagination:hover:not(:disabled),
 #app .journals-pagination .font-option-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
 }
 #app .journal-calendar-navigation .btn-icon {
   /* En el calendario los paginadores van sin fondo; el acento solo aparece
@@ -15354,7 +15354,7 @@ input[type="checkbox"]:disabled {
   color: var(--ls-accent);
 }
 #app .journal-calendar-navigation .btn-icon:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
 }
 #app .journal-calendar-day.is-today {
   outline: none;
@@ -15380,13 +15380,13 @@ input[type="checkbox"]:disabled {
   padding: 0;
   border: 0;
   border-radius: 7px;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   line-height: 1;
   cursor: pointer;
 }
 .journals-carousel-arrow:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
 }
 .journals-carousel-arrow:disabled {
   opacity: 0.45;
@@ -15410,7 +15410,7 @@ input[type="checkbox"]:disabled {
   height: 24px;
   padding: 0 8px;
   border-radius: 7px;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   font-size: calc(11px * var(--ls-font-scale, 1));
   font-variant-numeric: tabular-nums;
@@ -15440,10 +15440,10 @@ input[type="checkbox"]:disabled {
 
 /* Más aire vertical entre el título de Diarios, los paginadores y la lista. */
 #app .journals-list-header {
-  margin-bottom: 20px;
+  margin-bottom: 8px;
 }
 #app .journals-list-controls {
-  margin: 20px 0;
+  margin: 8px 0 10px;
 }
 #app .journals-list {
   /* 30 % menos de separación entre diarios (10 px → 7 px). */
@@ -15494,7 +15494,7 @@ input[type="checkbox"]:disabled {
 }
 #app .sidebar-panel-arrow:hover,
 #app .sidebar-panel-arrow:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface, var(--visual-sidebar-bg)));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface, var(--visual-sidebar-bg)));
   color: var(--ls-accent);
   outline: none;
 }
@@ -15602,12 +15602,12 @@ input[type="checkbox"]:disabled {
 /* PNB en Todas las páginas: controles y chips por superficie, sin bordes. */
 #app #view-all-pages .all-pages-toolbar :is(button, .custom-select) {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   box-shadow: none;
 }
 #app #view-all-pages .all-pages-toolbar :is(button, .custom-select):hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app #view-all-pages .all-pages-search input {
@@ -15617,17 +15617,17 @@ input[type="checkbox"]:disabled {
 }
 #app #view-all-pages #all-pages-count {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app #view-all-pages .all-pages-link-chip {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
   color: var(--ls-text-title);
 }
 #app #view-all-pages .all-pages-link-chip:hover,
 #app #view-all-pages .all-pages-link-chip:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 /* Casillas tokenizadas: sin el bisel nativo. */
@@ -15641,7 +15641,7 @@ input[type="checkbox"]:disabled {
   margin: 0;
   border: 0;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent-foreground, var(--md-on-primary));
   cursor: pointer;
 }
@@ -15679,7 +15679,7 @@ input[type="checkbox"]:disabled {
 ) {
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   box-shadow: none;
 }
@@ -15692,14 +15692,14 @@ input[type="checkbox"]:disabled {
   #pdf-copy-selection,
   #pdf-insert-capture
 ):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
 }
 #app #view-pdf .custom-select,
 #app #view-pdf .pdf-retention-select {
   border: 0;
   border-radius: var(--ma-radius-md);
   /* Relleno de acento: la superficie hundida se perdía en la sidebar. */
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   box-shadow: none;
 }
@@ -15737,20 +15737,20 @@ input[type="checkbox"]:disabled {
   color: var(--ls-text-secondary);
 }
 #app #view-bibliography .bib-filter-tab.active {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app #view-bibliography .custom-select,
 #app #view-bibliography .bib-status-filter {
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   box-shadow: none;
 }
 #app #view-bibliography .bib-empty-icon {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 
@@ -15785,18 +15785,18 @@ input[type="checkbox"]:disabled {
 /* PNB en la cabecera de Seguimiento de tareas. */
 #app #view-kanban #kanban-total-count {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app #view-kanban .kanban-clean-button {
   border: 0;
   border-radius: var(--ma-radius-sm);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app #view-kanban .kanban-clean-button:hover,
 #app #view-kanban .kanban-clean-button:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 
@@ -15810,14 +15810,14 @@ input[type="checkbox"]:disabled {
 #app #view-productivity .focus-panel-settings,
 #app #view-productivity .pomodoro-actions .font-option-btn {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   box-shadow: none;
 }
 #app #view-productivity .productivity-stats-button:hover,
 #app #view-productivity .focus-panel-settings:hover,
 #app #view-productivity .pomodoro-actions .font-option-btn:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
 }
 #app #view-productivity #btn-pomodoro-toggle {
   border: 0;
@@ -15836,12 +15836,12 @@ input[type="checkbox"]:disabled {
 }
 #app #view-kanban .kanban-add-task {
   border: 0;
-  background: color-mix(in srgb, var(--kanban-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--kanban-accent, var(--section-accent, var(--ls-accent))) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--kanban-accent, var(--ls-accent));
 }
 #app #view-kanban .kanban-add-task:hover,
 #app #view-kanban .kanban-add-task:focus-visible {
-  background: color-mix(in srgb, var(--kanban-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--kanban-accent, var(--section-accent, var(--ls-accent))) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--kanban-accent, var(--ls-accent));
 }
 #app #view-flashcards .flashcard-explorer,
@@ -15880,11 +15880,11 @@ input[type="checkbox"]:disabled {
 
 /* Pestaña inactiva de Flashcards: también con superficie, no transparente. */
 #app .flashcard-tab:not(.active) {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .flashcard-tab:not(.active):hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 
@@ -15902,7 +15902,7 @@ input[type="checkbox"]:disabled {
 ) {
   border: 0 !important;
   box-shadow: none !important;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface)) !important;
   color: var(--ls-accent) !important;
 }
 #settings-overlay :is(
@@ -15913,7 +15913,7 @@ input[type="checkbox"]:disabled {
   .btn-icon,
   .btn-pagination
 ):hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface)) !important;
 }
 #settings-overlay .settings-subtab.active,
 #settings-overlay .font-option-btn.active,
@@ -15999,7 +15999,7 @@ input[type="checkbox"]:disabled {
 }
 #settings-overlay .settings-tab:hover,
 #settings-overlay .settings-tab:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface)) !important;
   color: var(--ls-accent) !important;
 }
 /* Cerrar sin fondo: solo el icono. */
@@ -16010,7 +16010,7 @@ input[type="checkbox"]:disabled {
 }
 #settings-overlay #btn-close-settings:hover,
 #settings-overlay #btn-close-settings:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface)) !important;
   color: var(--ls-accent) !important;
 }
 
@@ -16067,10 +16067,10 @@ input[type="checkbox"]:disabled {
 /* PNB en el mosaico de mazos: superficies de acento, sin borde discontinuo. */
 #settings-overlay .flashcard-deck-tile {
   border: 0 !important;
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--ls-bg-primary)) !important;
 }
 #settings-overlay .flashcard-deck-tile.is-active {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary)) !important;
   color: var(--ls-accent) !important;
 }
 #settings-overlay .flashcard-deck-tile-new {
@@ -16078,7 +16078,7 @@ input[type="checkbox"]:disabled {
   color: var(--ls-accent) !important;
 }
 #settings-overlay .flashcard-deck-tile-new:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary)) !important;
 }
 
 /* «Nuevo mazo»: centrado y con menos relleno que el mazo activo. */
@@ -16089,7 +16089,7 @@ input[type="checkbox"]:disabled {
   text-align: center;
   background: color-mix(
     in srgb,
-    var(--ls-accent) calc(var(--pnb-fill) / 2),
+    var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2),
     var(--ls-bg-primary)
   ) !important;
 }
@@ -16124,11 +16124,11 @@ input[type="checkbox"]:disabled {
   min-height: 24px;
   padding: 3px 10px;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
   color: var(--ls-text-title);
 }
 #app .vault-switch-button:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
 }
 #app .vault-switch-icon {
   flex: 0 0 14px;
@@ -16178,12 +16178,12 @@ input[type="checkbox"]:disabled {
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #app .note-find-button:hover,
 #app .note-find-button:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 
@@ -16235,7 +16235,7 @@ input[type="checkbox"]:disabled {
   padding: 0 10px;
   border: 0;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   font: inherit;
   font-size: calc(11.5px * var(--ls-font-scale, 1));
@@ -16243,7 +16243,7 @@ input[type="checkbox"]:disabled {
   cursor: pointer;
 }
 #app .note-find-action:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
 }
 #app .note-find-action:disabled {
   opacity: 0.45;
@@ -16305,7 +16305,7 @@ body .history-modal {
 }
 #btn-close-history {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 body .history-modal-footer {
@@ -16338,7 +16338,7 @@ body .history-modal-footer {
   margin: 0;
   border: 0;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent-foreground, var(--md-on-primary));
   cursor: pointer;
 }
@@ -16364,7 +16364,7 @@ body .history-modal-footer {
 }
 #shortcuts-modal-overlay .btn-icon {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
 }
 #shortcuts-modal-overlay .shortcut-row {
@@ -16373,7 +16373,7 @@ body .history-modal-footer {
 #shortcuts-modal-overlay kbd {
   border: 0;
   border-radius: var(--ma-radius-sm);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   box-shadow: none;
 }
@@ -16386,7 +16386,7 @@ body .history-modal-footer {
 }
 #btn-close-history:hover,
 #shortcuts-modal-overlay .btn-icon:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary)) !important;
 }
 
 /* Interruptor de snapshots apagado: pista un poco más oscura. */
@@ -16477,7 +16477,7 @@ body .history-modal-footer {
   width: fit-content;
   padding: 5px 10px;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   font-weight: 600;
 }
@@ -16524,7 +16524,7 @@ body .history-modal-footer {
 /* PNB · texto de controles: mezcla del acento con el color de texto del tema
    para alcanzar contraste AA sobre el relleno de acento. */
 :root {
-  --pnb-text: color-mix(in srgb, var(--ls-accent) 55%, var(--ls-text-title));
+  --pnb-text: color-mix(in srgb, var(--section-accent, var(--ls-accent)) 55%, var(--ls-text-title));
 }
 #app :is(
   .custom-select,
@@ -16663,7 +16663,7 @@ body .history-modal-footer {
 }
 #app #view-productivity .focus-panel-settings:hover,
 #app #view-productivity .focus-panel-settings:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary)) !important;
 }
 
 /* Paginador de año de Estadísticas: solo icono, sin fondo en reposo. */
@@ -16675,7 +16675,7 @@ body .history-modal-footer {
 }
 #settings-overlay .stats-toolbar .font-option-btn:hover,
 #settings-overlay .stats-toolbar .font-option-btn:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary)) !important;
 }
 
 /* Botón «Ajustes» del grafo: fondo sólido de acento y texto de contraste.
@@ -16695,7 +16695,11 @@ body .history-modal-footer {
 
 /* El calendario se separa de la sección por superficie teñida, no por borde. */
 #app .journal-calendar {
-  background: color-mix(in srgb, var(--ls-accent) 8%, var(--ls-bg-primary));
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--section-accent) 15%, var(--ls-bg-primary)),
+    color-mix(in srgb, var(--ls-accent) 6%, var(--ls-bg-primary))
+  );
 }
 
 /* Todas las celdas de la tabla con la misma tipografía base del sistema. */
@@ -16734,12 +16738,12 @@ body .history-modal-footer {
   border: 0;
   box-shadow: none;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--pnb-text);
 }
 #all-pages-pagination .btn-pagination:hover:not(:disabled),
 #all-pages-pagination .btn-pagination:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
   color: var(--pnb-text);
 }
 
@@ -16807,7 +16811,7 @@ body .history-modal-footer {
 #app .flashcard-card-tools .btn-icon:focus-visible,
 #app .flashcard-size-button:hover:not(:disabled),
 #app .flashcard-size-button:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary)) !important;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary)) !important;
 }
 
 /* Carrusel de color de acento: una muestra visible, flechas y etiqueta. */
@@ -16843,7 +16847,7 @@ body .history-modal-footer {
   padding: 0;
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--ls-bg-primary));
   color: var(--ls-accent);
   font: inherit;
   font-size: calc(18px * var(--ls-font-scale, 1));
@@ -16852,7 +16856,7 @@ body .history-modal-footer {
 }
 .accent-carousel-arrow:hover,
 .accent-carousel-arrow:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--ls-bg-primary));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--ls-bg-primary));
 }
 .accent-carousel-label {
   grid-column: 1 / -1;
@@ -16928,11 +16932,17 @@ body .history-modal-footer {
 }
 .accent-carousel-arrow:hover,
 .accent-carousel-arrow:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), transparent);
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), transparent);
 }
 
-/* Atajos y gamepad en 2 columnas cuando el panel es ancho. */
+/* Atajos en secciones: cada grupo ocupa el ancho completo y sus filas se
+ * reparten en 2 columnas dentro (los títulos ya no compiten con las filas). */
 #shortcuts-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.shortcut-group-rows {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
   gap: 8px 24px;
@@ -17042,29 +17052,40 @@ body .history-modal-footer {
 #vault-manager-overlay .vault-manager {
   --pnb-surface: var(--ls-bg-primary);
 }
+/* Cierre de diálogo: icono SVG tokenizado y objetivo táctil `md` (40 px),
+ * como el resto de cabeceras de diálogo. */
+#vault-manager-overlay .vault-manager-header .btn-icon {
+  flex: 0 0 auto;
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+}
+#vault-manager-overlay .vault-manager-header .btn-icon svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+}
 #vault-manager-overlay .vault-manager-item {
   border: 0;
   background: transparent;
 }
 #vault-manager-overlay .vault-manager-open {
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--pnb-surface));
   color: var(--pnb-text);
 }
 #vault-manager-overlay .vault-manager-open:hover,
 #vault-manager-overlay .vault-manager-open:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
   outline: none;
 }
 #vault-manager-overlay .vault-manager-item.is-active .vault-manager-open {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
 }
 #vault-manager-overlay .vault-manager-item.is-active .vault-manager-open:hover,
 #vault-manager-overlay .vault-manager-item.is-active .vault-manager-open:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
 }
 #vault-manager-overlay .vault-manager-icon {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), transparent);
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), transparent);
   color: var(--pnb-text);
 }
 #vault-manager-overlay .vault-manager-name {
@@ -17090,13 +17111,13 @@ body .history-modal-footer {
   min-height: var(--ls-control-height-md);
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--pnb-text);
   box-shadow: none;
 }
 #vault-manager-overlay .vault-manager-footer .btn-primary:hover:not(:disabled),
 #vault-manager-overlay .vault-manager-footer .btn-primary:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
   box-shadow: none;
   transform: none;
 }
@@ -17293,13 +17314,13 @@ body .history-modal-footer {
 }
 .callout-picker-actions .font-option-btn {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--pnb-text);
   box-shadow: none;
 }
 .callout-picker-actions .font-option-btn:hover,
 .callout-picker-actions .font-option-btn:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
   outline: none;
 }
 .callout-creator {
@@ -17328,12 +17349,12 @@ body .history-modal-footer {
   min-height: 34px;
   border: 0;
   border-radius: var(--ma-radius-md);
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--pnb-text);
   box-shadow: none;
 }
 .callout-creator .btn-primary:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
   box-shadow: none;
   transform: none;
 }
@@ -17463,7 +17484,7 @@ html.theme-switching *::after {
 }
 #card-editor-overlay .settings-dialog-header .btn-icon:hover,
 #card-editor-overlay .settings-dialog-header .btn-icon:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
   outline: none;
 }
 #card-editor-overlay .card-editor-header-actions {
@@ -17473,22 +17494,544 @@ html.theme-switching *::after {
 }
 #card-editor-overlay .btn-secondary {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill) / 2), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--pnb-surface));
   color: var(--pnb-text);
 }
 #card-editor-overlay .btn-secondary:hover,
 #card-editor-overlay .btn-secondary:focus-visible {
-  background: color-mix(in srgb, var(--ls-accent) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover) / 2), var(--pnb-surface));
   outline: none;
 }
 #card-editor-overlay .btn-primary {
   border: 0;
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill), var(--pnb-surface));
   color: var(--pnb-text);
   box-shadow: none;
 }
 #card-editor-overlay .btn-primary:hover {
-  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) var(--pnb-fill-hover), var(--pnb-surface));
   box-shadow: none;
   transform: none;
+}
+
+/* Cierre de diálogo: objetivo táctil `md` (40 px) e icono tokenizado, igual en
+ * todas las cabeceras (antes cada modal traía su tamaño y algunos un glifo ×). */
+.btn-icon.dialog-close {
+  flex: 0 0 auto;
+  width: var(--ls-control-height-md);
+  height: var(--ls-control-height-md);
+}
+.btn-icon.dialog-close > svg {
+  width: var(--ls-icon-size-md);
+  height: var(--ls-icon-size-md);
+}
+
+/* Paginadores de Diarios: un solo control por grupo. Antes cada flecha y cada
+ * valor eran píldoras sueltas y la fila parecía una colección de botones. */
+.journals-size-group,
+.journals-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: var(--ma-radius-md);
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  color: var(--pnb-text);
+}
+.journals-controls-caption {
+  padding: 0 6px 0 4px;
+  color: inherit;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  font-weight: 600;
+}
+.journals-carousel-arrow {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--ma-radius-sm);
+  background: transparent;
+  color: inherit;
+}
+.journals-carousel-arrow:hover:not(:disabled),
+.journals-carousel-arrow:focus-visible {
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
+  outline: none;
+}
+.journals-carousel-value {
+  min-width: 0;
+  padding: 0 4px;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+}
+.journals-pagination-info.journals-carousel-value {
+  max-width: none;
+  padding: 0 8px;
+  font-weight: 600;
+}
+/* `display:inline-flex` de la regla base gana al [hidden] del navegador. */
+.journals-pagination[hidden] {
+  display: none;
+}
+
+/* ==================== HÁBITOS (dentro de Diarios) ==================== */
+.habits-section {
+  margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
+}
+.habits-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  /* La divisoria va debajo del título, como en «Diarios existentes». */
+  border-bottom: 1px solid var(--ls-border-subtle);
+}
+.habits-title {
+  margin: 0;
+  color: var(--ls-text-title);
+  /* Mismo tamaño que el título de «Diarios existentes». */
+  font-size: calc(22px * var(--ls-font-scale, 1));
+  font-weight: 700;
+}
+.habit-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.habit-add-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--ls-control-height-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: calc(13px * var(--ls-font-scale, 1));
+}
+.habit-add-input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px #f87171;
+}
+.habits-empty {
+  margin: 6px 0;
+  color: var(--ls-text-muted);
+  font-size: calc(12px * var(--ls-font-scale, 1));
+}
+.habits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.habit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--ma-radius-md);
+  background: var(--ls-bg-secondary);
+}
+.habit-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.habit-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ls-text-title);
+  font: inherit;
+  font-size: calc(13px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.habit-card-title:focus-visible {
+  outline: 1px solid var(--ls-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.habit-card-key {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.habit-remove {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+}
+.habit-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+.habit-stats strong {
+  color: var(--ls-text-title);
+  font-variant-numeric: tabular-nums;
+}
+.habit-chart-wrap {
+  min-height: 72px;
+}
+.habit-chart {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.habit-chart-axis {
+  stroke: var(--ls-border-subtle);
+  stroke-width: 1;
+}
+.habit-chart-goal {
+  stroke: var(--ls-accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+.habit-chart-line-path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.habit-chart-area-path {
+  stroke: none;
+  opacity: 0.18;
+}
+.habit-chart-bar {
+  opacity: 0.85;
+}
+.habit-chart-day {
+  cursor: pointer;
+}
+.habit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+.habit-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.habit-control-number {
+  width: 56px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: var(--md-surface-container-low, var(--ls-bg-tertiary));
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+.habit-control-color {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.habit-control-select {
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  background: var(--md-surface-container-low, var(--ls-bg-tertiary));
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+.habits-range-button {
+  margin-left: auto;
+}
+.habit-chart-stack {
+  opacity: 0.85;
+}
+
+
+/* Papelera de notas (Mantenimiento). */
+.trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0;
+}
+.trash-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--ma-radius-sm);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+.trash-row-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+.trash-row-title {
+  overflow: hidden;
+  color: var(--ls-text-title);
+  font-size: calc(12.5px * var(--ls-font-scale, 1));
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trash-row-meta {
+  overflow: hidden;
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trash-row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+/* ===== Hábitos: PNB, alturas y contraste =====
+ * La tarjeta fija su velo (el mismo del calendario) en --habit-card-bg.
+ * Campos: superficie hundida del nivel más alto de la escala, porque
+ * container-low se fundía con el velo (protocolo PNB: contraste por
+ * superficie, no por contorno, y nada de fondos translúcidos que se fundan).
+ * Acciones fuera de la tarjeta: medio relleno, como el paginador de Diarios. */
+.habits-section {
+  /* Velo base del campo de alta, en el tono de la sección. */
+  --habit-surface: color-mix(in srgb, var(--section-accent) 10%, var(--ls-bg-primary));
+}
+.habits-section .habit-card {
+  padding-bottom: 16px;
+  /* Degradado entre la variante de tono de la sección y el acento base:
+   * da profundidad sin cambiar la luminosidad del texto. */
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--section-accent) 15%, var(--ls-bg-primary)),
+    color-mix(in srgb, var(--ls-accent) 6%, var(--ls-bg-primary))
+  );
+}
+.habits-section .habit-add-row {
+  width: min(260px, 100%);
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.habits-section .habit-add-input,
+.habits-section .habit-add-input:focus,
+.habits-section .habit-add-input:focus-visible {
+  height: var(--ls-control-height-sm);
+  border: 0;
+  background: var(--habit-surface);
+  box-shadow: none;
+  outline: none;
+}
+.habits-section .habit-add-input:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) 12%, var(--ls-bg-primary));
+}
+.habits-section .font-option-btn {
+  height: var(--ls-control-height-sm);
+  min-height: var(--ls-control-height-sm);
+  padding: 0 12px;
+  border: 0;
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), var(--ls-bg-primary));
+  color: var(--pnb-text);
+  box-shadow: none;
+}
+.habits-section .font-option-btn:hover,
+.habits-section .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill-hover) / 2), var(--ls-bg-primary));
+  outline: none;
+}
+.habits-section .custom-select,
+.habits-section .habit-control-number,
+.habits-section .habit-control-color {
+  height: var(--ls-control-height-sm);
+  min-height: var(--ls-control-height-sm);
+}
+.habits-section .custom-select,
+.habits-section .habit-control-number {
+  background: var(--md-surface-container-highest, var(--ls-bg-tertiary));
+  color: var(--ls-text-primary);
+}
+.habits-section .custom-select {
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  font-size: var(--ls-font-size-control);
+  box-shadow: none;
+}
+.habits-section .custom-select:hover,
+.habits-section .custom-select:focus-visible {
+  background: color-mix(
+    in srgb,
+    var(--ls-accent) 8%,
+    var(--md-surface-container-highest, var(--ls-bg-tertiary))
+  );
+  outline: none;
+}
+.habits-section .habit-control-number {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  text-align: center;
+}
+.habits-section .habit-control-number::-webkit-outer-spin-button,
+.habits-section .habit-control-number::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.habits-section .habit-control-color {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+  overflow: hidden;
+}
+.habits-section .habit-control-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.habits-section .habit-control-color::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--ma-radius-sm);
+}
+.habits-section .habit-remove {
+  border: 0;
+  background: transparent;
+  color: var(--ls-text-muted);
+}
+.habits-section .habit-remove:hover,
+.habits-section .habit-remove:focus-visible {
+  background: color-mix(in srgb, var(--section-accent, var(--ls-accent)) calc(var(--pnb-fill) / 2), transparent);
+  color: var(--ls-accent);
+  outline: none;
+}
+
+/* Detalles de la tarjeta: muestra de color compacta, objetivo ajustado a su
+ * contenido y aire bajo el gráfico. */
+.habits-section .habit-control-color {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+}
+.habits-section .habit-control-number {
+  width: auto;
+  min-width: 2.5ch;
+  max-width: 6ch;
+  field-sizing: content;
+}
+.habits-section .habit-chart {
+  margin-bottom: 8px;
+}
+
+/* Aire inferior: la sección de hábitos es el último bloque de la vista. */
+.habits-section {
+  padding-bottom: 28px;
+}
+
+/* El nombre del hábito es el título de la tarjeta: un paso por encima del
+ * texto de estadísticas. */
+.habits-section .habit-card-title {
+  font-size: calc(14px * var(--ls-font-scale, 1));
+}
+
+/* Estado de la vista de filtros: cambios sin guardar. */
+.all-pages-filter-view-state {
+  color: var(--ls-text-muted);
+  font-size: calc(11px * var(--ls-font-scale, 1));
+}
+
+/* Papelera: búsqueda incremental + paginación (ventana acotada). */
+.trash-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.trash-search {
+  flex: 1;
+  min-width: 0;
+  height: var(--ls-control-height-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ma-radius-md);
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+  color: var(--ls-text-primary);
+  font: inherit;
+  font-size: calc(13px * var(--ls-font-scale, 1));
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.trash-search:focus-visible {
+  background: var(--md-surface-container, var(--ls-bg-tertiary));
+}
+.trash-pagination {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+.trash-pagination .btn-pagination {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+.trash-pagination .pagination-info {
+  min-width: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== VARIANTES DE TONO DEL ACENTO ====================
+ * Rompen la monotonía entre secciones sin salir de la paleta: OKLCH conserva
+ * luminosidad y croma (el contraste AA no cambia) y solo rota el tono.
+ * Cada vista fija --section-accent y sus tintes de superficie lo consumen. */
+:root {
+  --ls-section-hue-1: oklch(from var(--ls-accent) l c calc(h + 10));
+  --ls-section-hue-2: oklch(from var(--ls-accent) l c calc(h - 10));
+  --ls-section-hue-3: oklch(from var(--ls-accent) l calc(c * 0.95) calc(h + 18));
+  --ls-section-hue-4: oklch(from var(--ls-accent) l calc(c * 0.95) calc(h - 18));
+  --section-accent: var(--ls-accent);
+}
+#view-journals {
+  --section-accent: var(--ls-accent-hue-1);
+}
+#view-flashcards {
+  --section-accent: var(--ls-accent-hue-2);
+}
+#view-bibliography {
+  --section-accent: var(--ls-section-hue-3);
+}
+#view-all-pages {
+  --section-accent: var(--ls-section-hue-4);
+}
+#view-kanban {
+  --section-accent: var(--ls-accent-hue-1);
+}
+#view-productivity {
+  --section-accent: var(--ls-section-hue-4);
+}
+#reference-pane {
+  --section-accent: var(--ls-accent-hue-2);
 }

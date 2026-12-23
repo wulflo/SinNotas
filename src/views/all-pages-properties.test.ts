@@ -3,12 +3,14 @@ import type { PageData } from "../types";
 import {
   ALL_PAGES_FILTER_MAX_DEPTH,
   allPagesPropertyKeys,
+  builtinFilterPropertyLabel,
   appendToFilterGroup,
   applyAllPagesPropertyFilters,
   countFilterLeaves,
   createFilterId,
   editableAllPagesYaml,
   emptyFilterGroup,
+  filterPropertyValue,
   filterTreeLeaves,
   matchesAllPagesPropertyFilters,
   matchesFilterTree,
@@ -309,5 +311,42 @@ describe("poda de borradores al guardar una vista", () => {
     const withEmptyGroup = appendToFilterGroup(withDraft, root.id, emptyFilterGroup("or"));
     const pruned = pruneFilterDrafts(withEmptyGroup);
     expect(pruned).toMatchObject({ kind: "group", children: [] });
+  });
+});
+
+describe("propiedades inmutables en filtros", () => {
+  const item: PageData = {
+    id: "p-1",
+    title: "Nota de prueba",
+    path: "pages/sub/Nota de prueba.md",
+    updatedAtMs: Date.UTC(2026, 11, 5, 10, 0),
+    blocks: [{ id: "b1", type: "text", content: "texto #habito", children: [] }],
+  };
+  const leaf = (key: string, operator: "matches" | "contains", value: string) => ({
+    kind: "filter" as const,
+    id: "f",
+    key,
+    operator,
+    value,
+  });
+
+  it("filtra por regex del título", () => {
+    expect(matchesFilterTree(item, leaf("$title", "matches", "^nota"))).toBe(true);
+    expect(matchesFilterTree(item, leaf("$title", "matches", "^otra"))).toBe(false);
+    // Una regex inválida no rompe la tabla: simplemente no coincide.
+    expect(matchesFilterTree(item, leaf("$title", "matches", "["))).toBe(false);
+  });
+
+  it("filtra por ruta, actualización y etiquetas", () => {
+    expect(matchesFilterTree(item, leaf("$path", "contains", "pages/sub"))).toBe(true);
+    expect(matchesFilterTree(item, leaf("$updated", "contains", "2026-12-05"))).toBe(true);
+    expect(matchesFilterTree(item, leaf("$tags", "contains", "habito"))).toBe(true);
+  });
+
+  it("distingue las claves inmutables de una propiedad YAML real", () => {
+    expect(builtinFilterPropertyLabel("$title")).toBe("Título");
+    expect(builtinFilterPropertyLabel("title")).toBeNull();
+    expect(filterPropertyValue(item, "$title")).toBe("Nota de prueba");
+    expect(filterPropertyValue(item, "title")).toBeUndefined();
   });
 });

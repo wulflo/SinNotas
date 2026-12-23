@@ -61,7 +61,7 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 `kanban-todo-prev`, `kanban-todo-next`, `kanban-doing-prev`,
 `kanban-doing-next`, `kanban-done-prev`, `kanban-done-next`.
 
-## Todas las páginas
+## Páginas
 
 `all-pages-new-note-button`, `all-pages-columns-button`,
 `all-pages-property-filter-button`, `all-pages-selection-button`,
@@ -144,6 +144,8 @@ de `src/mobile/review-app.ts`. Sirve de referencia: la cobertura real la exige
 `flashcard-clear-target`, `flashcard-clear-search`, `flashcard-clear-prev`,
 `flashcard-clear-next`, `btn-clear-all-flashcards`, `btn-clear-bullet-properties`,
 `btn-clean-unused-attachments`, `btn-clear-cache`, `btn-purge-obsolete-paths`,
+`btn-trash-refresh`, `btn-trash-empty`, `trash-list`, `trash-status`,
+`trash-search`, `trash-prev`, `trash-next`, `trash-page-info`,
 `btn-delete-all-snapshots`,
 `btn-detect-progress-corruption`, `btn-repair-progress-corruption`,
 `btn-reload-app`.

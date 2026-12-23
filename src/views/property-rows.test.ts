@@ -4,11 +4,22 @@ import {
   checkboxValue,
   isCheckboxValue,
   mergePropertyRowsIntoYaml,
+  parseYamlScalar,
   propertyRowsFromYaml,
   yamlFromPropertyRows,
 } from "./property-rows";
 
 describe("property-rows", () => {
+  it("decodifica escalares citados sin comillas ni barras", () => {
+    expect(parseYamlScalar("5")).toBe("5");
+    expect(parseYamlScalar('"5"')).toBe("5");
+    // Valores que acumularon escapes al guardarse se curan.
+    expect(parseYamlScalar('"\\"5\\""')).toBe("5");
+    expect(parseYamlScalar("'hola'")).toBe("hola");
+    expect(parseYamlScalar('"a\\nb"')).toBe("a\nb");
+    expect(parseYamlScalar("")).toBe("");
+  });
+
   it("reconoce valores de casilla en sus variantes", () => {
     expect(isCheckboxValue("yes")).toBe(true);
     expect(isCheckboxValue("TRUE")).toBe(true);

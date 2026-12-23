@@ -208,7 +208,7 @@ tienen id se describen por su flujo.
 - [ ] Carrusel «Por página» (10/20/50) con flechas y valor único.
 - [ ] Paginación ‹ Página n/m › con botones deshabilitados en extremos.
 
-## 10. Todas las páginas
+## 10. Páginas
 
 - [ ] `all-pages-new-note-button` crea nota.
 - [ ] `all-pages-columns-button` muestra/oculta columnas.
@@ -332,7 +332,14 @@ tienen id se describen por su flujo.
   `btn-clear-bullet-properties`, `btn-clean-unused-attachments`,
   `btn-clear-cache`, `btn-purge-obsolete-paths`, `btn-delete-all-snapshots`,
   `btn-detect-progress-corruption`,
-  `btn-repair-progress-corruption`, `btn-reload-app`.
+  `btn-repair-progress-corruption`, `btn-reload-app`, `btn-trash-refresh`,
+  `btn-trash-empty`, `trash-list`, `trash-status`.
+- [ ] **Papelera**: borrar una nota la deja en `trash-list` (datos de la app);
+  `trash-search` filtra por título/ruta y `trash-prev`/`trash-next` mueven la
+  ventana (`trash-page-info`); restaurar la devuelve a su ruta (o con sufijo si
+  el nombre está ocupado) y «Borrar definitivamente»/«Vaciar papelera» piden
+  confirmación. Tras restaurar, recargar o volver a enfocar la app para verla en
+  la bóveda.
 - [ ] **Acerca de**: versión, creador y licencia correctos.
 - [ ] Las acciones de mantenimiento piden confirmación y dejan mensaje de
   resultado; las destructivas se prueban con copia de seguridad.
@@ -372,3 +379,37 @@ tienen id se describen por su flujo.
 - [ ] `interface-language` cambia a es/en/zh/ko/hi y ninguna pantalla principal
   queda en español (salvo datos del usuario).
 - [ ] La semilla de una bóveda nueva aparece en el idioma elegido.
+
+## Nuevas funciones (2026-12-23)
+
+- [ ] **Páginas** (antes «Todas las páginas»): el título y la navegación dicen
+  «Páginas»; la tabla solo lista notas de `pages/` (sin diarios ni bibliografía)
+  y el contador coincide.
+- [ ] **Filtros con propiedades inmutables**: el selector ofrece Título, Ruta,
+  Creación, Actualización y Etiquetas; el operador «Coincide con (regex)» filtra
+  por título (patrón inválido no rompe la tabla).
+- [ ] **Vistas de filtros**: crear una vista con un filtro; editarla muestra
+  «Cambios sin guardar»; «Guardar cambios» actualiza la misma vista (sin
+  duplicados) y conserva el nombre precargado.
+- [ ] **Menú de texto**: «Indentación» agrupa Aumentar/Disminuir sangría e
+  «Insertar» agrupa ecuación, plantilla y callout.
+- [ ] **Callouts**: insertar desde el submenú o con `Alt+K`; crear uno nuevo con
+  nombre/icono/color; el bloque se pinta como caja tintada (sin borde lateral)
+  con icono y título; borrar un callout creado y «Quitar callout» del bloque.
+- [ ] **Diarios › Hábitos**: alta por propiedad YAML, tarjeta con estadísticas y
+  selector de gráfico (línea, área, barras, apiladas, calendario, pastel,
+  medidor), rango de fechas y borrado; con datos y sin ellos.
+- [ ] **Diarios › Plantilla**: el botón abre/crea una nota `Plantilla diaria`
+  marcada `daily-template: true`; un diario nuevo clona sus bullets y añade los
+  hábitos activos como propiedades vacías.
+- [ ] **Panel de referencias**: pestañas Grafo + R1…Rn (G con más de 2 R), solo
+  la activa montada, activa persistente, añadir/quitar/editar notas y scroll de
+  la nota principal con el panel abierto.
+- [ ] **Editor de tarjeta**: botones PNB sin borde, × sin fondo en reposo,
+  «Ir al bloque en la nota» arriba, sin botones de indentación por fila y
+  minieditor con altura ajustada al contenido.
+- [ ] **Papelera**: borrar una nota la deja en Mantenimiento › Papelera;
+  restaurar la devuelve; «Borrar definitivamente» y «Vaciar papelera» piden
+  confirmación.
+- [ ] **Teclas de calificación**: tras reiniciar, los desplegables muestran las
+  teclas guardadas (no la flecha vacía).

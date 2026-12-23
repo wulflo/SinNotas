@@ -43,3 +43,15 @@ describe("confirmación por encima de los modales", () => {
     expect(appDialogZ).toBeGreaterThan(zIndex(bibCss, ".bib-modal-backdrop.bib-modal-nested"));
   });
 });
+
+describe("variantes de tono del acento", () => {
+  it("los rellenos PNB usan el acento de la sección", () => {
+    expect(css).toMatch(/--pnb-text:[^;]*var\(--section-accent, var\(--ls-accent\)\)/);
+    expect(css).toMatch(/var\(--section-accent, var\(--ls-accent\)\) var\(--pnb-fill\)/);
+  });
+
+  it("las variantes son rotaciones OKLCH del acento, no colores literales", () => {
+    expect(css).toMatch(/--ls-section-hue-1:\s*oklch\(from var\(--ls-accent\)/);
+    expect(css).toMatch(/#view-journals\s*\{\s*--section-accent:/);
+  });
+});

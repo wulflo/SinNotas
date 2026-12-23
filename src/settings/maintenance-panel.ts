@@ -7,6 +7,8 @@
  * refrescos de vistas.
  */
 import { settingsElement } from "./settings-dom";
+import type { TrashedNote } from "../tauri/commands";
+import { filterTrashEntries, paginateTrash } from "./trash-list";
 import { translate } from "../i18n";
 import type { BlockNode, PageData } from "../types";
 import { splitBlockProperties } from "../editor/flashcard-markers";
@@ -61,6 +63,117 @@ let unusedAttachmentsStatus: HTMLElement | null = null;
 let btnClearCache: HTMLButtonElement | null = null;
 let btnPurgeObsoletePaths: HTMLButtonElement | null = null;
 let obsoletePathsStatus: HTMLElement | null = null;
+let trashList: HTMLElement | null = null;
+let trashStatus: HTMLElement | null = null;
+let btnTrashRefresh: HTMLButtonElement | null = null;
+let btnTrashEmpty: HTMLButtonElement | null = null;
+let trashSearch: HTMLInputElement | null = null;
+let btnTrashPrev: HTMLButtonElement | null = null;
+let btnTrashNext: HTMLButtonElement | null = null;
+let trashPageInfo: HTMLElement | null = null;
+
+function setTrashStatus(message: string): void {
+  if (trashStatus) trashStatus.textContent = message;
+  getHost().showToast(message);
+}
+
+/** Entradas cargadas y estado de la ventana visible (filtro + página). */
+let trashEntries: TrashedNote[] = [];
+let trashQuery = "";
+let trashPage = 1;
+let trashDebounce: number | undefined;
+
+/** Pinta SOLO la página visible: con cientos de entradas no se monta todo. */
+function renderTrashPage(): void {
+  if (!trashList) return;
+  const filtered = filterTrashEntries(trashEntries, trashQuery);
+  const windowPage = paginateTrash(filtered, trashPage);
+  trashPage = windowPage.page;
+  trashList.replaceChildren();
+  if (filtered.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "settings-help trash-empty";
+    empty.textContent =
+      trashEntries.length === 0
+        ? translate("No hay notas en la papelera.")
+        : translate("No hay coincidencias.");
+    trashList.appendChild(empty);
+  }
+  for (const entry of windowPage.items) {
+    const row = document.createElement("div");
+    row.className = "trash-row";
+    row.setAttribute("role", "listitem");
+    const info = document.createElement("div");
+    info.className = "trash-row-info";
+    const title = document.createElement("span");
+    title.className = "trash-row-title";
+    title.textContent = entry.title;
+    const meta = document.createElement("span");
+    meta.className = "trash-row-meta";
+    const sizeKb = Math.max(1, Math.round(entry.size / 1024));
+    meta.textContent = `${new Date(entry.deletedAtMs).toLocaleDateString()} · ${sizeKb} KB · ${entry.originalPath}`;
+    info.append(title, meta);
+
+    const actions = document.createElement("div");
+    actions.className = "trash-row-actions";
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.className = "font-option-btn";
+    restore.textContent = translate("Restaurar");
+    restore.addEventListener("click", () => {
+      void (async () => {
+        try {
+          const restoredPath = await getHost().invoke<string>("restore_trashed_note", {
+            file: entry.file,
+          });
+          setTrashStatus(`${translate("Nota restaurada:")} ${restoredPath}`);
+          await renderTrash({ quiet: true });
+        } catch (error) {
+          console.error("No se pudo restaurar la nota:", error);
+          setTrashStatus(translate("No se pudo restaurar la nota."));
+        }
+      })();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "font-option-btn snapshot-danger";
+    remove.textContent = translate("Borrar definitivamente");
+    remove.addEventListener("click", () => {
+      void (async () => {
+        const confirmed = await getHost().confirmAction(
+          `${translate("Se borrará definitivamente:")} ${entry.title}. ${translate("Esta acción no se puede deshacer.")}`,
+          translate("Borrar definitivamente")
+        );
+        if (!confirmed) return;
+        try {
+          await getHost().invoke("delete_trashed_note", { file: entry.file });
+          await renderTrash({ quiet: true });
+        } catch (error) {
+          console.error("No se pudo borrar la nota de la papelera:", error);
+          setTrashStatus(translate("No se pudo borrar la nota."));
+        }
+      })();
+    });
+    actions.append(restore, remove);
+    row.append(info, actions);
+    trashList.appendChild(row);
+  }
+  if (trashPageInfo) trashPageInfo.textContent = `${windowPage.page}/${windowPage.totalPages}`;
+  if (btnTrashPrev) btnTrashPrev.disabled = windowPage.page <= 1;
+  if (btnTrashNext) btnTrashNext.disabled = windowPage.page >= windowPage.totalPages;
+}
+
+/** Recarga la lista desde Rust y repinta la página actual. */
+async function renderTrash(options: { quiet?: boolean } = {}): Promise<void> {
+  try {
+    trashEntries = await getHost().invoke<TrashedNote[]>("list_trashed_notes");
+  } catch (error) {
+    console.error("No se pudo leer la papelera:", error);
+    if (!options.quiet) setTrashStatus(translate("No se pudo leer la papelera."));
+    return;
+  }
+  renderTrashPage();
+}
 
 /** Quita las propiedades de todos los bullets y las cuenta. */
 function clearBlockProperties(blocks: BlockNode[]): number {
@@ -92,6 +205,14 @@ export function configureMaintenancePanel(next: MaintenancePanelHost): void {
   btnClearCache = settingsElement("btn-clear-cache") as HTMLButtonElement | null;
   btnPurgeObsoletePaths = settingsElement("btn-purge-obsolete-paths") as HTMLButtonElement | null;
   obsoletePathsStatus = settingsElement("obsolete-paths-status") as HTMLElement | null;
+  trashList = settingsElement("trash-list") as HTMLElement | null;
+  trashStatus = settingsElement("trash-status") as HTMLElement | null;
+  btnTrashRefresh = settingsElement("btn-trash-refresh") as HTMLButtonElement | null;
+  btnTrashEmpty = settingsElement("btn-trash-empty") as HTMLButtonElement | null;
+  trashSearch = settingsElement("trash-search") as HTMLInputElement | null;
+  btnTrashPrev = settingsElement("trash-prev") as HTMLButtonElement | null;
+  btnTrashNext = settingsElement("trash-next") as HTMLButtonElement | null;
+  trashPageInfo = settingsElement("trash-page-info") as HTMLElement | null;
   wireMaintenanceActions();
 }
 
@@ -324,4 +445,48 @@ function wireMaintenanceActions(): void {
       }
     });
   }
+
+  trashSearch?.addEventListener("input", () => {
+    window.clearTimeout(trashDebounce);
+    // Debounce (~120 ms): filtra en memoria sin volver a pedir la lista.
+    trashDebounce = window.setTimeout(() => {
+      trashQuery = trashSearch?.value ?? "";
+      trashPage = 1;
+      renderTrashPage();
+    }, 120);
+  });
+  btnTrashPrev?.addEventListener("click", () => {
+    trashPage -= 1;
+    renderTrashPage();
+  });
+  btnTrashNext?.addEventListener("click", () => {
+    trashPage += 1;
+    renderTrashPage();
+  });
+  btnTrashRefresh?.addEventListener("click", () => {
+    void renderTrash();
+  });
+  btnTrashEmpty?.addEventListener("click", () => {
+    void (async () => {
+      try {
+        const entries = await getHost().invoke<TrashedNote[]>("list_trashed_notes");
+        if (entries.length === 0) return;
+        const confirmed = await getHost().confirmAction(
+          `${translate("Se borrarán definitivamente de la papelera:")} ${entries.length}.`,
+          translate("Vaciar papelera")
+        );
+        if (!confirmed) return;
+        for (const entry of entries) {
+          await getHost().invoke("delete_trashed_note", { file: entry.file });
+        }
+        setTrashStatus(`${translate("Papelera vaciada:")} ${entries.length}`);
+        await renderTrash({ quiet: true });
+      } catch (error) {
+        console.error("No se pudo vaciar la papelera:", error);
+        setTrashStatus(translate("No se pudo vaciar la papelera."));
+      }
+    })();
+  });
+  // Al arrancar puede que la bóveda aún no esté lista: se reintenta al refrescar.
+  if (getHost().isTauri()) void renderTrash({ quiet: true });
 }

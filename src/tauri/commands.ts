@@ -217,6 +217,33 @@ export function purgeObsoleteInternalPathsCmd(): Promise<string[]> {
   return invoke<string[]>("purge_obsolete_internal_paths");
 }
 
+/** Entrada de la papelera de notas (retención de 7 días en datos de la app). */
+export interface TrashedNote {
+  file: string;
+  title: string;
+  originalPath: string;
+  deletedAtMs: number;
+  size: number;
+}
+
+export function listTrashedNotesCmd(): Promise<TrashedNote[]> {
+  return invoke<TrashedNote[]>("list_trashed_notes");
+}
+
+export function restoreTrashedNoteCmd(file: string): Promise<string> {
+  assertRequired({ file }, ["file"]);
+  return invoke<string>("restore_trashed_note", { file });
+}
+
+export function deleteTrashedNoteCmd(file: string): Promise<void> {
+  assertRequired({ file }, ["file"]);
+  return invoke("delete_trashed_note", { file });
+}
+
+export function purgeTrashedNotesCmd(): Promise<number> {
+  return invoke<number>("purge_trashed_notes");
+}
+
 /** Archivo interno de mazos: ruta relativa validada por Rust + contenido. */
 export interface FlashcardDeckFilePayload {
   path: string;

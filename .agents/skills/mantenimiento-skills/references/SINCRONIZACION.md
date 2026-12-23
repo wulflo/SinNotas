@@ -52,7 +52,7 @@ procedimiento de abajo, porque decidir qué símbolo documentar requiere entende
    | Textos visibles / ajustes | §11.1 | `traducciones-ui`, `guia-de-uso` |
    | Tauri, CSP, ACL, IPC, Android | §13 | `tauri-desktop`, `mobile` |
    | Mobile (review-app, note editor) | §14 | `mobile`, `diseno-visual`, `traducciones-ui` |
-   | Añadir/mover/retirar una skill | — | `mantenimiento-skills` (lista de las 13) |
+   | Añadir/mover/retirar una skill | — | `mantenimiento-skills` (lista de las 12) |
 
    En cada skill revisar: frontmatter (nombre + descripción con disparadores), enlaces y scripts,
    ejemplos contra el código actual y que la descripción prometa solo lo que el cuerpo cubre.

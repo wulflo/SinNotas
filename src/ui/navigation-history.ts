@@ -1,4 +1,5 @@
 import type { PageData, ViewType } from "../types";
+import { isDailyTemplatePage } from "../editor/daily-template";
 
 /** Estado de desktop.ts que el historial necesita leer o actualizar. */
 export interface NavigationHistoryHost {
@@ -33,6 +34,9 @@ const LAST_PAGE_STORAGE_KEY = "sinnotas-last-page-id";
 
 function persistLastNavigation(): void {
   try {
+    // La plantilla del diario es una herramienta: no debe ser la página que
+    // aparece al arrancar (se conserva la última nota real).
+    if (isDailyTemplatePage(host.getPage())) return;
     localStorage.setItem(LAST_VIEW_STORAGE_KEY, host.getView());
     localStorage.setItem(LAST_PAGE_STORAGE_KEY, host.getPage().id);
   } catch {}

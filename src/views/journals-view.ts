@@ -4,6 +4,13 @@ import { currentLanguage, translate } from "../i18n";
 import { getAllBlocksFlat } from "../editor/tree-engine";
 import { paginateNotes } from "../mobile/notes-pagination";
 import { createPageIcon } from "./page-icon";
+import { renderHabitsView } from "./habits-view";
+import {
+  DAILY_TEMPLATE_FLAG_PROPERTY,
+  DAILY_TEMPLATE_TITLE,
+  findDailyTemplatePage,
+  mergeFrontmatterLines,
+} from "../editor/daily-template";
 
 /** Dependencias que el módulo toma prestadas del arranque de desktop.ts. */
 export interface JournalsHost {
@@ -259,6 +266,34 @@ export function renderJournalsView(): void {
 
   renderJournalCalendar(layoutWrapper, journalPages);
 
+  // Hábitos: propiedades YAML de los diarios seguidas en el tiempo.
+  const habitsSection = document.createElement("div");
+  habitsSection.className = "habits-section";
+  container.appendChild(habitsSection);
+  renderHabitsView(habitsSection, {
+    getPages: () => vault.getPages(),
+    openDate: (date) => {
+      const existing = vault.getPages().find(
+        (page) => page.isJournal && page.journalDate === date
+      );
+      const page = existing ?? vault.createJournal(date);
+      void loadPage(page.title);
+    },
+    openDailyTemplate: () => {
+      const existing = findDailyTemplatePage(vault.getPages());
+      if (existing) {
+        void loadPage(existing.title);
+        return;
+      }
+      const page = vault.createPage(DAILY_TEMPLATE_TITLE);
+      page.frontmatter = mergeFrontmatterLines(
+        page.frontmatter ?? [],
+        [`${DAILY_TEMPLATE_FLAG_PROPERTY}: true`]
+      );
+      void vault.savePage(page).then(() => loadPage(page.title));
+    },
+  });
+
   if (journalPages.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-backlinks";
@@ -277,7 +312,9 @@ export function renderJournalsView(): void {
   listCount.className = "journals-list-count";
   listCount.textContent = `${journalPages.length} ${journalPages.length === 1 ? "diario" : "diarios"}`;
   listHeader.append(listTitle, listCount);
-  entriesContainer.appendChild(listHeader);
+  // La cabecera (título + divisoria) ocupa todo el ancho de la vista, no solo
+  // la columna de la lista.
+  container.insertBefore(listHeader, layoutWrapper);
 
   const paged = paginateNotes(journalPages, journalsPage, journalsPageSize);
   const totalPages = paged.totalPages;
@@ -339,6 +376,8 @@ export function renderJournalsView(): void {
   const pagination = document.createElement("div");
   pagination.className = "journals-pagination";
   pagination.id = "journals-pagination";
+  // Con una sola página no aporta nada (el conteo ya está en el título).
+  pagination.hidden = totalPages <= 1;
   const previous = document.createElement("button");
   previous.type = "button";
   previous.className = "journals-carousel-arrow";
@@ -354,7 +393,7 @@ export function renderJournalsView(): void {
   const info = document.createElement("span");
   info.className = "journals-carousel-value journals-pagination-info";
   info.id = "journals-page-info";
-  info.textContent = `${translate("Página")} ${journalsPage}/${totalPages} · ${paged.start + 1}–${paged.end} / ${journalPages.length}`;
+  info.textContent = `${journalsPage}/${totalPages} · ${paged.start + 1}–${paged.end} / ${journalPages.length}`;
   const next = document.createElement("button");
   next.type = "button";
   next.className = "journals-carousel-arrow";

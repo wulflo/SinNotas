@@ -73,7 +73,7 @@ describe("cobertura del protocolo E2E", () => {
       "view-productivity": "Productividad",
       "view-graph": "Grafo",
       "view-kanban": "Tareas",
-      "view-all-pages": "Todas las páginas",
+      "view-all-pages": "Páginas",
       "view-bibliography": "Bibliografía",
       "view-pdf": "Documentos",
     };

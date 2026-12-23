@@ -4,10 +4,13 @@ import { fold } from "../store/content-search";
 import type { VaultVersionView } from "../store/vault";
 import { migrateSelect, syncCustomSelect } from "./custom-select";
 import {
+  BUILTIN_FILTER_PROPERTIES,
   appendToFilterGroup,
+  builtinFilterPropertyLabel,
   createFilterId,
   emptyFilterGroup,
   filterTreeLeaves,
+  normalizeFilterTree,
   pagePropertyValue,
   removeFilterNode,
   updateAllPagesYamlProperty,
@@ -58,6 +61,7 @@ const OPERATOR_LABELS: Record<AllPagesPropertyFilterOperator, string> = {
   "not-equals": "No es igual a",
   contains: "Contiene",
   "not-contains": "No contiene",
+  matches: "Coincide con (regex)",
   "is-empty": "Está vacío",
   "is-not-empty": "No está vacío",
 };
@@ -233,7 +237,11 @@ export function makePropertyPicker(
   wrapper.append(label, input, results);
 
   let selected = options.initialKey ?? "";
-  if (selected) input.value = selected;
+  const displayKey = (key: string): string => {
+    const label = builtinFilterPropertyLabel(key);
+    return label ? translate(label) : key;
+  };
+  if (selected) input.value = displayKey(selected);
   let query = "";
   let shown = ALL_PAGES_PROPERTY_RESULTS_CHUNK;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -253,7 +261,7 @@ export function makePropertyPicker(
       );
     } else {
       matches.slice(0, shown).forEach((key) => {
-        const option = makeElement("button", "all-pages-property-picker-option", key);
+        const option = makeElement("button", "all-pages-property-picker-option", displayKey(key));
         option.type = "button";
         option.setAttribute("role", "option");
         // Sin esto, el mousedown sobre la opción saca el foco del input y su
@@ -263,7 +271,7 @@ export function makePropertyPicker(
         option.addEventListener("pointerdown", (event) => event.preventDefault());
         option.addEventListener("click", () => {
           selected = key;
-          input.value = key;
+          input.value = displayKey(key);
           if (timer !== undefined) {
             clearTimeout(timer);
             timer = undefined;
@@ -318,9 +326,15 @@ export function makePropertyPicker(
   };
 }
 
+function sameFilterTree(left: AllPagesFilterNode, right: AllPagesFilterNode): boolean {
+  return JSON.stringify(normalizeFilterTree(left)) === JSON.stringify(normalizeFilterTree(right));
+}
+
 function openPropertyFiltersDialog(): void {
   if (!host) return;
   const keySet = new Set([
+    // Propiedades inmutables de la nota (título, ruta, fechas, etiquetas).
+    ...BUILTIN_FILTER_PROPERTIES.map((property) => property.key),
     ...currentPropertyKeys(),
     ...host.getPropertyColumns(),
   ]);
@@ -351,7 +365,8 @@ function openPropertyFiltersDialog(): void {
   const deleteViewButton = makeElement("button", "font-option-btn", "×");
   deleteViewButton.type = "button";
   deleteViewButton.title = translate("Eliminar vista");
-  viewsRow.append(viewSelect, nameInput, saveViewButton, deleteViewButton);
+  const viewState = makeElement("span", "all-pages-filter-view-state");
+  viewsRow.append(viewSelect, nameInput, saveViewButton, viewState, deleteViewButton);
   body.appendChild(viewsRow);
   migrateSelect(viewSelect);
 
@@ -361,6 +376,8 @@ function openPropertyFiltersDialog(): void {
   const commit = (tree: AllPagesFilterNode, rerender = true): void => {
     host?.setFilterTree(tree);
     if (rerender) renderTree();
+    // Sin re-render, el aviso de cambios sin guardar debe refrescarse igual.
+    else syncSaveState();
   };
 
   const renderViewOptions = (): void => {
@@ -377,7 +394,24 @@ function openPropertyFiltersDialog(): void {
     viewSelect.value = host.getActiveViewId() ?? "";
     syncCustomSelect(viewSelect);
     deleteViewButton.hidden = !viewSelect.value;
+    syncSaveState();
   };
+
+  /** Etiqueta del botón y aviso de cambios sin guardar según la vista activa. */
+  const syncSaveState = (): void => {
+    if (!host) return;
+    const currentHost = host;
+    const active = currentHost
+      .getSavedViews()
+      .find((view) => view.id === currentHost.getActiveViewId());
+    saveViewButton.textContent = translate(active ? "Guardar cambios" : "Guardar vista");
+    saveViewButton.disabled = !active && !nameInput.value.trim();
+    viewState.textContent =
+      active && !sameFilterTree(currentHost.getFilterTree(), active.filter)
+        ? translate("Cambios sin guardar")
+        : "";
+  };
+  nameInput.addEventListener("input", syncSaveState);
 
   const renderRow = (
     leaf: AllPagesFilterNode & { kind: "filter" },
@@ -551,25 +585,46 @@ function openPropertyFiltersDialog(): void {
   };
 
   viewSelect.addEventListener("change", () => {
-    host?.selectSavedView(viewSelect.value || null);
+    const id = viewSelect.value || null;
+    host?.selectSavedView(id);
+    nameInput.value = id
+      ? host?.getSavedViews().find((view) => view.id === id)?.name ?? ""
+      : "";
     renderTree();
   });
   saveViewButton.addEventListener("click", () => {
-    const name = nameInput.value.trim();
-    if (!name) {
-      nameInput.focus();
-      return;
-    }
-    host?.saveCurrentView(name);
-    nameInput.value = "";
-    renderTree();
+    // El último valor editado se confirma al salir del campo; sin esto se
+    // guardaba la vista con el filtro anterior.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.setTimeout(() => {
+      const name = nameInput.value.trim();
+      const active = host
+        ?.getSavedViews()
+        .find((view) => view.id === host?.getActiveViewId());
+      if (!name && !active) {
+        nameInput.focus();
+        return;
+      }
+      host?.saveCurrentView(name || active?.name || "");
+      nameInput.value =
+        host
+          ?.getSavedViews()
+          .find((view) => view.id === host?.getActiveViewId())?.name ?? name;
+      renderTree();
+    }, 0);
   });
   deleteViewButton.addEventListener("click", () => {
     if (!viewSelect.value) return;
     host?.deleteSavedView(viewSelect.value);
+    nameInput.value = "";
     renderTree();
   });
 
+  // Nombre precargado de la vista activa para poder editarla y reguardarla.
+  const activeAtOpen = host
+    ?.getSavedViews()
+    .find((view) => view.id === host?.getActiveViewId());
+  if (activeAtOpen) nameInput.value = activeAtOpen.name;
   renderTree();
 }
 

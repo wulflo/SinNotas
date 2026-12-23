@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>HABIT CHARTS HARNESS</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 16px;
+      font: 13px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f3f6fb;
+      color: #1f2a44;
+    }
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    #stats { margin-bottom: 14px; color: #5b6b8c; font-variant-numeric: tabular-nums; }
+    #charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      padding: 12px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(30, 41, 59, 0.12);
+    }
+    .card h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #5b6b8c; }
+    .habit-chart { max-width: 100%; height: auto; }
+    .habit-chart-axis { stroke: #cbd5e1; stroke-width: 1; }
+    .habit-chart-goal { stroke: #1d4ed8; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.6; }
+    .habit-chart-line-path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .habit-chart-area-path { stroke: none; opacity: 0.18; }
+    .habit-chart-bar, .habit-chart-stack { opacity: 0.85; }
+    .habit-chart-gauge-track { fill: none; stroke: #e2e8f0; stroke-width: 10; stroke-linecap: round; }
+    .habit-chart-gauge-value-path { fill: none; stroke-width: 10; stroke-linecap: round; }
+    .habit-chart-gauge-label { fill: #1f2a44; font-size: 13px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Habit charts</h1>
+  <div id="stats"></div>
+  <div id="charts"></div>
+  <script type="module" src="/src/dev/habit-charts-harness.ts"></script>
+</body>
+</html>

@@ -7918,3 +7918,220 @@ html.theme-switching *::after {
     transform: none;
   }
 }
+
+/* ==================== PÁGINAS Y DIARIOS: ACCIONES ==================== */
+.mobile-pages-actions {
+  flex-wrap: wrap;
+}
+
+/* ==================== BIBLIOGRAFÍA (MOBILE) ====================
+ * Misma información que la vista de Desktop, en tarjetas: una columna en
+ * vertical y varias en horizontal/pantallas anchas. */
+.mobile-bibliography-container {
+  padding: 4px 0 8px;
+}
+.mobile-bib-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 720px), (orientation: landscape) {
+  .mobile-bib-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+}
+.mobile-bib-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mobile-border);
+  border-radius: var(--mobile-radius);
+  background: var(--mobile-bg-elevated);
+  cursor: pointer;
+}
+.mobile-bib-card:focus-visible {
+  outline: 2px solid var(--mobile-accent);
+  outline-offset: 2px;
+}
+.mobile-bib-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: linear-gradient(145deg, var(--mobile-bg-soft), var(--mobile-bg));
+  color: var(--mobile-accent);
+}
+.mobile-bib-cover-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mobile-bib-initial {
+  color: color-mix(in srgb, var(--mobile-title) 16%, transparent);
+  font-size: 46px;
+  font-weight: 800;
+}
+.mobile-bib-type,
+.mobile-bib-status,
+.mobile-bib-rating {
+  position: absolute;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.mobile-bib-type {
+  top: 8px;
+  left: 8px;
+  background: color-mix(in srgb, var(--mobile-bg) 82%, transparent);
+  color: var(--mobile-title);
+}
+.mobile-bib-status {
+  bottom: 8px;
+  left: 8px;
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-muted);
+}
+.mobile-bib-status[data-status="reading"] {
+  color: var(--mobile-accent);
+}
+.mobile-bib-status[data-status="completed"] {
+  color: var(--mobile-success);
+}
+.mobile-bib-status[data-status="paused"] {
+  color: var(--mobile-warning);
+}
+.mobile-bib-rating {
+  top: 8px;
+  right: 8px;
+  background: var(--mobile-bg-elevated);
+  color: var(--mobile-accent);
+}
+.mobile-bib-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+.mobile-bib-title {
+  overflow: hidden;
+  color: var(--mobile-title);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mobile-bib-meta,
+.mobile-bib-pages {
+  color: var(--mobile-muted);
+  font-size: 11.5px;
+}
+.mobile-bib-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mobile-bib-track {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mobile-border) 60%, transparent);
+}
+.mobile-bib-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mobile-accent);
+}
+.mobile-bib-percent {
+  color: var(--mobile-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== HÁBITOS BAJO EL CALENDARIO ==================== */
+.mobile-habits {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.mobile-habits-title {
+  margin: 0;
+  color: var(--mobile-title);
+  font-size: 14px;
+}
+.mobile-habit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--mobile-radius);
+  background: color-mix(in srgb, var(--mobile-accent) 8%, var(--mobile-bg-elevated));
+}
+.mobile-habit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--mobile-muted);
+  font-size: 11px;
+}
+.mobile-habit-head strong {
+  color: var(--mobile-title);
+  font-size: 13px;
+}
+.mobile-habits .habit-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mobile-habits .habit-chart-axis {
+  stroke: var(--mobile-border);
+  stroke-width: 1;
+}
+.mobile-habits .habit-chart-goal {
+  stroke: var(--mobile-accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+.mobile-habits .habit-chart-line-path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mobile-habits .habit-chart-area-path {
+  stroke: none;
+  opacity: 0.18;
+}
+.mobile-habits .habit-chart-bar,
+.mobile-habits .habit-chart-stack {
+  opacity: 0.85;
+}
+.mobile-habits .habit-chart-gauge-track {
+  fill: none;
+  stroke: var(--mobile-border);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.mobile-habits .habit-chart-gauge-value-path {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.mobile-habits .habit-chart-gauge-label {
+  fill: var(--mobile-title);
+  font-size: 13px;
+  font-weight: 700;
+}
+.mobile-habits .habit-chart-pie-empty {
+  fill: none;
+  stroke: var(--mobile-border);
+  stroke-width: 1;
+}

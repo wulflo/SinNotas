@@ -42,7 +42,7 @@ Para cada idioma, con `interface-language` o `set-lang`:
 - [ ] Ajustes: las 7 pestañas y todas sus subsecciones.
 - [ ] Editor, propiedades, buscador de la nota y reemplazo.
 - [ ] Flashcards: repaso, listado, filtros, menú contextual y estados.
-- [ ] Diarios, Todas las páginas, Grafo, Bibliografía, Documentos, Tareas y
+- [ ] Diarios, Páginas, Grafo, Bibliografía, Documentos, Tareas y
   Productividad.
 - [ ] Mobile: repaso, mazos, FSRS, notas, tareas, ajustes y Pomodoro.
 - [ ] Mensajes de error y toasts.

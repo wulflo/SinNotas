@@ -38,6 +38,30 @@ export function checkboxValue(checked: boolean): string {
 }
 
 /**
+ * Decodifica un escalar YAML citado para editarlo sin comillas ni barras.
+ * Repite la decodificación (máx. 3) para curar valores que se citaron varias
+ * veces al guardarse (`"\"5\""` → `5`).
+ */
+export function parseYamlScalar(raw: string): string {
+  let value = raw.trim();
+  for (let round = 0; round < 3; round += 1) {
+    let next = value;
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      try {
+        next = JSON.parse(value) as string;
+      } catch {
+        next = value.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+      }
+    } else if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
+      next = value.slice(1, -1).replace(/''/g, "'");
+    }
+    if (next === value) break;
+    value = next;
+  }
+  return value;
+}
+
+/**
  * Convierte líneas YAML en filas editables: solo claves de primer nivel con
  * valor escalar. Las claves anidadas o multilínea se dejan fuera (se
  * conservan intactas al guardar).
@@ -53,7 +77,7 @@ export function propertyRowsFromYaml(lines: readonly string[]): PropertyRow[] {
     if (index + 1 < lines.length && /^\s+\S/.test(lines[index + 1])) continue;
     const key = match[1].trim();
     if (!key) continue;
-    const value = (match[2] ?? "").trim();
+    const value = parseYamlScalar(match[2] ?? "");
     rows.push({
       key,
       value,
