@@ -189,7 +189,8 @@ puedes insertar:
 - imágenes,
 - tareas,
 - tarjetas básicas (`#card`),
-- huecos Cloze (`==texto==`),
+- huecos Cloze (`==texto==`) y huecos Cloze individuales (`{{texto}}`, `{{c1::texto}}`, `{{cloze texto}}`),
+- oclusiones de imagen.
 - consultas y colores.
 
 ### Tablas
@@ -336,18 +337,17 @@ completadas y añadir tareas a la nota diaria.
 
 ### Crear tarjetas
 
-Una tarjeta nace de un bullet. Hay tres formas principales:
+Una tarjeta nace de un bullet. Hay tres tipos principales:
 
-1. **Básica con `#card`:** el bullet se convierte en tarjeta. Si contiene `::`,
-   la parte izquierda es la pregunta y la derecha la respuesta.
-2. **Básica con separador:** `¿Pregunta? :: Respuesta` también crea una tarjeta,
-   aunque no lleve `#card`.
-3. **Cloze:** el texto resaltado con `==...==` se oculta y se pregunta, con todos
+1. **Básica con `#card`:** el bullet se convierte en tarjeta; la respuesta son los
+   bullets hijos (o, si no los hay, un enlace a la página). El separador `::` ya
+   no crea tarjetas: se usa solo para propiedades (`clave:: valor`).
+2. **Cloze:** el texto resaltado con `==...==` se oculta y se pregunta, con todos
    sus huecos juntos en una sola tarjeta por bullet. Cada `{{texto}}` (también
    `{{c1::texto}}` o `{{cloze texto}}`) genera su propia tarjeta: se oculta solo
    esa eliminación y las demás se muestran reveladas. Si un bullet mezcla ambos,
    manda `==...==` y sigue siendo una única tarjeta.
-4. **Oclusión de imagen:** inserta una imagen y dibuja zonas rectangulares,
+3. **Oclusión de imagen:** inserta una imagen y dibuja zonas rectangulares,
    elípticas o poligonales para ocultar partes. Cada zona puede tener una pista.
    Arrastra desde fuera de la imagen (o, con la herramienta **Seleccionar**,
    desde cualquier punto del lienzo) para elegir varias zonas a la vez. Un
@@ -366,7 +366,7 @@ jerarquía. Si no hay selección, se usa el bullet con el foco (o el último cur
 así que el atajo actúa sobre el bullet en el que estás escribiendo. `Shift + Tab`
 desangra de forma fiable aunque el teclado envíe la combinación como
 `ISO_Left_Tab`. Todos estos atajos aparecen en el grupo **Flashcards** del diálogo de
-atajos. No se añade `#card` a un bullet que ya genera tarjeta con `::`, `==…==`,
+atajos. No se añade `#card` a un bullet que ya genera tarjeta con `==…==`,
 `{{…}}` o una oclusión: el aviso distingue ese caso de un bullet vacío.
 
 También puedes seleccionar varios bullets y usar **Crear tarjeta básica** o
@@ -705,8 +705,8 @@ automáticamente reescaneando solo las notas modificadas. Si sigue sin aparecer,
 pulsa **Sincronizar cambios de la bóveda** (↻) en la cabecera de Flashcards. Sincroniza la bóveda y **reconstruye la cola sin duplicar pendientes**; **no reinicia FSRS** ni `due-date`, `last-reviewed`, `interval-days`, `card-s`, `card-d`, diario. No `appendDueCards` durante sync. El contador muestra pendientes sin inflar `reviewCards`; `Today`/repasos hechos va aparte.
 
 **Una nota no muestra tarjetas.**
-Comprueba que el bullet tenga `#card`, un separador `::`, un resaltado
-`==...==` o una sintaxis Cloze, y que la nota esté incluida en el mazo activo.
+Comprueba que el bullet tenga `#card`, un resaltado `==...==`, huecos Cloze
+`{{...}}` o una oclusión de imagen, y que la nota esté incluida en el mazo activo.
 Recuerda que un mazo vacío significa "ninguna nota", no "todas".
 
 **El APK no se actualiza desde la app.**

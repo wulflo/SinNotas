@@ -184,6 +184,7 @@ describe("cobertura de traducciones", () => {
       "Abrir Repaso",
       "Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.",
       "No se pudo guardar el historial de repasos.",
+      "No se encontraron flashcards con #card, huecos Cloze (==...== o {{...}}) ni oclusiones de imagen en tus notas.",
     ];
     for (const text of toasts) {
       expect(english.has(text), `falta en inglés: ${text}`).toBe(true);

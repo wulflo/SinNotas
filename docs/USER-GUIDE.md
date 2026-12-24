@@ -198,7 +198,8 @@ insert:
 - images,
 - tasks,
 - basic cards (`#card`),
-- Cloze gaps (`==text==`),
+- Cloze gaps (`==text==`) and individual cloze deletions (`{{text}}`, `{{c1::text}}`, `{{cloze text}}`),
+- image occlusions.
 - queries and colors.
 
 ### Tables
@@ -343,18 +344,17 @@ to the daily note.
 
 ### Creating cards
 
-A card is born from a bullet. There are three main ways:
+A card is born from a bullet. There are three main card types:
 
-1. **Basic with `#card`:** the bullet becomes a card. If it contains `::`, the
-   left side is the question and the right side is the answer.
-2. **Basic with a separator:** `Question? :: Answer` also creates a card, even
-   without `#card`.
-3. **Cloze:** text highlighted with `==...==` is hidden and asked, with all its
+1. **Basic with `#card`:** the bullet becomes a card; the answer comes from its
+   child bullets (or, if there are none, a link to the page). The `::` separator
+   no longer creates cards: it is only used for properties (`key:: value`).
+2. **Cloze:** text highlighted with `==...==` is hidden and asked, with all its
    gaps together in a single card per bullet. Each `{{text}}` (also
    `{{c1::text}}` or `{{cloze text}}`) creates its own card: only that deletion
    is hidden and the rest are shown revealed. If a bullet mixes both,
    `==...==` wins and it stays a single card.
-4. **Image occlusion:** insert an image and draw rectangular, elliptical or
+3. **Image occlusion:** insert an image and draw rectangular, elliptical or
    polygonal areas to hide parts of it. Each area can have a hint. Select several
    drag from outside the image (or, with the **Select** tool, from anywhere on
    the canvas) to pick several areas. A click sets the anchor, **Shift + click**
@@ -372,7 +372,7 @@ used, so the shortcut acts on the bullet you are writing in. `Shift + Tab`
 outdents reliably even when the keyboard reports the combination as
 `ISO_Left_Tab`. All of these shortcuts appear in the **Flashcards** group of the
 shortcuts dialog. `#card` is not added to a bullet that already creates a card
-with `::`, `==…==`, `{{…}}` or an occlusion: the notice distinguishes that case
+with `==…==`, `{{…}}` or an occlusion: the notice distinguishes that case
 from an empty bullet.
 
 You can also select several bullets and use **Create basic card** or **Convert to
@@ -684,8 +684,8 @@ by rescanning only the modified notes. If it still does not appear, press **Sync
 vault changes** (↻) in the Flashcards header. It syncs the vault and **rebuilds the queue without duplicating pending cards**; **does not reset FSRS** or `due-date`, `last-reviewed`, `interval-days`, `card-s`, `card-d`, review journal. No `appendDueCards` during sync. The counter shows pending without inflating `reviewCards`; `Today`/reviews done is separate.
 
 **A note shows no cards.**
-Check that the bullet has `#card`, a `::` separator, a `==...==` highlight or
-Cloze syntax, and that the note is included in the active deck. Remember that an
+Check that the bullet has `#card`, a `==...==` highlight, `{{...}}` Cloze gaps
+or an image occlusion, and that the note is included in the active deck. Remember that an
 empty deck means "no notes", not "all".
 
 **The APK does not update from the app.**

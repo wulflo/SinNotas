@@ -4321,6 +4321,14 @@ configureEditorShortcuts({
   getPageTitleHeading: () => pageTitleHeading,
   getReferencePaneController: () => referencePaneController,
   propertyValueSuggestions: (key, query, limit) => propertyValueSuggestions(key, query, limit),
+  // Los hábitos declaran el tipo de sus propiedades YAML: «Número» nunca debe
+  // renderizarse como casilla, aunque el valor sea 0 o 1.
+  getPropertyTypes: () =>
+    new Map(
+      readHabits().map((habit) =>
+        [habit.key.toLowerCase(), habit.kind === "number" ? "text" : "checkbox"] as const
+      )
+    ),
   createBasicCardFromSelection: (page) => createBasicCardFromSelection(page),
   createClozeCardFromSelection: (page) => createClozeCardFromSelection(page),
   createIndividualClozeCardFromSelection: (page) => createIndividualClozeCardFromSelection(page),
@@ -8550,20 +8558,20 @@ function renderFlashcardSessionResult(): void {
     cardTypePill.style.display = "none";
     cardSourceEl.innerText =
       allCardCount === 0
-        ? "Sin tarjetas"
+        ? translate("Sin tarjetas")
         : filterActive
-          ? "Sin tarjetas pendientes en las notas seleccionadas"
-          : "Sin tarjetas pendientes";
+          ? translate("Sin tarjetas pendientes en las notas seleccionadas")
+          : translate("Sin tarjetas pendientes");
     cardFsrsBadge.innerText = "";
     syncCardParentContext(null);
     cardQuestionEl.innerText =
       allCardCount === 0
-        ? "No se encontraron flashcards con #card, :: o huecos Cloze (==...==) en tus notas."
+        ? translate("No se encontraron flashcards con #card, huecos Cloze (==...== o {{...}}) ni oclusiones de imagen en tus notas.")
         : filterEmpty
-          ? "No hay ninguna nota seleccionada para el repaso. Marca y guarda las notas en Ajustes › Flashcards."
+          ? translate("No hay ninguna nota seleccionada para el repaso. Marca y guarda las notas en Ajustes › Flashcards.")
           : filterActive
-            ? "No hay tarjetas pendientes en las notas seleccionadas. Vuelve cuando llegue su fecha de vencimiento o amplía la selección de notas."
-            : "No hay tarjetas pendientes de repaso. Vuelve cuando llegue su fecha de vencimiento.";
+            ? translate("No hay tarjetas pendientes en las notas seleccionadas. Vuelve cuando llegue su fecha de vencimiento o amplía la selección de notas.")
+            : translate("No hay tarjetas pendientes de repaso. Vuelve cuando llegue su fecha de vencimiento.");
     cardAnswerEl.style.display = "none";
     syncClozeRevealLayout(null, false);
     btnShowAnswer.style.display = "none";

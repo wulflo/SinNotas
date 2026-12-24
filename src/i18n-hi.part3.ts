@@ -13,6 +13,7 @@ export const part3: Record<string, string> = {
   "No hay tarjetas pendientes en las notas seleccionadas. Vuelve cuando llegue su fecha de vencimiento o amplía la selección de notas.": "चयनित नोट्स में कोई कार्ड देय नहीं है। जब उनकी नियत तिथि आ जाए तब वापस आएँ या नोट्स का चयन बढ़ाएँ।",
   "No hay ninguna nota seleccionada para el repaso. Marca y guarda las notas en Ajustes › Flashcards.": "दोहराई के लिए कोई नोट चयनित नहीं है। सेटिंग्स › फ़्लैशकार्ड में नोट्स को चिह्नित करें और सहेजें।",
   "No se encontraron notas con flashcards en el vault.": "वॉल्ट में फ़्लैशकार्ड वाले नोट नहीं मिले।",
+  "No se encontraron flashcards con #card, huecos Cloze (==...== o {{...}}) ni oclusiones de imagen en tus notas.": "आपके नोट्स में #card, Cloze रिक्त स्थान (==...== या {{...}}) या छवि अस्पष्टता वाले कोई फ़्लैशकार्ड नहीं मिले।",
   "tarjeta": "कार्ड",
   "tarjetas": "कार्ड",
   "No se pudo renombrar la nota.": "नोट का नाम नहीं बदला जा सका।",

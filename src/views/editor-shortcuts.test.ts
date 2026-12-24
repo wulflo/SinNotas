@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockNode, CursorState, PageData } from "../types";
-import { configureEditorShortcuts, handleEditorKeyDown, type EditorShortcutsHost } from "./editor-shortcuts";
+import { configureEditorShortcuts, handleEditorKeyDown, renderEditor, type EditorShortcutsHost } from "./editor-shortcuts";
+
+vi.mock("./backlinks-panel", () => ({ scheduleRenderBacklinks: vi.fn() }));
 
 const block = (id: string, content: string): BlockNode =>
   ({ id, type: "text", content, children: [] });
@@ -32,11 +34,11 @@ const host = {
   setLastValidPageTitle: (title: string) => {
     lastValidPageTitle = title;
   },
-  getNoteFind: () => ({}) as never,
+  getNoteFind: () => ({ refresh: vi.fn() }) as never,
   getNoteScrollNav: () => null,
-  getPagePropertiesContainer: () => document.createElement("div"),
+  getPagePropertiesContainer: () => document.getElementById("page-properties-container") as HTMLElement,
   getPageTitleHeading: () => document.getElementById("page-title-heading") as HTMLElement,
-  getReferencePaneController: () => ({}) as never,
+  getReferencePaneController: () => ({ refreshGraphForCurrentPage: vi.fn() }) as never,
   propertyValueSuggestions: () => [],
   createBasicCardFromSelection: () => false,
   deleteFlashcardsInSelection: () => false,
@@ -108,5 +110,40 @@ describe("atajos del editor", () => {
     handleEditorKeyDown(keydown("ArrowRight", { altKey: true }), "b2", page, editor);
     expect(page.blocks[0].children.map((child) => child.id)).toEqual(["b2"]);
     expect(cursorState).toEqual({ blockId: "b2", offset: 3 });
+  });
+});
+
+describe("panel de propiedades", () => {
+  afterEach(() => {
+    delete (host as { getPropertyTypes?: unknown }).getPropertyTypes;
+    document.getElementById("page-properties-container")!.replaceChildren();
+  });
+
+  it("no convierte valores numéricos 0/1 en casillas al repintar el editor", () => {
+    page.frontmatter = ["ejercicio: 0", "lectura: 1", "agua: 5", "revisado: yes"];
+    renderEditor();
+    const container = document.getElementById("page-properties-container")!;
+    const keys = [...container.querySelectorAll<HTMLInputElement>(".property-row-key")];
+    expect(keys.map((input) => input.value)).toEqual(["ejercicio", "lectura", "agua", "revisado"]);
+    const numericValues = [...container.querySelectorAll<HTMLInputElement>(".property-row-value")]
+      .map((input) => input.value);
+    expect(numericValues).toEqual(["0", "1", "5"]);
+    expect(container.querySelectorAll(".property-row-checkbox")).toHaveLength(1);
+  });
+
+  it("respeta los hábitos configurados como Número frente a la inferencia", () => {
+    page.frontmatter = ["ejercicio: 0", "lectura: 1", "revisado: 1"];
+    (host as { getPropertyTypes?: unknown }).getPropertyTypes = () =>
+      new Map([
+        ["ejercicio", "text"],
+        ["lectura", "text"],
+        ["revisado", "checkbox"],
+      ]);
+    renderEditor();
+    const container = document.getElementById("page-properties-container")!;
+    expect([...container.querySelectorAll<HTMLInputElement>(".property-row-value")]
+      .map((input) => input.value)).toEqual(["0", "1"]);
+    const checkbox = container.querySelector<HTMLInputElement>(".property-row-checkbox");
+    expect(checkbox?.checked).toBe(true);
   });
 });

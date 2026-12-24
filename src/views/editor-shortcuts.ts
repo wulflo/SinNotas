@@ -22,7 +22,12 @@ import type { DocumentHistory } from "../editor/history";
 import type { NoteScrollNavController } from "../editor/note-scroll-nav";
 import type { ReferencePaneController } from "./reference-pane";
 import type { NoteFindController } from "./note-find-bar";
-import { checkboxValue, isCheckboxChecked, type PropertyRow } from "./property-rows";
+import {
+  checkboxValue,
+  isCheckboxChecked,
+  type ConfiguredPropertyTypes,
+  type PropertyRow,
+} from "./property-rows";
 import {
   editableAllPagesYaml,
   normalizeAllPagesYaml,
@@ -64,6 +69,8 @@ export interface EditorShortcutsHost {
   getPageTitleHeading(): HTMLElement;
   getReferencePaneController(): ReferencePaneController;
   propertyValueSuggestions(key: string, query: string, limit?: number): string[];
+  /** Tipos declarados para claves concretas (p. ej. hábitos); mandan sobre la inferencia. */
+  getPropertyTypes?(): ConfiguredPropertyTypes;
   createBasicCardFromSelection(page: PageData): boolean;
   createClozeCardFromSelection(page: PageData): boolean;
   createIndividualClozeCardFromSelection(page: PageData): boolean;
@@ -412,6 +419,9 @@ export function renderEditor() {
   getHost().setHeadbarTitle(getHost().getCurrentPage().title);
   getHost().getPagePropertiesContainer().replaceChildren();
   const frontmatter = getHost().getCurrentPage().frontmatter || [];
+  const configuredTypes = getHost().getPropertyTypes?.();
+  const parseRows = (source: readonly string[] | undefined): PropertyRow[] =>
+    propertyRowsFromYaml(editableAllPagesYaml(source).split("\n"), configuredTypes);
   {
     // El panel está siempre presente: con la nota vacía muestra el editor
     // listo para añadir la primera propiedad.
@@ -451,7 +461,7 @@ export function renderEditor() {
 
     const rowsContainer = document.createElement("div");
     rowsContainer.className = "page-properties-rows";
-    let rows: PropertyRow[] = propertyRowsFromYaml(editableAllPagesYaml(frontmatter).split("\n"));
+    let rows: PropertyRow[] = parseRows(frontmatter);
     let dirty = false;
 
     const renderRows = (): void => {
@@ -651,7 +661,7 @@ export function renderEditor() {
         event.preventDefault();
         void saveRows();
       } else if (event.key === "Escape") {
-        rows = propertyRowsFromYaml(editableAllPagesYaml(getHost().getCurrentPage().frontmatter).split("\n"));
+        rows = parseRows(getHost().getCurrentPage().frontmatter);
         dirty = false;
         renderRows();
       }

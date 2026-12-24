@@ -15,13 +15,14 @@ export interface PropertyRow {
   type: PropertyRowType;
 }
 
-const TRUE_VALUES = new Set(["yes", "true", "1", "x", "si", "sí"]);
-const FALSE_VALUES = new Set(["no", "false", "0"]);
+const TRUE_VALUES = new Set(["yes", "true", "x", "si", "sí"]);
+const FALSE_VALUES = new Set(["no", "false"]);
 
 /**
- * ¿El valor representa una casilla? Solo valores booleanos explícitos: un
- * valor vacío o texto libre se edita como texto (evita conversiones que
- * borrarían la propiedad).
+ * ¿El valor representa una casilla? Solo booleanos explícitos: `0` y `1` son
+ * también números legítimos (p. ej. hábitos de tipo «Número») y no deben
+ * convertirse en casilla al reconstruir el panel. Un valor vacío o texto libre
+ * se edita como texto (evita conversiones que borrarían la propiedad).
  */
 export function isCheckboxValue(value: string): boolean {
   const normalized = value.trim().toLowerCase();
@@ -29,7 +30,26 @@ export function isCheckboxValue(value: string): boolean {
 }
 
 export function isCheckboxChecked(value: string): boolean {
-  return TRUE_VALUES.has(value.trim().toLowerCase());
+  const normalized = value.trim().toLowerCase();
+  // Compatibilidad con casillas antiguas guardadas como 1/0.
+  return TRUE_VALUES.has(normalized) || normalized === "1";
+}
+
+/** Tipos declarados explícitamente (p. ej. hábitos), por clave en minúsculas. */
+export type ConfiguredPropertyTypes = ReadonlyMap<string, PropertyRowType>;
+
+function rowType(value: string, configured?: PropertyRowType): PropertyRowType {
+  const normalized = value.trim().toLowerCase();
+  if (configured === "text") return "text";
+  // Una casilla declarada solo se aplica a valores booleanos (incluidos 1/0
+  // históricos): un número como 3 o 5 se conserva como texto en vez de
+  // sobrescribirse con yes/no al guardar.
+  if (configured === "checkbox" && normalized) {
+    return isCheckboxValue(value) || normalized === "0" || normalized === "1"
+      ? "checkbox"
+      : "text";
+  }
+  return isCheckboxValue(value) ? "checkbox" : "text";
 }
 
 /** Valor canónico que escribe una casilla. */
@@ -66,7 +86,10 @@ export function parseYamlScalar(raw: string): string {
  * valor escalar. Las claves anidadas o multilínea se dejan fuera (se
  * conservan intactas al guardar).
  */
-export function propertyRowsFromYaml(lines: readonly string[]): PropertyRow[] {
+export function propertyRowsFromYaml(
+  lines: readonly string[],
+  configuredTypes?: ConfiguredPropertyTypes
+): PropertyRow[] {
   const rows: PropertyRow[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
@@ -81,7 +104,7 @@ export function propertyRowsFromYaml(lines: readonly string[]): PropertyRow[] {
     rows.push({
       key,
       value,
-      type: isCheckboxValue(value) ? "checkbox" : "text",
+      type: rowType(value, configuredTypes?.get(key.toLowerCase())),
     });
   }
   return rows;

@@ -13,6 +13,7 @@ export const part3: Record<string, string> = {
   "No hay tarjetas pendientes en las notas seleccionadas. Vuelve cuando llegue su fecha de vencimiento o amplía la selección de notas.": "선택한 노트에 복습할 카드가 없습니다. 만기일이 되면 다시 오거나 노트 선택을 넓히세요.",
   "No hay ninguna nota seleccionada para el repaso. Marca y guarda las notas en Ajustes › Flashcards.": "복습할 노트가 선택되지 않았습니다. 설정 › 플래시카드에서 노트를 선택하고 저장하세요.",
   "No se encontraron notas con flashcards en el vault.": "보관소에서 플래시카드가 있는 노트를 찾지 못했습니다.",
+  "No se encontraron flashcards con #card, huecos Cloze (==...== o {{...}}) ni oclusiones de imagen en tus notas.": "노트에서 #card, Cloze 빈칸(==...== 또는 {{...}}), 이미지 가림이 있는 플래시카드를 찾지 못했습니다.",
   "tarjeta": "카드",
   "tarjetas": "카드",
   "No se pudo renombrar la nota.": "노트 이름을 바꾸지 못했습니다.",

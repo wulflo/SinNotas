@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.8.9] - 2026-12-24
+
+### Corregido
+
+- **Panel «Propiedades»:** los valores numéricos `0` y `1` ya no se convierten en casillas al reconstruir el panel (eran leídos como booleanos `false`/`true`). `isCheckboxValue()` solo reconoce booleanos explícitos; `isCheckboxChecked()` sigue aceptando `1`/`0` de casillas antiguas. El panel respeta ahora la configuración de los hábitos: «Número» siempre se edita como texto (aunque el valor sea 0, 1, 3, 5…) y «Sí/no» se convierte en casilla solo con valores booleanos, para no sobrescribir un número con `yes`/`no` al guardar.
+
+### Cambiado
+
+- **Estado vacío de Flashcards:** el mensaje lista los formatos actuales (`#card`, `==...==`, `{{...}}` y oclusiones de imagen) y ya no menciona el separador `::`, que no crea tarjeta. El texto se traduce ahora al inglés, chino, coreano e hindi.
+- **Guías de usuario:** se corrigen las afirmaciones de que `::` crea tarjeta (`Pregunta :: Respuesta`) y se añaden `{{...}}` y oclusiones de imagen en los formatos de tarjetas.
+
 ## [0.8.8] - 2026-12-23
 
 ### Añadido
