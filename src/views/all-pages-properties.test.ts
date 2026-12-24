@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { PageData } from "../types";
 import {
   ALL_PAGES_FILTER_MAX_DEPTH,
+  ALL_PAGES_REGEX_MAX_PATTERN_LENGTH,
+  ALL_PAGES_REGEX_MAX_TEXT_LENGTH,
   allPagesPropertyKeys,
   builtinFilterPropertyLabel,
   appendToFilterGroup,
@@ -335,6 +337,20 @@ describe("propiedades inmutables en filtros", () => {
     expect(matchesFilterTree(item, leaf("$title", "matches", "^otra"))).toBe(false);
     // Una regex inválida no rompe la tabla: simplemente no coincide.
     expect(matchesFilterTree(item, leaf("$title", "matches", "["))).toBe(false);
+  });
+
+  it("acota el tamaño del patrón y del texto evaluado por regex", () => {
+    const pattern = "a".repeat(ALL_PAGES_REGEX_MAX_PATTERN_LENGTH);
+    const longPage = page([`x: ${pattern}`]);
+    const match = (value: string, target: PageData = longPage): boolean =>
+      matchesAllPagesPropertyFilters(target, [{ key: "x", operator: "matches", value }], "and");
+
+    expect(match(pattern)).toBe(true);
+    expect(match(`${pattern}a`)).toBe(false);
+
+    const beyondText = page([`x: ${"a".repeat(ALL_PAGES_REGEX_MAX_TEXT_LENGTH)}objetivo`]);
+    expect(match("objetivo", beyondText)).toBe(false);
+    expect(match("^a", beyondText)).toBe(true);
   });
 
   it("filtra por ruta, actualización y etiquetas", () => {

@@ -247,9 +247,14 @@ export function matchesAllPagesPropertyFilters(
         return actual === undefined || !normalized.includes(expected);
       case "matches": {
         if (actual === undefined) return false;
+        // El patrón lo escribe el usuario, pero se acota su tamaño y el texto
+        // evaluado para reducir el riesgo de backtracking catastrófico.
+        if (filter.value.length > ALL_PAGES_REGEX_MAX_PATTERN_LENGTH) return false;
         try {
           // Sin distinguir mayúsculas; un patrón inválido no rompe la tabla.
-          return new RegExp(filter.value, "i").test(actual);
+          return new RegExp(filter.value, "i").test(
+            actual.slice(0, ALL_PAGES_REGEX_MAX_TEXT_LENGTH)
+          );
         } catch {
           return false;
         }
@@ -359,6 +364,8 @@ export type AllPagesFilterNode =
 /** Topes defensivos del árbol guardado (un YAML manipulado no lo infla). */
 export const ALL_PAGES_FILTER_MAX_DEPTH = 4;
 export const ALL_PAGES_FILTER_MAX_NODES = 100;
+export const ALL_PAGES_REGEX_MAX_PATTERN_LENGTH = 200;
+export const ALL_PAGES_REGEX_MAX_TEXT_LENGTH = 1000;
 
 let filterIdCounter = 0;
 
