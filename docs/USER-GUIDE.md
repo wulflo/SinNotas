@@ -171,6 +171,8 @@ Android the full editor keeps the same behavior.
 - **Enter** splits the bullet at the cursor or creates the next one.
 - **Shift + Enter** inserts a line break inside the same bullet.
 - **Tab** and **Shift + Tab** indent and outdent.
+- **Ctrl/Cmd + A** selects all the content of the bullet you are writing in
+  and **Ctrl/Cmd + E** selects all bullets on the note.
 - Hold the left mouse button on a bullet's handle and drag to move it together
   with its whole hierarchy; drop it on another bullet to place it before, after
   or inside it.

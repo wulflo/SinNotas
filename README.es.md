@@ -5,7 +5,7 @@
   <p>Un outliner local basado en archivos para notas, tareas, PDFs y repaso espaciado.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.8.9"><img src="https://img.shields.io/badge/version-0.8.9-4f7cff?style=flat-square" alt="Versión 0.8.9"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.9.0"><img src="https://img.shields.io/badge/version-0.9.0-4f7cff?style=flat-square" alt="Versión 0.9.0"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="Licencia MIT">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Plataformas">
@@ -33,7 +33,7 @@
 
 > **Tus notas son archivos Markdown.** Sin base de datos, sin formato propietario y sin cuenta en la nube. Apunta SinNotas a una carpeta y tu bóveda está lista.
 
-> **Novedades en 0.8.9:** el panel «Propiedades» deja de mostrar los valores numéricos 0/1 como casillas y respeta el tipo de los hábitos (Número = campo de texto, Sí/no = casilla solo con valores booleanos); el texto del estado vacío de Flashcards describe los formatos actuales (#card, ==...==, {{...}}, oclusiones de imagen) y se traduce al inglés, chino, coreano e hindi. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.8.9).
+> **Novedades en 0.9.0:** el buscador de nota se mueve para centrar el rango de la coincidencia (aunque el bullet completo sea mucho más alto); **Ctrl/Cmd+E** selecciona todos los bullets de la página y **Ctrl/Cmd+A** selecciona todo el contenido del bullet en el que escribes; pegar más de 2 000 caracteres ahora se aplica sobre el modelo Markdown (como el menú contextual) en vez de fallar con `execCommand`. Ver las [notas de la release](https://github.com/wulflo/SinNotas/releases/tag/v0.9.0).
 
 > **Anterior (0.8.7):** el Flatpak compilado desde fuente ya arranca con el frontend incrustado (antes intentaba conectarse a `localhost` y fallaba), y el empaquetado para Flathub queda generado y validado en CI.
 

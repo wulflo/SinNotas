@@ -1084,7 +1084,8 @@ const englishBySpanish: Record<string, string> = {
   "Buscar o crear una página": "Search or create a page",
   // Ajustes > Atajos (edición y bloqueo de combinaciones ya usadas).
   "Atajos": "Shortcuts",
-  "Seleccionar todos los bullets de la página": "Select all bullets on the page",
+  "Seleccionar todos los bullets de la nota": "Select all bullets on the note",
+  "Seleccionar todo el contenido del bullet": "Select all content of the bullet",
   "Crear tarjeta básica desde la selección": "Create basic card from selection",
   "Crear tarjeta cloze desde la selección": "Create cloze card from selection",
   "Crear cloze individual desde la selección": "Create individual cloze card from selection",
@@ -2673,7 +2674,8 @@ const chineseBySpanish: Record<string, string> = {
   "Buscar o crear una página": "搜索或创建页面",
   // 设置 > 快捷键（编辑与冲突检测）。
   "Atajos": "快捷键",
-  "Seleccionar todos los bullets de la página": "选择页面中的所有项目符号",
+  "Seleccionar todos los bullets de la nota": "选择所有项目符号",
+  "Seleccionar todo el contenido del bullet": "选择该项目的所有内容",
   "Crear tarjeta básica desde la selección": "从选中内容创建基本卡片",
   "Crear tarjeta cloze desde la selección": "从选中内容创建填空卡片",
   "Crear cloze individual desde la selección": "从选中内容创建单个填空卡片",

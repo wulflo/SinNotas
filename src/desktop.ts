@@ -383,6 +383,7 @@ import {
   installNoteScrollNav,
   type NoteScrollNavController,
 } from "./editor/note-scroll-nav";
+import { spliceTextIntoBlockContent } from "./editor/block-text-splice";
 import {
   type TableFormatAction,
   type TableEditAction,
@@ -3910,6 +3911,13 @@ function readEditorSelection(editor: HTMLElement, blockId: string): { start: num
 }
 
 /**
+ * Longitud a partir de la cual el paste ya no usa `execCommand("insertText")`
+ * (que falla silenciosamente con textos muy largos en algunos WebViews) y
+ * se aplica sobre el modelo Markdown, como el menú contextual.
+ */
+const MAX_EXEC_COMMAND_PASTE_LENGTH = 2_000;
+
+/**
  * Inserta texto plano en la posición del caret del editor, sin HTML del
  * portapapeles: `insertText` escribe nodos de texto, y el contenido nuevo
  * vivirá en el modelo Markdown (con su saneado al renderizar).
@@ -3920,10 +3928,37 @@ function pasteTextInputIntoEditor(editor: HTMLElement, text: string): void {
     showToast(translate("El texto pegado era demasiado largo y se recortó."));
   }
   const bounded = text.length > MAX_PASTE_TEXT_LENGTH ? text.slice(0, MAX_PASTE_TEXT_LENGTH) : text;
+  if (bounded.length > MAX_EXEC_COMMAND_PASTE_LENGTH) {
+    pasteLargeTextIntoBlockEditor(editor, bounded);
+    return;
+  }
   editor.focus();
   if (!document.execCommand("insertText", false, bounded)) {
     console.warn("No se pudo insertar el texto pegado.");
   }
+}
+
+/** Splice de texto grande sobre el bloque del editor (misma vía que el menú). */
+function pasteLargeTextIntoBlockEditor(editor: HTMLElement, text: string): void {
+  const blockId = editor.closest<HTMLElement>(".block-editor[data-id]")?.dataset.id;
+  if (!blockId) return;
+  const page = findPageForBlock(blockId) || currentPage;
+  const location = findNodeLocation(page.blocks, blockId);
+  if (!location) return;
+  const block = location.parentList[location.index];
+  let { start, end } = readEditorSelection(editor, blockId) ?? {
+    start: getCaretOffset(editor),
+    end: getCaretOffset(editor),
+  };
+  // Los offsets del caret/ selección se ajustan al contenido visible del
+  // bloque (misma convención que la ruta del menú contextual).
+  const content = getVisibleBlockContent(block.content);
+  if (start > end) [start, end] = [end, start];
+  start = Math.min(Math.max(start, 0), content.length);
+  end = Math.min(Math.max(end, start), content.length);
+  spliceTextIntoBlockContent(block, start, end, text);
+  void vault.savePage(page, true);
+  renderBlocksTree();
 }
 
 function setContextSelection(editor: HTMLElement, blockId: string): void {

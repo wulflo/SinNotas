@@ -16,7 +16,12 @@ import {
   outdentBlock,
   splitBlock,
 } from "../editor/tree-engine";
-import { getCaretOffset, serializeEditorContent, setCaretOffset } from "../editor/content-editable";
+import {
+  getCaretOffset,
+  selectEditorRange,
+  serializeEditorContent,
+  setCaretOffset,
+} from "../editor/content-editable";
 import { matchesShortcut } from "../shortcuts";
 import type { DocumentHistory } from "../editor/history";
 import type { NoteScrollNavController } from "../editor/note-scroll-nav";
@@ -166,14 +171,24 @@ export function handleEditorKeyDown(e: KeyboardEvent, blockId: string, page: Pag
   }
 
   // Atajos de selección masiva y tarjetas.
-  // Ctrl/Cmd+Shift+A selecciona todos los bullets de la página; Ctrl/Cmd+A
-  // amplía la selección actual a toda la página.
-  if (
-    matchesShortcut(e, "selectAll") ||
-    (!e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "a" && getBulletSelection().length > 0)
-  ) {
+  // Mod+E selecciona todos los bullets de la nota; Mod+A (en un editor de
+  // bloque) selecciona todo el contenido del bullet en foco.
+  if (matchesShortcut(e, "selectAll")) {
     e.preventDefault();
     selectAllBullets(page);
+    return;
+  }
+  if (matchesShortcut(e, "selectAllText")) {
+    e.preventDefault();
+    // Todo el contenido del bullet cuyo editor tiene el foco; si el foco no
+    // está en un editor de bloque, se amplía la selección a toda la página.
+    const target = e.target;
+    const inBlockEditor = editor && target instanceof Node && editor.contains(target);
+    if (inBlockEditor) {
+      selectEditorRange(editor, 0, serializeEditorContent(editor).length);
+    } else if (hasBulletSelection) {
+      selectAllBullets(page);
+    }
     return;
   }
 

@@ -13,6 +13,37 @@ import { translate } from "../i18n";
 import { locateMatch } from "../store/content-search";
 import type { PageData } from "../types";
 
+/**
+ * Ajusta el scroll del contenedor scrollable más cercano para centrar el
+ * rango dado en la ventana. Útil cuando el bloque completo es mucho más
+ * alto que el rango del match: `scrollIntoView` sobre el bloque entero
+ * mostraría otra parte del contenido.
+ */
+export function scrollRangeIntoView(
+  container: HTMLElement,
+  range: Range,
+  behavior: ScrollBehavior
+): void {
+  const rects = range.getClientRects();
+  if (!rects.length) return;
+  const rect = rects[0];
+  if (rect.top === 0 && rect.bottom === 0) return;
+  let scroller: HTMLElement | null = null;
+  let node: HTMLElement | null = container;
+  while (node) {
+    const style = window.getComputedStyle(node);
+    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) {
+      scroller = node;
+      break;
+    }
+    node = node.parentElement;
+  }
+  if (!scroller) return;
+  const scrollerRect = scroller.getBoundingClientRect();
+  const delta = (rect.top + rect.height / 2) - (scrollerRect.top + scrollerRect.height / 2);
+  scroller.scrollTo({ top: scroller.scrollTop + delta, behavior });
+}
+
 export interface NoteFindHost {
   getPage(): PageData;
   getBlocksContainer(): HTMLElement;
@@ -122,8 +153,7 @@ export function initNoteFindBar(host: NoteFindHost): NoteFindController {
     const reduced =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    item.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
-    item.classList.add("note-find-current");
+    const behavior = reduced ? "auto" : "smooth";
 
     const editor = item.querySelector<HTMLElement>(".block-editor");
     const range = editor
@@ -134,8 +164,16 @@ export function initNoteFindBar(host: NoteFindHost): NoteFindController {
     input?.focus({ preventScroll: true });
     if (editor && range) {
       const domRange = createTextRange(editor, range.start, range.end);
-      if (domRange) setHighlight(domRange);
+      if (domRange) {
+        setHighlight(domRange);
+        // El bloque completo puede ser muy alto; se ajusta el scroll para
+        // centrar el rango del match, no el bloque entero.
+        scrollRangeIntoView(host.getBlocksContainer(), domRange, behavior);
+      }
+    } else {
+      item.scrollIntoView({ behavior, block: "center" });
     }
+    item.classList.add("note-find-current");
     updateCount();
   };
 

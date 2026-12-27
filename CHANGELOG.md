@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
+### Añadido
+
+- **Atajos de selección:** **Ctrl/Cmd+E** selecciona todos los bullets de la página (antes **Ctrl/Cmd+Shift+A**) y **Ctrl/Cmd+A** selecciona todo el contenido del bullet en el que escribes (si el foco no está en un editor de bloque, amplía la selección a toda la página).
+
+### Corregido
+
+- **Buscador dentro de la nota:** al saltar a una coincidencia, el navegador se mueve para centrar el rango de la coincidencia, aunque el bullet completo sea mucho más alto (antes se centraba el bloque completo).
+- **Pegado con mucho texto:** los textos de más de 2 000 caracteres ya no se insertan con `execCommand("insertText")` (que fallaba silenciosamente en algunos WebViews); se aplican sobre el modelo Markdown, como la ruta del menú contextual.
+
+### Cambiado
+
+- Los atajos de selección pasan de **Ctrl/Cmd+Shift+A** a **Ctrl/Cmd+E**; el nuevo `spliceTextIntoBlockContent()` vive en `src/editor/block-text-splice.ts`.
+
 ## [0.8.9] - 2026-12-24
 
 ### Corregido

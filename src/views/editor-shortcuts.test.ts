@@ -2,6 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockNode, CursorState, PageData } from "../types";
 import { configureEditorShortcuts, handleEditorKeyDown, renderEditor, type EditorShortcutsHost } from "./editor-shortcuts";
+import { clearBulletSelection, configureBulletSelection, getBulletSelection } from "./bullet-selection";
+import type { BulletSelectionHost } from "./bullet-selection";
 
 vi.mock("./backlinks-panel", () => ({ scheduleRenderBacklinks: vi.fn() }));
 
@@ -76,6 +78,18 @@ beforeAll(() => {
     <div id="page-properties-container"></div>
   `;
   configureEditorShortcuts(host as unknown as EditorShortcutsHost);
+  configureBulletSelection({
+    getCurrentPage: () => page,
+    getSelectionPage: () => page,
+    savePage: vi.fn(async () => {}),
+    renderBlocks: vi.fn(),
+    getEditorRoots: () => [],
+    serializeBlockSubtree: (node: BlockNode) => `- ${node.content}`,
+    writeClipboard: vi.fn(async () => {}),
+    showToast: vi.fn(),
+    getCursorState: () => null,
+    setCursorState: vi.fn(),
+  } as unknown as BulletSelectionHost);
 });
 
 beforeEach(() => {
@@ -87,6 +101,26 @@ beforeEach(() => {
 });
 
 describe("atajos del editor", () => {
+  it("Ctrl+A con foco en el editor selecciona todo el contenido del bullet", () => {
+    page = { id: "p1", title: "Nota", path: "", blocks: [block("b1", "Hola mundo")] };
+    const editor = focusEditor("b1", "Hola mundo");
+    window.getSelection()?.removeAllRanges();
+    const ev = new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true });
+    editor.dispatchEvent(ev);
+    handleEditorKeyDown(ev, "b1", page, editor);
+    expect(window.getSelection()?.toString()).toBe("Hola mundo");
+    window.getSelection()?.removeAllRanges();
+  });
+
+  it("Ctrl+E selecciona todos los bullets de la nota", () => {
+    page = { id: "p1", title: "Nota", path: "", blocks: [block("b1", "Uno"), block("b2", "Dos")] };
+    const editor = focusEditor("b1", "Uno");
+    const ev = new KeyboardEvent("keydown", { key: "e", ctrlKey: true, bubbles: true, cancelable: true });
+    editor.dispatchEvent(ev);
+    handleEditorKeyDown(ev, "b1", page, editor);
+    expect(getBulletSelection()).toEqual(["b1", "b2"]);
+    clearBulletSelection();
+  });
   it("Enter al final divide el bullet, guarda y repinta", () => {
     const editor = focusEditor("b1", "Hola");
     handleEditorKeyDown(keydown("Enter"), "b1", page, editor);

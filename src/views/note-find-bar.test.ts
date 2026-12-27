@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "../i18n";
 import type { BlockNode, PageData } from "../types";
-import { initNoteFindBar, type NoteFindHost } from "./note-find-bar";
+import { initNoteFindBar, scrollRangeIntoView, type NoteFindHost } from "./note-find-bar";
 
 /** Marcado mínimo de `index.html` con los ids que consulta el módulo. */
 const BAR_HTML = `
@@ -349,5 +349,46 @@ describe("initNoteFindBar", () => {
     input.value = "";
     controller.refresh();
     expect(countText()).toBe("0/0"); // cerrada: no re-ejecuta y el contador se limpia
+  });
+
+  it("al mostrar una coincidencia con editor visible, no se hace scroll del bloque completo", () => {
+    const host = createHost(makePage([block("b1", "El gato duerme")]));
+    const scrollSpy = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value: scrollSpy,
+    });
+    const { controller, input } = setup(host);
+    input.value = "gato";
+    controller.open();
+    expect(countText()).toBe("1/1");
+    expect(scrollSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("scrollRangeIntoView", () => {
+  it("centra el rango del match en el contenedor scrolleable", () => {
+    const scroller = document.createElement("div");
+    const container = document.createElement("div");
+    scroller.appendChild(container);
+    const original = window.getComputedStyle;
+    window.getComputedStyle = ((el: Element) =>
+      el === scroller ? { overflowY: "auto" } : { overflowY: "visible" }) as typeof window.getComputedStyle;
+    (scroller as unknown as { scrollTo?: unknown }).scrollTo = (options: { top: number }) => {
+      scroller.scrollTop = options.top;
+    };
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 100 });
+    const rect = { top: 500, bottom: 520, height: 20, left: 0, right: 0, width: 0 };
+    const range = { getClientRects: () => [rect] } as unknown as Range;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const expected =
+      scroller.scrollTop +
+      (rect.top + rect.height / 2) -
+      (scrollerRect.top + scrollerRect.height / 2);
+    scrollRangeIntoView(container, range, "auto");
+    expect(scroller.scrollTop).toBe(expected);
+    window.getComputedStyle = original;
   });
 });

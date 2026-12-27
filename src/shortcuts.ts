@@ -27,6 +27,7 @@ export const EDITABLE_SHORTCUT_IDS = [
   "selectAdjacentUp",
   "selectAdjacentDown",
   "selectAll",
+  "selectAllText",
   "mergePrevious",
   "copyBullets",
   "cutBullets",
@@ -85,7 +86,8 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "outdent", label: "Desangrar bullet", defaultBinding: "Shift+Tab", group: "editor" },
   { id: "selectAdjacentUp", label: "Seleccionar bullets contiguos hacia arriba", defaultBinding: "Shift+ArrowUp", group: "editor" },
   { id: "selectAdjacentDown", label: "Seleccionar bullets contiguos hacia abajo", defaultBinding: "Shift+ArrowDown", group: "editor" },
-  { id: "selectAll", label: "Seleccionar todos los bullets de la página", defaultBinding: "Mod+Shift+A", group: "editor" },
+  { id: "selectAll", label: "Seleccionar todos los bullets de la nota", defaultBinding: "Mod+E", group: "editor" },
+  { id: "selectAllText", label: "Seleccionar todo el contenido del bullet", defaultBinding: "Mod+A", group: "editor" },
   { id: "mergePrevious", label: "Unir con el bullet anterior", defaultBinding: "Backspace", group: "editor" },
   // Bullets y selección
   { id: "copyBullets", label: "Copiar bullets", defaultBinding: "Mod+C", group: "bullets" },

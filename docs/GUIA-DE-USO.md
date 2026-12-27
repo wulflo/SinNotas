@@ -161,6 +161,8 @@ En Android el editor completo mantiene el mismo comportamiento.
 - **Enter** divide el bullet en la posición del cursor o crea el siguiente.
 - **Shift + Enter** inserta un salto de línea dentro del mismo bullet.
 - **Tab** y **Shift + Tab** indentan y desindentan.
+- **Ctrl/Cmd + A** selecciona todo el contenido del bullet en el que escribes
+  y **Ctrl/Cmd + E** selecciona todos los bullets de la nota.
 - Mantén pulsado el botón izquierdo sobre el tirador de un bullet y arrastra
   para moverlo con toda su jerarquía; suelta sobre otro bullet para antes,
   después o dentro de él.
@@ -219,6 +221,10 @@ Los botones flotantes llevan al inicio o al final de notas largas. La segunda
 fila de la barra reemplaza texto: **Reemplazar** cambia la coincidencia actual y
 **Todo** las cambia todas; **Aa** distingue mayúsculas y **Palabra** limita a
 palabras completas.
+
+Al saltar a una coincidencia, el navegador se mueve para
+centrar el rango de la coincidencia, aunque el bullet completo sea mucho más
+alto.
 
 ### Historial y exportación
 

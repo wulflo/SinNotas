@@ -4,7 +4,7 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.8.9 (`package.json`). **Reconstruido:** 2026-12-14.
+> **Versión del código indexada:** 0.9.0 (`package.json`). **Reconstruido:** 2026-12-14.
 > **Actualizado:** 2026-12-23: hábitos, callouts, papelera de notas, plantilla del diario, pestañas de referencias, filtros inmutables y transiciones de tema.
 > **Actualizado:** 2026-12-15: consolidación de `desktop.ts` / `review-app.ts` en módulos
 > (ver «Consolidación 2026-12-15» al final).
@@ -200,6 +200,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `monthly-stats.ts` | `filterDaysByMonth(days, 'YYYY-MM')`: helper puro sin `fs` (los stores web filtran los meses con él). Tests `monthly-stats.test.ts`. |
 | `html.ts`, `math.ts`, `url-safety.ts` | `escapeHtml()`, `renderMathToHtml()`, `sanitizeRemoteImageUrl()`, `isAllowedRemoteImageUrl()`, `resolveAllowedRemoteImageUrl()`. |
 | `paste-sanitizer.ts`, `plain-text-paste.ts` | `sanitizePastedHtmlToMarkdown()`, `insertPlainTextAtSelection()`. |
+| `block-text-splice.ts`, `block-text-splice.test.ts` | `spliceTextIntoBlockContent()`: splice de texto sobre el contenido visible de un bloque (ruta de paste de texto grande desde el evento `paste`). |
 | `content-editable.ts`, `content-editable.test.ts` | Primitivas de edición `contenteditable` compartidas: `serializeEditorNode()`/`serializeEditorContent()` (Markdown desde el DOM), `getCaretOffset()`, `getRenderedCaretOffset()` y `setCaretOffset()`. Extraídas de `desktop.ts` para reutilizarlas en otras superficies. |
 | `daily-template.ts`, `daily-template.test.ts` | Plantilla del diario como **nota** normal (bullets editables), independiente de `templates/`: `DAILY_TEMPLATE_FLAG_PROPERTY` (`daily-template`), `DAILY_TEMPLATE_TITLE`, `isDailyTemplatePage()`, `findDailyTemplatePage()`, `mergeFrontmatterLines()`, `habitFrontmatterLines()`, `expandTemplateText()` (`{{date}}`/`{{title}}`) y `applyDailyTemplateToJournal()` (clona bullets con ids nuevos y fusiona frontmatter). |
 | `note-search.ts`, `note-scroll-nav.ts`, `scroll-restore.ts`, `scroll-restore.test.ts` | Búsqueda en bloques plegados, navegación de scroll, `isUserScrollKey()`, `scrollTopPreservingAnchor()`. |
@@ -974,7 +975,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `views/flashcard-explorer-table.ts` | Fila, selección y menú contextual del Listado. |
 | `views/flashcard-filter-editor.ts` | Editor del árbol de filtros (grupos AND/OR y hojas por campo). |
 | `views/journal-calendar.ts`, `journal-calendar.test.ts` | Modelo compartido del calendario de diarios (42 días desde lunes). |
-| `views/note-find-bar.ts` | Buscador y reemplazo dentro de la nota (`NoteFindController`). |
+| `views/note-find-bar.ts`, `views/note-find-bar.test.ts` | Buscador y reemplazo dentro de la nota (`NoteFindController`); scroll del rango de la coincidencia (`scrollRangeIntoView`). |
 | `views/occlusion-preview.ts` | `createImageOcclusionPreview()` y `configureOcclusionPreview({ resolveDisplayImageUrl })`: vista previa de una tarjeta de oclusión con zoom, máscaras y resolución de imagen inyectada. |
 | `views/backlinks-panel.ts` | `renderBacklinks()`/`scheduleRenderBacklinks()` y `configureBacklinksPanel(host: BacklinksPanelHost)`: listas entrantes y salientes, contadores, carga paginada y snippets, con token de descarte. |
 | `views/occlusion-zoom.ts`, `occlusion-zoom.test.ts` | Topes/paso del zoom de oclusión y `clampOcclusionZoom`. |
@@ -1081,7 +1082,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/views/flashcard-scope-picker.ts` | `FLASHCARD_PAGES_PER_PAGE`, `FlashcardScopePicker`, `FlashcardScopePickerHost`, `FlashcardScopePickerOptions`, `configureFlashcardScopePicker`, `createFlashcardScopePicker` |
 | `src/views/bullet-selection.ts` | `BulletSelectionHost`, `clearBulletSelection`, `configureBulletSelection`, `copySelectedBullets`, `cutSelectedBullets`, `deleteSelectedBullets`, `getBulletSelection`, `getBulletSelectionAnchorId`, `indentSelectedBullets`, `outdentSelectedBullets`, `refreshBulletSelection`, `selectAllBullets`, `selectBulletRange`, `setBulletSelection`, `setBulletSelectionAnchorId`, `toggleBulletSelection` |
 | `src/views/box-selection.ts` | `BoxSelectionHost`, `configureBoxSelection`, `resetPointerSelection` |
-| `src/views/note-find-bar.ts` | `NoteFindHost`, `initNoteFindBar` |
+| `src/views/note-find-bar.ts` | `NoteFindHost`, `initNoteFindBar`, `scrollRangeIntoView` |
 | `src/views/omnibar-sections.ts` | `OMNIBAR_ICONS`, `OmnibarSectionKind`, `ensureOmnibarSection`, `omnibarIcon` |
 | `src/views/omnibar.ts` | `OmnibarController`, `OmnibarHost`, `initOmnibar` |
 | `src/views/reference-pane.ts` | `ReferencePaneController`, `ReferencePaneHost`, `ReferencePaneOptions` |
