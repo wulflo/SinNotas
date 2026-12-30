@@ -517,6 +517,7 @@ function openPropertyFiltersDialog(): void {
       }))
     );
     operator.select.value = leaf.operator;
+    operator.wrapper.classList.add("all-pages-filter-operator-field");
     const valueWrapper = makeElement(
       "div",
       "all-pages-modal-field all-pages-filter-value-field"
