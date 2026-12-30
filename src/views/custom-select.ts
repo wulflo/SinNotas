@@ -10,12 +10,6 @@
  * se sigue enviando por los elementos migrateados.
  */
 
-export interface CustomSelectItem {
-  value: string;
-  label: string;
-  disabled?: boolean;
-}
-
 export interface CustomSelectConfig {
   onChange?: (value: string | null) => void;
 }

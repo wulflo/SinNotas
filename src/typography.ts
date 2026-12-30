@@ -148,10 +148,6 @@ export const FONT_SIZE_DEFINITIONS: readonly FontSizeDefinition[] = [
   },
 ];
 
-export const FONT_SIZE_KEYS: readonly FontSizeKey[] = FONT_SIZE_DEFINITIONS.map(
-  (definition) => definition.key
-);
-
 const DEFINITION_BY_KEY = new Map<FontSizeKey, FontSizeDefinition>(
   FONT_SIZE_DEFINITIONS.map((definition) => [definition.key, definition])
 );

@@ -37,7 +37,6 @@ const ROTATION_STEP = 15;
 // Pinch-zoom sobre la zona izquierda (contenedor de imagen): no afecta la sidebar.
 export const OCCLUSION_ZOOM_MIN = 1;
 export const OCCLUSION_ZOOM_MAX = 4;
-export const OCCLUSION_ZOOM_STEP = 0.25;
 function clampZoom(value: number): number { return Math.max(OCCLUSION_ZOOM_MIN, Math.min(OCCLUSION_ZOOM_MAX, value)); }
 function distance(a: { x: number; y: number }, b: { x: number; y: number }): number { return Math.hypot(a.x - b.x, a.y - b.y); }
 

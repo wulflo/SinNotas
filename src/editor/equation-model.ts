@@ -160,10 +160,6 @@ export function deleteBackwardEquation(state: EquationState): EquationState {
   return { ...next, activeSlotId: previous.id };
 }
 
-export function clearEquation(): EquationState {
-  return createEquationState();
-}
-
 /**
  * Envuelve el contenido del hueco activo en una plantilla nueva.
  * El primer hueco de la plantilla recibe lo que había.

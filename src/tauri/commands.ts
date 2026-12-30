@@ -226,20 +226,6 @@ export interface TrashedNote {
   size: number;
 }
 
-export function listTrashedNotesCmd(): Promise<TrashedNote[]> {
-  return invoke<TrashedNote[]>("list_trashed_notes");
-}
-
-export function restoreTrashedNoteCmd(file: string): Promise<string> {
-  assertRequired({ file }, ["file"]);
-  return invoke<string>("restore_trashed_note", { file });
-}
-
-export function deleteTrashedNoteCmd(file: string): Promise<void> {
-  assertRequired({ file }, ["file"]);
-  return invoke("delete_trashed_note", { file });
-}
-
 export function purgeTrashedNotesCmd(): Promise<number> {
   return invoke<number>("purge_trashed_notes");
 }

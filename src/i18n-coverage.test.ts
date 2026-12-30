@@ -90,7 +90,7 @@ describe("cobertura de traducciones", () => {
   it("los textos dinámicos del panel de productividad están en los tres idiomas", () => {
     const dynamic = [
       "Focus", "Selección anterior", "punto", "puntos", "pt", "pts", "repaso", "repasos",
-      "min de enfoque hoy", "Pausar", "entre", "y",
+      "Pausar", "entre", "y",
     ];
     for (const text of dynamic) {
       expect(english.has(text), `falta en inglés: ${text}`).toBe(true);
@@ -135,14 +135,14 @@ describe("cobertura de traducciones", () => {
       "Todas las condiciones (and)", "Cualquiera de las condiciones (or)", "Propiedad",
       "Operador", "Valor", "Es igual a", "No es igual a", "Contiene", "No contiene",
       "Está vacío", "No está vacío", "Añadir filtro",
-      "Selecciona una propiedad y un valor para el filtro.", "Quitar filtro", "Limpiar filtros",
+      "Quitar filtro", "Limpiar filtros",
       "Listo",
       "Añadir propiedad", "Arrastra para mover la propiedad",
       "Busca una propiedad o escribe un nombre nuevo.", "Buscar o crear propiedad",
       "Nombre de la propiedad",
-      "Escribe el nombre de la propiedad", "Escribe un nombre de propiedad válido.",
+      "Escribe un nombre de propiedad válido.",
       "Esta propiedad ya está en la tabla.", "Quitar columna de la vista",
-      "Añadir valor", "Editar valor", "Redimensionar columna",
+      "Editar valor", "Redimensionar columna",
       "No hay propiedades YAML en esta bóveda.",
       "Las propiedades deben ser un objeto YAML.", "No se pudieron guardar las propiedades YAML.",
       "Añadir grupo de filtros", "Quitar grupo", "Guardar vista", "Eliminar vista",
@@ -181,7 +181,6 @@ describe("cobertura de traducciones", () => {
       "Tarjeta eliminada; el contenido se conservó.",
       "No se encontró la nota de la tarjeta.",
       "No se encontró el bullet de la tarjeta.",
-      "Abrir Repaso",
       "Se conservaron los 17 pesos FSRS 4.5; FSRS 7 usa los valores predeterminados.",
       "No se pudo guardar el historial de repasos.",
       "No se encontraron flashcards con #card, huecos Cloze (==...== o {{...}}) ni oclusiones de imagen en tus notas.",

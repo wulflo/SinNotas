@@ -29,7 +29,6 @@ import {
   purgeReviewRingCards,
   type ReviewRingEvent,
   type ReviewRingFile,
-  type ReviewRingState,
 } from "../editor/review-ring";
 import {
   loadReviewRingCache,
@@ -48,7 +47,6 @@ import type { CardScheduleSnapshot } from "../views/flashcards-manager";
 
 /** Compatibilidad de nombre; el evento persistido es `ReviewRingEvent`. */
 export type ReviewProgressEvent = ReviewRingEvent;
-export type ReviewProgressState = ReviewRingState;
 
 export interface ReviewRecordInput {
   /** Identidad de la nota; no se guarda texto ni ruta. */

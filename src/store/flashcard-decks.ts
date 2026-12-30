@@ -57,11 +57,6 @@ export interface FlashcardDeckFile {
   tombstones: FlashcardDeckTombstone[];
 }
 
-export interface FlashcardDeckValidation {
-  name: string;
-  error: string | null;
-}
-
 export function emptyFlashcardDeckFile(): FlashcardDeckFile {
   return {
     version: FLASHCARD_DECKS_VERSION,

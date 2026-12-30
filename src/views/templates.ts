@@ -8,7 +8,6 @@
  */
 import type { BlockNode, PageData } from "../types";
 import { cloneTree, findNodeLocation, generateId } from "../editor/tree-engine";
-import { translate } from "../i18n";
 import { pagePropertyValue, updateAllPagesYamlProperty } from "./all-pages-properties";
 
 export const TEMPLATES_DIR = "templates";
@@ -155,11 +154,6 @@ export function deleteCollectionValue(
   if (value === from) return "";
   if (value.startsWith(`${from}/`)) return value.slice(from.length + 1);
   return null;
-}
-
-/** Texto del submenú `/` para las plantillas guardadas. */
-export function templateCommandLabel(page: PageData): string {
-  return `${translate("Plantilla")}: ${page.title}`;
 }
 
 export interface TemplateInsertion {

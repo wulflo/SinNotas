@@ -158,7 +158,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `main.ts` | Bootstrap y elección de superficie. |
 | `app-mode.ts`, `app-mode.test.ts` | Modos de app y preferencias de superficie (ver §1.2). |
 | `desktop.ts` | Aplicación Desktop completa. Contiene las 9 vistas, ajustes, menús, atajos, editor de bloques, editor de oclusiones (`openImageOcclusionEditor`, `renderImageOcclusionEditor`, `fitOcclusionImageToViewport`), repaso (`selectOcclusionMasks`), Pomodoro, etc. Es un módulo grande: buscar siempre por símbolo. |
-| `i18n.ts` | `translate()`, `currentLanguage()`, `preferredInterfaceLanguage()`, `setLanguagePreference()`, `onLanguageChange()`, `initializeLocalization()`. Idiomas: `es`, `en`, `zh`, `ko`, `hi` + preferencia `auto` (detecta el locale del sistema). Los diccionarios coreano/hindi viven en `i18n-ko.ts`/`i18n-hi.ts` y sus partes `i18n-ko.part1.ts`…`i18n-ko.part8.ts` (p. ej. `i18n-ko.part2.ts`, `i18n-ko.part3.ts`, `i18n-ko.part6.ts`) / `i18n-hi.part1.ts`…`i18n-hi.part8.ts` (p. ej. `i18n-hi.part2.ts`, `i18n-hi.part3.ts`, `i18n-hi.part6.ts`); una clave sin traducir cae al inglés. |
+| `i18n.ts` | `translate()`, `currentLanguage()`, `preferredInterfaceLanguage()`, `setLanguagePreference()`, `onLanguageChange()`, `initializeLocalization()`. Idiomas: `es`, `en`, `zh`, `ko`, `hi` + preferencia `auto` (detecta el locale del sistema). Los diccionarios coreano/hindi viven en `i18n-ko.ts`/`i18n-hi.ts` y sus partes `i18n-ko.part1.ts`…`i18n-ko.part8.ts` (p. ej. `i18n-ko.part2.ts`, `i18n-ko.part3.ts`, `i18n-ko.part4.ts`, `i18n-ko.part5.ts`, `i18n-ko.part6.ts`) / `i18n-hi.part1.ts`…`i18n-hi.part8.ts` (p. ej. `i18n-hi.part2.ts`, `i18n-hi.part3.ts`, `i18n-hi.part4.ts`, `i18n-hi.part5.ts`, `i18n-hi.part6.ts`); una clave sin traducir cae al inglés. |
 | `seed-vault-i18n.ts` + `seed-vault-{en,zh,ko,hi}.ts`, `seed-vault-types.ts` | Bóveda semilla por idioma: overrides por ids estables (`titles`/`blocks`/`summaries`) sobre `initialVaultPages`; `localizedSeedPages(language)` se usa al crear una bóveda nueva en Desktop y Mobile. |
 | `types.ts` | `BlockNode`, `PageData`, `PageRevision`, `Flashcard`, `FlashcardType`, `OcclusionMode`, `ImageOcclusionRegion`, `KanbanStatus`, `KanbanTask`, `ViewType`, `Backlink`, `CursorState`, tipos de grafo, PDF y snapshots. |
 | `typography.ts` | `FONT_SIZE_DEFINITIONS`, `readFontSizes()`, `writeFontSize()`, `applyFontSizes()`, `activeFontFamily()`, `mobileFontScale()`. |
@@ -215,7 +215,7 @@ Responsabilidad y símbolos clave. Para el detalle de cada subsistema, ver las s
 | `flashcard-decks.ts` | Modelo y validación/normalización de mazos (`addFlashcardDeck()`, `deleteFlashcardDeck()`, `migrateLegacyFlashcardSelection()`, `serializeFlashcardDeckRecord()`/`parseFlashcardDeckRecord()`, fusión por `updatedAt`/lápidas). |
 | `flashcard-deck-storage.ts` | `FlashcardDeckRepository` y `FLASHCARD_DECKS_INTERNAL_PATH`: un archivo por mazo en `.sinnotas/flashcards/decks.<id>.json` (el legacy `decks.json` es solo lectura y se fusiona al cargar). |
 | `flashcard-index-store.ts` | `FlashcardIndexStore`, `entriesFromPage()` (índice derivado Fase 7). |
-| `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `ReviewProgressState`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4.2 `ReviewStatsRepository.saveStatsMonthly` (espejo mensual aditivo best-effort; no toca `saveStats`/rollback). F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 10; no JSON legacy, no bloques Markdown, no migración. |
+| `review-progress.ts` | `ReviewProgressStore`, `ReviewStatsRepository`, `ReviewRecordInput`, `ReviewProgressEvent`, `readReviewDeviceId`, `copySnapshot`, `persistReviewSnapshotTransition`. F4.2 `ReviewStatsRepository.saveStatsMonthly` (espejo mensual aditivo best-effort; no toca `saveStats`/rollback). F4: `load`, `record`, `takeUndo`, `commitUndo`, `takeRedo`, `commitRedo`, `canUndo`, `canRedo`, `getStatsCounters`, `readYearStats`, `clearScope`, `purgeCards`, `getRing`. Stats anónimas + ring de 10; no JSON legacy, no bloques Markdown, no migración. |
 | `legacy-review-purge.ts` | `purgeLegacyReviewLogsOnce()`, `purgeLegacyReviewLogsWeb()`, `removeLegacyReviewLogBlock()`, `LEGACY_REVIEW_PURGE_FLAG`. Purga destructiva única `sinnotas-legacy-review-purged-v1`; no migración/backup. |
 | `review-stats-web.ts` | Espejo web de la fuente mensual de repasos y del ring en `localStorage`: `loadReviewStatsWeb()`, `saveReviewStatsWeb()`, `loadReviewRingWeb()`, `saveReviewRingWeb()`, `clearReviewScopeWeb()`, `clearReviewStatsWeb()`, `purgeReviewRingCardsWeb()`, `webReviewStatsMonthlyKey()`, `webReviewMonthlyKeys()`, `setReviewStatsMonthlyWeb()`, `setReviewRingWeb()`. Tests `review-stats-web.test.ts` y `monthly-source.test.ts` (contrato Tauri con `year`/`month`). |
 | `pomodoro.ts` | `PomodoroStore`: `PomodoroListener`, `loadPomodoro()`, `getPomodoroState()`, `startPomodoro()`, `pausePomodoro()`, `resumePomodoro()`, `resetPomodoro()`, `takePomodoroOwnership()`, `heartbeat()`, `recordFocusSeconds()`, `recordCompletedSession()`, `clearFocusScope()`, `subscribe()`; comandos Tauri o espejo web. F10: preferencia `FocusSaveMode` (`on-complete` por defecto / `continuous`), `FOCUS_SAVE_MODE_STORAGE_KEY`, `normalizeFocusSaveMode()`, `readFocusSaveMode()`, `shouldCommitFocusOnComplete()` y `FocusCommitTracker` (`add`/`onStart`/`onPause`/`onComplete`/`discard`/`pendingSeconds`) para decidir cuándo se escribe el foco; Desktop y Mobile delegan en él. Pruebas `pomodoro.test.ts`. |
@@ -689,7 +689,6 @@ al storage en bóvedas SAF.
 `readFocusStatsCmd()`, `writeFocusStatsCmd()`,
 `clearFocusScopeCmd()`, `readPomodoroStateCmd()`, `writePomodoroStateCmd()`,
 `purgeObsoleteInternalPathsCmd()`,
-`listTrashedNotesCmd()`, `restoreTrashedNoteCmd()`, `deleteTrashedNoteCmd()`,
 `purgeTrashedNotesCmd()`,
 `purgeLegacyReviewLogsCmd()`, `LegacyReviewPurgeResult`,
 `readFlashcardDecksCmd()`, `queryRepetitionCardsCmd()`, `fetchRemoteImageCmd()`.
@@ -814,8 +813,9 @@ store), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/
   Paridad reforzada por `occlusion-editor-contract.ts` (`OCCLUSION_EDITOR_FEATURES`,
   `missingOcclusionEditorFeatures`); el test lee `review-app.ts` + `occlusion-editor.ts`.
    Zoom del preview por pinza de 2 dedos en `.image-occlusion-viewport`: `OCCLUSION_ZOOM_MIN`
-   (1), `OCCLUSION_ZOOM_MAX` (4), `OCCLUSION_ZOOM_STEP` (0.25) y `clampZoom()` en
+   (1), `OCCLUSION_ZOOM_MAX` (4) y `clampZoom()` en
    `occlusion-editor.ts`; escala el `.image-occlusion-stage` sin tocar la sidebar.
+   El paso de los botones de zoom del preview de escritorio vive en `views/occlusion-zoom.ts` (`OCCLUSION_ZOOM_STEP`).
   Estética responsive en `mobile.css`; **Mobile no carga `style.css`**.
 - `resolveImageUrl()` usa `getWebAttachmentUrl()` en modo web; en Tauri/Android usa bytes→blob vía
   IPC. `findReviewCardTarget` con discriminador de grupo (ver §7.2).
@@ -872,7 +872,7 @@ Ver §0.4. En resumen: `README.md`, `docs/SinNotas.md`, `docs/GUIA-DE-USO.md`,
 | Markdown, tablas, matemáticas | [E] | `markdown.ts`, `markdown-table.ts`, `math.ts` |
 | Hábitos y plantilla del diario | [E][V] | `habits.ts` → `collectHabitSamples`, `trimHabitSamples`, `habitStats`; `habit-charts.ts` → `renderHabitChart`; `habits-view.ts` → `renderHabitsView`; `daily-template.ts` → `applyDailyTemplateToJournal`; `vault.ts` → `onJournalCreated` |
 | Callouts | [E][V] | `callouts.ts` → `parseCalloutProperties`, `setCalloutOnBlock`; `callout-picker.ts` → `openCalloutPicker`; `block-render.ts` → `renderBlockNode` |
-| Papelera de notas | [S][R] | `trash.rs` → `keep_entry`, `list_entries`, `purge_expired`; `commands.ts` → `listTrashedNotesCmd`; `maintenance-panel.ts` → `renderTrash` |
+| Papelera de notas | [S][R] | `trash.rs` → `keep_entry`, `list_entries`, `purge_expired`; `maintenance-panel.ts` → `renderTrash` e `invoke("list_trashed_notes"/"restore_trashed_note"/"delete_trashed_note")`; `commands.ts` → `purgeTrashedNotesCmd` |
 | Transición de tema/acento | [raíz] | `theme-transition.ts` → `applyThemeChange` |
 | Bullet con tabla y bloques `{{query}}` | [E][V][M] | `desktop.ts` → `syncBlockTableAlignment()` (añade `.block-row.has-table`); `flashcards-manager.ts` → `formatChildAnswerList()` marca `.flashcard-table-item` (básica/cloze/oclusión); `style.css` → `.block-row.has-table`, `.query-result-container` (`width:fit-content`, borde `--ls-accent`); `mobile.css` → viñeta `::before` con `left:-0.9em` (alineada con el marcador nativo) y tablas con `margin-left:0` (no centradas). Matriz en `flashcard-test-matrix.ts` → `tableCardsForVariant()` |
 | Pegado seguro | [E] | `paste-sanitizer.ts` → `sanitizePastedHtmlToMarkdown` |

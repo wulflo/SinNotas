@@ -1647,10 +1647,6 @@ body.mobile-review-body {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mobile-accent) 28%, transparent);
 }
 
-.mobile-theme-hint {
-  margin-bottom: 4px;
-}
-
 .mobile-appearance-title {
   margin: 14px 0 8px;
   color: var(--mobile-title);
@@ -5107,60 +5103,8 @@ body.mobile-review-body {
   --mobile-depth-dark: rgba(15, 23, 42, 0.24);
   --mobile-depth-outer: rgba(15, 23, 42, 0.2);
 }
-.mobile-shell :is(
-  .mobile-deck-card,
-  .mobile-page-item,
-  .mobile-task-card,
-  .mobile-task-column,
-  .mobile-stats-metric,
-  .mobile-stats-chart,
-  .mobile-about-row,
-  .mobile-settings-group,
-  .mobile-pages-actions,
-  .mobile-deck-card-action,
-  .mobile-theme-option,
-  .mobile-accent-option,
-  .mobile-lang-option,
-  .mobile-secondary,
-  .mobile-primary,
-  .mobile-rating,
-  .mobile-reveal,
-  .mobile-size-button,
-  .mobile-pill,
-  .mobile-section-chip,
-  .mobile-section-chip-cycle,
-  .mobile-icon-button,
-  .mobile-settings-button,
-  .mobile-sidebar-action,
-  .mobile-sidebar-footer,
-  .mobile-journal-calendar,
-  .custom-select
-) {
-  box-shadow:
-    inset 0 1px 2px var(--mobile-depth-light),
-    inset 0 -2px 3px var(--mobile-depth-dark),
-    0 1px 1px var(--mobile-depth-outer),
-    0 3px 8px -4px var(--mobile-depth-outer);
-}
 
 /* 3 · Controles pequeños y etiquetas: solo bisel (no necesitan elevar). */
-.mobile-shell :is(
-  .mobile-deck-card-badge,
-  .mobile-task-badge,
-  .mobile-page-delete,
-  .mobile-deck-tile-badge,
-  .mobile-counter,
-  .mobile-fsrs-badge,
-  .mobile-card-fsrs,
-  .mobile-card-leech,
-  .mobile-flashcard-chip,
-  .mobile-filter-badge,
-  .mobile-switch,
-  .mobile-switch-thumb,
-  .mobile-ribbon-counter
-) {
-  box-shadow: var(--mobile-bevel-soft);
-}
 
 /* 4 · Campos: relieve interior más profundo. */
 .mobile-shell :is(
@@ -5182,21 +5126,14 @@ body.mobile-review-body {
 }
 
 /* 5 · Interacción: el relieve se hunde al pulsar. */
-.mobile-shell :is(.mobile-secondary, .mobile-primary, .mobile-rating, .mobile-sizing, .mobile-icon-button, .mobile-deck-card, .mobile-page-item):active {
-  box-shadow:
-    inset 0 2px 5px color-mix(in srgb, #000 28%, transparent);
-  transform: translateY(1px);
-}
 
 /* ==================== CORRECCIONES DE LA AUDITORÍA ESTÉTICA ==================== */
 /* 1 · Contraste: el rojo de peligro sobre superficie clara no llega a 4.5:1.
  * Se mezcla con el título en tema claro y se mantiene el token en oscuro. */
-.mobile-shell .mobile-deck-card-action.is-danger,
-.mobile-shell .mobile-danger-text {
+.mobile-shell .mobile-deck-card-action.is-danger {
   color: var(--mobile-danger);
 }
-:root[data-theme="light"] .mobile-shell .mobile-deck-card-action.is-danger,
-:root[data-theme="light"] .mobile-shell .mobile-danger-text {
+:root[data-theme="light"] .mobile-shell .mobile-deck-card-action.is-danger {
   color: color-mix(in srgb, var(--mobile-danger) 62%, var(--mobile-title));
 }
 
@@ -5214,20 +5151,6 @@ body.mobile-review-body {
 
 /* 3 · Objetivos táctiles: mínimo 36 px para iconos y 40 px para controles
  * (WCAG pide 24; las guías móviles recomiendan 44/48). */
-.mobile-shell :is(
-  .mobile-icon-button,
-  .mobile-size-button,
-  .mobile-page-delete,
-  .mobile-task-add,
-  .mobile-task-cycle,
-  .mobile-section-chip-cycle,
-  .mobile-pages-nav button,
-  .mobile-journal-calendar-navigation .btn-icon,
-  .mobile-pagination button
-) {
-  min-width: 36px;
-  min-height: 36px;
-}
 .mobile-shell :is(
   .mobile-secondary,
   .mobile-primary,
@@ -5484,33 +5407,6 @@ body.mobile-review-body {
 /* Tarjetas, filas y controles de todas las secciones: superficies planas con
  * tinte de acento suave. Sin sombras de tarjeta (los campos mantienen su
  * relieve interior). El acento se reserva a activo/hover. */
-.mobile-shell :is(
-  .mobile-deck-card,
-  .mobile-page-item,
-  .mobile-task-card,
-  .mobile-task-column,
-  .mobile-stats-metric,
-  .mobile-stats-chart,
-  .mobile-about-row,
-  .mobile-settings-group,
-  .mobile-pages-actions,
-  .mobile-deck-card-action,
-  .mobile-theme-option,
-  .mobile-accent-option,
-  .mobile-lang-option,
-  .mobile-secondary,
-  .mobile-pill,
-  .mobile-section-chip,
-  .mobile-section-chip-cycle,
-  .mobile-icon-button,
-  .mobile-settings-button,
-  .mobile-journal-calendar,
-  .custom-select
-) {
-  border-color: var(--mobile-border);
-  background: color-mix(in srgb, var(--mobile-accent) 4%, var(--mobile-bg-elevated));
-  box-shadow: none;
-}
 /* Activos: mismo patrón que la sidebar (tinte + barra de acento). */
 .mobile-shell :is(
   .mobile-deck-card.is-active,
@@ -5539,27 +5435,6 @@ body.mobile-review-body {
 
 /* Resto de elementos cuadrados/pequeños: fuera sombras de bisel.
  * La cinta de progreso superior recupera su estado original (sin sombra). */
-.mobile-shell :is(
-  .mobile-reveal,
-  .mobile-size-button,
-  .mobile-sidebar-footer,
-  .mobile-deck-card-badge,
-  .mobile-task-badge,
-  .mobile-page-delete,
-  .mobile-counter,
-  .mobile-fsrs-badge,
-  .mobile-card-fsrs,
-  .mobile-card-leech,
-  .mobile-switch,
-  .mobile-switch-thumb,
-  .mobile-flashcard-chip,
-  .mobile-filter-badge
-) {
-  box-shadow: none;
-}
-.mobile-shell .mobile-ribbon-counter {
-  box-shadow: none;
-}
 
 /* ==================== SIN HOVER EN TÁCTIL ==================== */
 /* En pantalla táctil el hover queda "pegado" tras el toque. Se anula el
@@ -6079,32 +5954,6 @@ body.mobile-review-body {
 /* Subsecciones de todas las secciones con un degradado de acento (más
  * contraste que el tinte plano). Se excluyen la tarjeta de repaso y el
  * tablero de tareas. */
-.mobile-shell
-  :is(
-    .mobile-settings-group,
-    .mobile-deck-card,
-    .mobile-page-item,
-    .mobile-stats-metric,
-    .mobile-stats-chart,
-    .mobile-about-row,
-    .mobile-editor-field,
-    .mobile-editor .sync-box,
-    .mobile-fsrs-editor,
-    .mobile-deck-tile,
-    .mobile-pages-actions,
-    .mobile-section-search,
-    .mobile-theme-option,
-    .mobile-accent-option,
-    .mobile-lang-option
-  ):not(.mobile-card):not(.mobile-task-card):not(.mobile-task-column) {
-  border-color: color-mix(in srgb, var(--mobile-accent) 22%, var(--mobile-border));
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--mobile-accent) 12%, var(--mobile-bg-elevated)),
-      color-mix(in srgb, var(--ls-accent-hue-1) 8%, var(--mobile-bg-elevated))
-    );
-}
 
 /* Campos, desplegables, botones secundarios, listados y gráficas con el mismo
  * tratamiento de acento. Se siguen excluyendo la tarjeta y las tareas. */
@@ -6144,10 +5993,6 @@ body.mobile-review-body {
   color: var(--mobile-accent);
 }
 /* Listados y opciones seleccionables */
-.mobile-shell
-  :is(.mobile-settings-row, .mobile-theme-option, .mobile-accent-option, .mobile-lang-option):not(.mobile-task-card) {
-  color: var(--mobile-title);
-}
 /* Gráficas: pista y relleno del acento */
 .mobile-shell .stats-bar-track {
   background: color-mix(in srgb, var(--mobile-accent) 16%, var(--mobile-bg-soft));
@@ -7148,7 +6993,6 @@ html body .mobile-shell
   position: relative;
   z-index: 0;
 }
-.mobile-editor-toast,
 .mobile-toast,
 [data-toast] {
   pointer-events: none;

@@ -97,7 +97,6 @@ export const part4: Record<string, string> = {
   "Guardar vista": "दृश्य सहेजें",
   "Eliminar vista": "दृश्य हटाएँ",
   "Nombre de la vista": "दृश्य का नाम",
-  "Selecciona una propiedad y un valor para el filtro.": "फ़िल्टर के लिए एक प्रॉपर्टी और मान चुनें।",
   "Quitar filtro": "फ़िल्टर हटाएँ",
   "Limpiar filtros": "फ़िल्टर साफ़ करें",
   "Listo": "हो गया",

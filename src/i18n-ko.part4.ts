@@ -97,7 +97,6 @@ export const part4: Record<string, string> = {
   "Guardar vista": "보기 저장",
   "Eliminar vista": "보기 삭제",
   "Nombre de la vista": "보기 이름",
-  "Selecciona una propiedad y un valor para el filtro.": "필터에 사용할 속성과 값을 선택하세요.",
   "Quitar filtro": "필터 제거",
   "Limpiar filtros": "필터 지우기",
   "Listo": "완료",
