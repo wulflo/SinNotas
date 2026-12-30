@@ -7,9 +7,11 @@ import {
   BUILTIN_FILTER_PROPERTIES,
   appendToFilterGroup,
   builtinFilterPropertyLabel,
+  compileFilterRegex,
   createFilterId,
   emptyFilterGroup,
   filterTreeLeaves,
+  filterTreeRegexErrors,
   normalizeFilterTree,
   pagePropertyValue,
   removeFilterNode,
@@ -19,6 +21,7 @@ import {
   type AllPagesPropertyFilter,
   type AllPagesPropertyFilterOperator,
 } from "./all-pages-properties";
+import { isSameFilterTree } from "./all-pages-filter-library";
 import {
   AllPagesPropertyIndex,
   ALL_PAGES_PROPERTY_RESULTS_CHUNK,
@@ -326,10 +329,6 @@ export function makePropertyPicker(
   };
 }
 
-function sameFilterTree(left: AllPagesFilterNode, right: AllPagesFilterNode): boolean {
-  return JSON.stringify(normalizeFilterTree(left)) === JSON.stringify(normalizeFilterTree(right));
-}
-
 function openPropertyFiltersDialog(): void {
   if (!host) return;
   const keySet = new Set([
@@ -344,27 +343,37 @@ function openPropertyFiltersDialog(): void {
   const keys = [...keySet].sort((left, right) =>
     left.localeCompare(right, undefined, { sensitivity: "base", numeric: true })
   );
-  const { body } = makeModal(
+
+  // El diálogo edita un BORRADOR: nada se escribe en el host hasta «Aplicar»
+  // (o «Guardar vista»). Cancelar, hacer clic fuera o pulsar Escape descartan
+  // los cambios, restaurando el filtro que había al abrir.
+  let draft: AllPagesFilterNode = normalizeFilterTree(host.getFilterTree());
+
+  const { body, form, close } = makeModal(
     translate("Filtros"),
     undefined,
-    translate("Listo"),
-    "button"
+    translate("Aplicar"),
+    "submit"
   );
+  form.classList.add("all-pages-filters-modal");
 
   /* ---- Vistas guardadas de filtros ---- */
   const viewsRow = makeElement("div", "all-pages-filter-views");
   const viewSelect = makeElement("select");
   viewSelect.id = "all-pages-filter-view";
+  viewSelect.setAttribute("aria-label", translate("Vista"));
   const nameInput = makeElement("input");
   nameInput.id = "all-pages-filter-view-name";
   nameInput.type = "text";
   nameInput.maxLength = 80;
   nameInput.placeholder = translate("Nombre de la vista");
+  nameInput.setAttribute("aria-label", translate("Nombre de la vista"));
   const saveViewButton = makeElement("button", "font-option-btn", translate("Guardar vista"));
   saveViewButton.type = "button";
   const deleteViewButton = makeElement("button", "font-option-btn", "×");
   deleteViewButton.type = "button";
   deleteViewButton.title = translate("Eliminar vista");
+  deleteViewButton.setAttribute("aria-label", translate("Eliminar vista"));
   const viewState = makeElement("span", "all-pages-filter-view-state");
   viewsRow.append(viewSelect, nameInput, saveViewButton, viewState, deleteViewButton);
   body.appendChild(viewsRow);
@@ -373,10 +382,22 @@ function openPropertyFiltersDialog(): void {
   const treeContainer = makeElement("div", "all-pages-filter-tree");
   body.appendChild(treeContainer);
 
-  const commit = (tree: AllPagesFilterNode, rerender = true): void => {
-    host?.setFilterTree(tree);
+  /** Aplica el borrador al host si las regex son válidas. Devuelve false si hay errores. */
+  const applyDraft = (): boolean => {
+    const errors = filterTreeRegexErrors(draft);
+    if (Object.keys(errors).length > 0) {
+      renderTree();
+      const firstInvalid = treeContainer.querySelector<HTMLElement>(".all-pages-filter-regex-error");
+      firstInvalid?.closest(".all-pages-filter-row")?.querySelector("input")?.focus();
+      return false;
+    }
+    host?.setFilterTree(draft);
+    return true;
+  };
+
+  const commit = (next: AllPagesFilterNode, rerender = true): void => {
+    draft = next;
     if (rerender) renderTree();
-    // Sin re-render, el aviso de cambios sin guardar debe refrescarse igual.
     else syncSaveState();
   };
 
@@ -400,26 +421,92 @@ function openPropertyFiltersDialog(): void {
   /** Etiqueta del botón y aviso de cambios sin guardar según la vista activa. */
   const syncSaveState = (): void => {
     if (!host) return;
-    const currentHost = host;
-    const active = currentHost
+    const active = host
       .getSavedViews()
-      .find((view) => view.id === currentHost.getActiveViewId());
+      .find((view) => view.id === host?.getActiveViewId());
     saveViewButton.textContent = translate(active ? "Guardar cambios" : "Guardar vista");
     saveViewButton.disabled = !active && !nameInput.value.trim();
-    viewState.textContent =
-      active && !sameFilterTree(currentHost.getFilterTree(), active.filter)
-        ? translate("Cambios sin guardar")
-        : "";
+    const dirty = active
+      ? !isSameFilterTree(draft, active.filter)
+      : filterTreeLeaves(draft).length > 0;
+    viewState.textContent = dirty ? translate("Cambios sin guardar") : "";
   };
   nameInput.addEventListener("input", syncSaveState);
 
+  /* ---- Operaciones de árbol para duplicar/reordenar nodos ---- */
+  const findParentGroup = (
+    root: AllPagesFilterNode,
+    childId: string
+  ): Extract<AllPagesFilterNode, { kind: "group" }> | null => {
+    if (root.kind !== "group") return null;
+    if (root.children.some((child) => child.id === childId)) return root;
+    for (const child of root.children) {
+      if (child.kind === "group") {
+        const found = findParentGroup(child, childId);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+
+  const regenerateIds = (node: AllPagesFilterNode): AllPagesFilterNode => {
+    const copy: AllPagesFilterNode = JSON.parse(JSON.stringify(node)) as AllPagesFilterNode;
+    copy.id = createFilterId();
+    if (copy.kind === "group") copy.children = copy.children.map(regenerateIds);
+    return copy;
+  };
+
+  const duplicateNode = (root: AllPagesFilterNode, id: string): AllPagesFilterNode => {
+    const parent = findParentGroup(root, id);
+    if (!parent) return root;
+    const index = parent.children.findIndex((child) => child.id === id);
+    if (index < 0) return root;
+    const copy = regenerateIds(parent.children[index]);
+    const children = [
+      ...parent.children.slice(0, index + 1),
+      copy,
+      ...parent.children.slice(index + 1),
+    ];
+    return updateFilterTree(root, parent.id, (node) =>
+      node.kind === "group" ? { ...node, children } : node
+    );
+  };
+
+  const moveNode = (
+    root: AllPagesFilterNode,
+    id: string,
+    direction: -1 | 1
+  ): AllPagesFilterNode => {
+    const parent = findParentGroup(root, id);
+    if (!parent) return root;
+    const index = parent.children.findIndex((child) => child.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= parent.children.length) return root;
+    const children = [...parent.children];
+    const [item] = children.splice(index, 1);
+    children.splice(target, 0, item);
+    return updateFilterTree(root, parent.id, (node) =>
+      node.kind === "group" ? { ...node, children } : node
+    );
+  };
+
+  const nodeActionButton = (label: string, glyph: string): HTMLButtonElement => {
+    const button = makeElement("button", "font-option-btn all-pages-filter-node-action", glyph);
+    button.type = "button";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    return button;
+  };
+
   const renderRow = (
     leaf: AllPagesFilterNode & { kind: "filter" },
-    index: number
+    index: number,
+    depth: number
   ): HTMLElement => {
     const row = makeElement("div", "all-pages-filter-row");
-    // El primer selector conserva los ids históricos que usan los tests.
-    const prefix = index === 0 ? "all-pages-filter" : `all-pages-filter-${leaf.id}`;
+    // El primer filtro de la raíz conserva los ids históricos que usan los tests;
+    // el resto usa el id estable del nodo para evitar ids duplicados entre grupos.
+    const prefix = depth === 0 && index === 0 ? "all-pages-filter" : `all-pages-filter-${leaf.id}`;
     const picker = makePropertyPicker(keys, { idPrefix: prefix, initialKey: leaf.key });
     const operator = makeLabeledSelect(
       `${prefix}-operator`,
@@ -438,19 +525,38 @@ function openPropertyFiltersDialog(): void {
     valueInput.id = `${prefix}-value`;
     valueInput.type = "text";
     valueInput.value = leaf.value;
-    const valueLabel = makeElement("label", undefined, translate("Valor"));
+    valueInput.setAttribute("aria-label", translate("Valor"));
+    const valueLabel = makeElement("label", "all-pages-filter-value-label", translate("Valor"));
     valueLabel.htmlFor = valueInput.id;
     valueWrapper.append(valueLabel, valueInput);
-    const remove = makeElement("button", "font-option-btn", "×");
-    remove.type = "button";
-    remove.title = translate("Quitar filtro");
-    row.append(picker.wrapper, operator.wrapper, valueWrapper, remove);
+
+    const actions = makeElement("div", "all-pages-filter-row-actions");
+    const up = nodeActionButton(translate("Mover arriba"), "↑");
+    const down = nodeActionButton(translate("Mover abajo"), "↓");
+    const duplicate = nodeActionButton(translate("Duplicar condición"), "⧉");
+    const remove = nodeActionButton(translate("Quitar filtro"), "×");
+    actions.append(up, down, duplicate, remove);
+    row.append(picker.wrapper, operator.wrapper, valueWrapper, actions);
     migrateSelect(operator.select);
 
+    const regexCompilation =
+      leaf.operator === "matches" && leaf.value.trim()
+        ? compileFilterRegex(leaf.value)
+        : null;
+    if (regexCompilation && !regexCompilation.ok) {
+      valueWrapper.classList.add("has-error");
+      const message =
+        regexCompilation.code === "too-long"
+          ? translate("La expresión regular es demasiado larga.")
+          : translate("La expresión regular no es válida.");
+      const error = makeElement("p", "all-pages-filter-regex-error", message);
+      error.setAttribute("role", "alert");
+      valueWrapper.appendChild(error);
+    }
+
     const patch = (changes: Record<string, unknown>, rerender = false): void => {
-      if (!host) return;
       commit(
-        updateFilterTree(host.getFilterTree(), leaf.id, (node) =>
+        updateFilterTree(draft, leaf.id, (node) =>
           node.kind === "filter" ? { ...node, ...changes } : node
         ),
         rerender
@@ -470,10 +576,10 @@ function openPropertyFiltersDialog(): void {
       patch({ operator: operator.select.value });
     });
     valueInput.addEventListener("change", () => patch({ value: valueInput.value }));
-    remove.addEventListener("click", () => {
-      if (!host) return;
-      commit(removeFilterNode(host.getFilterTree(), leaf.id));
-    });
+    up.addEventListener("click", () => commit(moveNode(draft, leaf.id, -1)));
+    down.addEventListener("click", () => commit(moveNode(draft, leaf.id, 1)));
+    duplicate.addEventListener("click", () => commit(duplicateNode(draft, leaf.id)));
+    remove.addEventListener("click", () => commit(removeFilterNode(draft, leaf.id)));
     return row;
   };
 
@@ -498,12 +604,9 @@ function openPropertyFiltersDialog(): void {
     logic.select.value = group.logic;
     header.appendChild(logic.wrapper);
     if (depth > 0) {
-      const removeGroup = makeElement("button", "font-option-btn", "×");
-      removeGroup.type = "button";
-      removeGroup.title = translate("Quitar grupo");
+      const removeGroup = nodeActionButton(translate("Quitar grupo"), "×");
       removeGroup.addEventListener("click", () => {
-        if (!host) return;
-        commit(removeFilterNode(host.getFilterTree(), group.id));
+        commit(removeFilterNode(draft, group.id));
       });
       header.appendChild(removeGroup);
     }
@@ -511,9 +614,8 @@ function openPropertyFiltersDialog(): void {
     migrateSelect(logic.select);
     logic.select.addEventListener("change", () => {
       const logicValue = logic.select.value === "or" ? "or" : "and";
-      if (!host) return;
       commit(
-        updateFilterTree(host.getFilterTree(), group.id, (node) =>
+        updateFilterTree(draft, group.id, (node) =>
           node.kind === "group" ? { ...node, logic: logicValue } : node
         )
       );
@@ -522,7 +624,7 @@ function openPropertyFiltersDialog(): void {
     let index = 0;
     for (const child of group.children) {
       if (child.kind === "filter") {
-        groupEl.appendChild(renderRow(child, index));
+        groupEl.appendChild(renderRow(child, index, depth));
         index += 1;
       } else {
         renderGroup(groupEl, child, depth + 1);
@@ -533,9 +635,8 @@ function openPropertyFiltersDialog(): void {
     const addFilter = makeElement("button", "font-option-btn", `+ ${translate("Añadir filtro")}`);
     addFilter.type = "button";
     addFilter.addEventListener("click", () => {
-      if (!host) return;
       commit(
-        appendToFilterGroup(host.getFilterTree(), group.id, {
+        appendToFilterGroup(draft, group.id, {
           kind: "filter",
           id: createFilterId(),
           key: "",
@@ -551,8 +652,7 @@ function openPropertyFiltersDialog(): void {
     );
     addGroup.type = "button";
     addGroup.addEventListener("click", () => {
-      if (!host) return;
-      commit(appendToFilterGroup(host.getFilterTree(), group.id, emptyFilterGroup("or")));
+      commit(appendToFilterGroup(draft, group.id, emptyFilterGroup("or")));
     });
     actions.append(addFilter, addGroup);
     groupEl.appendChild(actions);
@@ -561,7 +661,6 @@ function openPropertyFiltersDialog(): void {
 
   const renderTree = (): void => {
     treeContainer.replaceChildren();
-    if (!host) return;
     if (keys.length === 0) {
       treeContainer.appendChild(
         makeElement(
@@ -571,13 +670,15 @@ function openPropertyFiltersDialog(): void {
         )
       );
     } else {
-      const tree = host.getFilterTree();
-      if (tree.kind === "group") renderGroup(treeContainer, tree, 0);
-      const clear = makeElement("button", "font-option-btn", translate("Limpiar filtros"));
+      if (draft.kind === "group") renderGroup(treeContainer, draft, 0);
+      const clear = makeElement(
+        "button",
+        "font-option-btn all-pages-filter-clear",
+        translate("Limpiar filtros")
+      );
       clear.type = "button";
       clear.addEventListener("click", () => {
-        host?.setFilterTree(emptyFilterGroup());
-        renderTree();
+        commit(emptyFilterGroup());
       });
       treeContainer.appendChild(clear);
     }
@@ -587,16 +688,19 @@ function openPropertyFiltersDialog(): void {
   viewSelect.addEventListener("change", () => {
     const id = viewSelect.value || null;
     host?.selectSavedView(id);
+    draft = normalizeFilterTree(host?.getFilterTree() ?? emptyFilterGroup());
     nameInput.value = id
       ? host?.getSavedViews().find((view) => view.id === id)?.name ?? ""
       : "";
     renderTree();
   });
+
+  // Guardar vista: primero se aplica el borrador al host (saveCurrentView lee
+  // el árbol del host) y después se persiste la vista con su nombre.
   saveViewButton.addEventListener("click", () => {
-    // El último valor editado se confirma al salir del campo; sin esto se
-    // guardaba la vista con el filtro anterior.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     window.setTimeout(() => {
+      if (!applyDraft()) return;
       const name = nameInput.value.trim();
       const active = host
         ?.getSavedViews()
@@ -613,11 +717,19 @@ function openPropertyFiltersDialog(): void {
       renderTree();
     }, 0);
   });
+
   deleteViewButton.addEventListener("click", () => {
     if (!viewSelect.value) return;
     host?.deleteSavedView(viewSelect.value);
     nameInput.value = "";
+    draft = normalizeFilterTree(host?.getFilterTree() ?? emptyFilterGroup());
     renderTree();
+  });
+
+  // «Aplicar» (submit del formulario): valida regex, escribe el borrador y cierra.
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (applyDraft()) close();
   });
 
   // Nombre precargado de la vista activa para poder editarla y reguardarla.

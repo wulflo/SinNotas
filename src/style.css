@@ -14295,6 +14295,31 @@ input[type="checkbox"]:disabled {
   padding: 4px 8px;
 }
 
+/* Acciones por condición (subir/bajar/duplicar/quitar) en una sola fila. */
+.all-pages-filter-row-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.all-pages-filter-node-action {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+.all-pages-filter-regex-error {
+  margin: 4px 0 0;
+  color: var(--ls-error-color, var(--ls-accent));
+  font-size: calc(11px * var(--ls-font-scale, 1));
+  line-height: 1.35;
+}
+.all-pages-filter-value-field.has-error input {
+  border-color: var(--ls-error-color, var(--ls-accent));
+}
+
 /* Panel de propiedades: un único sistema visual (mismo radio, misma familia
  * tipográfica y bordes diferenciados entre clave y valor). Selectores con id
  * para ganar a la capa de tema y a las reglas globales de inputs. */

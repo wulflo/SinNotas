@@ -100,9 +100,84 @@ describe("all-pages-properties-ui", () => {
     const operator = form.querySelector<HTMLSelectElement>("#all-pages-filter-operator")!;
     operator.value = "is-empty";
     operator.dispatchEvent(new Event("change", { bubbles: true }));
+    // Los cambios viven en el borrador: aún no se han escrito en el host.
+    expect(setFilterTree).not.toHaveBeenCalled();
+
+    // «Aplicar» (submit) confirma el borrador y lo escribe en el host.
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(setFilterTree).toHaveBeenCalledTimes(1);
     expect(filterTreeLeaves(filterTree)).toEqual([
       { key: "status", operator: "is-empty", value: "" },
     ]);
+  });
+
+  it("Cancelar descarta el borrador y no escribe en el host", () => {
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    const operator = form.querySelector<HTMLSelectElement>("#all-pages-filter-operator")!;
+    operator.value = "contains";
+    operator.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(setFilterTree).not.toHaveBeenCalled();
+
+    form.querySelector<HTMLButtonElement>(".app-dialog-actions button:not(.btn-primary)")!.click();
+    expect(setFilterTree).not.toHaveBeenCalled();
+    expect(document.querySelector(".all-pages-modal")).toBeNull();
+
+    // Al reabrir, el árbol del host sigue con el operador original (equals).
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const reopened = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    expect(
+      reopened.querySelector<HTMLSelectElement>("#all-pages-filter-operator")?.value
+    ).toBe("equals");
+  });
+
+  it("muestra el error de regex en línea y bloquea Aplicar si el patrón es inválido", () => {
+    filterTree = {
+      kind: "group",
+      id: "root",
+      logic: "and",
+      children: [{ kind: "filter", id: "rx", key: "status", operator: "matches", value: "[" }],
+    };
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    const error = form.querySelector(".all-pages-filter-regex-error");
+    expect(error?.textContent).toBeTruthy();
+
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(setFilterTree).not.toHaveBeenCalled();
+    // El modal sigue abierto porque la validación falló.
+    expect(document.querySelector(".all-pages-modal")).not.toBeNull();
+  });
+
+  it("duplica y reordena una condición con sus botones de fila", () => {
+    filterTree = {
+      kind: "group",
+      id: "root",
+      logic: "and",
+      children: [
+        { kind: "filter", id: "a", key: "status", operator: "equals", value: "x" },
+        { kind: "filter", id: "b", key: "owner", operator: "equals", value: "y" },
+      ],
+    };
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    const rows = () => [...form.querySelectorAll<HTMLElement>(".all-pages-filter-row")];
+    expect(rows()).toHaveLength(2);
+
+    // Duplicar la primera fila.
+    const duplicateFirst = rows()[0].querySelector<HTMLButtonElement>(
+      ".all-pages-filter-row-actions button[aria-label='Duplicar condición']"
+    )!;
+    duplicateFirst.click();
+    expect(rows()).toHaveLength(3);
+
+    // Mover la última fila (la duplicada queda en la posición 2) arriba.
+    const upButtons = () =>
+      [...form.querySelectorAll<HTMLButtonElement>(".all-pages-filter-row-actions button[aria-label='Mover arriba']")];
+    upButtons()[1].click();
+    // El borrador no se escribe hasta Aplicar; al aplicar, el árbol tiene 3 hojas.
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(filterTreeLeaves(filterTree)).toHaveLength(3);
   });
 
   it("muestra las propiedades por tandas con «Mostrar más»", async () => {
