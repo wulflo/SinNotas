@@ -171,4 +171,59 @@ describe("all-pages-view-config", () => {
     persistAllPagesViewConfig(config);
     expect(readAllPagesViewConfig()).toEqual(config);
   });
+
+  it("migra una config v1: añade savedFilters y filterIds sin perder vistas", () => {
+    const migrated = normalizeAllPagesViewConfig({
+      version: 1,
+      savedViews: [
+        {
+          id: "v1",
+          name: "Lectura",
+          filter: {
+            kind: "group",
+            id: "g1",
+            logic: "and",
+            children: [
+              { kind: "filter", id: "f1", key: "status", operator: "equals", value: "leyendo" },
+            ],
+          },
+        },
+      ],
+      activeViewId: "v1",
+    });
+    expect(migrated.version).toBe(2);
+    expect(migrated.savedFilters).toEqual([]);
+    expect(migrated.savedViews).toHaveLength(1);
+    expect(migrated.savedViews[0].id).toBe("v1");
+    expect(migrated.savedViews[0].filterIds).toEqual([]);
+    expect(migrated.activeViewId).toBe("v1");
+    expect(filterTreeLeaves(migrated.savedViews[0].filter)).toEqual([
+      { key: "status", operator: "equals", value: "leyendo" },
+    ]);
+  });
+
+  it("en v2 conserva filtros guardados y descarta referencias huérfanas", () => {
+    const config = normalizeAllPagesViewConfig({
+      version: 2,
+      savedFilters: [
+        {
+          id: "sf1",
+          name: "Estado",
+          filter: { kind: "group", id: "sg1", logic: "and", children: [] },
+        },
+        // Sin nombre: se descarta.
+        { id: "sfX", filter: { kind: "group", id: "x", logic: "and", children: [] } },
+      ],
+      savedViews: [
+        {
+          id: "sv1",
+          name: "Vista",
+          filter: { kind: "group", id: "vg1", logic: "and", children: [] },
+          filterIds: ["sf1", "sf-ausente", "sf1"],
+        },
+      ],
+    });
+    expect(config.savedFilters.map((f) => f.id)).toEqual(["sf1"]);
+    expect(config.savedViews[0].filterIds).toEqual(["sf1"]);
+  });
 });

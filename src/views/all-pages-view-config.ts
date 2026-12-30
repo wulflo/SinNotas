@@ -15,7 +15,13 @@ import {
   type AllPagesFilterNode,
 } from "./all-pages-properties";
 
-export const ALL_PAGES_VIEW_VERSION = 1;
+/**
+ * Versión del payload persistido. La clave de localStorage conserva el sufijo
+ * histórico `-v1` para no perder la configuración de las usuarias; la migración
+ * de contenido se gobierna por este número (v1 → v2 añade `savedFilters` y
+ * `filterIds` en las vistas).
+ */
+export const ALL_PAGES_VIEW_VERSION = 2;
 export const ALL_PAGES_VIEW_STORAGE_KEY = "sinnotas-all-pages-view-v1";
 const LEGACY_WIDTHS_KEY = "sinnotas-all-pages-widths";
 const LEGACY_SORT_KEY = "sinnotas-all-pages-sort";
@@ -52,34 +58,82 @@ export const ALL_PAGES_PROPERTY_MIN_WIDTH = 48;
 /** Mínimo del título al repartir el ancho disponible antes de cualquier arrastre. */
 export const ALL_PAGES_TITLE_FIT_MIN = 48;
 
-export interface AllPagesSavedView {
+/**
+ * Filtro guardado con nombre e independiente de cualquier vista: un grupo de
+ * condiciones reutilizable que varias vistas pueden referenciar por `id`.
+ */
+export interface AllPagesSavedFilter {
   id: string;
   name: string;
   filter: AllPagesFilterNode;
 }
 
+export interface AllPagesSavedView {
+  id: string;
+  name: string;
+  /** Condiciones propias de la vista (no referenciadas a filtros guardados). */
+  filter: AllPagesFilterNode;
+  /** Ids de `AllPagesSavedFilter` incluidos (se combinan con AND). */
+  filterIds: string[];
+}
+
 const SAVED_VIEW_NAME_MAX = 80;
 const SAVED_VIEWS_MAX = 50;
+const SAVED_FILTERS_MAX = 50;
 
-function normalizeSavedViews(value: unknown): AllPagesSavedView[] {
+function normalizeName(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, SAVED_VIEW_NAME_MAX) : "";
+}
+
+function normalizeEntityId(value: unknown, used: Set<string>): string {
+  let id =
+    typeof value === "string" && value.trim()
+      ? value.trim().slice(0, 64)
+      : createFilterId();
+  if (used.has(id)) id = createFilterId();
+  used.add(id);
+  return id;
+}
+
+function normalizeSavedFilters(value: unknown): AllPagesSavedFilter[] {
+  if (!Array.isArray(value)) return [];
+  const filters: AllPagesSavedFilter[] = [];
+  const ids = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const candidate = item as Partial<AllPagesSavedFilter>;
+    const name = normalizeName(candidate.name);
+    if (!name) continue;
+    const id = normalizeEntityId(candidate.id, ids);
+    filters.push({ id, name, filter: normalizeFilterTree(candidate.filter) });
+    if (filters.length >= SAVED_FILTERS_MAX) break;
+  }
+  return filters;
+}
+
+function normalizeSavedViews(value: unknown, knownFilterIds: Set<string>): AllPagesSavedView[] {
   if (!Array.isArray(value)) return [];
   const views: AllPagesSavedView[] = [];
   const ids = new Set<string>();
   for (const item of value) {
     if (!item || typeof item !== "object") continue;
     const candidate = item as Partial<AllPagesSavedView>;
-    const name =
-      typeof candidate.name === "string"
-        ? candidate.name.trim().slice(0, SAVED_VIEW_NAME_MAX)
-        : "";
+    const name = normalizeName(candidate.name);
     if (!name) continue;
-    let id =
-      typeof candidate.id === "string" && candidate.id.trim()
-        ? candidate.id.trim().slice(0, 64)
-        : createFilterId();
-    if (ids.has(id)) id = createFilterId();
-    ids.add(id);
-    views.push({ id, name, filter: normalizeFilterTree(candidate.filter) });
+    const id = normalizeEntityId(candidate.id, ids);
+    const filterIds = Array.isArray(candidate.filterIds)
+      ? [...new Set(
+          candidate.filterIds.filter(
+            (ref): ref is string => typeof ref === "string" && knownFilterIds.has(ref)
+          )
+        )]
+      : [];
+    views.push({
+      id,
+      name,
+      filter: normalizeFilterTree(candidate.filter),
+      filterIds,
+    });
     if (views.length >= SAVED_VIEWS_MAX) break;
   }
   return views;
@@ -96,8 +150,10 @@ export interface AllPagesViewConfig {
   propertyColumns: string[];
   /** Tipo de cada columna de propiedad: texto libre o checklist sí/no. */
   propertyTypes: Record<string, AllPagesPropertyType>;
-  /** Árbol de filtros con grupos AND/OR anidados. */
+  /** Árbol de filtros aplicado (filtro temporal o snapshot de una vista). */
   filterTree: AllPagesFilterNode;
+  /** Filtros guardados reutilizables, independientes de las vistas. */
+  savedFilters: AllPagesSavedFilter[];
   /** Vistas de filtros guardadas con nombre. */
   savedViews: AllPagesSavedView[];
   activeViewId: string | null;
@@ -210,6 +266,7 @@ export function defaultAllPagesViewConfig(): AllPagesViewConfig {
     propertyColumns: [],
     propertyTypes: {},
     filterTree: emptyFilterGroup(),
+    savedFilters: [],
     savedViews: [],
     activeViewId: null,
   };
@@ -220,7 +277,13 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
   const config = defaultAllPagesViewConfig();
   if (!raw || typeof raw !== "object") return config;
   const candidate = raw as Partial<AllPagesViewConfig>;
-  if (candidate.version !== ALL_PAGES_VIEW_VERSION) return config;
+  // Se acepta la versión 1 (migración en caliente: se completan los campos
+  // nuevos con sus valores por defecto) y la versión actual. Cualquier otra
+  // versión (o un payload sin versión) se descarta para no interpretar datos
+  // de un formato futuro o corrupto.
+  if (candidate.version !== 1 && candidate.version !== ALL_PAGES_VIEW_VERSION) {
+    return config;
+  }
   config.propertyColumns = normalizePropertyColumnKeys(candidate.propertyColumns);
   config.propertyTypes = {};
   if (candidate.propertyTypes && typeof candidate.propertyTypes === "object") {
@@ -297,7 +360,9 @@ export function normalizeAllPagesViewConfig(raw: unknown): AllPagesViewConfig {
           normalizeAllPagesPropertyFilters(legacy.propertyFilters),
           legacy.propertyFilterLogic === "or" ? "or" : "and"
         );
-  config.savedViews = normalizeSavedViews(legacy.savedViews);
+  config.savedFilters = normalizeSavedFilters(legacy.savedFilters);
+  const knownFilterIds = new Set(config.savedFilters.map((filter) => filter.id));
+  config.savedViews = normalizeSavedViews(legacy.savedViews, knownFilterIds);
   config.activeViewId =
     typeof legacy.activeViewId === "string" &&
     config.savedViews.some((view) => view.id === legacy.activeViewId)

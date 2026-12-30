@@ -55,6 +55,7 @@ import {
   makePropertyPicker,
   renderAllPagesPropertyControls,
 } from "./all-pages-properties-ui";
+import { resolveViewFilterTree } from "./all-pages-filter-library";
 import {
   prunePageSelection,
   setVisiblePageSelection,
@@ -145,7 +146,7 @@ function selectAllPagesSavedView(id: string | null): void {
     : null;
   allPagesViewConfig.activeViewId = saved?.id ?? null;
   allPagesViewConfig.filterTree = saved
-    ? normalizeFilterTree(saved.filter)
+    ? resolveViewFilterTree(saved, allPagesViewConfig.savedFilters)
     : emptyFilterGroup();
   persistAllPagesViewConfig(allPagesViewConfig);
   allPagesCurrentPage = 1;
@@ -228,9 +229,10 @@ export function configureAllPagesView(nextHost: AllPagesHost): void {
         ? allPagesViewConfig.savedViews.find((view) => view.id === id) ?? null
         : null;
       allPagesViewConfig.activeViewId = saved?.id ?? null;
-      // «Todas las notas» vuelve a la vista sin filtros.
+      // «Todas las notas» vuelve a la vista sin filtros. Las referencias a
+      // filtros guardados se resuelven en el árbol efectivo.
       allPagesViewConfig.filterTree = saved
-        ? normalizeFilterTree(saved.filter)
+        ? resolveViewFilterTree(saved, allPagesViewConfig.savedFilters)
         : emptyFilterGroup();
       persistAllPagesViewConfig(allPagesViewConfig);
       allPagesCurrentPage = 1;
@@ -256,7 +258,7 @@ export function configureAllPagesView(nextHost: AllPagesHost): void {
         target.filter = filter;
         allPagesViewConfig.activeViewId = target.id;
       } else {
-        const view = { id: createFilterId(), name: trimmed, filter };
+        const view = { id: createFilterId(), name: trimmed, filter, filterIds: [] };
         allPagesViewConfig.savedViews = [...allPagesViewConfig.savedViews, view];
         allPagesViewConfig.activeViewId = view.id;
       }
