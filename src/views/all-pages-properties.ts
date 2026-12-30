@@ -114,8 +114,8 @@ function splitFlowSequence(value: string): string[] {
   return values;
 }
 
-function normalizePropertyValue(raw: string): string {
-  const parts = raw.split(/\r?\n/).flatMap((line) => {
+function propertyValueParts(raw: string): string[] {
+  return raw.split(/\r?\n/).flatMap((line) => {
     let value = line.trim();
     if (!value) return [];
     if (value.startsWith("- ")) value = value.slice(2).trim();
@@ -128,7 +128,19 @@ function normalizePropertyValue(raw: string): string {
     }
     return [unquoteYamlScalar(value)].filter(Boolean);
   });
-  return parts.join(" ").trim();
+}
+
+function normalizePropertyValue(raw: string): string {
+  return propertyValueParts(raw).join(" ").trim();
+}
+
+/**
+ * Variante que conserva cada elemento de lista y cada línea continuada en una
+ * línea distinta (unida con `\n`), para que las regex con saltos o anclas
+ * `^`/`$` por línea funcionen sobre propiedades multilínea.
+ */
+function normalizePropertyLines(raw: string): string {
+  return propertyValueParts(raw).join("\n").trim();
 }
 
 /** Claves YAML de una sola nota. La usa el índice incremental de propiedades. */
@@ -151,14 +163,24 @@ export function allPagesPropertyKeys(pages: readonly PageData[]): string[] {
   );
 }
 
+interface CachedPropertyValue {
+  /** Valor aplanado en una sola línea (equals/contains). */
+  flat: string;
+  /** Elementos de lista y líneas continuadas separados por saltos (regex). */
+  lines: string;
+}
+
 /** Caché por bloque de frontmatter: con miles de notas evita reparsear en cada
  * filtro/render. La clave es el array de líneas, que se reemplaza al guardar. */
 const propertyValueCache = new WeakMap<
   readonly string[],
-  Map<string, string | undefined>
+  Map<string, CachedPropertyValue | undefined>
 >();
 
-export function pagePropertyValue(page: PageData, key: string): string | undefined {
+function readPageProperty(
+  page: PageData,
+  key: string
+): CachedPropertyValue | undefined {
   const frontmatter = page.frontmatter || [];
   let byKey = propertyValueCache.get(frontmatter);
   if (!byKey) {
@@ -169,10 +191,15 @@ export function pagePropertyValue(page: PageData, key: string): string | undefin
 
   let activeKey: string | null = null;
   let activeValue = "";
-  let result: string | undefined;
+  let result: CachedPropertyValue | undefined;
 
   const finishProperty = (): void => {
-    if (activeKey === key) result = normalizePropertyValue(activeValue);
+    if (activeKey === key) {
+      result = {
+        flat: normalizePropertyValue(activeValue),
+        lines: normalizePropertyLines(activeValue),
+      };
+    }
   };
 
   frontmatter.forEach((line) => {
@@ -190,6 +217,15 @@ export function pagePropertyValue(page: PageData, key: string): string | undefin
   finishProperty();
   byKey.set(key, result);
   return result;
+}
+
+export function pagePropertyValue(page: PageData, key: string): string | undefined {
+  return readPageProperty(page, key)?.flat;
+}
+
+/** Valor de una propiedad YAML conservando saltos entre elementos/líneas. */
+export function pagePropertyValueLines(page: PageData, key: string): string | undefined {
+  return readPageProperty(page, key)?.lines;
 }
 
 /**
@@ -226,6 +262,70 @@ export function filterPropertyValue(page: PageData, key: string): string | undef
   }
 }
 
+/** Código de error de un patrón regex de filtro, estable para la UI/i18n. */
+export type FilterRegexErrorCode = "too-long" | "invalid";
+
+export type CompiledFilterRegex =
+  | { ok: true; regex: RegExp }
+  | { ok: false; code: FilterRegexErrorCode; error?: string };
+
+/**
+ * Compila el patrón regex escrito por el usuario.
+ *
+ * - Normaliza a NFC para que los acentos NFD de bóvedas sincronizadas
+ *   (macOS/Linux) casen con patrones NFC.
+ * - `u` habilita clases Unicode (`\p{L}`); `m` hace que `^`/`$` funcionen por
+ *   línea en propiedades multilínea.
+ * - Si el motor (p. ej. un WebKitGTK/JavaScriptCore antiguo sin lookbehind)
+ *   rechaza la sintaxis o algún escape en modo `u`, se reintenta con semántica
+ *   legacy `im` para no romper patrones históricos; solo si ambos fallan se
+ *   devuelve un error que la UI muestra junto al campo.
+ */
+export function compileFilterRegex(pattern: string): CompiledFilterRegex {
+  if (pattern.length > ALL_PAGES_REGEX_MAX_PATTERN_LENGTH) {
+    return { ok: false, code: "too-long" };
+  }
+  const source = pattern.normalize("NFC");
+  try {
+    return { ok: true, regex: new RegExp(source, "ium") };
+  } catch {
+    try {
+      return { ok: true, regex: new RegExp(source, "im") };
+    } catch (error) {
+      return {
+        ok: false,
+        code: "invalid",
+        error: error instanceof Error ? error.message : undefined,
+      };
+    }
+  }
+}
+
+/**
+ * Textos contra los que se evalúa la regex de una propiedad.
+ *
+ * Las propiedades YAML de lista/multilínea se evalúan tanto en su forma
+ * aplanada con espacios (patrones históricos) como conservando los saltos de
+ * línea (anclas por línea). En `$path` se prueba además la variante con
+ * separador de Windows, porque el modelo guarda `/` pero el usuario puede
+ * escribir `\\`.
+ */
+function regexHaystacksForFilter(
+  page: PageData,
+  key: string,
+  flatValue: string | undefined
+): string[] {
+  if (flatValue === undefined) return [];
+  if (key === "$path") {
+    const windowsPath = flatValue.replace(/\//g, "\\");
+    return windowsPath === flatValue ? [flatValue] : [flatValue, windowsPath];
+  }
+  if (key.startsWith("$")) return [flatValue];
+  const linesValue = pagePropertyValueLines(page, key);
+  if (linesValue === undefined || linesValue === flatValue) return [flatValue];
+  return [flatValue, linesValue];
+}
+
 export function matchesAllPagesPropertyFilters(
   page: PageData,
   filters: readonly AllPagesPropertyFilter[],
@@ -246,18 +346,18 @@ export function matchesAllPagesPropertyFilters(
       case "not-contains":
         return actual === undefined || !normalized.includes(expected);
       case "matches": {
-        if (actual === undefined) return false;
-        // El patrón lo escribe el usuario, pero se acota su tamaño y el texto
-        // evaluado para reducir el riesgo de backtracking catastrófico.
-        if (filter.value.length > ALL_PAGES_REGEX_MAX_PATTERN_LENGTH) return false;
-        try {
-          // Sin distinguir mayúsculas; un patrón inválido no rompe la tabla.
-          return new RegExp(filter.value, "i").test(
-            actual.slice(0, ALL_PAGES_REGEX_MAX_TEXT_LENGTH)
-          );
-        } catch {
-          return false;
-        }
+        const haystacks = regexHaystacksForFilter(page, filter.key, actual);
+        if (haystacks.length === 0) return false;
+        const compiled = compileFilterRegex(filter.value);
+        // Un patrón inválido no rompe la tabla: se trata como «sin coincidencias».
+        // La UI usa `filterTreeRegexErrors` para mostrar el error en el campo.
+        if (!compiled.ok) return false;
+        // El texto evaluado se acota para reducir backtracking catastrófico.
+        return haystacks.some((text) =>
+          compiled.regex.test(
+            text.normalize("NFC").slice(0, ALL_PAGES_REGEX_MAX_TEXT_LENGTH)
+          )
+        );
       }
       case "is-empty":
         return actual === undefined || actual.trim() === "";
@@ -482,6 +582,29 @@ export function filterTreeLeaves(node: AllPagesFilterNode): AllPagesPropertyFilt
 export function countFilterLeaves(node: AllPagesFilterNode): number {
   if (node.kind === "filter") return node.key ? 1 : 0;
   return node.children.reduce((sum, child) => sum + countFilterLeaves(child), 0);
+}
+
+/**
+ * Errores de compilación regex indexados por id de hoja, para que la UI los
+ * muestre junto al campo de valor. Las hojas sin valor no se validan (una
+ * regex vacía casa todo, igual que antes).
+ */
+export function filterTreeRegexErrors(
+  root: AllPagesFilterNode
+): Record<string, FilterRegexErrorCode> {
+  const errors: Record<string, FilterRegexErrorCode> = {};
+  const walk = (node: AllPagesFilterNode): void => {
+    if (node.kind === "filter") {
+      if (node.operator === "matches" && node.value.trim() !== "") {
+        const compiled = compileFilterRegex(node.value);
+        if (!compiled.ok) errors[node.id] = compiled.code;
+      }
+      return;
+    }
+    node.children.forEach(walk);
+  };
+  walk(root);
+  return errors;
 }
 
 /**

@@ -8,12 +8,14 @@ import {
   builtinFilterPropertyLabel,
   appendToFilterGroup,
   applyAllPagesPropertyFilters,
+  compileFilterRegex,
   countFilterLeaves,
   createFilterId,
   editableAllPagesYaml,
   emptyFilterGroup,
   filterPropertyValue,
   filterTreeLeaves,
+  filterTreeRegexErrors,
   matchesAllPagesPropertyFilters,
   matchesFilterTree,
   migrateLegacyFilters,
@@ -21,6 +23,7 @@ import {
   normalizeAllPagesYaml,
   normalizeFilterTree,
   pagePropertyValue,
+  pagePropertyValueLines,
   propertiesForNewPageFromFilters,
   pruneFilterDrafts,
   removeFilterNode,
@@ -364,5 +367,102 @@ describe("propiedades inmutables en filtros", () => {
     expect(builtinFilterPropertyLabel("title")).toBeNull();
     expect(filterPropertyValue(item, "$title")).toBe("Nota de prueba");
     expect(filterPropertyValue(item, "title")).toBeUndefined();
+  });
+});
+
+describe("regex de filtros: compilación, Unicode y tipos de propiedad", () => {
+  const regexMatch = (key: string, pattern: string, target: PageData): boolean =>
+    matchesAllPagesPropertyFilters(
+      target,
+      [{ key, operator: "matches", value: pattern }],
+      "and"
+    );
+
+  it("compila patrones válidos y rechaza los inválidos con un código de error", () => {
+    expect(compileFilterRegex("abc")?.ok).toBe(true);
+    const invalid = compileFilterRegex("[");
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.code).toBe("invalid");
+
+    const tooLong = compileFilterRegex("a".repeat(ALL_PAGES_REGEX_MAX_PATTERN_LENGTH + 1));
+    expect(tooLong.ok).toBe(false);
+    if (!tooLong.ok) expect(tooLong.code).toBe("too-long");
+  });
+
+  it("soporta clases Unicode (\\p{L}) gracias al flag u", () => {
+    const compiled = compileFilterRegex("\\p{L}+");
+    expect(compiled.ok).toBe(true);
+    if (compiled.ok) expect(compiled.regex.test("café")).toBe(true);
+  });
+
+  it("normaliza acentos NFC/NFD: un patrón NFC casa con un valor NFD", () => {
+    // "café" en NFD = 'c','a','f','e' + U+0301 (acento combinante).
+    const nfd = "cafe\u0301";
+    const target = page([`nota: ${nfd}`]);
+    expect(filterPropertyValue(target, "nota")).toBe(nfd);
+    expect(regexMatch("nota", "café", target)).toBe(true);
+  });
+
+  it("conserva los saltos de línea de listas y valores multilínea para la regex", () => {
+    const target = page(["tags:", "  - uno", "  - dos"]);
+    expect(pagePropertyValueLines(target, "tags")).toBe("uno\ndos");
+    // El patrón con salto de línea funciona…
+    expect(regexMatch("tags", "uno\\ndos", target)).toBe(true);
+    // …y los anclajes de fin de línea funcionan por línea (flag m).
+    expect(regexMatch("tags", "^dos$", target)).toBe(true);
+    // Los patrones históricos con espacio siguen funcionando (compatibilidad).
+    expect(regexMatch("tags", "uno dos", target)).toBe(true);
+  });
+
+  it("tolera el separador de Windows en $path aunque el modelo guarde '/'", () => {
+    const target = page([]);
+    target.path = "pages/sub/nota.md";
+    expect(regexMatch("$path", "pages/sub", target)).toBe(true);
+    // El usuario escribe la ruta con barras invertidas (regex de barra literal).
+    expect(regexMatch("$path", "pages\\\\sub", target)).toBe(true);
+  });
+
+  it("evalúa regex sobre fechas, números, etiquetas y valores vacíos", () => {
+    const target = page([
+      "fecha: 2026-12-05",
+      "cantidad: 7",
+      "estado:",
+      "tags: [lectura, blog]",
+    ]);
+    expect(regexMatch("fecha", "\\d{4}-\\d{2}-\\d{2}", target)).toBe(true);
+    expect(regexMatch("cantidad", "^\\d+$", target)).toBe(true);
+    expect(regexMatch("tags", "lectura|blog", target)).toBe(true);
+    // Una propiedad vacía es una cadena vacía: ^$ casa.
+    expect(regexMatch("estado", "^$", target)).toBe(true);
+    // Una propiedad ausente no casa aunque el patrón sea vacío.
+    expect(regexMatch("ausente", ".*", target)).toBe(false);
+  });
+
+  it("no distingue mayúsculas y acentos en el operador regex", () => {
+    const target = page(["estado: ÉXITO"]);
+    expect(regexMatch("estado", "éxito", target)).toBe(true);
+  });
+
+  it("reporta errores de regex por id de hoja para la validación en línea", () => {
+    const tree = normalizeFilterTree({
+      kind: "group",
+      logic: "and",
+      children: [
+        { kind: "filter", id: "ok", key: "a", operator: "matches", value: "abc" },
+        { kind: "filter", id: "bad", key: "b", operator: "matches", value: "[" },
+        {
+          kind: "filter",
+          id: "long",
+          key: "c",
+          operator: "matches",
+          value: "a".repeat(ALL_PAGES_REGEX_MAX_PATTERN_LENGTH + 1),
+        },
+        { kind: "filter", id: "empty", key: "d", operator: "matches", value: "" },
+      ],
+    });
+    const errors = filterTreeRegexErrors(tree);
+    expect(Object.keys(errors).sort()).toEqual(["bad", "long"]);
+    expect(errors.bad).toBe("invalid");
+    expect(errors.long).toBe("too-long");
   });
 });
