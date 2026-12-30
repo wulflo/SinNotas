@@ -574,9 +574,11 @@ function openPropertyFiltersDialog(): void {
     );
     operator.select.addEventListener("change", () => {
       syncValue();
-      patch({ operator: operator.select.value });
+      // Re-render completo para que aparezca/desaparezca el error regex en línea
+      // al elegir «Coincide con (regex)».
+      patch({ operator: operator.select.value }, true);
     });
-    valueInput.addEventListener("change", () => patch({ value: valueInput.value }));
+    valueInput.addEventListener("change", () => patch({ value: valueInput.value }, true));
     up.addEventListener("click", () => commit(moveNode(draft, leaf.id, -1)));
     down.addEventListener("click", () => commit(moveNode(draft, leaf.id, 1)));
     duplicate.addEventListener("click", () => commit(duplicateNode(draft, leaf.id)));

@@ -14312,12 +14312,12 @@ input[type="checkbox"]:disabled {
 }
 .all-pages-filter-regex-error {
   margin: 4px 0 0;
-  color: var(--ls-error-color, var(--ls-accent));
+  color: var(--ls-danger, #dc2626);
   font-size: calc(11px * var(--ls-font-scale, 1));
   line-height: 1.35;
 }
 .all-pages-filter-value-field.has-error input {
-  border-color: var(--ls-error-color, var(--ls-accent));
+  border-color: var(--ls-danger, #dc2626);
 }
 
 /* ===== Diálogo de filtros (v2): ancho, cabecera/pie fijos y filas compactas =====
@@ -14365,8 +14365,11 @@ input[type="checkbox"]:disabled {
   min-width: 0;
 }
 .all-pages-filters-modal .all-pages-filter-row .all-pages-filter-operator-field {
-  flex: 0 1 168px;
-  min-width: 120px;
+  flex: 0 1 196px;
+  min-width: 132px;
+}
+.all-pages-filters-modal .all-pages-filter-operator-field .custom-select {
+  white-space: nowrap;
 }
 .all-pages-filters-modal .all-pages-filter-row .all-pages-filter-value-field {
   flex: 1 1 0;
