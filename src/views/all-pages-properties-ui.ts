@@ -2,7 +2,7 @@ import type { PageData } from "../types";
 import { translate } from "../i18n";
 import { fold } from "../store/content-search";
 import type { VaultVersionView } from "../store/vault";
-import { migrateSelect, syncCustomSelect } from "./custom-select";
+import { migrateSelect } from "./custom-select";
 import {
   BUILTIN_FILTER_PROPERTIES,
   appendToFilterGroup,
@@ -26,7 +26,11 @@ import {
   AllPagesPropertyIndex,
   ALL_PAGES_PROPERTY_RESULTS_CHUNK,
 } from "./all-pages-property-index";
-import type { AllPagesPropertyType, AllPagesSavedView } from "./all-pages-view-config";
+import type {
+  AllPagesPropertyType,
+  AllPagesSavedFilter,
+  AllPagesSavedView,
+} from "./all-pages-view-config";
 
 export interface AllPagesPropertiesUiHost {
   getPages(): PageData[];
@@ -41,7 +45,19 @@ export interface AllPagesPropertiesUiHost {
   getActiveViewId(): string | null;
   selectSavedView(id: string | null): void;
   saveCurrentView(name: string): void;
+  /** Crea siempre una vista nueva con el nombre y el árbol actuales. */
+  saveNewView(name: string): void;
   deleteSavedView(id: string): void;
+  getSavedFilters(): AllPagesSavedFilter[];
+  /** Crea (sin id) o actualiza (con id) un filtro guardado; devuelve la entidad. */
+  upsertSavedFilter(name: string, tree: AllPagesFilterNode, id?: string): AllPagesSavedFilter;
+  deleteSavedFilter(id: string): void;
+  /**
+   * Conflicto de filtro compartido → «solo esta vista»: desvincula el filtro
+   * referenciado de la vista activa y copia el árbol editado como condiciones
+   * propias, sin modificar el filtro guardado.
+   */
+  copyFilterIntoActiveViewOnly(filterId: string, editedTree: AllPagesFilterNode): void;
   savePageFrontmatter(
     pageId: string,
     expectedFrontmatter: string[],
@@ -332,7 +348,6 @@ export function makePropertyPicker(
 function openPropertyFiltersDialog(): void {
   if (!host) return;
   const keySet = new Set([
-    // Propiedades inmutables de la nota (título, ruta, fechas, etiquetas).
     ...BUILTIN_FILTER_PROPERTIES.map((property) => property.key),
     ...currentPropertyKeys(),
     ...host.getPropertyColumns(),
@@ -344,10 +359,10 @@ function openPropertyFiltersDialog(): void {
     left.localeCompare(right, undefined, { sensitivity: "base", numeric: true })
   );
 
-  // El diálogo edita un BORRADOR: nada se escribe en el host hasta «Aplicar»
-  // (o «Guardar vista»). Cancelar, hacer clic fuera o pulsar Escape descartan
-  // los cambios, restaurando el filtro que había al abrir.
+  // Borrador local: nada se escribe en el host hasta «Aplicar» o «Guardar».
   let draft: AllPagesFilterNode = normalizeFilterTree(host.getFilterTree());
+  let activeViewId: string | null = host.getActiveViewId();
+  let editingFilterId: string | null = null;
 
   const { body, form, close } = makeModal(
     translate("Filtros"),
@@ -357,11 +372,53 @@ function openPropertyFiltersDialog(): void {
   );
   form.classList.add("all-pages-filters-modal");
 
-  /* ---- Vistas guardadas de filtros ---- */
+  /* ===================== Estructura maestra-detalle ===================== */
+  const layout = makeElement("div", "all-pages-filters-layout");
+  const sidebar = makeElement("aside", "all-pages-filters-sidebar");
+  const main = makeElement("section", "all-pages-filters-main");
+  layout.append(sidebar, main);
+  body.appendChild(layout);
+
+  // ---- Barra lateral: Vistas ----
+  const viewsSection = makeElement("section", "all-pages-filters-side-section");
+  const viewsHeading = makeElement("h3", "all-pages-filters-side-title", translate("Vistas"));
+  const viewsList = makeElement("div", "all-pages-filters-side-list");
+  const newViewButton = makeElement(
+    "button",
+    "font-option-btn all-pages-filters-side-add",
+    `+ ${translate("Nueva vista")}`
+  );
+  newViewButton.type = "button";
+  viewsSection.append(viewsHeading, viewsList, newViewButton);
+
+  // ---- Barra lateral: Filtros guardados ----
+  const filtersSection = makeElement("section", "all-pages-filters-side-section");
+  const filtersHeading = makeElement(
+    "h3",
+    "all-pages-filters-side-title",
+    translate("Filtros guardados")
+  );
+  const filtersList = makeElement("div", "all-pages-filters-side-list");
+  const filterNameInput = makeElement("input");
+  filterNameInput.type = "text";
+  filterNameInput.maxLength = 80;
+  filterNameInput.placeholder = translate("Nombre del filtro");
+  filterNameInput.setAttribute("aria-label", translate("Nombre del filtro"));
+  const saveFilterButton = makeElement(
+    "button",
+    "font-option-btn all-pages-filters-side-save-filter",
+    translate("Guardar filtro")
+  );
+  saveFilterButton.type = "button";
+  const filterSaveRow = makeElement("div", "all-pages-filters-filter-save");
+  filterSaveRow.append(filterNameInput, saveFilterButton);
+  const conflictBox = makeElement("div", "all-pages-filters-conflict");
+  conflictBox.hidden = true;
+  filtersSection.append(filtersHeading, filtersList, filterSaveRow, conflictBox);
+  sidebar.append(viewsSection, filtersSection);
+
+  // ---- Cabecera del editor: nombre de vista + acciones de guardado ----
   const viewsRow = makeElement("div", "all-pages-filter-views");
-  const viewSelect = makeElement("select");
-  viewSelect.id = "all-pages-filter-view";
-  viewSelect.setAttribute("aria-label", translate("Vista"));
   const nameInput = makeElement("input");
   nameInput.id = "all-pages-filter-view-name";
   nameInput.type = "text";
@@ -370,25 +427,28 @@ function openPropertyFiltersDialog(): void {
   nameInput.setAttribute("aria-label", translate("Nombre de la vista"));
   const saveViewButton = makeElement("button", "font-option-btn", translate("Guardar vista"));
   saveViewButton.type = "button";
-  const deleteViewButton = makeElement("button", "font-option-btn", "×");
-  deleteViewButton.type = "button";
-  deleteViewButton.title = translate("Eliminar vista");
-  deleteViewButton.setAttribute("aria-label", translate("Eliminar vista"));
+  const saveAsButton = makeElement("button", "font-option-btn", translate("Guardar como nueva"));
+  saveAsButton.type = "button";
   const viewState = makeElement("span", "all-pages-filter-view-state");
-  viewsRow.append(viewSelect, nameInput, saveViewButton, viewState, deleteViewButton);
-  body.appendChild(viewsRow);
-  migrateSelect(viewSelect);
+  viewsRow.append(nameInput, saveViewButton, saveAsButton, viewState);
+  main.appendChild(viewsRow);
 
   const treeContainer = makeElement("div", "all-pages-filter-tree");
-  body.appendChild(treeContainer);
+  main.appendChild(treeContainer);
 
-  /** Aplica el borrador al host si las regex son válidas. Devuelve false si hay errores. */
+  const activeView = (): AllPagesSavedView | undefined =>
+    host?.getSavedViews().find((view) => view.id === activeViewId);
+
+  /** Aplica el borrador al host si las regex son válidas. */
   const applyDraft = (): boolean => {
     const errors = filterTreeRegexErrors(draft);
     if (Object.keys(errors).length > 0) {
       renderTree();
-      const firstInvalid = treeContainer.querySelector<HTMLElement>(".all-pages-filter-regex-error");
-      firstInvalid?.closest(".all-pages-filter-row")?.querySelector("input")?.focus();
+      treeContainer
+        .querySelector<HTMLElement>(".all-pages-filter-regex-error")
+        ?.closest(".all-pages-filter-row")
+        ?.querySelector("input")
+        ?.focus();
       return false;
     }
     host?.setFilterTree(draft);
@@ -401,39 +461,183 @@ function openPropertyFiltersDialog(): void {
     else syncSaveState();
   };
 
-  const renderViewOptions = (): void => {
-    if (!host) return;
-    viewSelect.replaceChildren();
-    const all = makeElement("option", undefined, translate("Todas las notas"));
-    all.value = "";
-    viewSelect.appendChild(all);
-    for (const view of host.getSavedViews()) {
-      const option = makeElement("option", undefined, view.name);
-      option.value = view.id;
-      viewSelect.appendChild(option);
-    }
-    viewSelect.value = host.getActiveViewId() ?? "";
-    syncCustomSelect(viewSelect);
-    deleteViewButton.hidden = !viewSelect.value;
-    syncSaveState();
-  };
-
-  /** Etiqueta del botón y aviso de cambios sin guardar según la vista activa. */
   const syncSaveState = (): void => {
-    if (!host) return;
-    const active = host
-      .getSavedViews()
-      .find((view) => view.id === host?.getActiveViewId());
+    const active = activeView();
     saveViewButton.textContent = translate(active ? "Guardar cambios" : "Guardar vista");
     saveViewButton.disabled = !active && !nameInput.value.trim();
+    saveAsButton.disabled = !nameInput.value.trim();
     const dirty = active
-      ? !isSameFilterTree(draft, active.filter)
+      ? !isSameFilterTree(draft, active.filter) || nameInput.value.trim() !== active.name
       : filterTreeLeaves(draft).length > 0;
     viewState.textContent = dirty ? translate("Cambios sin guardar") : "";
   };
   nameInput.addEventListener("input", syncSaveState);
 
-  /* ---- Operaciones de árbol para duplicar/reordenar nodos ---- */
+  /* ===================== Listas de la barra lateral ===================== */
+  const sideItem = (
+    label: string,
+    active: boolean,
+    onOpen: () => void,
+    onDelete: () => void,
+    deleteLabel: string
+  ): HTMLElement => {
+    const item = makeElement("div", `all-pages-filters-side-item${active ? " is-active" : ""}`);
+    const open = makeElement("button", "all-pages-filters-side-open", label);
+    open.type = "button";
+    open.title = label;
+    open.addEventListener("click", onOpen);
+    const remove = makeElement("button", "all-pages-filters-side-remove", "×");
+    remove.type = "button";
+    remove.title = deleteLabel;
+    remove.setAttribute("aria-label", deleteLabel);
+    remove.addEventListener("click", onDelete);
+    item.append(open, remove);
+    return item;
+  };
+
+  const renderSidebar = (): void => {
+    if (!host) return;
+    viewsList.replaceChildren();
+    for (const view of host.getSavedViews()) {
+      viewsList.appendChild(
+        sideItem(
+          view.name,
+          view.id === activeViewId,
+          () => loadView(view.id),
+          () => {
+            host?.deleteSavedView(view.id);
+            if (activeViewId === view.id) {
+              activeViewId = null;
+              nameInput.value = "";
+              draft = emptyFilterGroup();
+              editingFilterId = null;
+            }
+            renderAll();
+          },
+          translate("Eliminar vista")
+        )
+      );
+    }
+    filtersList.replaceChildren();
+    for (const filter of host.getSavedFilters()) {
+      filtersList.appendChild(
+        sideItem(
+          filter.name,
+          filter.id === editingFilterId,
+          () => loadFilter(filter.id),
+          () => {
+            host?.deleteSavedFilter(filter.id);
+            if (editingFilterId === filter.id) {
+              editingFilterId = null;
+              filterNameInput.value = "";
+            }
+            renderAll();
+          },
+          translate("Eliminar filtro")
+        )
+      );
+    }
+  };
+
+  /* ===================== Carga de entidades ===================== */
+  const loadView = (id: string | null): void => {
+    const view = id ? host?.getSavedViews().find((item) => item.id === id) : undefined;
+    // La selección de vista es navegación: el host resuelve referencias y
+    // actualiza la tabla; el borrador se inicializa desde el árbol resultante.
+    host?.selectSavedView(id);
+    activeViewId = id;
+    editingFilterId = null;
+    filterNameInput.value = "";
+    nameInput.value = view?.name ?? "";
+    draft = normalizeFilterTree(host?.getFilterTree() ?? emptyFilterGroup());
+    renderAll();
+  };
+
+  const loadFilter = (id: string): void => {
+    const filter = host?.getSavedFilters().find((item) => item.id === id);
+    if (!filter) return;
+    editingFilterId = id;
+    filterNameInput.value = filter.name;
+    draft = normalizeFilterTree(filter.filter);
+    renderAll();
+  };
+
+  newViewButton.addEventListener("click", () => loadView(null));
+
+  /* ===================== Guardar filtro (con conflicto compartido) ===================== */
+  const hideConflict = (): void => {
+    conflictBox.hidden = true;
+    conflictBox.replaceChildren();
+  };
+
+  const performSaveFilter = (mode: "all" | "current"): void => {
+    if (!host) return;
+    const name = filterNameInput.value.trim();
+    if (!name) {
+      filterNameInput.focus();
+      return;
+    }
+    if (mode === "current" && editingFilterId) {
+      // El filtro compartido no se modifica: el árbol editado se copia como
+      // condiciones de la vista activa. Se conserva el estado de edición por si
+      // la persona quiere, en un segundo guardado, actualizarlo para todas.
+      host.copyFilterIntoActiveViewOnly(editingFilterId, draft);
+    } else {
+      const saved = host.upsertSavedFilter(name, draft, editingFilterId ?? undefined);
+      editingFilterId = saved.id;
+      filterNameInput.value = saved.name;
+    }
+    hideConflict();
+    renderAll();
+  };
+
+  saveFilterButton.addEventListener("click", () => {
+    if (!host) return;
+    const name = filterNameInput.value.trim();
+    if (!name) {
+      filterNameInput.focus();
+      return;
+    }
+    if (editingFilterId) {
+      const usedByViews = host
+        .getSavedViews()
+        .filter((view) => view.filterIds.includes(editingFilterId as string)).length;
+      if (usedByViews >= 2) {
+        // El filtro lo comparten varias vistas: preguntar el alcance del cambio.
+        conflictBox.replaceChildren();
+        const message = makeElement(
+          "p",
+          "all-pages-filters-conflict-text",
+          translate("Este filtro lo usan varias vistas. ¿Aplicar los cambios a todas o solo a la vista actual?")
+        );
+        const actions = makeElement("div", "all-pages-filters-conflict-actions");
+        const allButton = makeElement(
+          "button",
+          "font-option-btn btn-primary",
+          translate("Para todas las vistas")
+        );
+        allButton.type = "button";
+        const currentButton = makeElement(
+          "button",
+          "font-option-btn",
+          translate("Solo esta vista")
+        );
+        currentButton.type = "button";
+        const cancelButton = makeElement("button", "font-option-btn", translate("Cancelar"));
+        cancelButton.type = "button";
+        allButton.addEventListener("click", () => performSaveFilter("all"));
+        currentButton.addEventListener("click", () => performSaveFilter("current"));
+        cancelButton.addEventListener("click", hideConflict);
+        actions.append(allButton, currentButton, cancelButton);
+        conflictBox.append(message, actions);
+        conflictBox.hidden = false;
+        return;
+      }
+    }
+    performSaveFilter("all");
+  });
+
+  /* ===================== Operaciones de árbol ===================== */
   const findParentGroup = (
     root: AllPagesFilterNode,
     childId: string
@@ -504,8 +708,6 @@ function openPropertyFiltersDialog(): void {
     depth: number
   ): HTMLElement => {
     const row = makeElement("div", "all-pages-filter-row");
-    // El primer filtro de la raíz conserva los ids históricos que usan los tests;
-    // el resto usa el id estable del nodo para evitar ids duplicados entre grupos.
     const prefix = depth === 0 && index === 0 ? "all-pages-filter" : `all-pages-filter-${leaf.id}`;
     const picker = makePropertyPicker(keys, { idPrefix: prefix, initialKey: leaf.key });
     const operator = makeLabeledSelect(
@@ -574,8 +776,6 @@ function openPropertyFiltersDialog(): void {
     );
     operator.select.addEventListener("change", () => {
       syncValue();
-      // Re-render completo para que aparezca/desaparezca el error regex en línea
-      // al elegir «Coincide con (regex)».
       patch({ operator: operator.select.value }, true);
     });
     valueInput.addEventListener("change", () => patch({ value: valueInput.value }, true));
@@ -672,8 +872,8 @@ function openPropertyFiltersDialog(): void {
           translate("No hay propiedades YAML en esta bóveda.")
         )
       );
-    } else {
-      if (draft.kind === "group") renderGroup(treeContainer, draft, 0);
+    } else if (draft.kind === "group") {
+      renderGroup(treeContainer, draft, 0);
       const clear = makeElement(
         "button",
         "font-option-btn all-pages-filter-clear",
@@ -685,62 +885,48 @@ function openPropertyFiltersDialog(): void {
       });
       treeContainer.appendChild(clear);
     }
-    renderViewOptions();
+    syncSaveState();
   };
 
-  viewSelect.addEventListener("change", () => {
-    const id = viewSelect.value || null;
-    host?.selectSavedView(id);
-    draft = normalizeFilterTree(host?.getFilterTree() ?? emptyFilterGroup());
-    nameInput.value = id
-      ? host?.getSavedViews().find((view) => view.id === id)?.name ?? ""
-      : "";
+  const renderAll = (): void => {
+    renderSidebar();
     renderTree();
-  });
+  };
 
-  // Guardar vista: primero se aplica el borrador al host (saveCurrentView lee
-  // el árbol del host) y después se persiste la vista con su nombre.
-  saveViewButton.addEventListener("click", () => {
+  /* ===================== Guardar vista ===================== */
+  const persistView = (asNew: boolean): void => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     window.setTimeout(() => {
       if (!applyDraft()) return;
       const name = nameInput.value.trim();
-      const active = host
-        ?.getSavedViews()
-        .find((view) => view.id === host?.getActiveViewId());
+      const active = activeView();
       if (!name && !active) {
         nameInput.focus();
         return;
       }
-      host?.saveCurrentView(name || active?.name || "");
+      if (asNew) {
+        host?.saveNewView(name || active?.name || "");
+      } else {
+        host?.saveCurrentView(name || active?.name || "");
+      }
+      activeViewId = host?.getActiveViewId() ?? null;
       nameInput.value =
-        host
-          ?.getSavedViews()
-          .find((view) => view.id === host?.getActiveViewId())?.name ?? name;
-      renderTree();
+        host?.getSavedViews().find((view) => view.id === activeViewId)?.name ?? name;
+      renderAll();
     }, 0);
-  });
+  };
+  saveViewButton.addEventListener("click", () => persistView(false));
+  saveAsButton.addEventListener("click", () => persistView(true));
 
-  deleteViewButton.addEventListener("click", () => {
-    if (!viewSelect.value) return;
-    host?.deleteSavedView(viewSelect.value);
-    nameInput.value = "";
-    draft = normalizeFilterTree(host?.getFilterTree() ?? emptyFilterGroup());
-    renderTree();
-  });
-
-  // «Aplicar» (submit del formulario): valida regex, escribe el borrador y cierra.
+  // «Aplicar» (submit): valida regex, escribe el borrador y cierra.
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (applyDraft()) close();
   });
 
-  // Nombre precargado de la vista activa para poder editarla y reguardarla.
-  const activeAtOpen = host
-    ?.getSavedViews()
-    .find((view) => view.id === host?.getActiveViewId());
+  const activeAtOpen = activeView();
   if (activeAtOpen) nameInput.value = activeAtOpen.name;
-  renderTree();
+  renderAll();
 }
 
 function openAddPropertyColumnDialog(): void {

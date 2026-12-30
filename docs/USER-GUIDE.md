@@ -300,8 +300,25 @@ them; the header **×** does remove the column from the view. The **Actions**
 column exports the page as text or deletes it. The properties icon in each row
 still lets you edit the full YAML frontmatter. Filters support nested groups:
 each group chooses whether **all** or **any** of its conditions must match, and
-groups can be combined. A combination can be saved under a name as a **view** to
-reuse it. Filters and columns are saved in the view's local configuration.
+groups can be combined. Each condition can be duplicated, reordered (↑/↓) or
+removed, and the **Matches (regex)** operator validates the pattern and shows
+the error next to the field when it is invalid.
+
+The dialog opens from the funnel button and has a sidebar with **Views** and
+**Saved filters**:
+
+- Edits happen in a draft: **Apply** commits them to the table and **Cancel**
+  (or clicking outside / Escape) discards them.
+- **Save filter** stores the current combination as a named filter independent
+  of any view; you can load or delete it from the list.
+- **Save view** updates the loaded view and **Save as new** creates one; both
+  remember their conditions and the saved filters they include.
+- When editing a saved filter used by several views, you are asked whether to
+  apply the changes to **all views** (updates the shared filter) or **only this
+  view** (copies the conditions into that view and leaves the shared filter
+  untouched).
+
+Filters, views and columns are saved in the view's local configuration.
 
 ### Graph and concept map
 

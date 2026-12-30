@@ -14338,11 +14338,136 @@ input[type="checkbox"]:disabled {
 .all-pages-filters-modal > .all-pages-modal-body {
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+/* Maestro-detalle: barra lateral fija con vistas/filtros y editor desplazable. */
+.all-pages-filters-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 16px;
+}
+.all-pages-filters-sidebar {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 8px;
+  border-right: 1px solid var(--ls-border-color, rgba(128, 128, 128, 0.22));
+}
+.all-pages-filters-main {
+  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding-right: 4px;
+}
+.all-pages-filters-side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.all-pages-filters-side-title {
+  margin: 0;
+  font-size: calc(10.5px * var(--ls-font-scale, 1));
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ls-text-muted);
+}
+.all-pages-filters-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.all-pages-filters-side-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--ma-radius-md, 8px);
+}
+.all-pages-filters-side-item:hover {
+  background: color-mix(in srgb, var(--ls-accent) 9%, transparent);
+}
+.all-pages-filters-side-item.is-active {
+  background: color-mix(in srgb, var(--ls-accent) 15%, transparent);
+}
+.all-pages-filters-side-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ls-text-primary);
+  font-size: var(--ls-font-size-control);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  border-radius: inherit;
+}
+.all-pages-filters-side-remove {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-right: 3px;
+  border: 0;
+  border-radius: var(--ma-radius-sm, 6px);
+  background: transparent;
+  color: var(--ls-text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.all-pages-filters-side-remove:hover {
+  color: var(--ls-danger, #dc2626);
+  background: color-mix(in srgb, var(--ls-danger, #dc2626) 12%, transparent);
+}
+.all-pages-filters-side-add {
+  align-self: flex-start;
+}
+.all-pages-filters-filter-save {
+  display: flex;
+  gap: 6px;
+}
+.all-pages-filters-filter-save input {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: var(--ma-radius-md, 8px);
+  border: 1px solid var(--ls-border-color, rgba(128, 128, 128, 0.3));
+  background: var(--ls-bg-primary, transparent);
+  color: var(--ls-text-primary);
+  font-size: var(--ls-font-size-control);
+}
+.all-pages-filters-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--ma-radius-md, 8px);
+  border: 1px solid color-mix(in srgb, var(--ls-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--ls-accent) 9%, transparent);
+}
+.all-pages-filters-conflict-text {
+  margin: 0;
+  font-size: calc(11.5px * var(--ls-font-scale, 1));
+  line-height: 1.4;
+}
+.all-pages-filters-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .all-pages-filters-modal > .all-pages-modal-error {
   flex: 0 0 auto;
@@ -14417,6 +14542,17 @@ input[type="checkbox"]:disabled {
   }
   .all-pages-filters-modal .all-pages-filter-row .all-pages-filter-operator-field {
     flex: 1 1 140px;
+  }
+  .all-pages-filters-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .all-pages-filters-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--ls-border-color, rgba(128, 128, 128, 0.22));
+    padding-right: 0;
+    padding-bottom: 10px;
+    max-height: 34vh;
   }
 }
 
@@ -15641,6 +15777,94 @@ input[type="checkbox"]:disabled {
 #app #view-all-pages .all-pages-toolbar :is(button, .custom-select),
 #app #view-all-pages .all-pages-search input {
   border-radius: var(--ma-radius-md);
+}
+
+/* PNB en el diálogo de Filtros (maestro-detalle): superficies hundidas,
+   misma familia de relleno y contraste por fondo, no por borde. El modal es
+   superficie blanca en claro; los campos usan el contenedor Material alto
+   (más hundido) para separarse de él y del panel del grupo. */
+.all-pages-filters-modal {
+  --pnb-surface: var(--md-surface, var(--ls-bg-primary));
+}
+.all-pages-filters-modal .all-pages-filter-group {
+  border: 0;
+  background: var(--md-surface-container-low, var(--ls-bg-secondary));
+}
+.all-pages-filters-modal .all-pages-filter-group.is-nested {
+  background: color-mix(
+    in srgb,
+    var(--ls-accent) 7%,
+    var(--md-surface-container-low, var(--ls-bg-secondary))
+  );
+}
+.all-pages-filters-modal :is(
+  .all-pages-modal-field input,
+  .all-pages-modal-field textarea,
+  .all-pages-modal-field select,
+  .all-pages-filter-views input,
+  .all-pages-filters-filter-save input
+) {
+  border: 0;
+  box-shadow: none;
+  background: var(--md-surface-container-high, var(--ls-bg-tertiary));
+  color: var(--ls-text-primary);
+}
+.all-pages-filters-modal :is(
+  .all-pages-modal-field input,
+  .all-pages-modal-field textarea,
+  .all-pages-filter-views input,
+  .all-pages-filters-filter-save input
+):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ls-accent) 55%, transparent);
+  outline-offset: 1px;
+  background: var(--md-surface-container-highest, var(--ls-bg-hover));
+}
+.all-pages-filters-modal .custom-select {
+  border: 0;
+  box-shadow: none;
+  background: var(--md-surface-container-high, var(--ls-bg-tertiary));
+  color: var(--ls-text-primary);
+}
+.all-pages-filters-modal .custom-select:hover,
+.all-pages-filters-modal .custom-select[aria-expanded="true"] {
+  background: var(--md-surface-container-highest, var(--ls-bg-hover));
+}
+/* Botones de acción: relleno PNB de acento, misma familia en todo el diálogo. */
+.all-pages-filters-modal .font-option-btn {
+  border: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill), var(--pnb-surface));
+  color: var(--pnb-text, var(--ls-accent));
+}
+.all-pages-filters-modal .font-option-btn:hover,
+.all-pages-filters-modal .font-option-btn:focus-visible {
+  background: color-mix(in srgb, var(--ls-accent) var(--pnb-fill-hover), var(--pnb-surface));
+  color: var(--pnb-text, var(--ls-accent));
+}
+.all-pages-filters-modal .btn-primary {
+  background: var(--ls-accent);
+  color: var(--ls-accent-foreground, var(--md-on-primary, #fff));
+}
+.all-pages-filters-modal .btn-primary:hover {
+  background: color-mix(in srgb, var(--ls-accent) 88%, var(--ls-text-title));
+}
+/* Guardar filtro: nombre a ancho completo y acción debajo (barra estrecha). */
+.all-pages-filters-modal .all-pages-filters-filter-save {
+  flex-direction: column;
+  align-items: stretch;
+}
+.all-pages-filters-modal .all-pages-filters-filter-save .font-option-btn {
+  align-self: flex-start;
+}
+/* Limpiar filtros: acción secundaria pequeña, no una barra a todo ancho. */
+.all-pages-filters-modal .all-pages-filter-clear {
+  align-self: flex-start;
+  padding-inline: 12px;
+}
+.all-pages-filters-modal .all-pages-filter-node-action {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
 }
 
 /* PNB en Documentos (PDF): controles por superficie, sin bordes ni sombras. */

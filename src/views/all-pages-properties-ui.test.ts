@@ -3,15 +3,27 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { PageData } from "../types";
 import type { AllPagesPropertiesUiHost } from "./all-pages-properties-ui";
 import {
+  emptyFilterGroup,
   filterTreeLeaves,
   type AllPagesFilterNode,
 } from "./all-pages-properties";
+import type { AllPagesSavedFilter, AllPagesSavedView } from "./all-pages-view-config";
 
 let ui: typeof import("./all-pages-properties-ui");
 let pages: PageData[];
 let addPropertyColumn: (key: string) => boolean;
 let filterTree: AllPagesFilterNode;
+let savedFilters: AllPagesSavedFilter[];
+let savedViews: AllPagesSavedView[];
 let setFilterTree: ReturnType<typeof vi.fn<(tree: AllPagesFilterNode) => void>>;
+let upsertSavedFilter: ReturnType<
+  typeof vi.fn<
+    (name: string, tree: AllPagesFilterNode, id?: string) => AllPagesSavedFilter
+  >
+>;
+let copyFilterIntoActiveViewOnly: ReturnType<
+  typeof vi.fn<(filterId: string, editedTree: AllPagesFilterNode) => void>
+>;
 
 const page = (id: string, frontmatter: string[] = []): PageData => ({
   id,
@@ -38,6 +50,9 @@ beforeEach(() => {
     page("three", ["status: paused", "owner: Luis"]),
   ];
   addPropertyColumn = vi.fn(() => true);
+  savedFilters = [];
+  savedViews = [];
+  copyFilterIntoActiveViewOnly = vi.fn();
   // El árbol conserva una fila vacía para que el diálogo tenga builder.
   filterTree = {
     kind: "group",
@@ -48,6 +63,13 @@ beforeEach(() => {
   setFilterTree = vi.fn((tree: AllPagesFilterNode) => {
     filterTree = tree;
   });
+  upsertSavedFilter = vi.fn(
+    (name: string, tree: AllPagesFilterNode, id?: string): AllPagesSavedFilter => ({
+      id: id ?? "sf-new",
+      name,
+      filter: tree,
+    })
+  );
   const host: AllPagesPropertiesUiHost = {
     getPages: () => pages,
     getPropertyColumns: () => [],
@@ -56,11 +78,16 @@ beforeEach(() => {
     refreshAllPagesView: vi.fn(),
     getFilterTree: () => filterTree,
     setFilterTree,
-    getSavedViews: () => [],
+    getSavedViews: () => savedViews,
     getActiveViewId: () => null,
     selectSavedView: vi.fn(),
     saveCurrentView: vi.fn(),
+    saveNewView: vi.fn(),
     deleteSavedView: vi.fn(),
+    getSavedFilters: () => savedFilters,
+    upsertSavedFilter,
+    deleteSavedFilter: vi.fn(),
+    copyFilterIntoActiveViewOnly,
     savePageFrontmatter: vi.fn(async () => {}),
     notify: vi.fn(),
   };
@@ -300,5 +327,105 @@ describe("all-pages-properties-ui", () => {
       [...existingCell.querySelectorAll(".all-pages-property-value-suggestion")]
         .map((option) => option.textContent)
     ).toEqual(["paused"]);
+  });
+
+  it("guarda el árbol actual como filtro nombrado desde la barra lateral", () => {
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    const nameInput = form.querySelector<HTMLInputElement>(
+      ".all-pages-filters-filter-save input"
+    )!;
+    nameInput.value = "Solo activos";
+    form
+      .querySelector<HTMLButtonElement>(".all-pages-filters-side-save-filter")!
+      .click();
+    expect(upsertSavedFilter).toHaveBeenCalledTimes(1);
+    const [name, tree, id] = upsertSavedFilter.mock.calls[0];
+    expect(name).toBe("Solo activos");
+    expect(id).toBeUndefined();
+    expect((tree as AllPagesFilterNode).kind).toBe("group");
+  });
+
+  it("carga un filtro guardado en el editor al pulsar su nombre", () => {
+    savedFilters = [
+      {
+        id: "sf-1",
+        name: "Estado activo",
+        filter: {
+          kind: "group",
+          id: "g-sf",
+          logic: "and",
+          children: [
+            { kind: "filter", id: "l-sf", key: "status", operator: "equals", value: "activo" },
+          ],
+        },
+      },
+    ];
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+    const openButton = [
+      ...form.querySelectorAll<HTMLButtonElement>(".all-pages-filters-side-open"),
+    ].find((button) => button.textContent === "Estado activo");
+    expect(openButton).toBeTruthy();
+    openButton!.click();
+    expect(
+      form.querySelector<HTMLInputElement>("#all-pages-filter-property")?.value
+    ).toBe("status");
+  });
+
+  it("pregunta el alcance al guardar un filtro compartido por varias vistas", () => {
+    const sharedFilter: AllPagesSavedFilter = {
+      id: "sf-shared",
+      name: "Compartido",
+      filter: {
+        kind: "group",
+        id: "g-shared",
+        logic: "and",
+        children: [
+          { kind: "filter", id: "l-shared", key: "status", operator: "equals", value: "x" },
+        ],
+      },
+    };
+    savedFilters = [sharedFilter];
+    savedViews = [
+      { id: "v1", name: "V1", filter: emptyFilterGroup(), filterIds: ["sf-shared"] },
+      { id: "v2", name: "V2", filter: emptyFilterGroup(), filterIds: ["sf-shared"] },
+    ];
+    document.getElementById("all-pages-property-filter-button")!.click();
+    const form = document.querySelector<HTMLFormElement>(".all-pages-modal")!;
+
+    // Cargar el filtro compartido y pulsar Guardar filtro (sin cambiar el nombre).
+    [...form.querySelectorAll<HTMLButtonElement>(".all-pages-filters-side-open")]
+      .find((button) => button.textContent === "Compartido")!
+      .click();
+    form.querySelector<HTMLButtonElement>(".all-pages-filters-side-save-filter")!.click();
+
+    const conflict = form.querySelector<HTMLElement>(".all-pages-filters-conflict");
+    expect(conflict?.hidden).toBe(false);
+
+    // «Solo esta vista» desvincula y copia el árbol, sin actualizar el global.
+    const onlyButton = [...conflict!.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => /Solo esta vista/.test(b.textContent || "")
+    )!;
+    onlyButton.click();
+    expect(copyFilterIntoActiveViewOnly).toHaveBeenCalledWith(
+      "sf-shared",
+      expect.any(Object)
+    );
+    expect(upsertSavedFilter).not.toHaveBeenCalled();
+
+    // Repetir y elegir «Para todas»: actualiza el filtro compartido.
+    form.querySelector<HTMLButtonElement>(".all-pages-filters-side-save-filter")!.click();
+    const allButton = [
+      ...form.querySelectorAll<HTMLButtonElement>(
+        ".all-pages-filters-conflict-actions button"
+      ),
+    ].find((b) => /Para todas las vistas/.test(b.textContent || ""))!;
+    allButton.click();
+    expect(upsertSavedFilter).toHaveBeenCalledWith(
+      "Compartido",
+      expect.any(Object),
+      "sf-shared"
+    );
   });
 });

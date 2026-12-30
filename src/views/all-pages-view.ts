@@ -55,7 +55,11 @@ import {
   makePropertyPicker,
   renderAllPagesPropertyControls,
 } from "./all-pages-properties-ui";
-import { resolveViewFilterTree } from "./all-pages-filter-library";
+import {
+  createSavedFilter,
+  removeSavedFilterCascade,
+  resolveViewFilterTree,
+} from "./all-pages-filter-library";
 import {
   prunePageSelection,
   setVisiblePageSelection,
@@ -271,6 +275,68 @@ export function configureAllPagesView(nextHost: AllPagesHost): void {
         (view) => view.id !== id
       );
       if (allPagesViewConfig.activeViewId === id) allPagesViewConfig.activeViewId = null;
+      persistAllPagesViewConfig(allPagesViewConfig);
+      renderAllPagesView();
+    },
+    saveNewView: (name) => {
+      const trimmed = name.trim().slice(0, 80);
+      if (!trimmed) return;
+      const filter = normalizeFilterTree(pruneFilterDrafts(allPagesViewConfig.filterTree));
+      const view = { id: createFilterId(), name: trimmed, filter, filterIds: [] as string[] };
+      allPagesViewConfig.savedViews = [...allPagesViewConfig.savedViews, view];
+      allPagesViewConfig.activeViewId = view.id;
+      allPagesViewConfig.filterTree = filter;
+      persistAllPagesViewConfig(allPagesViewConfig);
+      renderAllPagesView();
+    },
+    getSavedFilters: () => allPagesViewConfig.savedFilters,
+    upsertSavedFilter: (name, tree, id) => {
+      const trimmed = name.trim().slice(0, 80);
+      const filterTree = normalizeFilterTree(pruneFilterDrafts(tree));
+      const existing = id
+        ? allPagesViewConfig.savedFilters.find((filter) => filter.id === id)
+        : undefined;
+      if (existing) {
+        if (trimmed) existing.name = trimmed;
+        existing.filter = filterTree;
+        persistAllPagesViewConfig(allPagesViewConfig);
+        renderAllPagesView();
+        return existing;
+      }
+      const created = createSavedFilter(trimmed, filterTree);
+      allPagesViewConfig.savedFilters = [...allPagesViewConfig.savedFilters, created];
+      persistAllPagesViewConfig(allPagesViewConfig);
+      renderAllPagesView();
+      return created;
+    },
+    deleteSavedFilter: (id) => {
+      const result = removeSavedFilterCascade(
+        allPagesViewConfig.savedFilters,
+        allPagesViewConfig.savedViews,
+        id
+      );
+      allPagesViewConfig.savedFilters = result.filters;
+      allPagesViewConfig.savedViews = result.views;
+      persistAllPagesViewConfig(allPagesViewConfig);
+      renderAllPagesView();
+    },
+    copyFilterIntoActiveViewOnly: (filterId, editedTree) => {
+      const view = allPagesViewConfig.savedViews.find(
+        (item) => item.id === allPagesViewConfig.activeViewId
+      );
+      if (!view) return;
+      view.filterIds = view.filterIds.filter((ref) => ref !== filterId);
+      const own = normalizeFilterTree(view.filter);
+      const subtree = normalizeFilterTree(editedTree);
+      view.filter =
+        own.kind === "group"
+          ? { ...own, children: [...own.children, subtree] }
+          : {
+              kind: "group",
+              id: createFilterId(),
+              logic: "and" as const,
+              children: [own, subtree],
+            };
       persistAllPagesViewConfig(allPagesViewConfig);
       renderAllPagesView();
     },

@@ -297,9 +297,27 @@ propiedades activas sin borrarlas; la **×** de la cabecera sí elimina la colum
 de la vista. La columna **Acciones** permite exportar la nota como texto o
 eliminarla. El icono de propiedades de cada fila sigue permitiendo editar el
 YAML completo. Los filtros admiten grupos anidados: cada grupo decide si se
-cumplen **todas** o **alguna** de sus condiciones, y puedes combinarlos. Una
-combinación se puede guardar con un nombre como **vista** para reutilizarla.
-Filtros y columnas quedan guardados en la configuración local de la vista.
+cumplen **todas** o **alguna** de sus condiciones, y puedes combinarlos. Cada
+condición se puede duplicar, reordenar (↑/↓) o quitar, y el operador
+**Coincide con (regex)** valida el patrón y muestra el error junto al campo si
+no es válido.
+
+El diálogo se abre con el botón del embudo y tiene una barra lateral con
+**Vistas** y **Filtros guardados**:
+
+- Los cambios se editan en un borrador: **Aplicar** los confirma en la tabla y
+  **Cancelar** (o clic fuera / Escape) los descarta.
+- **Guardar filtro** conserva la combinación actual como un filtro con nombre
+  independiente de cualquier vista; puedes cargarlo o borrarlo desde la lista.
+- **Guardar vista** actualiza la vista cargada y **Guardar como nueva** crea una
+  vista; ambas recuerdan sus condiciones y los filtros guardados que incluyen.
+- Si editas un filtro guardado que usan varias vistas, se pregunta si aplicar
+  los cambios a **todas las vistas** (actualiza el filtro compartido) o
+  **solo a la vista actual** (copia las condiciones a esa vista y no toca el
+  filtro compartido).
+
+Filtros, vistas y columnas quedan guardados en la configuración local de la
+vista.
 
 ### Grafo y mapa conceptual
 
