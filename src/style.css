@@ -18214,6 +18214,17 @@ html.theme-switching *::after {
   --ls-section-hue-3: oklch(from var(--ls-accent) l calc(c * 0.95) calc(h + 18));
   --ls-section-hue-4: oklch(from var(--ls-accent) l calc(c * 0.95) calc(h - 18));
   --section-accent: var(--ls-accent);
+  /* Degradado de marca para botones sólidos: dos colores con variación de
+     tono clara (p. ej. azul → violeta) que conviven en un lineal 135°. La
+     rotación OKLCH conserva luminosidad y croma, así que el contraste del
+     texto se mantiene en claro y oscuro. El color base sigue siendo
+     --ls-accent como respaldo si el degradado no se soporta. */
+  --ls-accent-gradient: linear-gradient(
+    135deg,
+    oklch(from var(--ls-accent) calc(l + 0.015) c calc(h - 10)) 0%,
+    var(--ls-accent) 42%,
+    oklch(from var(--ls-accent) l c calc(h + 46)) 100%
+  );
 }
 #view-journals {
   --section-accent: var(--ls-accent-hue-1);
@@ -18235,4 +18246,36 @@ html.theme-switching *::after {
 }
 #reference-pane {
   --section-accent: var(--ls-accent-hue-2);
+}
+
+/* ==================== DEGRADADO DE MARCA EN BOTONES SÓLIDOS ====================
+ * Los botones cuyo fondo era exactamente el acento pasan a usar el degradado
+ * lineal con variación de tono (--ls-accent-gradient). Se conserva el color
+ * base como respaldo y el texto no cambia de contraste (la rotación OKLCH
+ * mantiene luminosidad y croma). Solo controles interactivos; las píldoras,
+ * contadores, puntos, scrollbars y pseudo-elementos quedan fuera. */
+.btn-primary,
+.btn-primary:hover,
+#app #btn-show-answer,
+#app #btn-show-answer:hover,
+#app .sidebar-nav .nav-item.active,
+#app .sidebar-nav .nav-item.active:hover,
+#app .headbar .btn-icon.active,
+#app .headbar .btn-icon.active:hover,
+#settings-overlay .settings-tab.active,
+#settings-overlay .settings-tab.active:hover,
+#app .sidebar-panel-tab.active,
+#app .flashcard-toolbar .flashcard-focus-toggle[aria-pressed="true"],
+#app .flashcards-container .flashcard-explorer-filters-toggle.active,
+#app .flashcard-tab.active,
+#view-graph #btn-toggle-graph-settings,
+#view-graph #btn-toggle-graph-settings:hover,
+#view-graph #btn-toggle-graph-settings.active,
+.equation-mode-option:has(input:checked),
+.callout-icon-option[aria-pressed="true"],
+#app .note-find-option[aria-pressed="true"],
+.graph-preview-open,
+#view-productivity .productivity-stats-button:hover,
+#view-productivity .productivity-stats-button:focus-visible {
+  background-image: var(--ls-accent-gradient);
 }
