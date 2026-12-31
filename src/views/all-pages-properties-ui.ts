@@ -304,6 +304,25 @@ export function makePropertyPicker(
     if (shown < matches.length) results.appendChild(more);
     results.hidden = false;
     input.setAttribute("aria-expanded", "true");
+    // El diálogo maestro-detalle recorta los desplegables que abren hacia
+    // abajo porque el panel del editor es el contenedor con scroll: se abre
+    // hacia arriba cuando el espacio inferior es insuficiente.
+    let scrollParent: HTMLElement | null = wrapper.parentElement;
+    while (scrollParent) {
+      const overflowY = getComputedStyle(scrollParent).overflowY;
+      if (/(auto|scroll)/.test(overflowY)) break;
+      scrollParent = scrollParent.parentElement;
+    }
+    const anchor = scrollParent ?? document.documentElement;
+    const anchorRect = anchor.getBoundingClientRect();
+    const fieldRect = input.getBoundingClientRect();
+    const estimatedHeight = Math.min(260, window.innerHeight * 0.34);
+    const spaceBelow = anchorRect.bottom - fieldRect.bottom;
+    const spaceAbove = fieldRect.top - anchorRect.top;
+    results.classList.toggle(
+      "opens-upward",
+      spaceBelow < estimatedHeight && spaceAbove > spaceBelow
+    );
   };
 
   input.addEventListener("input", () => {
@@ -364,11 +383,26 @@ function openPropertyFiltersDialog(): void {
   let activeViewId: string | null = host.getActiveViewId();
   let editingFilterId: string | null = null;
 
+  // Estado del host al abrir: Cancelar / clic fuera / Escape restauran la
+  // vista y el filtro exactos que había (la navegación por la barra lateral
+  // aplica vistas de inmediato en el host).
+  const initialViewId = host.getActiveViewId();
+  const initialHostTree = host.getFilterTree();
+  const initialViewName =
+    host.getSavedViews().find((view) => view.id === initialViewId)?.name ?? "";
+  let committed = false;
+  const restoreSession = (): void => {
+    if (committed || !host) return;
+    host.selectSavedView(initialViewId);
+    host.setFilterTree(initialHostTree);
+  };
+
   const { body, form, close } = makeModal(
     translate("Filtros"),
     undefined,
     translate("Aplicar"),
-    "submit"
+    "submit",
+    restoreSession
   );
   form.classList.add("all-pages-filters-modal");
 
@@ -430,7 +464,18 @@ function openPropertyFiltersDialog(): void {
   const saveAsButton = makeElement("button", "font-option-btn", translate("Guardar como nueva"));
   saveAsButton.type = "button";
   const viewState = makeElement("span", "all-pages-filter-view-state");
-  viewsRow.append(nameInput, saveViewButton, saveAsButton, viewState);
+  const discardButton = makeElement(
+    "button",
+    "font-option-btn all-pages-filter-discard",
+    translate("Descartar cambios")
+  );
+  discardButton.type = "button";
+  discardButton.addEventListener("click", () => {
+    draft = normalizeFilterTree(initialHostTree);
+    nameInput.value = initialViewName;
+    renderAll();
+  });
+  viewsRow.append(nameInput, saveViewButton, saveAsButton, discardButton, viewState);
   main.appendChild(viewsRow);
 
   const treeContainer = makeElement("div", "all-pages-filter-tree");
@@ -470,6 +515,7 @@ function openPropertyFiltersDialog(): void {
       ? !isSameFilterTree(draft, active.filter) || nameInput.value.trim() !== active.name
       : filterTreeLeaves(draft).length > 0;
     viewState.textContent = dirty ? translate("Cambios sin guardar") : "";
+    discardButton.disabled = !dirty;
   };
   nameInput.addEventListener("input", syncSaveState);
 
@@ -921,7 +967,10 @@ function openPropertyFiltersDialog(): void {
   // «Aplicar» (submit): valida regex, escribe el borrador y cierra.
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (applyDraft()) close();
+    if (applyDraft()) {
+      committed = true;
+      close();
+    }
   });
 
   const activeAtOpen = activeView();

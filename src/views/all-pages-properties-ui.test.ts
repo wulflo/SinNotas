@@ -147,8 +147,14 @@ describe("all-pages-properties-ui", () => {
     expect(setFilterTree).not.toHaveBeenCalled();
 
     form.querySelector<HTMLButtonElement>(".app-dialog-actions button:not(.btn-primary)")!.click();
-    expect(setFilterTree).not.toHaveBeenCalled();
     expect(document.querySelector(".all-pages-modal")).toBeNull();
+
+    // Cancelar restaura el estado de apertura: el operador editado no se
+    // conserva y el host vuelve a su árbol original (equals).
+    const restoredOperator = (
+      filterTree as { children?: Array<{ operator?: string }> }
+    ).children?.[0]?.operator;
+    expect(restoredOperator).toBe("equals");
 
     // Al reabrir, el árbol del host sigue con el operador original (equals).
     document.getElementById("all-pages-property-filter-button")!.click();
@@ -156,6 +162,11 @@ describe("all-pages-properties-ui", () => {
     expect(
       reopened.querySelector<HTMLSelectElement>("#all-pages-filter-operator")?.value
     ).toBe("equals");
+    // Cerrar el diálogo reabierto para no dejar un modal activo entre tests.
+    reopened
+      .querySelector<HTMLButtonElement>(".app-dialog-actions button:not(.btn-primary)")!
+      .click();
+    expect(document.querySelector(".all-pages-modal")).toBeNull();
   });
 
   it("muestra el error de regex en línea y bloquea Aplicar si el patrón es inválido", () => {

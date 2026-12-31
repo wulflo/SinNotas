@@ -141,3 +141,34 @@ sección (`ESTILOS-MOBILE.md`).
 11. **Verificación**: `borderTopWidth: 0px`, `boxShadow: none`,
     `appearance: none`, fondo distinto del contenedor, texto ≥ 4.5:1, en claro
     y oscuro.
+
+### Una sola barra de scroll por diálogo/panel
+
+**No crear contenedores con `overflow: auto/scroll` anidados dentro de un
+diálogo o panel que ya se desplaza.** Un subcontenedor con scroll propio:
+
+- recorta los desplegables (`position: absolute`) que abren hacia abajo o
+  arriba y los corta aunque quede espacio visible en el diálogo;
+- compite con la barra general (varias barras, una gruesa junto al borde);
+- obliga a medir `scrollParent` y a abrir los menús hacia arriba como parche.
+
+Regla práctica:
+
+- El diálogo/modal (o el panel lateral) es el **único** contenedor con
+  `overflow-y: auto` y una `max-height`; el contenido interno (listas,
+  maestro-detalle, grupos, formularios) usa `overflow: visible` y crece con el
+  contenido. La barra general aparece solo cuando el conjunto no cabe en la
+  ventana.
+- Excepción: una lista virtualizada o con miles de filas (necesita ventana
+  propia por rendimiento, p. ej. `virtual-list.ts`); en ese caso los menús que
+  de ella salgan deben renderizarse en `document.body` con posición fija, no
+  dentro del contenedor recortado.
+- Si un desplegable absoluto queda cerca del borde del scroll principal, ábrelo
+  hacia el lado con espacio (patrón `opens-upward`), pero no añadas un segundo
+  scroll para «ahorrar» espacio vertical: en un diálogo el espacio sobrante se
+  reparte mejor dejando crecer el contenido y desplazando el conjunto.
+
+Caso real: el diálogo de Filtros de Todas las páginas tenía `.all-pages-filters-main`
+con `overflow-y: auto` dentro del modal; el autocompletado de propiedades se
+truncaba y mostraba una segunda barra. Se eliminó el scroll interno y el modal
+pasó a ser el único desplazamiento.

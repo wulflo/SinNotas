@@ -103,6 +103,7 @@ export const part4: Record<string, string> = {
   "La expresión regular no es válida.": "정규식이 올바르지 않습니다.",
   "La expresión regular es demasiado larga.": "정규식이 너무 깁니다.",
   "Duplicar condición": "조건 복제",
+  "Descartar cambios": "변경 사항 취소",
   "Vistas": "보기",
   "Nueva vista": "새 보기",
   "Filtros guardados": "저장된 필터",

@@ -103,6 +103,7 @@ export const part4: Record<string, string> = {
   "La expresión regular no es válida.": "नियमित अभिव्यक्ति अमान्य है।",
   "La expresión regular es demasiado larga.": "नियमित अभिव्यक्ति बहुत लंबी है।",
   "Duplicar condición": "शर्त दोहराएँ",
+  "Descartar cambios": "बदलाव त्यागें",
   "Vistas": "व्यू",
   "Nueva vista": "नया व्यू",
   "Filtros guardados": "सहेजे गए फ़िल्टर",

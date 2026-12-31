@@ -51,6 +51,7 @@ Los estilos por sección y el registro de decisiones viven en:
 - Añadir `padding` a un flex-item sin `min-height:0`: el item no se encoge y empuja a los hermanos.
 - Medir `offsetX/offsetY` en un contenedor transformado: usar `getBoundingClientRect()` de la imagen pintada.
 - Dejar un `<select>` nativo o un color hexadecimal nuevo en un control: ver `references/CONTROLES.md`.
+- **Anidar scrolls**: un panel interno con `overflow:auto` dentro de un diálogo que ya se desplaza crea una segunda barra, recorta desplegables y corta menús. Deja un único scroll general en el modal/panel (ver `references/CONTROLES.md` → «Una sola barra de scroll por diálogo/panel»); las listas virtualizadas son la excepción y sus menús van a `body`.
 - Añadir texto nuevo sin `data-i18n` y sus entradas en es/en/zh: ver `traducciones-ui`.
 - Añadir bordes o sombras a botones, desplegables o buscadores nuevos: el protocolo es superficie sin borde y contraste por fondo (ver `references/CONTROLES.md` → «Protocolo de controles sin borde»).
 - Usar un selector descendiente que alcance HTML generado: `.search-dropdown-content strong` ponía en `display:block` las negritas del Markdown del snippet (una palabra por línea). El título se selecciona con `> strong` para no afectar al contenido.

@@ -13155,6 +13155,12 @@ label[for="system-font-select"] .custom-select {
 .all-pages-property-picker-results[hidden] {
   display: none !important;
 }
+/* El constructor dentro del diálogo con scroll abre el desplegable hacia
+   arriba cuando no hay espacio debajo (evita que lo recorte el panel). */
+.all-pages-property-picker-results.opens-upward {
+  top: auto;
+  bottom: calc(100% - 2px);
+}
 
 .all-pages-property-picker-option {
   min-height: var(--ls-control-height-sm);
@@ -14323,38 +14329,33 @@ input[type="checkbox"]:disabled {
 /* ===== Diálogo de filtros (v2): ancho, cabecera/pie fijos y filas compactas =====
  * La clase modificadora `all-pages-filters-modal` no la comparte el editor de
  * filtros de Flashcards (que usa las clases base `.all-pages-filter-*`). */
+/* Un SOLO contenedor con scroll: el propio diálogo (hereda `overflow:auto`
+   de `.all-pages-modal`). Los paneles internos no crean barras ni recortan
+   los desplegables: el contenido fluye y la barra general aparece solo si
+   el diálogo no cabe en la ventana. */
 .all-pages-filters-modal {
   width: min(980px, 96vw);
   max-height: min(92vh, 880px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
   padding: 20px 24px 16px;
 }
 .all-pages-filters-modal > .m3-dialog-title {
-  flex: 0 0 auto;
   margin: 0 0 12px;
 }
 .all-pages-filters-modal > .all-pages-modal-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding-right: 4px;
 }
-/* Maestro-detalle: barra lateral fija con vistas/filtros y editor desplazable. */
+/* Maestro-detalle: barra lateral con vistas/filtros y editor; ambas columnas
+   crecen con el contenido y las desplaza el scroll general del diálogo. */
 .all-pages-filters-layout {
-  flex: 1 1 auto;
-  min-height: 0;
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
 }
 .all-pages-filters-sidebar {
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -14363,8 +14364,6 @@ input[type="checkbox"]:disabled {
 }
 .all-pages-filters-main {
   min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -14552,7 +14551,6 @@ input[type="checkbox"]:disabled {
     border-bottom: 1px solid var(--ls-border-color, rgba(128, 128, 128, 0.22));
     padding-right: 0;
     padding-bottom: 10px;
-    max-height: 34vh;
   }
 }
 
@@ -15815,9 +15813,15 @@ input[type="checkbox"]:disabled {
   .all-pages-filter-views input,
   .all-pages-filters-filter-save input
 ):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ls-accent) 55%, transparent);
-  outline-offset: 1px;
+  /* Anillo interior: un outline exterior se recortaba con el overflow del
+     panel con scroll y su borde superior quedaba truncado. */
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ls-accent) 70%, transparent);
   background: var(--md-surface-container-highest, var(--ls-bg-hover));
+}
+.all-pages-filters-modal .custom-select:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ls-accent) 70%, transparent);
 }
 .all-pages-filters-modal .custom-select {
   border: 0;
