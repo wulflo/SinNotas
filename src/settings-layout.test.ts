@@ -92,7 +92,7 @@ describe("menú de ajustes de Desktop", () => {
       /#settings-overlay :is\([\s\S]*?\.settings-tabs[\s\S]*?border:\s*0 !important/m
     );
     expect(css).toMatch(
-      /#settings-overlay \.settings-tab\.active,[\s\S]*?background:\s*var\(--ls-accent\) !important/m
+      /#settings-overlay \.settings-tab\.active,[\s\S]*?background:\s*var\(--ls-accent(?:-gradient)?\) !important/m
     );
     expect(settingsCss).toMatch(/--ls-option-hue:\s*var\(--ls-accent-hue-[12]\)/);
     expect(settingsCss).toMatch(

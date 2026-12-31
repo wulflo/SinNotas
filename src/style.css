@@ -16122,7 +16122,7 @@ input[type="checkbox"]:disabled {
 #settings-overlay .settings-subtab.active,
 #settings-overlay .font-option-btn.active,
 #settings-overlay .custom-select[aria-expanded="true"] {
-  background: var(--ls-accent) !important;
+  background: var(--ls-accent-gradient) !important;
   color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
 }
 #settings-overlay :is(
@@ -16491,7 +16491,7 @@ input[type="checkbox"]:disabled {
   border-right: 2px solid var(--ls-divider-color) !important;
 }
 #settings-overlay .settings-tab.active {
-  background: var(--ls-accent) !important;
+  background: var(--ls-accent-gradient) !important;
   color: var(--ls-accent-foreground, var(--md-on-primary)) !important;
   font-weight: 650;
   box-shadow: none !important;
@@ -18264,6 +18264,7 @@ html.theme-switching *::after {
 #app .headbar .btn-icon.active:hover,
 #settings-overlay .settings-tab.active,
 #settings-overlay .settings-tab.active:hover,
+#settings-overlay .theme-switch-thumb,
 #app .sidebar-panel-tab.active,
 #app .flashcard-toolbar .flashcard-focus-toggle[aria-pressed="true"],
 #app .flashcards-container .flashcard-explorer-filters-toggle.active,
