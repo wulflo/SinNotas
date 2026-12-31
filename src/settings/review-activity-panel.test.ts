@@ -38,8 +38,12 @@ describe("actividad del repaso (quipu)", () => {
   it("ofrece los años del historial y guarda el elegido", () => {
     renderFlashcardHeatmap();
     const select = document.getElementById("flashcard-heatmap-year-setting") as HTMLSelectElement;
-    expect(select.options.length).toBeGreaterThanOrEqual(2);
-    select.value = select.options[1].value;
+    // La ventana móvil de 365 días puede tocar uno o dos años naturales según
+    // la fecha (el 31 de diciembre de un año común la ventana inclusiva empieza
+    // el 1 de enero): el selector ofrece al menos el año actual.
+    expect(select.options.length).toBeGreaterThanOrEqual(1);
+    const targetIndex = select.options.length > 1 ? 1 : 0;
+    select.value = select.options[targetIndex].value;
     select.dispatchEvent(new Event("change"));
     const saved = JSON.parse(localStorage.getItem("sinnotas-flashcard-heatmap-settings") || "{}");
     expect(saved.year).toBe(Number(select.value));

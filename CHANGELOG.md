@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-31
+
+### Añadido
+
+- **Filtros guardados y vistas en el diálogo de Páginas**: nueva barra lateral con **Vistas** y **Filtros guardados**. Una combinación se puede guardar como un **filtro con nombre independiente de cualquier vista** y cargarlo o borrarlo desde la lista; **Guardar vista** actualiza la vista cargada y **Guardar como nueva** crea una vista.
+- **Edición de condiciones más cómoda**: cada condición se puede **duplicar** y **reordenar** (↑/↓), además de eliminar; el diálogo es más ancho, a dos columnas (barra lateral + editor) y pasa a una columna en pantallas estrechas.
+- **Degradado de marca con variación de tono** en los botones sólidos de toda la interfaz de escritorio (acciones primarias, pestañas y navegación activas, controles de Ajustes, Flashcards, Grafo…), derivado del color de acento y con contraste de texto preservado.
+
+### Corregido
+
+- **Búsqueda regex de filtros**: los patrones con acentos (normalización NFC/NFD), saltos de línea en propiedades de lista, clases Unicode (`\p{L}` con flag `u`) y separadores de ruta (`/` y `\`) funcionan de forma consistente entre motores (WebView2/WebKitGTK); los patrones inválidos muestran el error junto al campo en vez de devolver cero resultados en silencio.
+- **Diálogo de filtros**: el desplegable de propiedades ya no queda recortado por un scroll interno (ahora hay una sola barra general y el desplegable se abre hacia arriba cuando falta espacio); el anillo de foco de los campos no se trunca; **Cancelar** restaura la vista y el filtro al estado de apertura.
+
+### Cambiado
+
+- El diálogo de Filtros edita un **borrador**: los cambios se aplican a la tabla solo con **Aplicar**; **Cancelar**, clic fuera o Escape descartan, y **Descartar cambios** revierte el borrador sin cerrar.
+- Si un filtro guardado lo usan varias vistas, al actualizarlo se pregunta si aplicar los cambios a **todas las vistas** (filtro compartido) o **solo a la vista actual** (copia las condiciones a esa vista).
+- Mantenimiento: se eliminó código muerto (exports y archivos sin uso) y la skill de diseño documenta la regla de no anidar scrolls en diálogos y paneles.
+
 ## [0.9.0] - 2026-12-27
 
 ### Añadido

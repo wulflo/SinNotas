@@ -308,7 +308,8 @@ The dialog opens from the funnel button and has a sidebar with **Views** and
 **Saved filters**:
 
 - Edits happen in a draft: **Apply** commits them to the table and **Cancel**
-  (or clicking outside / Escape) discards them.
+  (or clicking outside / Escape) discards them; **Discard changes** reverts the
+  draft to the state at open without closing the dialog.
 - **Save filter** stores the current combination as a named filter independent
   of any view; you can load or delete it from the list.
 - **Save view** updates the loaded view and **Save as new** creates one; both

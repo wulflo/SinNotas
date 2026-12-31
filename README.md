@@ -5,7 +5,7 @@
   <p>A local-first, file-based outliner for notes, tasks, PDFs and spaced repetition.</p>
 
   <p>
-    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.9.0"><img src="https://img.shields.io/badge/version-0.9.0-4f7cff?style=flat-square" alt="Version 0.9.0"></a>
+    <a href="https://github.com/wulflo/SinNotas/releases/tag/v0.9.1"><img src="https://img.shields.io/badge/version-0.9.1-4f7cff?style=flat-square" alt="Version 0.9.1"></a>
     <a href="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml"><img src="https://github.com/wulflo/SinNotas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square" alt="MIT license">
     <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-6b7280?style=flat-square" alt="Platforms">
@@ -33,7 +33,7 @@
 
 > **Your notes are just Markdown files.** No database, no proprietary format, no cloud account required. Point SinNotas at a folder and your vault is ready.
 
-> **New in 0.9.0:** el buscador de nota se mueve para centrar el rango de la coincidencia (aunque el bullet completo sea mucho más alto); **Ctrl/Cmd+E** selecciona todos los bullets de la página y **Ctrl/Cmd+A** selecciona todo el contenido del bullet en el que escribes; pegar más de 2 000 caracteres ahora se aplica sobre el modelo Markdown (como el menú contextual) en vez de fallar con `execCommand`. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.9.0).
+> **New in 0.9.1:** the Pages filter dialog gains a sidebar for **Views** and **Saved filters** — save a combination as a reusable filter independent of any view, plus **Save view** / **Save as new** — with draft editing (**Apply** / **Cancel** / **Discard**), duplicate/reorder conditions, inline regex errors and a single scroll area. Regex matching is now robust for accented text (NFC/NFD), multiline lists, Unicode classes and path separators, and solid accent buttons across the desktop UI (including Settings) use a hue-shifted brand gradient. See the [release notes](https://github.com/wulflo/SinNotas/releases/tag/v0.9.1).
 
 > **Previous (0.8.7):** the Flatpak built from source now starts with the frontend embedded (it used to try to connect to `localhost` and fail), and the Flathub packaging is generated and validated in CI.
 

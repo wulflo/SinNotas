@@ -306,7 +306,8 @@ El diálogo se abre con el botón del embudo y tiene una barra lateral con
 **Vistas** y **Filtros guardados**:
 
 - Los cambios se editan en un borrador: **Aplicar** los confirma en la tabla y
-  **Cancelar** (o clic fuera / Escape) los descarta.
+  **Cancelar** (o clic fuera / Escape) los descarta; **Descartar cambios**
+  revierte el borrador al estado de apertura sin cerrar el diálogo.
 - **Guardar filtro** conserva la combinación actual como un filtro con nombre
   independiente de cualquier vista; puedes cargarlo o borrarlo desde la lista.
 - **Guardar vista** actualiza la vista cargada y **Guardar como nueva** crea una

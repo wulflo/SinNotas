@@ -4,7 +4,7 @@
 > No modifica ni describe cambios en el código: es solo un mapa para llegar al archivo, símbolo,
 > comando Rust o clave de almacenamiento exactos.
 >
-> **Versión del código indexada:** 0.9.0 (`package.json`). **Reconstruido:** 2026-12-14.
+> **Versión del código indexada:** 0.9.1 (`package.json`). **Reconstruido:** 2026-12-14.
 > **Actualizado:** 2026-12-23: hábitos, callouts, papelera de notas, plantilla del diario, pestañas de referencias, filtros inmutables y transiciones de tema.
 > **Actualizado:** 2026-12-15: consolidación de `desktop.ts` / `review-app.ts` en módulos
 > (ver «Consolidación 2026-12-15» al final).
@@ -1060,7 +1060,7 @@ Módulos extraídos de `desktop.ts` / `review-app.ts` durante la fase de consoli
 | `src/settings/settings-dom.ts` | `setSettingsRoot`, `settingsElement` |
 | `src/settings/pomodoro-panel.ts` | `PomodoroPanelHost`, `PomodoroSettingsView`, `configurePomodoroPanel` |
 | `src/settings/rating-keys-panel.ts` | `configureRatingKeysPanel`, `getRatingKeys`, `initRatingKeys` |
-| `src/settings/review-activity-panel.ts` | `ReviewActivityPanelHost`, `configureReviewActivityPanel`, `renderFlashcardHeatmap` |
+| `src/settings/review-activity-panel.ts`, `review-activity-panel.test.ts` | `ReviewActivityPanelHost`, `configureReviewActivityPanel`, `renderFlashcardHeatmap` (el test de años usa una ventana móvil de 365 días y tolera que el 31-dic el rango natural toque un solo año) |
 | `src/settings/review-data-panel.ts` | `ReviewDataPanelHost`, `configureReviewDataPanel` |
 | `src/settings/saved-panel.ts` | `SavedPanelHost`, `configureSavedPanel`, `refreshSavedPanel` |
 | `src/settings/updates-panel.ts` | `UpdatesPanelHost`, `UpdatesService`, `configureUpdatesPanel`, `initUpdateSettings` |
